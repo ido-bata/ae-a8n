@@ -357,8 +357,14 @@ export type SpawnLauncher = (
 
 
 
-/** AE saves preferences and tears down plugins on quit; that takes seconds. */
-export const EXIT_TIMEOUT_MS = 60_000;
+/**
+ * AE saves preferences and tears down plugins on quit; that takes seconds.
+ * AE 27 has been observed completing a quit tens of seconds past the old
+ * 60 s budget (release-0-7-0 RC attempt-4, #464), so the budget leaves
+ * headroom for a slow-but-progressing shutdown while a genuinely stuck
+ * one (a modal error dialog on the main thread) still fails honestly.
+ */
+export const EXIT_TIMEOUT_MS = 120_000;
 const EXIT_POLL_MS = 250;
 
 /**

@@ -259,7 +259,17 @@ Two details observed on real AE 2027 during the RC acceptance run (#443):
   remains *before* calling `app.quit()`. If the close is refused or a dirty
   project survives, the call rejects with `UnsavedChangesError` and AE is
   left running — quitting anyway would stall on AE's own save prompt
-  (observed: `app.quit` returned, the process never exited).
+  (observed: `app.quit` returned, the process never exited). Closing the
+  last project can leave a successor project behind (AE keeps an untitled
+  one), so the host sweeps whatever `app.project` still reports — dirty or
+  file-backed — for a bounded number of passes before quitting (#464).
+- A quit that still does not take effect is not always a save prompt. RC
+  attempt-4 process samples (#464) show AE parked in a modal
+  `Up_ReportErrorDialog` on the main thread after `app.quit` — a posted
+  error dialog, not project state — with the untitled project window left
+  as residue. That dialog class is unmeasured, so automation reports and
+  never presses it; the honest outcome stays `HostQuitTimeoutError` plus
+  teardown `residue`.
 
 ## Timeouts
 
