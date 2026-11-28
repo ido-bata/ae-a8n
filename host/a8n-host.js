@@ -475,10 +475,78 @@
    * trading a refused close for a hung quit.
    */
   function closeProjectWithoutSaving(action) {
-    var closed = app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+    var before = app.project;
+    var closed = before.close(CloseOptions.DO_NOT_SAVE_CHANGES);
     var project = app.project;
-    var stillDirty = project !== null && project !== undefined && project.dirty === true;
+    // `stillDirty` only counts when `app.project` still names the project
+    // that was just closed: AE can answer the close by reporting a
+    // *successor* project (a fresh untitled one), and a dirty successor is
+    // the quit sweep's problem, not this close's failure (#464).
+    var stillDirty =
+      project !== null &&
+      project !== undefined &&
+      project === before &&
+      project.dirty === true;
     if (closed === false || stillDirty) {
+      var stuck = new Error(
+        "the open project could not be closed without saving; " + action + " was not attempted"
+      );
+      stuck.name = "UnsavedChangesError";
+      throw stuck;
+    }
+  }
+
+  /**
+   * True when the project `app.project` currently reports could put a
+   * save prompt in front of `app.quit()`: unsaved changes, or still being
+   * backed by a file (a close that did not fully take). Only a clean
+   * untitled project — or no project — is safe to quit over.
+   */
+  function projectWouldPromptOnQuit(project) {
+    if (project === null || project === undefined) {
+      return false;
+    }
+    if (project.dirty === true) {
+      return true;
+    }
+    return project.file !== null && project.file !== undefined;
+  }
+
+  var QUIT_SUCCESSOR_SETTLE_MS = 250;
+  var QUIT_SUCCESSOR_CLOSE_ATTEMPTS = 3;
+
+  /**
+   * Closes whatever `app.project` still reports after the discard close,
+   * bounded. AE keeps an untitled project after the last one closes, and
+   * that successor can itself be dirty or file-backed — left in place it
+   * puts AE's own save prompt in front of `app.quit()`, the same hung-quit
+   * signature #443 chased (observed on AE 27 as a quit that never
+   * completed with an untitled project window still up, #464). Each pass
+   * re-reads `app.project` because a close can swap in another project;
+   * closing an untitled project can itself open one, so the sweep is
+   * bounded and then proven clean-or-refused rather than allowed to hang.
+   */
+  function closeSuccessorProjectsForQuit(action) {
+    for (var attempt = 0; attempt < QUIT_SUCCESSOR_CLOSE_ATTEMPTS; attempt++) {
+      var project = app.project;
+      if (!projectWouldPromptOnQuit(project)) {
+        // Give a just-closed project's successor a beat to appear, then
+        // confirm once more before asking AE to quit.
+        $.sleep(QUIT_SUCCESSOR_SETTLE_MS);
+        if (!projectWouldPromptOnQuit(app.project)) {
+          return;
+        }
+      }
+      var closed = app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+      if (closed === false) {
+        var stuck = new Error(
+          "the open project could not be closed without saving; " + action + " was not attempted"
+        );
+        stuck.name = "UnsavedChangesError";
+        throw stuck;
+      }
+    }
+    if (projectWouldPromptOnQuit(app.project)) {
       var stuck = new Error(
         "the open project could not be closed without saving; " + action + " was not attempted"
       );
@@ -513,8 +581,11 @@
   methods["app.quit"] = function (params) {
     if (guardUnsavedChanges(params, "quitting")) {
       // Closed first, untitled or not: a dirty project would otherwise put a
-      // save prompt in front of the quit.
+      // save prompt in front of the quit. The close can leave a successor
+      // project behind, so sweep whatever `app.project` still reports
+      // before asking AE to quit (#464).
       closeProjectWithoutSaving("quitting");
+      closeSuccessorProjectsForQuit("quitting");
     }
     app.quit();
     return { quitting: true };
