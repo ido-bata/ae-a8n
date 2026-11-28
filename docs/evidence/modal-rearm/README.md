@@ -45,6 +45,11 @@ terminated の両分岐）、macOS に限り dead session の `AppStates` エン
   しない。バージョン prefix は recorded executable の bundle から解決し、
   読めなければ pid のみでマッチ（pid は殺したプロセス自身の識別子であり、
   これらのレコードを書くのは AE のみ）。
+- `src/api/rebuild.ts`: 自然 crash でも同じ stale レコードが残り rebuild の
+  relaunch がモーダルで止まり得るため、process-gone を再証明した後・
+  relaunch 前に同じ scrub を実行（共有 helper
+  `scrubRecordedHostAppStates`）。失敗は supervision evidence に残すだけで
+  rebuild は失敗にしない。
 
 ## 実機検証（verified on real host）
 
@@ -71,7 +76,8 @@ stale エントリはゼロ。修正前は同じ手順の 2 回目以降が必�
 
 ## 既知のギャップ
 
-`terminateSessionHost` を経由しない自然な SIGKILL（セッション外での kill、
-OS クラッシュ等）では scrub は走らず、stale エントリが残り得る。その場合の
-次回 launch は引き続きモーダルでブロックされ得る。恒久的には launch 側での
-stale 検出・修復、または定期的な registry 清掃が別 ticket の候補。
+`terminateSessionHost` / `rebuild` のどちらも通らない死に方（セッション外での
+SIGKILL、supervision が process-gone を証明する前の launch 試行、修正適用前に
+残った stale エントリ等）では scrub は走らず、stale エントリが残り得る。その
+場合の次回 launch は引き続きモーダルでブロックされ得る。恒久的には launch 側で
+の stale 検出・修復、または起動時の registry 清掃が別 ticket の候補。
