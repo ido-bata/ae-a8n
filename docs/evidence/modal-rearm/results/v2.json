@@ -1,0 +1,30 @@
+{
+  "label": "v2",
+  "startedAt": "2026-11-28T21:24:32.198Z",
+  "steps": [
+    "launch OK in 56691ms ownership=owned",
+    "guiState failed: ENOENT: no such file or directory, open '/tmp/rearm466/evidence/v2/gui-state.json'",
+    "sample pid 29627 -> stdout",
+    "terminate outcome=terminated method=forced proven=true (54002ms)"
+  ],
+  "launchMs": 56691,
+  "terminate": {
+    "pid": 29627,
+    "evidence": [
+      "pid 29627 still names the recorded After Effects (started 2026-11-28T21:24:35.000Z)",
+      "no other instance of the recorded install is running in scope",
+      "graceful terminate request to pid 29627 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+      "force terminate request delivered to pid 29627",
+      "pid 29627 with the recorded start time is absent from the process list",
+      "no other instance of the recorded install is running in scope",
+      "pid 29627 is proven gone",
+      "removed stale app-state session record ee7f794b-7083-48a6-86e6-1a4b89c6bd54 (pid 29627) so the next launch cannot re-arm the crash-repair modal"
+    ],
+    "outcome": "terminated",
+    "method": "forced",
+    "disappearanceProven": true,
+    "supervision": "deferred-to-monitor",
+    "phase": "blocked"
+  },
+  "verdict": "force-terminated"
+}

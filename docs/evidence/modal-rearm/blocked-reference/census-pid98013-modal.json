@@ -1,0 +1,86 @@
+[
+  {
+    "pid": 98013,
+    "owner": "After Effects",
+    "layer": 0,
+    "onScreen": false,
+    "name": "",
+    "windowNumber": 13540,
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 1710,
+      "height": 38
+    }
+  },
+  {
+    "pid": 98013,
+    "owner": "After Effects",
+    "layer": 0,
+    "onScreen": false,
+    "name": "",
+    "windowNumber": 13539,
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 1710,
+      "height": 38
+    }
+  },
+  {
+    "pid": 98013,
+    "owner": "After Effects",
+    "layer": 0,
+    "onScreen": false,
+    "name": "",
+    "windowNumber": 13538,
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 1710,
+      "height": 38
+    }
+  },
+  {
+    "pid": 98013,
+    "owner": "After Effects",
+    "layer": 0,
+    "onScreen": false,
+    "name": "",
+    "windowNumber": 13537,
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 1710,
+      "height": 38
+    }
+  },
+  {
+    "pid": 98013,
+    "owner": "After Effects",
+    "layer": 8,
+    "onScreen": true,
+    "name": "",
+    "windowNumber": 13535,
+    "bounds": {
+      "x": 592,
+      "y": 367,
+      "width": 525,
+      "height": 377
+    }
+  },
+  {
+    "pid": 98013,
+    "owner": "After Effects",
+    "layer": 0,
+    "onScreen": false,
+    "name": "",
+    "windowNumber": 13536,
+    "bounds": {
+      "x": 0,
+      "y": 612,
+      "width": 500,
+      "height": 500
+    }
+  }
+]

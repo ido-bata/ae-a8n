@@ -1,0 +1,5 @@
+=== AppStates AFTER v1+v2 verify Sun Nov 29 06:31:59 JST 2026 ===
+{"1a6c3628-af6d-40ef-b1dc-a3cce403de9e":{"AppStateDunamisSessionID":"1a6c3628-af6d-40ef-b1dc-a3cce403de9e","OriginalMetadata":"{\"event.build\":\"release\",\"event.dts_start\":\"2026-11-29T05:05:06.529+0900\",\"source.version\":\"26.5.3.9\"}","MetadataVersion":6,"SessionDuration":4096,"AppState":3,"ProcessID":77513}}=== ForceQuitOccured ===
+0
+=== AE 2027 processes ===
+none
