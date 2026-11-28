@@ -207,6 +207,11 @@ function harness(overrides: Partial<TerminateDeps> = {}): Harness {
       return Promise.resolve();
     },
     pollIntervalMs: 100,
+    // The #466 host-state scrub is darwin-only in production; these tests
+    // pin platform "darwin" on hosts that may have a real AE install, so
+    // the default would exec `defaults` against the user's real domain.
+    // Neutralise it here; the scrub's own tests inject their own fake.
+    scrubSessionAppStates: () => Promise.resolve([]),
     terminateHost: (_platform, request: TerminateHostRequest) => {
       calls.push({ mode: request.mode, pid: request.pid });
       state.onSignal?.(request.mode);

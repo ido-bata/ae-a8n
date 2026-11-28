@@ -32,6 +32,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { errorMessage } from "../../errors.js";
+import { darwinAppPath } from "../../driver/host-terminate.js";
+import { aeVersionFromMacBundle } from "../../driver/dispatcher-transport.js";
 
 /** The preference domain `appstatemanager` writes `AppStates` into. */
 export const AE_APP_STATE_DOMAIN = "com.Adobe.After Effects";
@@ -199,4 +201,57 @@ export async function scrubSessionAppStates(input: {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/**
+ * The production scrub every "the recorded host is proven gone" path
+ * shares (#466): terminate and rebuild both prove the owned pid is dead
+ * before relaunching or recording, and either way the dead session's
+ * `AppStates` record must not survive to re-arm the BirthPrefs modal on
+ * the next launch.
+ *
+ * macOS only — every other platform returns no evidence. The killed
+ * install's `major.minor` version prefix is resolved from the recorded
+ * executable's bundle; an unreadable bundle degrades to a pid-only
+ * match, which is still safe because only an After Effects writes these
+ * records and the pid is the proven-dead process's own.
+ *
+ * Returns audit lines for the caller's evidence; a `failed` outcome
+ * rejects so the caller records it — the process is already gone, so
+ * callers must treat the rejection as evidence, never as their own
+ * failure.
+ */
+export async function scrubRecordedHostAppStates(
+  platform: NodeJS.Platform,
+  input: { readonly pid: number; readonly executable: string },
+  run?: RegistryCommand,
+): Promise<readonly string[]> {
+  if (platform !== "darwin") {
+    return [];
+  }
+  let versionPrefix: string | null = null;
+  const app = darwinAppPath(input.executable);
+  if (app !== null) {
+    try {
+      versionPrefix = marketingVersionPrefix(aeVersionFromMacBundle(app));
+    } catch {
+      versionPrefix = null;
+    }
+  }
+  const outcome = await scrubSessionAppStates({
+    pid: input.pid,
+    versionPrefix,
+    ...(run === undefined ? {} : { run }),
+  });
+  if (outcome.kind === "failed") {
+    throw new Error(outcome.detail);
+  }
+  if (outcome.kind === "absent") {
+    return [];
+  }
+  return outcome.removed.map(
+    (id) =>
+      `removed stale app-state session record ${id} ` +
+      `(pid ${input.pid}) so the next launch cannot re-arm the crash-repair modal`,
+  );
 }

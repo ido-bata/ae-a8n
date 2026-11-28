@@ -117,6 +117,11 @@ function deps(overrides: Partial<RebuildDeps> = {}): RebuildDeps {
     processes: () => [],
     readGuiSession: () => AQUA,
     dispatcherChannelDir: channelDir,
+    // The #466 host-state scrub is darwin-only in production; these tests
+    // run on macOS hosts with a real AE install, so the default would
+    // exec `defaults` against the user's real domain. Neutralise it here;
+    // the scrub's own tests inject their own fake.
+    scrubSessionAppStates: () => Promise.resolve([]),
     ...overrides,
   };
 }
@@ -409,6 +414,83 @@ describe("openRebuiltSession", () => {
     expect(reasons).toContain("verified rebuild");
     expect(reasons).toContain("rebuild failed");
     expect(["blocked", "needs-human"]).toContain(doc.phase);
+  });
+
+  it("scrubs the crashed session's AppStates record before relaunching on macOS (#466)", async () => {
+    seedCrashedSession();
+    const transport = fakeTransport();
+    const scrubbed: { pid: number; executable: string }[] = [];
+
+    const rebuilt = await openRebuiltSession(
+      { sessionRoot, transport },
+      deps({
+        scrubSessionAppStates: (input) => {
+          scrubbed.push(input);
+          return Promise.resolve([
+            `removed stale app-state session record deadbeef-0000 (pid ${input.pid}) ` +
+              "so the next launch cannot re-arm the crash-repair modal",
+          ]);
+        },
+      }),
+    );
+
+    expect(rebuilt.rebuild.phase).toBe("resumed");
+    // The dead session's own identity — pid and executable — is what the
+    // scrub matches on; the rebuilt pid must never be scrubbed.
+    expect(scrubbed).toEqual([
+      { pid: OLD_PID, executable: AE_EXECUTABLE },
+    ]);
+    expect(readDoc().evidence.join("\n")).toContain(
+      "removed stale app-state session record deadbeef-0000",
+    );
+  });
+
+  it("records a scrub failure as evidence without failing the rebuild (#466)", async () => {
+    seedCrashedSession();
+    const transport = fakeTransport();
+
+    const rebuilt = await openRebuiltSession(
+      { sessionRoot, transport },
+      deps({
+        scrubSessionAppStates: () =>
+          Promise.reject(new Error("defaults exploded")),
+      }),
+    );
+
+    // The host is already proven gone; a registry the scrub cannot write
+    // is evidence, never a rebuild failure.
+    expect(rebuilt.rebuild.phase).toBe("resumed");
+    expect(readDoc().evidence.join("\n")).toContain(
+      "app-state scrub failed: defaults exploded",
+    );
+  });
+
+  it("never scrubs the app-state registry off-macOS (#466)", async () => {
+    seedCrashedSession();
+    // recordLaunchProvenance stamps process.platform, so a non-darwin
+    // record has to be written by hand for the platform gate to see it.
+    const provenancePath = join(sessionRoot, "launch-provenance.json");
+    const recorded = JSON.parse(readFileSync(provenancePath, "utf-8")) as {
+      host: { platform: string };
+    };
+    recorded.host.platform = "linux";
+    writeFileSync(provenancePath, `${JSON.stringify(recorded, null, 2)}\n`, "utf-8");
+    const transport = fakeTransport();
+    let scrubCalls = 0;
+
+    const rebuilt = await openRebuiltSession(
+      { sessionRoot, transport },
+      deps({
+        platform: "linux",
+        scrubSessionAppStates: () => {
+          scrubCalls += 1;
+          return Promise.resolve([]);
+        },
+      }),
+    );
+
+    expect(rebuilt.rebuild.phase).toBe("resumed");
+    expect(scrubCalls).toBe(0);
   });
 });
 

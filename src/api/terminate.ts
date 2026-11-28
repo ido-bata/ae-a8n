@@ -54,16 +54,11 @@ import { errorMessage } from "../errors.js";
 import { readLaunchProvenance } from "../driver/launch-provenance.js";
 import {
   defaultHostTerminate,
-  darwinAppPath,
   inspectTerminateTarget,
   waitForHostGone,
   type TerminateHostRequest,
 } from "../driver/host-terminate.js";
-import { aeVersionFromMacBundle } from "../driver/dispatcher-transport.js";
-import {
-  marketingVersionPrefix,
-  scrubSessionAppStates,
-} from "../platform/darwin/app-state-registry.js";
+import { scrubRecordedHostAppStates } from "../platform/darwin/app-state-registry.js";
 import {
   defaultProcessCensus,
   type ProcessCensus,
@@ -147,46 +142,14 @@ const defaultSleep = (ms: number): Promise<void> =>
   });
 
 /**
- * The production post-terminate scrub (#466). macOS only: resolves the
- * killed install's `major.minor` version prefix from the recorded
- * executable's bundle — an unreadable bundle degrades to a pid-only
- * match, which is still safe because only an After Effects writes these
- * records and the pid is the proven-dead process's own — then removes
- * the dead session's `AppStates` entries so the next launch cannot read
- * them as "a crash was detected in the previous session".
+ * The production post-terminate scrub (#466) — the shared
+ * `scrubRecordedHostAppStates` every proven-gone path uses. See
+ * `src/platform/darwin/app-state-registry.ts` for the mechanism.
  */
-async function defaultScrubSessionAppStates(
+const defaultScrubSessionAppStates = (
   platform: NodeJS.Platform,
   input: { readonly pid: number; readonly executable: string },
-): Promise<readonly string[]> {
-  if (platform !== "darwin") {
-    return [];
-  }
-  let versionPrefix: string | null = null;
-  const app = darwinAppPath(input.executable);
-  if (app !== null) {
-    try {
-      versionPrefix = marketingVersionPrefix(aeVersionFromMacBundle(app));
-    } catch {
-      versionPrefix = null;
-    }
-  }
-  const outcome = await scrubSessionAppStates({
-    pid: input.pid,
-    versionPrefix,
-  });
-  if (outcome.kind === "failed") {
-    throw new Error(outcome.detail);
-  }
-  if (outcome.kind === "absent") {
-    return [];
-  }
-  return outcome.removed.map(
-    (id) =>
-      `removed stale app-state session record ${id} ` +
-      `(pid ${input.pid}) so the next launch cannot re-arm the crash-repair modal`,
-  );
-}
+): Promise<readonly string[]> => scrubRecordedHostAppStates(platform, input);
 
 type SupervisionRecord =
   | { readonly kind: "recorded"; readonly phase: SupervisionPhase | null }
