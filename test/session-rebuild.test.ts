@@ -159,6 +159,20 @@ function readDoc(): SupervisionStateDoc {
   return read.doc;
 }
 
+/**
+ * `recordLaunchProvenance` stamps `process.platform`, so a test that pins
+ * `deps.platform` to a different OS must rewrite the record by hand —
+ * rebuild refuses when the two disagree.
+ */
+function pinProvenancePlatform(platform: string): void {
+  const path = join(sessionRoot, "launch-provenance.json");
+  const recorded = JSON.parse(readFileSync(path, "utf-8")) as {
+    host: { platform: string };
+  };
+  recorded.host.platform = platform;
+  writeFileSync(path, `${JSON.stringify(recorded, null, 2)}\n`, "utf-8");
+}
+
 describe("openRebuiltSession", () => {
   it("rebuilds an owned crashed session: verify → relaunch → ownership re-proven → resumed", async () => {
     seedCrashedSession();
@@ -418,12 +432,14 @@ describe("openRebuiltSession", () => {
 
   it("scrubs the crashed session's AppStates record before relaunching on macOS (#466)", async () => {
     seedCrashedSession();
+    pinProvenancePlatform("darwin");
     const transport = fakeTransport();
     const scrubbed: { pid: number; executable: string }[] = [];
 
     const rebuilt = await openRebuiltSession(
       { sessionRoot, transport },
       deps({
+        platform: "darwin",
         scrubSessionAppStates: (input) => {
           scrubbed.push(input);
           return Promise.resolve([
@@ -447,11 +463,13 @@ describe("openRebuiltSession", () => {
 
   it("records a scrub failure as evidence without failing the rebuild (#466)", async () => {
     seedCrashedSession();
+    pinProvenancePlatform("darwin");
     const transport = fakeTransport();
 
     const rebuilt = await openRebuiltSession(
       { sessionRoot, transport },
       deps({
+        platform: "darwin",
         scrubSessionAppStates: () =>
           Promise.reject(new Error("defaults exploded")),
       }),
@@ -467,14 +485,7 @@ describe("openRebuiltSession", () => {
 
   it("never scrubs the app-state registry off-macOS (#466)", async () => {
     seedCrashedSession();
-    // recordLaunchProvenance stamps process.platform, so a non-darwin
-    // record has to be written by hand for the platform gate to see it.
-    const provenancePath = join(sessionRoot, "launch-provenance.json");
-    const recorded = JSON.parse(readFileSync(provenancePath, "utf-8")) as {
-      host: { platform: string };
-    };
-    recorded.host.platform = "linux";
-    writeFileSync(provenancePath, `${JSON.stringify(recorded, null, 2)}\n`, "utf-8");
+    pinProvenancePlatform("linux");
     const transport = fakeTransport();
     let scrubCalls = 0;
 
