@@ -27,6 +27,11 @@
  *   5. Disappearance must be *proven* by census before anything is
  *      recorded — `survived` and `unproven` are honest outcomes, never
  *      "probably dead".
+ *   6. Host-state scrub (#466): once disappearance is proven on macOS,
+ *      the dead session's `AppStates` record is removed from
+ *      `com.Adobe.After Effects` — an unclean exit otherwise re-arms the
+ *      BirthPrefs crash-repair modal on the next launch. Best-effort:
+ *      a scrub failure is evidence, never a terminate failure.
  *
  * Only after the proof does the durable supervision record move: the
  * monitor lease is taken over when it is free or expired (the old
@@ -53,6 +58,7 @@ import {
   waitForHostGone,
   type TerminateHostRequest,
 } from "../driver/host-terminate.js";
+import { scrubRecordedHostAppStates } from "../platform/darwin/app-state-registry.js";
 import {
   defaultProcessCensus,
   type ProcessCensus,
@@ -111,6 +117,19 @@ export type TerminateDeps = {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
   readonly pollIntervalMs?: number;
+  /**
+   * Post-termination host-state scrub (#466). Runs once the recorded
+   * host's disappearance is proven, on macOS only: a force-killed After
+   * Effects leaves an `AppStates` record that re-arms the BirthPrefs
+   * crash-repair modal on the next launch, so the dead session's entries
+   * are removed from `com.Adobe.After Effects`. Resolves with audit
+   * strings; a rejection is recorded as evidence, never as a terminate
+   * failure — the process is already gone.
+   */
+  readonly scrubSessionAppStates?: (input: {
+    readonly pid: number;
+    readonly executable: string;
+  }) => Promise<readonly string[]>;
 };
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -121,6 +140,16 @@ const defaultSleep = (ms: number): Promise<void> =>
     // CLI returned exit 0 with no report while the host was still alive.
     setTimeout(resolvePromise, ms);
   });
+
+/**
+ * The production post-terminate scrub (#466) — the shared
+ * `scrubRecordedHostAppStates` every proven-gone path uses. See
+ * `src/platform/darwin/app-state-registry.ts` for the mechanism.
+ */
+const defaultScrubSessionAppStates = (
+  platform: NodeJS.Platform,
+  input: { readonly pid: number; readonly executable: string },
+): Promise<readonly string[]> => scrubRecordedHostAppStates(platform, input);
 
 type SupervisionRecord =
   | { readonly kind: "recorded"; readonly phase: SupervisionPhase | null }
@@ -360,6 +389,33 @@ export async function terminateSessionHost(
   }
 
   const pid = provenance.host.pid;
+
+  // 5b. Once the host is proven gone, scrub the session record the dead
+  //     process left in the host's own state (#466): on macOS an unclean
+  //     exit re-arms the BirthPrefs crash-repair modal for the next
+  //     launch, so the owned dead session's `AppStates` entries are
+  //     removed. Best-effort — a scrub failure is evidence, never a
+  //     terminate failure: the process is already gone.
+  const scrubAppStates =
+    deps.scrubSessionAppStates ??
+    ((input: { readonly pid: number; readonly executable: string }) =>
+      defaultScrubSessionAppStates(platform, input));
+  const scrubRecordedHostState = async (): Promise<void> => {
+    if (platform !== "darwin") {
+      return;
+    }
+    try {
+      for (const line of await scrubAppStates({
+        pid,
+        executable: provenance.host.executable,
+      })) {
+        evidence.push(line);
+      }
+    } catch (error) {
+      evidence.push(`app-state scrub failed: ${errorMessage(error)}`);
+    }
+  };
+
   const report = (
     partial: Omit<TerminateReport, "pid" | "evidence"> & { readonly evidence?: readonly string[] },
   ): TerminateReport => {
@@ -390,6 +446,7 @@ export async function terminateSessionHost(
   //    the rebuild gate sees it.
   if (before.kind === "gone") {
     evidence.push(...before.evidence, "terminate found the recorded host already gone");
+    await scrubRecordedHostState();
     const record = recordProcessGone(sessionRoot, {
       now: new Date(now()),
       evidence,
@@ -473,9 +530,11 @@ export async function terminateSessionHost(
     });
   }
 
-  // 6. Disappearance proven: record `blocked`/`process-gone` under the
-  //    monitor lease — the handoff rebuild reads.
+  // 6. Disappearance proven: scrub the dead session's host-state record
+  //    (#466), then record `blocked`/`process-gone` under the monitor
+  //    lease — the handoff rebuild reads.
   evidence.push(...wait.evidence, `pid ${pid} is proven gone`);
+  await scrubRecordedHostState();
   const record = recordProcessGone(sessionRoot, {
     now: new Date(now()),
     evidence,

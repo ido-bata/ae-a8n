@@ -87,6 +87,8 @@ type ProvenanceHost = {
   readonly executable?: string;
   /** #458: "spawned" records a host the probe never proved; "ready" the proven one. */
   readonly phase?: "spawned" | "ready";
+  /** The recorded host platform; defaults to "darwin". */
+  readonly platform?: string;
 };
 
 /**
@@ -118,7 +120,7 @@ function seedProvenance(overrides: ProvenanceHost = {}): void {
             overrides.startedAt === undefined ? OLD_STARTED_AT : overrides.startedAt,
           identity: overrides.identity ?? null,
           executable: overrides.executable ?? AE_EXECUTABLE,
-          platform: "darwin",
+          platform: overrides.platform ?? "darwin",
         },
       },
       null,
@@ -205,6 +207,11 @@ function harness(overrides: Partial<TerminateDeps> = {}): Harness {
       return Promise.resolve();
     },
     pollIntervalMs: 100,
+    // The #466 host-state scrub is darwin-only in production; these tests
+    // pin platform "darwin" on hosts that may have a real AE install, so
+    // the default would exec `defaults` against the user's real domain.
+    // Neutralise it here; the scrub's own tests inject their own fake.
+    scrubSessionAppStates: () => Promise.resolve([]),
     terminateHost: (_platform, request: TerminateHostRequest) => {
       calls.push({ mode: request.mode, pid: request.pid });
       state.onSignal?.(request.mode);
@@ -529,6 +536,107 @@ describe("terminateSessionHost outcomes", () => {
     expect(report.outcome).toBe("unproven");
     expect(report.disappearanceProven).toBe(false);
     expect(report.evidence.join("\n")).toContain("could not be read");
+  });
+});
+
+describe("terminateSessionHost app-state scrub (#466)", () => {
+  it("scrubs the dead session's app-state records once disappearance is proven", async () => {
+    seedProvenance();
+    writeSupervisionState(sessionRoot, phaseDoc("blocked"));
+    const scrubCalls: { pid: number; executable: string }[] = [];
+    const h = harness({
+      scrubSessionAppStates: (input) => {
+        scrubCalls.push(input);
+        return Promise.resolve([
+          `removed stale app-state session record g1 (pid ${input.pid})`,
+        ]);
+      },
+    });
+    h.onSignal = (mode) => {
+      if (mode === "force") {
+        h.setProcesses([]);
+      }
+    };
+
+    const report = await terminateSessionHost(options({ force: true }), h.deps);
+
+    expect(report.outcome).toBe("terminated");
+    expect(report.method).toBe("forced");
+    expect(scrubCalls).toEqual([{ pid: OLD_PID, executable: AE_EXECUTABLE }]);
+    expect(report.evidence.join("\n")).toContain(
+      "removed stale app-state session record g1",
+    );
+  });
+
+  it("scrubs on already-gone too — an unclean death leaves the same marker", async () => {
+    seedProvenance();
+    const scrubCalls: unknown[] = [];
+    const h = harness({
+      scrubSessionAppStates: (input) => {
+        scrubCalls.push(input);
+        return Promise.resolve([]);
+      },
+    });
+    h.setProcesses([]);
+
+    const report = await terminateSessionHost(options(), h.deps);
+
+    expect(report.outcome).toBe("already-gone");
+    expect(scrubCalls).toHaveLength(1);
+  });
+
+  it("never scrubs while the host may still be alive", async () => {
+    seedProvenance();
+    const scrubCalls: unknown[] = [];
+    const h = harness({
+      scrubSessionAppStates: (input) => {
+        scrubCalls.push(input);
+        return Promise.resolve([]);
+      },
+    });
+
+    const report = await terminateSessionHost(options(), h.deps);
+
+    expect(report.outcome).toBe("survived");
+    expect(scrubCalls).toHaveLength(0);
+  });
+
+  it("never scrubs off macOS — the marker is a darwin preference-domain record", async () => {
+    seedProvenance({ platform: "linux" });
+    const scrubCalls: unknown[] = [];
+    const h = harness({
+      platform: "linux",
+      scrubSessionAppStates: (input) => {
+        scrubCalls.push(input);
+        return Promise.resolve([]);
+      },
+    });
+    h.setProcesses([]);
+
+    const report = await terminateSessionHost(options(), h.deps);
+
+    expect(report.outcome).toBe("already-gone");
+    expect(scrubCalls).toHaveLength(0);
+  });
+
+  it("records a scrub failure as evidence without failing the terminate", async () => {
+    seedProvenance();
+    writeSupervisionState(sessionRoot, phaseDoc("blocked"));
+    const h = harness({
+      scrubSessionAppStates: () => Promise.reject(new Error("defaults exploded")),
+    });
+    h.onSignal = (mode) => {
+      if (mode === "graceful") {
+        h.setProcesses([]);
+      }
+    };
+
+    const report = await terminateSessionHost(options(), h.deps);
+
+    expect(report.outcome).toBe("terminated");
+    expect(report.disappearanceProven).toBe(true);
+    expect(report.evidence.join("\n")).toContain("app-state scrub failed");
+    expect(report.evidence.join("\n")).toContain("defaults exploded");
   });
 });
 

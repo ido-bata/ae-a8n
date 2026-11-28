@@ -77,6 +77,7 @@ import {
   type DispatcherProvenance,
 } from "../driver/dispatcher-provenance.js";
 import { readSessionDispatcherActivations } from "../driver/session-dispatcher-activations.js";
+import { scrubRecordedHostAppStates } from "../platform/darwin/app-state-registry.js";
 import {
   defaultProcessCensus,
   reconcilePendingRequests,
@@ -142,6 +143,19 @@ export type RebuildDeps = {
     session: Session,
     channelDir: string,
   ) => Promise<DispatcherActivation>;
+  /**
+   * Post-verification host-state scrub (#466). Runs once the recorded
+   * host's disappearance is re-proven, on macOS only: the crashed
+   * session's `AppStates` record is removed from
+   * `com.Adobe.After Effects` so the rebuild's relaunch cannot read it
+   * as "a crash was detected" and park on the BirthPrefs modal.
+   * Resolves with audit strings; a rejection is recorded as evidence,
+   * never as a rebuild failure — the process is already gone.
+   */
+  readonly scrubSessionAppStates?: (input: {
+    readonly pid: number;
+    readonly executable: string;
+  }) => Promise<readonly string[]>;
 };
 
 function currentUid(): number {
@@ -579,6 +593,30 @@ export async function openRebuiltSession(
     }
   }
 
+  // 5b. Scrub the crashed session's host-state record (#466): on macOS
+  //     an unclean exit leaves an `AppStates` entry the relaunch would
+  //     read as "a crash was detected in the previous session", parking
+  //     on the AX-invisible BirthPrefs modal instead of reaching
+  //     readiness. Best-effort — a scrub failure is evidence, never a
+  //     rebuild failure: the process is already proven gone.
+  const scrubAppStates =
+    deps.scrubSessionAppStates ??
+    ((input: { readonly pid: number; readonly executable: string }) =>
+      scrubRecordedHostAppStates(platform, input));
+  const scrubEvidence: string[] = [];
+  if (platform === "darwin") {
+    try {
+      scrubEvidence.push(
+        ...(await scrubAppStates({
+          pid: provenance.host.pid,
+          executable: provenance.host.executable,
+        })),
+      );
+    } catch (error) {
+      scrubEvidence.push(`app-state scrub failed: ${errorMessage(error)}`);
+    }
+  }
+
   // 6. Reconcile what the crashed session left pending, then record the
   //    recovery action in the durable document *before* launching: the
   //    audit trail must show the rebuild was attempted, not just its result.
@@ -604,7 +642,7 @@ export async function openRebuiltSession(
       ...started.doc,
       pendingRequests: pending.pendingRequests,
     },
-    pending.evidence,
+    [...pending.evidence, ...scrubEvidence],
     now(),
   );
   try {
