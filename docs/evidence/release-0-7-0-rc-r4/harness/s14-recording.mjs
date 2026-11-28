@@ -36,7 +36,21 @@ try {
   });
 
   const rec = await steps.try("record-start", "ae.record.start opens a bounded segment", async () => {
-    return await ae.record.start("screen", { maxDurationMs: 20000, fps: 30 });
+    // CaptureScope vocabulary is window|region|display|session (spec §5.2);
+    // "screen" is a channel/artifact-kind label, not a scope. `display`
+    // needs an explicit §5.7 grant naming scope kind + session kind.
+    return await ae.record.start(
+      { kind: "display" },
+      {
+        maxDurationMs: 20000,
+        fps: 30,
+        authorization: {
+          scopes: ["display"],
+          sessionKinds: ["isolated", "attached", "console", "unknown"],
+          grantedBy: "rc-s14",
+        },
+      },
+    );
   });
   notes.push(`record.start: ${rec.ok ? JSON.stringify(rec.value).slice(0, 300) : rec.error?.name + " " + String(rec.error?.message).slice(0, 250)}`);
 

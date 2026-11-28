@@ -638,7 +638,8 @@ export class RecordingController {
     if (!isCaptureScope(scope)) {
       throw new RecordingError(
         "invalid",
-        `unknown capture scope: ${JSON.stringify(scope)}`,
+        `unknown capture scope: ${JSON.stringify(scope)} ` +
+          '(expected a CaptureScope object: {kind:"window"|"region"|"display"|"session", ...})',
       );
     }
     // `audio` is typed `false`; a JS caller can still pass `true`, so the

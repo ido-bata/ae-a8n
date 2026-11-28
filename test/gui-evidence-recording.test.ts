@@ -400,6 +400,35 @@ describe("orphan marking", () => {
   });
 });
 
+describe("scope contract (spec §5.2)", () => {
+  it("rejects a bare string scope — 'screen' is a channel label, not a CaptureScope", async () => {
+    // RC-S14 regression (#465): the harness passed "screen" and got
+    // `RecordingError: unknown capture scope`. The refusal is correct;
+    // this pins the contract and the diagnostic.
+    const recorder = new FakeRecorder();
+    const ctl = controller(recorder);
+    // @ts-expect-error — JS callers can pass anything; the runtime gate refuses
+    await expect(ctl.start("screen")).rejects.toMatchObject({
+      code: "invalid",
+      message: expect.stringContaining('unknown capture scope: "screen"'),
+    });
+    expect(recorder.requests).toHaveLength(0);
+  });
+
+  it("rejects an object with an unknown scope kind", async () => {
+    const recorder = new FakeRecorder();
+    const ctl = controller(recorder);
+    await expect(
+      // @ts-expect-error — `{kind:"screen"}` is not a CaptureScope
+      ctl.start({ kind: "screen" }),
+    ).rejects.toMatchObject({
+      code: "invalid",
+      message: expect.stringContaining("unknown capture scope"),
+    });
+    expect(recorder.requests).toHaveLength(0);
+  });
+});
+
 describe("gates (spec §5.6)", () => {
   it("refuses display scope without authorization and records the gap", async () => {
     const recorder = new FakeRecorder();

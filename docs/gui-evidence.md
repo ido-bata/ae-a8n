@@ -68,7 +68,20 @@ ae-test の contract は `Artifact { name, path, bytes, kind: "render"|"trace"|"
 
 検証できない場合は `verified: false` と、落ちた check の `detail` が返る。**unverified を verified と偽らない**のが contract の要点。requestId・時刻 window・session identity のどれか一つでも欠ければ join は unverified。
 
-## 7. verification level
+## 7. `ae.record` — capture scope の語彙（#465）
+
+`ae.record.start(scope, options)` の `scope` は `CaptureScope` object で、`kind` は spec §5.2 の4種のみ有効:
+
+- `{ kind: "window", window }` — `panel.identify()` が返す `"owned"` attribution の `PanelTarget` が必須
+- `{ kind: "region", frame, parent? }` — owned parent が必須
+- `{ kind: "display", displayId? }` — display 全体。authorization grant 必須
+- `{ kind: "session", sessionKind }` — session 全体。authorization grant 必須
+
+`"screen"` という scope kind は**存在しない** — "screen" は channel / artifact kind（`screen-still`, `screen-recording`）の呼称であり、capture scope の名前ではない。文字列 `"screen"` や `{ kind: "screen" }` を渡すと `RecordingError`（`invalid`、`unknown capture scope`）で refuse される。
+
+`display`/`session` scope、および session kind が `"isolated"` と証明できない session での全 scope は、`options.authorization` に `{ scopes: [...], sessionKinds: [...] }` の grant を渡す必要がある（spec §5.6/§5.7、ADR-0007）。grant は scope kind と session kind の**両方**を名指しする — 片方だけでは coverage にならない。
+
+## 8. verification level
 
 - index schema / artifact 記録 / join / mapping: **`automated test`**（`test/render-evidence.test.ts` 他、fake host + fixture PNG で green）。
 - fake After Effects 上の `comp.renderFrame` → index 配線: **`fake/mock only`**。real AE での render + 録画 same-run 実証は **`unverified`** — freeze 後の包括実機受入（#346 T003 の実機側）に委ねる。
