@@ -140,12 +140,15 @@ describe("selectSessionAppStateIds", () => {
 });
 
 describe("scrubSessionAppStates", () => {
-  const base = {
+  // Built per call: `workDir`/`preferencesDir` only exist after
+  // beforeEach, and a describe-body const would capture them while still
+  // undefined — silently falling back to the real home directory.
+  const base = () => ({
     pid: 4242,
     versionPrefix: "27.0",
     preferencesDir,
     tempDir: workDir,
-  } as const;
+  });
 
   it("removes only the dead session's entries and re-imports the domain", async () => {
     const calls: string[] = [];
@@ -164,7 +167,7 @@ describe("scrubSessionAppStates", () => {
       }),
     });
     const outcome = await scrubSessionAppStates({
-      ...base,
+      ...base(),
       run: fakeRun(document, calls, imported),
     });
 
@@ -185,7 +188,7 @@ describe("scrubSessionAppStates", () => {
     const emptyPrefs = join(workDir, "empty-prefs");
     const calls: string[] = [];
     const outcome = await scrubSessionAppStates({
-      ...base,
+      ...base(),
       preferencesDir: emptyPrefs,
       run: fakeRun(fixture({}), calls, {}),
     });
@@ -204,7 +207,7 @@ describe("scrubSessionAppStates", () => {
       }),
     });
     const outcome = await scrubSessionAppStates({
-      ...base,
+      ...base(),
       run: fakeRun(document, calls, imported),
     });
     expect(outcome).toEqual({ kind: "absent" });
@@ -215,7 +218,7 @@ describe("scrubSessionAppStates", () => {
   it("answers absent when the domain has no AppStates key", async () => {
     const calls: string[] = [];
     const outcome = await scrubSessionAppStates({
-      ...base,
+      ...base(),
       run: fakeRun({ SomethingElse: true }, calls, {}),
     });
     expect(outcome).toEqual({ kind: "absent" });
@@ -224,7 +227,7 @@ describe("scrubSessionAppStates", () => {
   it("reports failed — never throws — when the export cannot run", async () => {
     const calls: string[] = [];
     const outcome = await scrubSessionAppStates({
-      ...base,
+      ...base(),
       run: fakeRun(fixture({}), calls, {}, { failOn: "defaults export" }),
     });
     expect(outcome.kind).toBe("failed");
