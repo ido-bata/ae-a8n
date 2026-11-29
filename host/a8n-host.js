@@ -140,10 +140,11 @@
   }
 
   function getProject() {
-    if (app.project === null || app.project === undefined) {
+    var project = currentProject();
+    if (project === null || project === undefined) {
       throw new Error("no project is open");
     }
-    return app.project;
+    return project;
   }
 
   function findComp(name) {
@@ -461,49 +462,30 @@
   }
 
   /**
-   * `app.project`, or null when AE answers with an invalidated reference:
-   * after `Project.close` the read itself can throw on AE 27 (#471). The
-   * project is gone in that case, so null — "no project" — is the truth.
+   * `app.project`, or null when there is no usable project: none open, or
+   * an invalidated reference. On AE 27 `Project.close` invalidates the
+   * project object and `app.project` can keep answering with the stale
+   * reference — even the `=== null` check and the read itself can throw
+   * ReferenceError (#471). A probe property read detects it; an invalidated
+   * object is gone, so null — "no project" — is the truth. Only the
+   * invalid-object error is tolerated; anything else is rethrown.
    */
   function currentProject() {
     var project;
     try {
       project = app.project;
+      if (project === null || project === undefined) {
+        return null;
+      }
+      // Touch one property: an invalidated reference throws here.
+      project.dirty;
     } catch (error) {
       if (isInvalidObjectError(error)) {
         return null;
       }
       throw error;
     }
-    return project === undefined ? null : project;
-  }
-
-  /**
-   * `project.dirty` that survives an invalidated reference: the read throws
-   * ReferenceError on AE 27's stale post-close object, which reads as
-   * "not dirty" — the project is gone, so nothing can prompt (#471).
-   */
-  function projectDirty(project) {
-    try {
-      return project.dirty === true;
-    } catch (error) {
-      if (isInvalidObjectError(error)) {
-        return false;
-      }
-      throw error;
-    }
-  }
-
-  /** `project.file` under the same invalidated-reference rule as `projectDirty`. */
-  function projectHasFile(project) {
-    try {
-      return project.file !== null && project.file !== undefined;
-    } catch (error) {
-      if (isInvalidObjectError(error)) {
-        return false;
-      }
-      throw error;
-    }
+    return project;
   }
 
   /**
@@ -513,7 +495,7 @@
    */
   function guardUnsavedChanges(params, action) {
     var project = currentProject();
-    if (project === null || project === undefined || !projectDirty(project)) {
+    if (project === null || project === undefined || project.dirty !== true) {
       return false;
     }
     if (optionalParam(params, "discardUnsavedChanges", false) !== true) {
@@ -546,13 +528,21 @@
     // *successor* project (a fresh untitled one), and a dirty successor is
     // the quit sweep's problem, not this close's failure (#464). On AE 27
     // `app.project` can keep answering with the *closed* project's own
-    // reference — invalidated, so `project.dirty` throws ReferenceError;
-    // the close took, so that reads as clean (#471).
-    var stillDirty =
-      project !== null &&
-      project !== undefined &&
-      project === before &&
-      projectDirty(project);
+    // invalidated reference — the `===` comparison and the `dirty` read
+    // then throw ReferenceError; the close took, so that reads as clean
+    // (#471).
+    var stillDirty = false;
+    try {
+      stillDirty =
+        project !== null &&
+        project !== undefined &&
+        project === before &&
+        project.dirty === true;
+    } catch (error) {
+      if (!isInvalidObjectError(error)) {
+        throw error;
+      }
+    }
     if (closed === false || stillDirty) {
       var stuck = new Error(
         "the open project could not be closed without saving; " + action + " was not attempted"
@@ -569,13 +559,22 @@
    * untitled project — or no project — is safe to quit over.
    */
   function projectWouldPromptOnQuit(project) {
-    if (project === null || project === undefined) {
-      return false;
+    try {
+      if (project === null || project === undefined) {
+        return false;
+      }
+      if (project.dirty === true) {
+        return true;
+      }
+      return project.file !== null && project.file !== undefined;
+    } catch (error) {
+      // An invalidated reference cannot hold unsaved work or a file, so it
+      // cannot put a prompt in front of the quit (#471).
+      if (isInvalidObjectError(error)) {
+        return false;
+      }
+      throw error;
     }
-    if (projectDirty(project)) {
-      return true;
-    }
-    return projectHasFile(project);
   }
 
   var QUIT_SUCCESSOR_SETTLE_MS = 250;
