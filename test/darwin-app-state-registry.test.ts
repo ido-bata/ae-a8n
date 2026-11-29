@@ -356,9 +356,16 @@ describe("sweepSessionAppStates", () => {
 });
 
 describe("sweepStaleLaunchAppStates", () => {
-  /** A `.app` bundle whose Info.plist carries `version`, plus its executable path. */
+  /**
+   * A `.app` bundle whose Info.plist carries `version`, plus its
+   * executable path. The paths are kept POSIX-shaped (`/` separators):
+   * `darwinAppPath` parses bundle paths by `/` segments — the shape real
+   * macOS executables always have — and Node's fs accepts forward slashes
+   * on every platform, so the fixture stays valid when the suite runs on
+   * Windows.
+   */
   function aeBundle(name: string, version: string): { executable: string } {
-    const bundle = join(workDir, "apps", `${name}.app`);
+    const bundle = join(workDir, "apps", `${name}.app`).replaceAll("\\", "/");
     mkdirSync(join(bundle, "Contents", "MacOS"), { recursive: true });
     writeFileSync(
       join(bundle, "Contents", "Info.plist"),
@@ -370,7 +377,7 @@ describe("sweepStaleLaunchAppStates", () => {
         "</dict></plist>",
       ].join("\n"),
     );
-    const executable = join(bundle, "Contents", "MacOS", name);
+    const executable = `${bundle}/Contents/MacOS/${name}`;
     writeFileSync(executable, "");
     return { executable };
   }
