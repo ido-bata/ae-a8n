@@ -272,10 +272,15 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
         "AE 2027 on this machine lacks the ExtendScript component; the operator saw " +
         "「スクリプトファイルは実行できません。スクリプト機能のプラグインはインストールされていません」 " +
         "plus a crash-repair dialog. The Windows Safe Mode note in docs/windows-verification.md " +
-        "records the English form ('The Scripting plugin is not installed').",
+        "records the English form ('The Scripting plugin is not installed'). The same modal " +
+        "reappeared 2026-11-29 on AE 27.0.0 cold starts in the を-variant " +
+        "「スクリプトファイルを実行できません。スクリプト機能のプラグインがインストールされていません」 " +
+        "when a DoScriptFile arrived while the plugin was still initialising (issue #485, " +
+        "docs/evidence/release-0-7-0-rc-r7/) — a transient trigger of the same class, which is " +
+        "why the matcher accepts both particles.",
     },
     matches: (window) =>
-      /スクリプトファイルは実行できません|スクリプト機能のプラグイン|scripting (plugin|component) is not/iu.test(
+      /スクリプトファイル[はを]実行できません|スクリプト機能のプラグイン|scripting (plugin|component) is not/iu.test(
         windowText(window),
       ),
   },

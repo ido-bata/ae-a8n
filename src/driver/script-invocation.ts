@@ -145,6 +145,14 @@ export type ScriptInvocationOptions = {
   /** How often that is asked while waiting. Mainly a test seam. */
   readonly readyPollMs?: number;
   /**
+   * Whether the ExtendScript plugin image is loaded inside the After Effects
+   * process `pid` names — the macOS `awaitScriptable` gate (issue #485).
+   * Mainly a test seam; defaults to reading `vmmap` for the plugin image.
+   */
+  readonly scriptingPluginState?: (
+    pid: number,
+  ) => ScriptingPluginState | Promise<ScriptingPluginState>;
+  /**
    * The OS user whose login session owns the After Effects (macOS only).
    *
    * Defaults to the user this process runs as. When it names another user,
@@ -423,6 +431,117 @@ const START_SLACK_MS = 2_000;
 export const READINESS_TIMEOUT_MS = 180_000;
 
 /**
+ * What the macOS scriptability probe can say about the ExtendScript plugin
+ * inside the target process (issue #485):
+ *
+ *   - "loaded": the `Scripting.plugin` image is mapped in the process —
+ *     seen in `vmmap` output, confirmed across consecutive polls so the
+ *     plugin's initialisers have had a moment to register the script
+ *     handlers a `DoScriptFile` needs.
+ *   - "not-loaded": the process was inspected and the image is absent.
+ *     During a cold start this is the normal early state; it is also the
+ *     honest answer for a genuinely missing or broken plugin, which then
+ *     fails the readiness wait instead of firing a `DoScriptFile` that
+ *     would raise the "scripting plugin is not installed" modal.
+ *   - "unknown": the process could not be inspected (no `vmmap`, the pid
+ *     is not provably this install's host, the listing failed). Never
+ *     treated as "not loaded": an unproven answer degrades to the
+ *     pre-#485 behaviour after a bounded grace rather than blocking every
+ *     launch on machines where inspection is impossible.
+ */
+export type ScriptingPluginState = "loaded" | "not-loaded" | "unknown";
+
+/**
+ * Consecutive "loaded" probe answers required before macOS `awaitScriptable`
+ * reports ready. The plugin image is mapped before its initialisers finish
+ * registering the Apple Event handlers `DoScriptFile` needs; two polls of
+ * stability close most of that residual gap.
+ */
+export const MAC_SCRIPTABLE_CONFIRM_POLLS = 2;
+
+/**
+ * How long macOS `awaitScriptable` keeps waiting while every probe answers
+ * "unknown" before it gives up proving scriptability and proceeds as it did
+ * before #485. Capped at half the caller's budget so a tiny readiness
+ * timeout cannot be stretched by the grace.
+ */
+export const MAC_SCRIPTABLE_UNKNOWN_GRACE_MAX_MS = 15_000;
+
+/** Per-probe bound for `vmmap`; a wedged target must not stall the wait. */
+const VMMAP_TIMEOUT_MS = 30_000;
+
+/**
+ * The `vmmap` region path that proves the ExtendScript plugin image is
+ * mapped in the process. Matches `Scripting.plugin/Contents/MacOS/Scripting`
+ * under whichever `Plug-ins` layout the install uses (observed:
+ * `Plug-ins/Keyframe/Scripting.plugin` on AE 26.5/27.0, macOS).
+ */
+const SCRIPTING_PLUGIN_IMAGE = /Scripting\.plugin\//;
+
+/**
+ * One `vmmap <pid>` probe for the scripting plugin image. Streaming: the
+ * child is killed as soon as a matching region path is seen, so a loaded
+ * plugin answers in a fraction of the full listing. Any failure to run or
+ * read the listing is "unknown", never "not-loaded".
+ */
+export function probeMacScriptingPlugin(pid: number): Promise<ScriptingPluginState> {
+  return new Promise((resolve) => {
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn("/usr/bin/vmmap", [String(pid)], {
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      resolve("unknown");
+      return;
+    }
+    let settled = false;
+    let sawPlugin = false;
+    // The match can straddle a chunk boundary; carry a short tail so a
+    // pattern split across two `data` events is still seen. The test runs
+    // on the whole chunk, not the tail — a path in the middle of a large
+    // chunk must not scroll out of the window before it is checked.
+    let tail = "";
+    const finish = (state: ScriptingPluginState): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      try {
+        child.kill();
+      } catch {
+        // Already gone.
+      }
+      resolve(state);
+    };
+    const timer = setTimeout(() => finish("unknown"), VMMAP_TIMEOUT_MS);
+    const stdout = child.stdout;
+    if (stdout === null) {
+      finish("unknown");
+      return;
+    }
+    stdout.setEncoding("utf-8");
+    stdout.on("data", (chunk: string) => {
+      if (sawPlugin) {
+        return;
+      }
+      const text = tail + chunk;
+      if (SCRIPTING_PLUGIN_IMAGE.test(text)) {
+        sawPlugin = true;
+        finish("loaded");
+        return;
+      }
+      tail = text.slice(-64);
+    });
+    child.on("error", () => finish("unknown"));
+    child.on("close", (code) => {
+      finish(code === 0 ? (sawPlugin ? "loaded" : "not-loaded") : "unknown");
+    });
+  });
+}
+
+/**
  * How long `open` is given to produce a process the ownership check can
  * name. `open` returns once LaunchServices has accepted the launch; the
  * process itself appears in `ps` a moment later.
@@ -510,6 +629,9 @@ export class ScriptInvocationTransport implements HostTransport {
   readonly #macLaunchPollMs: number;
   readonly #shortPath: (directory: string) => string | null;
   readonly #mainWindowVisible: (executable: string) => boolean;
+  readonly #scriptingPluginState: (
+    pid: number,
+  ) => ScriptingPluginState | Promise<ScriptingPluginState>;
   readonly #selfPid: number;
   /** Pids of the `AfterFX.exe -r` launchers this transport spawned. Each is a second AfterFX.exe for under a second. */
   readonly #launcherPids = new Set<number>();
@@ -569,6 +691,7 @@ export class ScriptInvocationTransport implements HostTransport {
     this.#macLaunchPollMs = options.macLaunchPollMs ?? MAC_HOST_OBSERVE_POLL_MS;
     this.#shortPath = options.shortPath ?? windowsShortPath;
     this.#mainWindowVisible = options.mainWindowVisible ?? windowsMainWindowVisible;
+    this.#scriptingPluginState = options.scriptingPluginState ?? probeMacScriptingPlugin;
     this.#selfPid = options.selfPid ?? process.pid;
     this.#readyPollMs = options.readyPollMs ?? 500;
     this.#adopt = options.adopt ?? null;
@@ -1101,12 +1224,31 @@ export class ScriptInvocationTransport implements HostTransport {
   }
 
   /**
-   * Windows: waits for AE's main window to be visible before any `-r` is sent.
-   * Sending one earlier is no use (see `HostTransport.awaitScriptable`), and
-   * re-sending it while waiting made things worse: each `-r` is a process, and
-   * one started a second AE instance. Elsewhere there is nothing to wait for.
+   * Waits until the host will accept a script before any is sent.
+   *
+   * Windows waits for AE's main window: a `-r` sent while AE is still
+   * starting is either dropped without a trace or answered with an
+   * "Unable to execute script. The Scripting plugin is not installed."
+   * dialog that then blocks the start (both observed on 26.5x89).
+   *
+   * macOS has the same race through a different delivery: `open` returns
+   * once LaunchServices accepts the launch, and a `DoScriptFile` Apple
+   * Event that arrives while the scripting plugin is still initialising
+   * makes AE raise 「スクリプトファイルを実行できません。スクリプト機能の
+   * プラグインがインストールされていません」 — a modal that then blocks
+   * every later script and the readiness probe itself (observed 3× on
+   * AE 27.0 cold starts, issue #485). The gate is the plugin image
+   * itself: `awaitMacScriptable` polls `vmmap` until `Scripting.plugin`
+   * is mapped in the target process, confirmed across consecutive polls.
+   * A probe that cannot inspect the process degrades to the pre-#485
+   * behaviour after a bounded grace — an unproven environment is never
+   * made worse — while a process that is inspectable and lacks the image
+   * fails the wait honestly instead of firing the modal.
    */
   async awaitScriptable(timeoutMs: number): Promise<boolean> {
+    if (this.#platform === "darwin") {
+      return this.#awaitMacScriptable(timeoutMs);
+    }
     if (this.#platform !== "win32") {
       return true;
     }
@@ -1114,6 +1256,105 @@ export class ScriptInvocationTransport implements HostTransport {
     for (;;) {
       if (this.#mainWindowVisible(this.#install.executable)) {
         return true;
+      }
+      if (Date.now() >= deadline) {
+        return false;
+      }
+      await new Promise((done) => setTimeout(done, this.#readyPollMs));
+    }
+  }
+
+  /**
+   * The pid the macOS scriptability probe inspects: the proven or
+   * selected target when there is one, else the process this transport
+   * started, else the single in-scope host when exactly one exists.
+   * Null when no target can be named — the probe then answers "unknown",
+   * which degrades rather than guesses.
+   */
+  #scriptableTargetPid(): number | null {
+    const known = this.#owned ?? this.#attached;
+    if (known !== null) {
+      return known.pid;
+    }
+    const spawnedPid = this.#spawnedPid;
+    if (spawnedPid !== undefined) {
+      // The recorded pid must still name an in-scope host process — with
+      // the pinned start time when one was observed — or the probe would
+      // inspect a reused pid that is not this install's After Effects.
+      try {
+        const match = this.#hostProcesses().some(
+          (p) =>
+            p.pid === spawnedPid &&
+            (this.#spawnedAt === undefined ||
+              Math.abs(p.startedAt - this.#spawnedAt) <= START_SLACK_MS),
+        );
+        return match ? spawnedPid : null;
+      } catch {
+        return null;
+      }
+    }
+    try {
+      const hosts = this.#hostProcesses();
+      return hosts.length === 1 ? (hosts[0] as HostProcess).pid : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * macOS `awaitScriptable` (issue #485): poll the scripting plugin state
+   * of the target process until it is provably loaded, the budget runs
+   * out, or the probe proves it cannot inspect the process at all.
+   *
+   * "loaded" must hold for `MAC_SCRIPTABLE_CONFIRM_POLLS` consecutive
+   * polls: the image is mapped before its initialisers finish, and one
+   * sighting is not proof the `DoScriptFile` handler is registered.
+   *
+   * A persistent "unknown" — `vmmap` unavailable, the target pid
+   * unprovable, the listing unreadable — is not evidence of a missing
+   * plugin, so after `min(MAC_SCRIPTABLE_UNKNOWN_GRACE_MAX_MS,
+   * timeoutMs / 2)` of nothing but "unknown" answers the wait proceeds
+   * exactly as it did before this gate existed. "not-loaded" never
+   * degrades: an inspectable process without the plugin image keeps the
+   * wait honest until the budget ends.
+   */
+  async #awaitMacScriptable(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    const unknownGraceMs = Math.min(
+      MAC_SCRIPTABLE_UNKNOWN_GRACE_MAX_MS,
+      Math.max(0, Math.floor(timeoutMs / 2)),
+    );
+    let loadedStreak = 0;
+    let unknownSince: number | null = null;
+    for (;;) {
+      const pid = this.#scriptableTargetPid();
+      let state: ScriptingPluginState = "unknown";
+      if (pid !== null) {
+        try {
+          state = await this.#scriptingPluginState(pid);
+        } catch {
+          state = "unknown";
+        }
+      }
+      if (state === "loaded") {
+        loadedStreak += 1;
+        unknownSince = null;
+        if (loadedStreak >= MAC_SCRIPTABLE_CONFIRM_POLLS) {
+          return true;
+        }
+      } else {
+        loadedStreak = 0;
+        if (state === "unknown") {
+          const now = Date.now();
+          unknownSince ??= now;
+          if (now - unknownSince >= unknownGraceMs) {
+            // The probe cannot say anything about this process; proceed
+            // as before rather than fail a launch on missing evidence.
+            return true;
+          }
+        } else {
+          unknownSince = null;
+        }
       }
       if (Date.now() >= deadline) {
         return false;
