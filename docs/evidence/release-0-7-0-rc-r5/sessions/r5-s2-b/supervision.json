@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "running",
+  "observationHealth": "unavailable",
+  "blocking": null,
+  "pendingRequests": [],
+  "enteredAt": "2026-11-29T00:04:01.167Z",
+  "deadline": null,
+  "evidence": [],
+  "monitor": null,
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:04:01.167Z",
+      "reason": "supervision started"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:04:01.167Z"
+}

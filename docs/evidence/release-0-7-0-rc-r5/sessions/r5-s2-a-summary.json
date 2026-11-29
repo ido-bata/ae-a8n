@@ -1,0 +1,87 @@
+{
+  "label": "r5-s2-a",
+  "scenarioId": "RC-S2",
+  "verdict": "fail",
+  "ownedPid": 39646,
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-28T23:52:01.949Z",
+      "durationMs": 58029,
+      "expected": "owned launch of AE 2027",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-28T23:52:59.978Z",
+      "durationMs": 46526,
+      "expected": "fixture opens",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-28T23:53:46.504Z",
+      "durationMs": 3699,
+      "expected": "owned pid+session attested",
+      "actual": {
+        "pid": 39646,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "crash-sigkill",
+      "startedAt": "2026-11-28T23:53:50.780Z",
+      "durationMs": 159,
+      "expected": "SIGKILL owned pid 39646 (path verified: /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects)",
+      "actual": {
+        "signaled": 39646
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "supervision-process-gone",
+      "startedAt": "2026-11-28T23:53:50.941Z",
+      "durationMs": 2078,
+      "expected": "phase reaches blocked/process-gone",
+      "actual": {
+        "status": "reached",
+        "phase": "blocked",
+        "blocking": {
+          "host": "process-gone",
+          "windows": [],
+          "detail": "host state: process-gone"
+        },
+        "health": "degraded"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "rebuild",
+      "startedAt": "2026-11-28T23:53:53.019Z",
+      "durationMs": 3,
+      "expected": "AfterEffects.rebuild resumes a new owned generation",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "the monitor lease is held by ae-a8n-session (pid 39107), which still observes the previous host; stop that session's monitor or let its lease expire before rebuilding"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "the monitor lease is held by ae-a8n-session (pid 39107), which still observes the previous host; stop that session's monitor or let its lease expire before rebuilding"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "clean",
+    "ref": "/tmp/rc436r5-sessions/r5-s2-a/teardown-5f68960c-2b1b-4016-affc-3e05e42dde88.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-a"
+}

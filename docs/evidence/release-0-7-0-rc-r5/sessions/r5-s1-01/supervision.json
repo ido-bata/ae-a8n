@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 33905 still names the recorded After Effects (started 2026-11-28T23:16:18.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 33905 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 33905; pid 33905 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 33905 is proven gone; removed stale app-state session record e2d4954b-d161-4a08-bd89-177afba0cafe (pid 33905) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "4b4a3fbe-ef8d-464f-8791-958274824d9d",
+      "method": "app.info",
+      "since": "2026-11-28T23:16:42.522Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-28T23:22:49.648Z",
+  "deadline": "2026-11-28T23:37:49.648Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 33905 still names the recorded After Effects (started 2026-11-28T23:16:18.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 33905 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 33905",
+    "pid 33905 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 33905 is proven gone",
+    "removed stale app-state session record e2d4954b-d161-4a08-bd89-177afba0cafe (pid 33905) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 33078,
+    "pidStart": null,
+    "acquiredAt": "2026-11-28T23:16:24.273Z",
+    "heartbeatAt": "2026-11-28T23:21:13.067Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-28T23:16:24.310Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-28T23:22:49.648Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 33905 still names the recorded After Effects (started 2026-11-28T23:16:18.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 33905 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 33905; pid 33905 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 33905 is proven gone; removed stale app-state session record e2d4954b-d161-4a08-bd89-177afba0cafe (pid 33905) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-28T23:22:49.648Z"
+}
