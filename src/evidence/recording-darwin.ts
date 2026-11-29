@@ -289,6 +289,20 @@ function defaultSpawn(session: MacSession): DarwinSpawn {
       stderrText: () => stderr,
       waitExit: (timeoutMs) =>
         new Promise((resolve) => {
+          // The child may already be gone: 'exit'/'close' fired before
+          // this wait attached its listeners, so neither event will ever
+          // arrive again. Resolve from the recorded exit state instead
+          // of depending on the timer alone — with an unref'd timer an
+          // otherwise-idle process could exit with this await unsettled
+          // (the r5-planb-c `record.stop` hang, #473).
+          if (child.exitCode !== null || child.signalCode !== null) {
+            resolve({
+              exited: true,
+              code: child.exitCode,
+              signal: child.signalCode,
+            });
+            return;
+          }
           let settled = false;
           const finish = (result: {
             exited: boolean;
@@ -301,11 +315,13 @@ function defaultSpawn(session: MacSession): DarwinSpawn {
               resolve(result);
             }
           };
+          // Ref'd on purpose: `waitExit` is a bounded wait — its timer
+          // must hold the event loop until it fires, or the caller's
+          // await can outlive the process (#473).
           const timer = setTimeout(
             () => finish({ exited: false, code: null, signal: null }),
             timeoutMs,
           );
-          timer.unref?.();
           child.once("error", () =>
             finish({ exited: true, code: null, signal: null }),
           );
@@ -519,7 +535,9 @@ function ancestorPids(): Set<number> {
       const out = execFileSync(
         "/bin/ps",
         ["-o", "ppid=", "-p", String(pid)],
-        { encoding: "utf-8" },
+        // Bounded like the session probes (#473): this runs inside the
+        // recording residue path, which must never freeze the loop.
+        { encoding: "utf-8", timeout: 10_000 },
       ).trim();
       const next = Number(out);
       if (!Number.isInteger(next)) break;
