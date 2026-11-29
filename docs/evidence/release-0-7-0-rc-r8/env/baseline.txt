@@ -1,0 +1,31 @@
+Sun Nov 29 21:00:55 JST 2026
+--- census ---
+--- ae2027 prefs ---
+--- scripting security ---
+--- input sources ---
+(
+        {
+        InputSourceKind = "Keyboard Layout";
+        "KeyboardLayout ID" = 252;
+        "KeyboardLayout Name" = ABC;
+    },
+        {
+        "Bundle ID" = "com.apple.inputmethod.Kotoeri.RomajiTyping";
+        "Input Mode" = "com.apple.inputmethod.Japanese";
+        InputSourceKind = "Input Mode";
+    },
+        {
+        "Bundle ID" = "com.apple.inputmethod.Kotoeri.RomajiTyping";
+        InputSourceKind = "Keyboard Input Method";
+    },
+        {
+        "Bundle ID" = "com.apple.CharacterPaletteIM";
+        InputSourceKind = "Non Keyboard Input Method";
+    },
+        {
+--- clipboard ---
+7baae814b394c92a1ea841433b2b9b80fdcfc8036c7df47995792ee8862345b7  -
+--- AppStates detail ---
+
+--- attempt-8 note (2026-11-29 ~22:10-22:25 JST) ---
+AX gate failed before any scenario ran; see ax-gate-1.json / ax-gate-2.json / run-manifest.json outcome block. Baseline content above was captured during attempt-7; input-source and clipboard state was not re-measured because no scenario executed.

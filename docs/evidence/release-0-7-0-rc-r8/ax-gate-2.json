@@ -1,0 +1,53 @@
+{
+ "at": "2026-11-29T13:18:34.629Z",
+ "foreignApps": {
+  "Vivaldi": {
+   "ok": true,
+   "count": 1
+  },
+  "Activity Monitor": {
+   "ok": true,
+   "count": 1
+  },
+  "Finder": {
+   "ok": true,
+   "count": 0
+  },
+  "TextEdit": {
+   "ok": true,
+   "count": 0
+  },
+  "ghostty": {
+   "ok": true,
+   "count": 0
+  },
+  "ChatGPT": {
+   "ok": true,
+   "count": 0
+  },
+  "Discord": {
+   "ok": true,
+   "count": 0
+  },
+  "Muse": {
+   "ok": true,
+   "count": 0
+  }
+ },
+ "ae": {
+  "launchError": "After Effects was started (pid 48719, started 2026-11-29T13:18:35.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100020)) but did not answer the readiness probe: After Effects did not answer app.info within 179424ms; the After Effects process is still running but did not answer; the call took 179495ms in total. Readiness: timeout \u2014 the host process is present but never answered within the readiness bud"
+ },
+ "postCensus": [
+  {
+   "pid": 46846,
+   "executable": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects"
+  },
+  {
+   "pid": 48719,
+   "executable": "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects"
+  }
+ ],
+ "gate": "fail",
+ "label": "ax-gate-2",
+ "posthocNotes": "pid 48719 sampled post-timeout: main thread in CEggApp::BirthPrefs -> dvaui UI_MessageBox::RunModal (BirthPrefs modal, second consecutive launch). Session supervision recorded the same 'AX tree unserviceable: WindowServer reports 7 window(s) ... AX listed none' signature. Recovered via public terminate path (recover-leftover, RC-S17 ledgered pass). Control probe after this run: TextEdit 3 app-level windows, AX=0, on-screen=0, activate() ineffective -> host-wide degradation confirmed; gate stopped."
+}
