@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "running",
+  "observationHealth": "degraded",
+  "blocking": null,
+  "pendingRequests": [
+    {
+      "id": "ed631251-58d3-4328-b686-be794cef5b5a",
+      "method": "app.info",
+      "since": "2026-11-29T02:38:52.747Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T02:38:38.774Z",
+  "deadline": null,
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: "
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 67600,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T02:38:38.773Z",
+    "heartbeatAt": "2026-11-29T02:39:06.802Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T02:38:38.774Z",
+      "reason": "supervision started"
+    }
+  ],
+  "updatedAt": "2026-11-29T02:39:17.943Z"
+}
