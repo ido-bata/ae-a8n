@@ -497,7 +497,10 @@ export function probeMacScriptingPlugin(pid: number): Promise<ScriptingPluginSta
     }
     let settled = false;
     let sawPlugin = false;
-    // The match can straddle a chunk boundary; keep a tail to test against.
+    // The match can straddle a chunk boundary; carry a short tail so a
+    // pattern split across two `data` events is still seen. The test runs
+    // on the whole chunk, not the tail — a path in the middle of a large
+    // chunk must not scroll out of the window before it is checked.
     let tail = "";
     const finish = (state: ScriptingPluginState): void => {
       if (settled) {
@@ -523,11 +526,13 @@ export function probeMacScriptingPlugin(pid: number): Promise<ScriptingPluginSta
       if (sawPlugin) {
         return;
       }
-      tail = (tail + chunk).slice(-256);
-      if (SCRIPTING_PLUGIN_IMAGE.test(tail)) {
+      const text = tail + chunk;
+      if (SCRIPTING_PLUGIN_IMAGE.test(text)) {
         sawPlugin = true;
         finish("loaded");
+        return;
       }
+      tail = text.slice(-64);
     });
     child.on("error", () => finish("unknown"));
     child.on("close", (code) => {
