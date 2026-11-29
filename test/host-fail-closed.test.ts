@@ -229,6 +229,66 @@ describe("ES3 host failure safety (#265)", () => {
     expect(stuck.dirty).toBe(true);
   });
 
+  it("quits when the closed project's own reference is invalidated (#471)", () => {
+    // AE 27 invalidates the Project object on close: `app.project` keeps
+    // answering with the same stale reference and every property read on it
+    // throws ReferenceError. The close took, so the stale reference must
+    // read as clean — not as the ReferenceError that failed session close
+    // on every RC attempt-5 run.
+    app.project.dirty = true;
+    const project = app.project;
+    let dirtyValue = true;
+    let closed = false;
+    const invalidRead = (): never => {
+      const error = new Error("object is invalid") as Error & { name: string };
+      error.name = "ReferenceError";
+      throw error;
+    };
+    Object.defineProperty(project, "dirty", {
+      get: () => {
+        if (closed) {
+          invalidRead();
+        }
+        return dirtyValue;
+      },
+      set: (value: boolean) => {
+        dirtyValue = value;
+      },
+      configurable: true,
+    });
+    const originalClose = project.close.bind(project);
+    Object.defineProperty(project, "close", {
+      value: (options: number) => {
+        const result = originalClose(options);
+        closed = true;
+        return result;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+  });
+
+  it("quits when app.project itself reads as an invalidated reference (#471)", () => {
+    // A previous close can leave `app.project` answering an invalidated
+    // object — or throwing on the read. Either way there is no project
+    // left that could put a save prompt in front of the quit.
+    Object.defineProperty(app, "project", {
+      get: () => {
+        const error = new Error("object is invalid") as Error & { name: string };
+        error.name = "ReferenceError";
+        throw error;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+  });
+
   it("does not open over a dirty project when the discard close is refused (#443)", () => {
     app.project.dirty = true;
     app.project.refuseClose = true;

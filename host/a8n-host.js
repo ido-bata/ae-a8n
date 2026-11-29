@@ -444,13 +444,76 @@
   };
 
   /**
+   * True when `error` is ExtendScript's invalid-object ReferenceError. On
+   * AE 27, `Project.close` invalidates the project object: the stale
+   * reference `app.project` keeps answering with throws this on any
+   * property read (observed as `ReferenceError: オブジェクトが無効です`,
+   * #471). An invalidated object is gone — it cannot hold unsaved work or
+   * put a save prompt in front of `app.quit` — so callers read it as "no
+   * project". Only this error is tolerated; anything else is rethrown.
+   */
+  function isInvalidObjectError(error) {
+    return (
+      error !== null &&
+      typeof error === "object" &&
+      error.name === "ReferenceError"
+    );
+  }
+
+  /**
+   * `app.project`, or null when AE answers with an invalidated reference:
+   * after `Project.close` the read itself can throw on AE 27 (#471). The
+   * project is gone in that case, so null — "no project" — is the truth.
+   */
+  function currentProject() {
+    var project;
+    try {
+      project = app.project;
+    } catch (error) {
+      if (isInvalidObjectError(error)) {
+        return null;
+      }
+      throw error;
+    }
+    return project === undefined ? null : project;
+  }
+
+  /**
+   * `project.dirty` that survives an invalidated reference: the read throws
+   * ReferenceError on AE 27's stale post-close object, which reads as
+   * "not dirty" — the project is gone, so nothing can prompt (#471).
+   */
+  function projectDirty(project) {
+    try {
+      return project.dirty === true;
+    } catch (error) {
+      if (isInvalidObjectError(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /** `project.file` under the same invalidated-reference rule as `projectDirty`. */
+  function projectHasFile(project) {
+    try {
+      return project.file !== null && project.file !== undefined;
+    } catch (error) {
+      if (isInvalidObjectError(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Refuses when the open project has unsaved changes, unless the caller
    * explicitly allowed discarding them. Named, so the driver can tell a
    * decision the caller must make from a failure.
    */
   function guardUnsavedChanges(params, action) {
-    var project = app.project;
-    if (project === null || project === undefined || !project.dirty) {
+    var project = currentProject();
+    if (project === null || project === undefined || !projectDirty(project)) {
       return false;
     }
     if (optionalParam(params, "discardUnsavedChanges", false) !== true) {
@@ -477,16 +540,19 @@
   function closeProjectWithoutSaving(action) {
     var before = app.project;
     var closed = before.close(CloseOptions.DO_NOT_SAVE_CHANGES);
-    var project = app.project;
+    var project = currentProject();
     // `stillDirty` only counts when `app.project` still names the project
     // that was just closed: AE can answer the close by reporting a
     // *successor* project (a fresh untitled one), and a dirty successor is
-    // the quit sweep's problem, not this close's failure (#464).
+    // the quit sweep's problem, not this close's failure (#464). On AE 27
+    // `app.project` can keep answering with the *closed* project's own
+    // reference — invalidated, so `project.dirty` throws ReferenceError;
+    // the close took, so that reads as clean (#471).
     var stillDirty =
       project !== null &&
       project !== undefined &&
       project === before &&
-      project.dirty === true;
+      projectDirty(project);
     if (closed === false || stillDirty) {
       var stuck = new Error(
         "the open project could not be closed without saving; " + action + " was not attempted"
@@ -506,10 +572,10 @@
     if (project === null || project === undefined) {
       return false;
     }
-    if (project.dirty === true) {
+    if (projectDirty(project)) {
       return true;
     }
-    return project.file !== null && project.file !== undefined;
+    return projectHasFile(project);
   }
 
   var QUIT_SUCCESSOR_SETTLE_MS = 250;
@@ -528,16 +594,28 @@
    */
   function closeSuccessorProjectsForQuit(action) {
     for (var attempt = 0; attempt < QUIT_SUCCESSOR_CLOSE_ATTEMPTS; attempt++) {
-      var project = app.project;
+      var project = currentProject();
       if (!projectWouldPromptOnQuit(project)) {
         // Give a just-closed project's successor a beat to appear, then
         // confirm once more before asking AE to quit.
         $.sleep(QUIT_SUCCESSOR_SETTLE_MS);
-        if (!projectWouldPromptOnQuit(app.project)) {
+        project = currentProject();
+        if (!projectWouldPromptOnQuit(project)) {
           return;
         }
       }
-      var closed = app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+      var closed;
+      try {
+        closed = project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+      } catch (closeError) {
+        // The successor was invalidated between the prompt check and the
+        // close; it is already gone, which is what the sweep wanted (#471).
+        if (isInvalidObjectError(closeError)) {
+          closed = true;
+        } else {
+          throw closeError;
+        }
+      }
       if (closed === false) {
         var stuck = new Error(
           "the open project could not be closed without saving; " + action + " was not attempted"
@@ -546,7 +624,7 @@
         throw stuck;
       }
     }
-    if (projectWouldPromptOnQuit(app.project)) {
+    if (projectWouldPromptOnQuit(currentProject())) {
       var stuck = new Error(
         "the open project could not be closed without saving; " + action + " was not attempted"
       );
