@@ -58,7 +58,10 @@ try {
   const resend = slowRows > 1;
   notes.push(`trace rows naming rc436.slowOp: ${slowRows}${resend ? " — RESEND DETECTED" : ""}`);
 
-  if (!timedOut.ok && firstError?.name === "TimeoutError" && !resend) {
+  // Public surface wraps driver TimeoutError into AfterEffectsError with
+  // the TimeoutError preserved as `cause` (src/api/errors.ts contextualise).
+  const isTimeout = (e) => { let c = e; while (c) { if (c.name === "TimeoutError") return true; c = c.cause; } return false; };
+  if (!timedOut.ok && isTimeout(firstError) && !resend) {
     verdict = "pass";
     anomaly = "host-unresponsive";
   } else {

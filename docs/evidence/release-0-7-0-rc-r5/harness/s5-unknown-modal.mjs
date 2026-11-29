@@ -50,7 +50,7 @@ try {
   const sup = await steps.run("quarantine", "supervision reaches quarantined (bounded), zero presses", async () => {
     const out = await waitForSupervisionPhase({
       sessionDir: sessionRoot,
-      phases: ["quarantined", "needs-human", "blocked", "resumed", "running"],
+      phases: ["quarantined", "needs-human", "blocked", "resumed"],
       timeoutMs: 120000, pollMs: 1000,
     });
     const rep = out.report?.status === "observed" ? out.report.doc : null;

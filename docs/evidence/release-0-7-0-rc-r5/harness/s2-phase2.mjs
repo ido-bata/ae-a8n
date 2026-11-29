@@ -32,14 +32,15 @@ let ae = null;
 try {
   if (p1.failed) throw new Error("phase1 failed — see p1 notes");
 
-  const rebuilt = await steps.run("rebuild", "AfterEffects.rebuild resumes a new owned generation", async () => {
-    const b = await AfterEffects.rebuild({
+  let rebuiltAe = null;
+  await steps.run("rebuild", "AfterEffects.rebuild resumes a new owned generation", async () => {
+    rebuiltAe = await AfterEffects.rebuild({
       sessionRoot, installDir: AE_2027_INSTALL,
       readinessTimeoutMs: 180000, timeoutMs: 60000, recoveryGraceMs: 60000,
     });
-    return { ownership: b.ownership() };
+    return { ownership: rebuiltAe.ownership() };
   });
-  ae = rebuilt;
+  ae = rebuiltAe;
   const own = ae.ownership?.();
   if (own?.kind !== "owned") {
     notes.push(`rebuild ownership=${own?.kind} — not owned, scenario criterion unmet`);

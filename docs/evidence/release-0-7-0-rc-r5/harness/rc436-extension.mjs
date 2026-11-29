@@ -23,10 +23,10 @@ export default {
       // dialog class for the unknown/quarantine path (RC-S5).
       name: "rc436.unmarkedAlert",
       source: `function (params) {
-        var w = new Window("dialog", "RC436 Probe");
-        w.text = "rc436 unmarked probe dialog";
-        w.okButton();
-        w.show();
+        // Plain ExtendScript alert with NO ae-a8n marker: an unmeasured
+        // dialog class. alert() blocks the host script until dismissed;
+        // the call stays unproven and supervision must classify the window.
+        alert("rc436 unmarked probe dialog");
         return { shown: true };
       }`,
     },
