@@ -1,0 +1,21 @@
+{
+ "dafdfb4d-1d02-4a8b-807a-696c93c94b65": {
+  "SessionDuration": 1024
+ },
+ "f112dc9a-fe20-482d-a6be-d06fc1ca7ac8": {
+  "AppStateDunamisSessionID": "f112dc9a-fe20-482d-a6be-d06fc1ca7ac8",
+  "OriginalMetadata": "{\"event.build\":\"release\",\"event.dts_start\":\"2026-11-29T11:40:01.883+0900\",\"source.version\":\"27.0.0.78\"}",
+  "ProcessID": 74072,
+  "SessionDuration": 128,
+  "AppState": 1000,
+  "MetadataVersion": 6
+ },
+ "8bd8e89b-7df5-4014-9fe2-a45275e54ada": {
+  "AppStateDunamisSessionID": "8bd8e89b-7df5-4014-9fe2-a45275e54ada",
+  "OriginalMetadata": "{\"event.build\":\"release\",\"event.dts_start\":\"2026-11-29T11:38:38.317+0900\",\"source.version\":\"27.0.0.78\"}",
+  "ProcessID": 68326,
+  "SessionDuration": 64,
+  "AppState": 3,
+  "MetadataVersion": 6
+ }
+}

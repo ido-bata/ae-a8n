@@ -954,3 +954,120 @@ describe("session re-proof before an Apple Event (issue #59)", () => {
     30_000,
   );
 });
+
+describe("launch-side AppStates sweep (#477)", () => {
+  const executable =
+    "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/Adobe After Effects 2027";
+  const install = {
+    executable,
+    versionName: "Adobe After Effects 2027.app",
+    renderExecutable: null,
+  };
+  const T0 = Date.parse("2026-11-30T00:00:00Z");
+
+  it("runs the sweep after the census and before the host is started", async () => {
+    const order: string[] = [];
+    const t = new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      processes: () => [],
+      sweepAppStates: () => {
+        order.push("sweep");
+        return Promise.resolve(["removed stale app-state session record g-1"]);
+      },
+      launchMacHost: () => {
+        order.push("launch");
+        return Promise.resolve(42);
+      },
+    });
+    await t.launch();
+    expect(order).toEqual(["sweep", "launch"]);
+    expect(t.appStateSweepLines()).toEqual([
+      "removed stale app-state session record g-1",
+    ]);
+    const phases = t.launchPhases().map((p) => p.stepId);
+    expect(phases).toContain("spawn.app-state-sweep");
+    expect(phases.indexOf("spawn.app-state-sweep")).toBeLessThan(
+      phases.indexOf("spawn.process-start"),
+    );
+  });
+
+  it("runs the sweep even when an instance is already running", async () => {
+    let swept = false;
+    const t = new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      processes: () => [{ pid: 42, startedAt: T0 + 1_000, executable }],
+      sweepAppStates: () => {
+        swept = true;
+        return Promise.resolve([]);
+      },
+      launchMacHost: () => Promise.reject(new Error("must not start a second host")),
+    });
+    await t.launch();
+    expect(swept).toBe(true);
+  });
+
+  it("keeps a sweep failure as audit evidence — the launch still proceeds", async () => {
+    const t = new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      processes: () => [],
+      sweepAppStates: () => Promise.reject(new Error("defaults export exploded")),
+      launchMacHost: () => Promise.resolve(42),
+    });
+    await expect(t.launch()).resolves.toBeUndefined();
+    expect(t.appStateSweepLines()).toEqual([
+      "app-state sweep failed: defaults export exploded",
+    ]);
+  });
+
+  it("is not consulted on Windows", async () => {
+    const child = Object.assign(new EventEmitter(), { pid: 7, unref: () => {} });
+    queueMicrotask(() => child.emit("spawn"));
+    let swept = false;
+    const t = new ScriptInvocationTransport({
+      platform: "win32",
+      install: {
+        executable: "C:\\AE\\Support Files\\AfterFX.exe",
+        versionName: "x",
+        renderExecutable: null,
+      },
+      processes: () => {
+        throw new Error("must not be consulted");
+      },
+      sweepAppStates: () => {
+        swept = true;
+        return Promise.resolve([]);
+      },
+      spawnLauncher: () => child,
+    });
+    await expect(t.launch()).resolves.toBeUndefined();
+    expect(swept).toBe(false);
+  });
+
+  it("is not consulted for attach-only or adopt launches", async () => {
+    for (const mode of [
+      { attach: {} },
+      { adopt: { pid: 42, startedAt: T0 + 1_000, executable } },
+    ] as const) {
+      let swept = false;
+      const t = new ScriptInvocationTransport({
+        platform: "darwin",
+        install,
+        now: () => T0,
+        processes: () => [{ pid: 42, startedAt: T0 + 1_000, executable }],
+        sweepAppStates: () => {
+          swept = true;
+          return Promise.resolve([]);
+        },
+        ...mode,
+      });
+      await t.launch();
+      expect(swept).toBe(false);
+    }
+  });
+});

@@ -9,7 +9,13 @@
  * `OriginalMetadata` JSON string carrying `source.version`.
  */
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,8 +26,12 @@ import {
   marketingVersionPrefix,
   scrubSessionAppStates,
   selectSessionAppStateIds,
+  selectStaleAppStateIds,
+  sweepSessionAppStates,
+  sweepStaleLaunchAppStates,
   type RegistryCommand,
 } from "../src/platform/darwin/app-state-registry.js";
+import type { HostProcess } from "../src/driver/host-processes.js";
 
 let workDir: string;
 let preferencesDir: string;
@@ -234,5 +244,312 @@ describe("scrubSessionAppStates", () => {
     if (outcome.kind === "failed") {
       expect(outcome.detail).toContain("injected failure");
     }
+  });
+});
+
+describe("selectStaleAppStateIds", () => {
+  const live = new Set([4242]);
+  const isLive = (pid: number) => live.has(pid);
+
+  it("keeps entries whose pid is a live session and drops the rest", () => {
+    const states = {
+      "guid-live": appStateEntry({ ProcessID: 4242 }),
+      "guid-dead": appStateEntry({
+        ProcessID: 9999,
+        AppStateDunamisSessionID: "guid-dead",
+      }),
+      "guid-no-pid": appStateEntry({ ProcessID: undefined }),
+      "guid-other-version": appStateEntry({
+        ProcessID: 9999,
+        OriginalMetadata:
+          '{"event.build":"release","event.dts_start":"2026-11-29T05:05:06.529+0900","source.version":"26.5.3.9"}',
+        AppStateDunamisSessionID: "guid-other-version",
+      }),
+    };
+    expect(selectStaleAppStateIds(states, "27.0", isLive)).toEqual([
+      "guid-dead",
+      "guid-no-pid",
+    ]);
+    expect(selectStaleAppStateIds(null, "27.0", isLive)).toEqual([]);
+    expect(selectStaleAppStateIds("junk", "27.0", isLive)).toEqual([]);
+  });
+
+  it("treats a pid the predicate rejects as stale — the recycled-pid case", () => {
+    // The pid is alive in the census but owned by a non-AE process, so the
+    // predicate answers false and the entry is swept.
+    const states = { "guid-recycled": appStateEntry({ ProcessID: 31337 }) };
+    expect(selectStaleAppStateIds(states, "27.0", () => false)).toEqual([
+      "guid-recycled",
+    ]);
+  });
+});
+
+describe("sweepSessionAppStates", () => {
+  const base = () => ({
+    versionPrefix: "27.0",
+    isLiveSessionPid: (pid: number) => pid === 4242,
+    preferencesDir,
+    tempDir: workDir,
+  });
+
+  it("removes stale entries, keeps live ones, and re-imports the domain", async () => {
+    const calls: string[] = [];
+    const imported: { doc?: unknown } = {};
+    const document = fixture({
+      "guid-live": appStateEntry({ ProcessID: 4242 }),
+      "guid-dead": appStateEntry({
+        ProcessID: 9999,
+        AppStateDunamisSessionID: "guid-dead",
+      }),
+      "guid-other-year": appStateEntry({
+        ProcessID: 9999,
+        OriginalMetadata:
+          '{"event.build":"release","event.dts_start":"2026-11-29T05:05:06.529+0900","source.version":"26.5.3.9"}',
+        AppStateDunamisSessionID: "guid-other-year",
+      }),
+    });
+    const outcome = await sweepSessionAppStates({
+      ...base(),
+      run: fakeRun(document, calls, imported),
+    });
+
+    expect(outcome).toEqual({ kind: "swept", removed: ["guid-dead"] });
+    const appStates = (imported.doc as Record<string, unknown>)["AppStates"] as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(appStates).sort()).toEqual(["guid-live", "guid-other-year"]);
+    expect(calls.some((c) => c.startsWith("defaults import"))).toBe(true);
+  });
+
+  it("answers absent without running a command when the domain plist is missing", async () => {
+    const emptyPrefs = join(workDir, "empty-prefs");
+    const calls: string[] = [];
+    const outcome = await sweepSessionAppStates({
+      ...base(),
+      preferencesDir: emptyPrefs,
+      run: fakeRun(fixture({}), calls, {}),
+    });
+    expect(outcome).toEqual({ kind: "absent" });
+    expect(calls).toEqual([]);
+  });
+
+  it("answers absent — no import — when every matching entry is live", async () => {
+    const calls: string[] = [];
+    const imported: { doc?: unknown } = {};
+    const outcome = await sweepSessionAppStates({
+      ...base(),
+      run: fakeRun(fixture({ "guid-live": appStateEntry({ ProcessID: 4242 }) }), calls, imported),
+    });
+    expect(outcome).toEqual({ kind: "absent" });
+    expect(calls.some((c) => c.startsWith("defaults import"))).toBe(false);
+    expect(imported.doc).toBeUndefined();
+  });
+
+  it("reports failed — never throws — when the export cannot run", async () => {
+    const outcome = await sweepSessionAppStates({
+      ...base(),
+      run: fakeRun(fixture({}), [], {}, { failOn: "defaults export" }),
+    });
+    expect(outcome.kind).toBe("failed");
+  });
+});
+
+describe("sweepStaleLaunchAppStates", () => {
+  /**
+   * A `.app` bundle whose Info.plist carries `version`, plus its
+   * executable path. The paths are kept POSIX-shaped (`/` separators):
+   * `darwinAppPath` parses bundle paths by `/` segments — the shape real
+   * macOS executables always have — and Node's fs accepts forward slashes
+   * on every platform, so the fixture stays valid when the suite runs on
+   * Windows.
+   */
+  function aeBundle(name: string, version: string): { executable: string } {
+    const bundle = join(workDir, "apps", `${name}.app`).replaceAll("\\", "/");
+    mkdirSync(join(bundle, "Contents", "MacOS"), { recursive: true });
+    writeFileSync(
+      join(bundle, "Contents", "Info.plist"),
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<plist version="1.0"><dict>',
+        "  <key>CFBundleShortVersionString</key>",
+        `  <string>${version}</string>`,
+        "</dict></plist>",
+      ].join("\n"),
+    );
+    const executable = `${bundle}/Contents/MacOS/${name}`;
+    writeFileSync(executable, "");
+    return { executable };
+  }
+
+  const process = (
+    pid: number,
+    executable: string,
+    uid = 501,
+  ): HostProcess => ({ pid, startedAt: 0, executable, uid });
+
+  const install2027 = () => aeBundle("Adobe After Effects 2027", "27.0x78");
+
+  function base(input: {
+    processes?: readonly HostProcess[];
+    sessionUid?: number;
+  } = {}) {
+    const install = install2027();
+    const calls: string[] = [];
+    const imported: { doc?: unknown } = {};
+    return {
+      install,
+      calls,
+      imported,
+      run: (document: unknown) =>
+        fakeRun(document, calls, imported),
+      options: {
+        executable: install.executable,
+        processes: () => input.processes ?? [],
+        ...(input.sessionUid === undefined ? {} : { sessionUid: input.sessionUid }),
+        preferencesDir,
+        tempDir: workDir,
+      },
+    };
+  }
+
+  it("is a no-op off macOS — no census, no commands", async () => {
+    const b = base();
+    let censusCalled = false;
+    const lines = await sweepStaleLaunchAppStates("linux", {
+      ...b.options,
+      processes: () => {
+        censusCalled = true;
+        return [];
+      },
+    });
+    expect(lines).toEqual([]);
+    expect(censusCalled).toBe(false);
+    expect(b.calls).toEqual([]);
+  });
+
+  it("skips with an audit line when the install's version cannot be read", async () => {
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      executable: "/not/an/app/Contents/MacOS/After Effects",
+      processes: () => [],
+      preferencesDir,
+      tempDir: workDir,
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("app-state sweep skipped");
+  });
+
+  it("removes a dead pid's entries and keeps a live same-version session's", async () => {
+    const live = install2027();
+    const b = base({
+      processes: [process(4242, live.executable)],
+      sessionUid: 501,
+    });
+    const document = fixture({
+      "guid-live": appStateEntry({ ProcessID: 4242 }),
+      "guid-dead": appStateEntry({
+        ProcessID: 9999,
+        AppStateDunamisSessionID: "guid-dead",
+      }),
+    });
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      ...b.options,
+      run: b.run(document),
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("guid-dead");
+    const appStates = (b.imported.doc as Record<string, unknown>)["AppStates"] as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(appStates)).toEqual(["guid-live"]);
+  });
+
+  it("removes an entry whose pid was recycled by a non-AE process", async () => {
+    const b = base({
+      processes: [process(9999, "/usr/libexec/syslogd")],
+      sessionUid: 501,
+    });
+    const document = fixture({
+      "guid-recycled": appStateEntry({ ProcessID: 9999 }),
+    });
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      ...b.options,
+      run: b.run(document),
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("guid-recycled");
+  });
+
+  it("removes an entry whose pid now runs a different AE version", async () => {
+    const old = aeBundle("Adobe After Effects 2026", "26.5.3");
+    const b = base({
+      processes: [process(9999, old.executable)],
+      sessionUid: 501,
+    });
+    const document = fixture({
+      "guid-version-moved": appStateEntry({ ProcessID: 9999 }),
+    });
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      ...b.options,
+      run: b.run(document),
+    });
+    expect(lines).toHaveLength(1);
+  });
+
+  it("removes an entry whose live AE belongs to another user", async () => {
+    const live = install2027();
+    const b = base({
+      processes: [process(9999, live.executable, 502)],
+      sessionUid: 501,
+    });
+    const document = fixture({
+      "guid-other-user": appStateEntry({ ProcessID: 9999 }),
+    });
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      ...b.options,
+      run: b.run(document),
+    });
+    expect(lines).toHaveLength(1);
+  });
+
+  it("keeps a live same-version session's entry — nothing is imported", async () => {
+    const live = install2027();
+    const b = base({
+      processes: [process(4242, live.executable)],
+      sessionUid: 501,
+    });
+    const document = fixture({ "guid-live": appStateEntry({ ProcessID: 4242 }) });
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      ...b.options,
+      run: b.run(document),
+    });
+    expect(lines).toEqual([]);
+    expect(b.calls.some((c) => c.startsWith("defaults import"))).toBe(false);
+  });
+
+  it("never runs the census when the domain holds no candidates", async () => {
+    const b = base();
+    let censusCalled = false;
+    const lines = await sweepStaleLaunchAppStates("darwin", {
+      ...b.options,
+      processes: () => {
+        censusCalled = true;
+        return [];
+      },
+      run: b.run(fixture({})),
+    });
+    expect(lines).toEqual([]);
+    expect(censusCalled).toBe(false);
+  });
+
+  it("propagates a registry failure so the caller records it", async () => {
+    const b = base();
+    await expect(
+      sweepStaleLaunchAppStates("darwin", {
+        ...b.options,
+        run: fakeRun(fixture({}), b.calls, b.imported, { failOn: "defaults export" }),
+      }),
+    ).rejects.toThrow(/injected failure/);
   });
 });
