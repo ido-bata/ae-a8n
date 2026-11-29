@@ -1,0 +1,306 @@
+{
+  "status": "observed",
+  "pid": 99378,
+  "session": {
+    "uid": 501,
+    "username": "rebui",
+    "asid": 100020,
+    "kind": "Aqua"
+  },
+  "frontmost": false,
+  "windows": [],
+  "windowServer": {
+    "available": true,
+    "reason": null,
+    "windowCount": 8,
+    "onScreenCount": 0
+  },
+  "axSuspect": true,
+  "axSuspectReason": "the AX window listing is empty while the WindowServer census lists 8 window(s) for pid 99378 — the app may not vend AX windows at all (After Effects, #406) or the listing is untrusted; only AXFocusedWindow is reachable",
+  "axUnaccountedWindows": [],
+  "axUnaccountedCensusWindows": [
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 739,
+      "bounds": {
+        "x": 617,
+        "y": 448,
+        "width": 476,
+        "height": 254
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 733,
+      "bounds": {
+        "x": 698,
+        "y": 720,
+        "width": 324,
+        "height": 708
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "fixture (変換済み) *",
+      "windowNumber": 732,
+      "bounds": {
+        "x": 0,
+        "y": 39,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 731,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 730,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 729,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 728,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 725,
+      "bounds": {
+        "x": 0,
+        "y": 612,
+        "width": 500,
+        "height": 500
+      }
+    }
+  ],
+  "axForeignWindowCount": 0,
+  "axUnmatchedWindowCount": 0,
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": [
+    {
+      "pid": 99378,
+      "surfaceId": "census:739",
+      "source": "pixels",
+      "bodyText": "After Effects\nAfter Effects: このプロジェクトはバージョン 265.3 (Apple Arm 64)\nから変換する必要があります。元のファイルは変更されません。\n、                                                                                                 )",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_739.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 2248,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:733",
+      "source": "pixels",
+      "bodyText": "プロジェクト =\n\nQu\n\n名前      ^ 0d 種類      サイズ フレ.\n\nKEHA8N Acc...nce 画 コンボポジション     30 we\nae mE? Babpc 面              i,",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_733.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 2079,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:732",
+      "source": "pixels",
+      "bodyText": "‘oO @ © fixture (変換済み) *                                                                                                                                                >\nMyvi sti C8 OCO4+T 729 &    Manlozr7 -<§                     デフォルト = レビュー   学習   小さい画面   標準   とととか   > 影\nx 操 コンポジション (なし) =   エフェクトコントロール (なし)                                                                                          Ybea= =\n4 3| by lp Pl\nプロパティ: 選択なし                三\n整列\nオーディオ\nエフェクト&プリセット\n新規コンポジション                  フッテージから\n新規コンポジション\n29: 今日のヒント\nテンキーパッドの+キーと - キーを使用すると、選択したレイヤーやマ\nスクを 1 度ずつ回転できます。Option キーや Command キーを押したま                                                              a\njulymo_}   =\nまにすると、選択したレイヤーを 1% 単位で拡大・縮小できます。いず\nれかのショートカットに shift キーを追加すると、10 倍刻みになりま                                              No selection             ec\nす。                                                                                                                                                                                                                                                               Select a text layer to see the motions on it\nEasing\nCurrent: —\n100% |v   (ラル画質)マ Bee # | @ & 100   ads E   0:00:00:00\nx (なし) =\nQ                          OO |\noやea BH ソース名         Re KH@G® 親とリンク     '@\n“a    Select a text layer with an animation, or select keyframes in\nthe timeline\n{ber | FL—-ALY SU Y ZEB: oms       スイッチ / モード              ~O      ム                                                                                                                               ノリ",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_732.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 11687,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:731",
+      "source": "pixels",
+      "bodyText": "@ AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_731.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 1070,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:730",
+      "source": "pixels",
+      "bodyText": "iieriffecteイマンイリ幸信コンポジション マニンク ニン0ランのシドン            ベベルプ",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_730.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 1030,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:729",
+      "source": "pixels",
+      "bodyText": "@ 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_729.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 1012,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:728",
+      "source": "pixels",
+      "bodyText": "仙還SRIGGlGEス2            AVF",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "partial",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_728.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 1009,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    },
+    {
+      "pid": 99378,
+      "surfaceId": "census:725",
+      "source": "pixels",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
+      "evidence": {
+        "capturePath": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_725.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "jpn",
+            "eng"
+          ],
+          "durationMs": 361,
+          "timedOut": false,
+          "ok": true
+        }
+      }
+    }
+  ],
+  "observedAt": "2026-11-29T11:16:31.218Z"
+}

@@ -1,0 +1,53 @@
+{
+  "status": "observed",
+  "windows": [],
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": [
+    {
+      "surfaceId": "census:935",
+      "confidence": "partial",
+      "bodyText": "freee                           »\nFaYrIk =\nQ\n名前     -~ % 種類     サイズ フレ.…\nwa\nae mE? sbp 面              ーノ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:933",
+      "confidence": "partial",
+      "bodyText": "re 人@ @ 名称未設定プロジェクト                                                                                                                                              ハバ\nMyvi sti C8 OFO4T 729 8,     Aan Oary7 2                               デフオルト = Lea—     学習     小さい画面    標準     ライブラリ     > Be\nx &@ コンポジション (なし) =   エフェクトコントロール (なし)                                                                        ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:932",
+      "confidence": "partial",
+      "bodyText": "@ AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:931",
+      "confidence": "partial",
+      "bodyText": "iieriffecteイマンイリ幸信コンポジション マニンク ニン0ランのシドン            ベベルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:930",
+      "confidence": "partial",
+      "bodyText": "@ 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:929",
+      "confidence": "partial",
+      "bodyText": "仙還SRIGGlGEス2            AVF",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:926",
+      "confidence": "unreadable",
+      "buttons": []
+    }
+  ]
+}

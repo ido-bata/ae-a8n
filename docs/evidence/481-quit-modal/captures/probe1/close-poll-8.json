@@ -1,0 +1,58 @@
+{
+  "status": "observed",
+  "windows": [],
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": [
+    {
+      "surfaceId": "census:940",
+      "confidence": "partial",
+      "bodyText": "After Effects\nAfter Effects: このプロジェクトはバージョン 265.3 (Apple Arm 64)\nから変換する必要があります。元のファイルは変更されません。\n、                                                                                                 )",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:935",
+      "confidence": "partial",
+      "bodyText": "freee                           »\nFaYrIbk =\nQ\n名前     -~ % 種類     サイズ フレ.…\nwe\nae mE? Babpc 面              i,",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:933",
+      "confidence": "unreadable",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:932",
+      "confidence": "partial",
+      "bodyText": "@ AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:931",
+      "confidence": "partial",
+      "bodyText": "iieriffecteイマンイリ幸信コンポジション マニンク ニン0ランのシドン            ベベルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:930",
+      "confidence": "partial",
+      "bodyText": "@ 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:929",
+      "confidence": "partial",
+      "bodyText": "仙還SRIGGlGEス2            AVF",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:926",
+      "confidence": "unreadable",
+      "buttons": []
+    }
+  ]
+}

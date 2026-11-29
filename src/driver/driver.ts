@@ -30,7 +30,11 @@ import {
   clearLaunchProvenance,
   recordLaunchProvenance,
 } from "./launch-provenance.js";
-import { READINESS_TIMEOUT_MS, ScriptInvocationTransport } from "./script-invocation.js";
+import {
+  HostQuitTimeoutError,
+  READINESS_TIMEOUT_MS,
+  ScriptInvocationTransport,
+} from "./script-invocation.js";
 import type {
   HostAttestation,
   HostOwnership,
@@ -1134,7 +1138,26 @@ export class AeDriver {
             ...(this.#transport.verifiesDestination === true ? { marker: "require" as const } : {}),
           },
         );
-        await this.#transport.close();
+        try {
+          await this.#transport.close();
+        } catch (closeError) {
+          if (!(closeError instanceof HostQuitTimeoutError)) {
+            throw closeError;
+          }
+          // #481: app.quit was posted but the host stayed up past the exit
+          // budget — on the real host a modal dialog (e.g. the project
+          // conversion notice) holds the quit open indefinitely. Give the
+          // measured recovery one bounded attempt: it only presses a
+          // taxonomy-verified safe button, and an unclassified or
+          // human-only window leaves everything untouched. When a blocker
+          // was dismissed, the quit it was holding gets a bounded grace
+          // to land. Anything unresolved keeps the original timeout, which
+          // the session layer enriches with a GUI observation.
+          const dismissed = await this.#dismissQuitBlocker();
+          if (!dismissed || !(await this.#waitForHostExit())) {
+            throw closeError;
+          }
+        }
         result = { quit: true, ownership };
         // The recorded host is gone; leaving the provenance file would only
         // ever read as a stale record. Best-effort: the quit already happened.
@@ -1184,6 +1207,41 @@ export class AeDriver {
         }
       }
       throw error;
+    }
+  }
+
+  /**
+   * One bounded recovery attempt against whatever is holding a quit that
+   * already timed out (#481). The attempt goes through the same
+   * measured-class path an operation timeout uses — it presses only a
+   * taxonomy-verified safe button, quarantines on an unknown window, and
+   * refuses on a human-only one. Its trace/evidence rows land under
+   * `session.recover` exactly like an in-call recovery.
+   */
+  async #dismissQuitBlocker(): Promise<boolean> {
+    if (this.#recovery === undefined) {
+      return false;
+    }
+    const attempt = await this.#tryRecovery(nextRequestId(), "session.quit", 10_000);
+    return attempt.kind === "recovered";
+  }
+
+  /**
+   * Bounded wait for the exit `app.quit` was already posted for, after a
+   * quit-blocking dialog was dismissed (#481). `hostState` proves the
+   * recorded process — pid *and* start time — is gone; "unknown" keeps
+   * waiting until the deadline rather than claiming an exit it cannot see.
+   */
+  async #waitForHostExit(): Promise<boolean> {
+    const deadline = Date.now() + this.#recoveryGraceMs;
+    for (;;) {
+      if (this.#transport.hostState?.() === "gone") {
+        return true;
+      }
+      if (Date.now() >= deadline) {
+        return this.#transport.hostState?.() === "gone";
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
 

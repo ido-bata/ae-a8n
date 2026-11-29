@@ -1,0 +1,29 @@
+{
+  "at": "96707ms",
+  "poll": 1,
+  "status": "observed",
+  "windows": [
+    {
+      "title": "missing value",
+      "blocking": false,
+      "classification": "not-blocking",
+      "texts": [],
+      "buttons": []
+    },
+    {
+      "title": "",
+      "blocking": false,
+      "classification": "not-blocking",
+      "texts": [],
+      "buttons": []
+    }
+  ],
+  "unaccounted": [],
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": []
+}

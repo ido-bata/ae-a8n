@@ -231,6 +231,13 @@ export type KnownDialogClass = {
   /** What the evidence calls this class. */
   readonly name: string;
   readonly matches: (window: GuiWindowInfo) => boolean;
+  /**
+   * Additional button titles the press may try beyond the standard
+   * recovery endings (#481): a measured window whose only button exposes
+   * no AX title is listed as the literal "missing value". Appended after
+   * `this.#buttons`, never replacing them.
+   */
+  readonly extraPressTitles?: readonly string[];
 };
 
 /**
@@ -254,22 +261,29 @@ function asDialogWindow(window: GuiWindowInfo): DialogWindow {
  *
  * This list is deliberately short and is derived from the canonical
  * `DIALOG_TAXONOMY` registry (#284): only `auto-safe` entries appear here.
- * The one measured class is the native alert the run itself raises with
- * `ui.alert`: on the real host (2026-11-03, docs/offstage-macos.md §10.14)
+ * The measured classes are the native alert the run itself raises with
+ * `ui.alert` — on the real host (2026-11-03, docs/offstage-macos.md §10.14)
  * it was an `AXWindow` / `AXDialog` with an empty title, the run's own
  * `ae-a8n:` message among its static texts, and an `OK` button; pressing
- * `OK` closed it and the original call completed.
+ * `OK` closed it and the original call completed — and the project
+ * conversion notice (#481), whose single unlabeled button is pressed by
+ * the `"missing value"` title its class declares.
  *
  * AE's start-up `警告` dialog is *not* here. Its Axis title is also empty, so
  * matching on shape alone would press it; what it says (a sign-in, licence or
  * script-permission decision) belongs to a human. It is therefore
  * unclassified, and the run is quarantined.
  */
+const AX_UNLABELED_BUTTON_TITLE = "missing value";
+
 export const KNOWN_DIALOG_CLASSES: readonly KnownDialogClass[] = DIALOG_TAXONOMY.filter(
   (spec) => spec.tier === "auto-safe",
 ).map((spec) => ({
   name: spec.name,
   matches: (window: GuiWindowInfo) => spec.matches(asDialogWindow(window)),
+  ...(spec.axUnlabeledSoleButton === true
+    ? { extraPressTitles: [AX_UNLABELED_BUTTON_TITLE] }
+    : {}),
 }));
 
 /** The measured class a window belongs to, or null when it is unknown. */
@@ -850,6 +864,14 @@ export class MacHostRecovery implements HostRecovery {
     // empty-title dialog; the text it says can, and it is the same text the
     // class was matched on. The press re-checks it inside the target session.
     const marker = window.texts.find((text) => /^\s*ae-a8n:/.test(text)) ?? "";
+    // A measured class may declare extra press titles for a button the
+    // AX layer lists without a name (#481); the standard endings always
+    // come first, so a named OK still wins where one exists.
+    const dialogClass = classifyDialog(window);
+    const buttons =
+      dialogClass?.extraPressTitles === undefined
+        ? this.#buttons
+        : [...this.#buttons, ...dialogClass.extraPressTitles];
     return this.#pressButtons({
       gui,
       context,
@@ -858,7 +880,7 @@ export class MacHostRecovery implements HostRecovery {
       window,
       description,
       marker,
-      buttons: this.#buttons,
+      buttons,
       classLabel: choice.dialogClass,
       dialogTier: "auto-safe",
       blockingCount: choice.blockingCount,

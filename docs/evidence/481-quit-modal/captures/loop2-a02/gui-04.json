@@ -1,0 +1,234 @@
+{
+  "at": "148161ms",
+  "poll": 4,
+  "status": "observed",
+  "windows": [
+    {
+      "title": "missing value",
+      "blocking": true,
+      "classification": "unknown",
+      "texts": [
+        "After Effects",
+        "After Effects: このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する必要があります。元のファイルは変更されません。"
+      ],
+      "buttons": [
+        "missing value"
+      ]
+    },
+    {
+      "title": "missing value",
+      "blocking": false,
+      "classification": "not-blocking",
+      "texts": [],
+      "buttons": []
+    },
+    {
+      "title": "名称未設定プロジェクト",
+      "blocking": false,
+      "classification": "not-blocking",
+      "texts": [
+        "%",
+        "今日のヒント",
+        "プロジェクトパネルで Command+Delete キーを押すと、選択した項目を即座に削除し、警告ダイアログをバイパスできます。  - Steven Schweickert",
+        "ショートカット",
+        "埋め込み :",
+        "範囲"
+      ],
+      "buttons": [
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value",
+        "missing value"
+      ]
+    }
+  ],
+  "unaccounted": [
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 898,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 897,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 896,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 895,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 891,
+      "bounds": {
+        "x": 0,
+        "y": 612,
+        "width": 500,
+        "height": 500
+      }
+    }
+  ],
+  "assessment": {
+    "action": "human-only",
+    "code": null,
+    "detail": "\"AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"% / 今日のヒント / プロジェクトパネルで Command+Delete キーを押すと、選択した項目を即座に削除し、警告ダイアログをバイパスできます。  - Steven Schweickert / ショートカット / 埋め込み : / 範囲 / 再生開始の時間 / フレーム / スキップ / 解像度 / (スペースバー での) 停止時 : / No selection / Select a text layer to see the motions on it / Easing / Current: — / Select a text layer with an animation, or select keyframes in the timeline\"\" is an Adobe account or licence window; a human must answer it — a recovery would press nothing",
+    "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"% / 今日のヒント / プロジェクトパネルで Command+Delete キーを押すと、選択した項目を即座に削除し、警告ダイアログをバイパスできます。  - Steven Schweickert / ショートカット / 埋め込み : / 範囲 / 再生開始の時間 / フレーム / スキップ / 解像度 / (スペースバー での) 停止時 : / No selection / Select a text layer to see the motions on it / Easing / Current: — / Select a text layer with an animation, or select keyframes in the timeline\""
+  },
+  "dialogReadings": [
+    {
+      "surfaceId": "ax:1",
+      "source": "ax",
+      "modality": "modal",
+      "confidence": "high",
+      "title": "missing value",
+      "bodyText": "After Effects\nAfter Effects: このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する必要があります。元のファイルは変更されません。",
+      "buttons": [
+        {
+          "label": "missing value",
+          "bounds": {
+            "x": 1008,
+            "y": 646,
+            "width": 53,
+            "height": 24
+          },
+          "axRef": null
+        }
+      ]
+    },
+    {
+      "surfaceId": "ax:2",
+      "source": "ax",
+      "modality": "non-modal",
+      "confidence": "partial",
+      "title": "missing value",
+      "buttons": [],
+      "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+    },
+    {
+      "surfaceId": "census:898",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "@ AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_898.png"
+    },
+    {
+      "surfaceId": "census:897",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "iieriffecteイマンイリ幸信コンポジション マニンク ニン0ランのシドン            ベベルプ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_897.png"
+    },
+    {
+      "surfaceId": "census:896",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "@ 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_896.png"
+    },
+    {
+      "surfaceId": "census:895",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "仙還SRIGGlGEス2            AVF",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_895.png"
+    },
+    {
+      "surfaceId": "census:891",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "buttons": [],
+      "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_891.png"
+    }
+  ]
+}

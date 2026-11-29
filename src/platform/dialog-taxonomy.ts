@@ -115,6 +115,16 @@ export type DialogClassSpec = {
   readonly contention?: boolean;
   readonly evidence: DialogEvidence;
   readonly matches: (window: DialogWindow) => boolean;
+  /**
+   * True when the measured window's only button exposes no accessible
+   * title on macOS AX — the System Events listing stringifies the missing
+   * name as the literal "missing value". The macOS recovery may then press
+   * that sole button by its AX-absent title in addition to the named safe
+   * buttons; the window match itself (text + single button) is what makes
+   * the press safe. Only meaningful on `auto-safe` entries with
+   * `real-host` evidence — enforced at module load.
+   */
+  readonly axUnlabeledSoleButton?: boolean;
   /** Pull structured fields (error line, message) out of the window text. */
   readonly extract?: (
     window: DialogWindow,
@@ -213,6 +223,36 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       (window.subrole ?? "").toLowerCase() === "axdialog" &&
       window.title.trim() === "" &&
       window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
+  },
+  {
+    name: "after-effects-project-conversion-notice",
+    tier: "auto-safe",
+    code: null,
+    button: "OK",
+    pressPolicy:
+      "an informational notice that a project was converted on open; the project window already " +
+      "reads 変換済み, the dialog says the original file is never modified, and its single OK " +
+      "button only dismisses the notice — pressing it cannot lose or alter project data",
+    axUnlabeledSoleButton: true,
+    evidence: {
+      level: "real-host",
+      platform: "macOS",
+      aeVersion: "27.0.0",
+      observedAt: "2026-11-29",
+      source: "docs/evidence/481-quit-modal/",
+      detail:
+        "AE 2027 (27.0.0.78) shows 「このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する" +
+        "必要があります。元のファイルは変更されません。」 a few seconds after app.open of a " +
+        "26.5-format project, and the notice stays up for the whole session — including across " +
+        "app.quit, where it held the quit past the 120 s exit budget (issue #481, reproduced " +
+        "twice). The window carries exactly one button; its AX name and description are both " +
+        "missing, so the System Events listing reports the literal \"missing value\". Window " +
+        "capture + OCR (captures/probe2-live/dialog-1021.png) shows the button is OK.",
+    },
+    matches: (window) =>
+      /変換する必要があります/u.test(windowText(window)) &&
+      /元のファイルは変更されません|original file will not be modified/iu.test(windowText(window)) &&
+      window.buttons.length === 1,
   },
   {
     name: "after-effects-scripting-component-missing",
@@ -499,6 +539,13 @@ for (const spec of DIALOG_TAXONOMY) {
     }
   } else if (spec.button !== null) {
     throw new Error(`dialog class ${spec.name} is ${spec.tier} but names a press button`);
+  }
+  if (spec.axUnlabeledSoleButton === true) {
+    if (spec.tier !== "auto-safe" || spec.evidence.level !== "real-host") {
+      throw new Error(
+        `dialog class ${spec.name} grants an unlabeled-button press without auto-safe real-host evidence`,
+      );
+    }
   }
 }
 

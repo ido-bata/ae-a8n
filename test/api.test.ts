@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AfterEffects, EntityNotFoundError } from "../src/index.js";
 import { FakeAfterEffectsTransport } from "../src/testing/index.js";
+import { HostQuitTimeoutError } from "../src/driver/script-invocation.js";
 import { resolveInstall, sortVersionSuffixes, newestAeDirectory } from "../src/driver/install-path.js";
 
 let sessionRoot: string;
@@ -349,6 +350,35 @@ describe("a session that asked for the GUI fallback", () => {
         session: { uid: 501, recover: "true" as never },
       }),
     ).rejects.toThrow(/session\.recover must be a boolean/);
+  });
+});
+
+describe("a quit that does not take effect", () => {
+  it("attaches and persists a quit-blocker GUI observation (#481)", async () => {
+    const ae = await launch();
+    await openedProject(ae);
+    // The transport reports the host still running at the exit deadline —
+    // the state `app.quit` leaves behind when a modal holds the quit.
+    transport.close = () =>
+      Promise.reject(new HostQuitTimeoutError(1, "; the process still owns window(s): \"警告\""));
+
+    const error = await ae.close({ unsavedChanges: "discard" }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(error).toMatchObject({ name: "AfterEffectsError" });
+    const cause = (error as { cause?: unknown }).cause;
+    expect(cause).toBeInstanceOf(HostQuitTimeoutError);
+    // The fake transport cannot attest a GUI target, so the observation is
+    // an honest `unavailable` — the report still exists and is persisted.
+    const observation = (cause as HostQuitTimeoutError).quitObservation as {
+      status: string;
+    };
+    expect(observation.status).toBe("unavailable");
+    const reportPath = join(ae.artifactsDir, "quit-blocker-gui-state.json");
+    expect(JSON.parse(readFileSync(reportPath, "utf-8"))).toMatchObject({
+      status: "unavailable",
+    });
   });
 });
 

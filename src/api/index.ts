@@ -17,7 +17,8 @@
  * ```
  */
 
-import { join, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 import { consoleSessionUid, type MacSession } from "../driver/mac-session.js";
 import {
@@ -614,6 +615,14 @@ function requireAbsoluteProjectPath(value: unknown): string {
 /** Edit › Undo and Edit › Redo, as AE 26.5x89 numbers them. */
 export const UNDO_COMMAND_ID = 16;
 export const REDO_COMMAND_ID = 2035;
+
+/**
+ * Budget for the post-deadline GUI observation a quit timeout triggers
+ * (#481). The quit already spent its exit budget; this is evidence about
+ * what held it, not another wait on the host — a slow observation
+ * degrades to an `unavailable` report rather than delaying the error.
+ */
+const QUIT_BLOCKER_OBSERVATION_BUDGET_MS = 60_000;
 
 export class AfterEffects {
   readonly #session: Session;
@@ -1707,6 +1716,14 @@ export class AfterEffects {
           error: error instanceof Error ? error.message : String(error),
           quitTimedOut: error instanceof HostQuitTimeoutError,
         });
+        if (error instanceof HostQuitTimeoutError) {
+          // The host is still running behind whatever held the quit
+          // (#481): while it is, take the read-only GUI report — window
+          // classifications plus bounded dialog readings — so the failure
+          // carries what was on screen, not just the window titles the
+          // census could name.
+          await this.#recordQuitBlockerObservation(error);
+        }
       }
       contextualise("session.close", error);
     }
@@ -1729,6 +1746,65 @@ export class AfterEffects {
       });
     } catch {
       // The verdict is evidence; losing it cannot fail the close.
+    }
+  }
+
+  /**
+   * Best-effort post-deadline observation for a quit that did not take
+   * effect (#481). While the owned host is still running — possibly behind
+   * the modal that held `app.quit` — take the same read-only GUI report
+   * `ae.guiState({ readings: true })` produces, persist it under the
+   * session's artifact directory, and attach it to the error so the
+   * teardown verdict and any caller see what was on screen.
+   *
+   * It never presses anything and never changes the outcome: an
+   * observation that fails or outruns its budget degrades to an
+   * `unavailable` report, and a report that cannot be written is simply
+   * lost — the close error is the answer either way.
+   */
+  async #recordQuitBlockerObservation(error: HostQuitTimeoutError): Promise<void> {
+    const driver = this.#session.driver;
+    let report: GuiStateReport;
+    try {
+      const observed = guiStateReport(
+        driver.recoveryTarget(),
+        undefined,
+        // Capture PNGs land with the session's other artifacts, not the
+        // shared tmpdir fallback `guiState()` uses.
+        { evidenceDir: join(driver.artifactsDir, "quit-blocker-readings") },
+        { readings: true },
+      );
+      report = await Promise.race([
+        observed,
+        new Promise<GuiStateReport>((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                status: "unavailable",
+                reason:
+                  `the quit-blocker observation exceeded its ` +
+                  `${QUIT_BLOCKER_OBSERVATION_BUDGET_MS} ms budget`,
+                observedAt: new Date().toISOString(),
+              }),
+            QUIT_BLOCKER_OBSERVATION_BUDGET_MS,
+          ),
+        ),
+      ]);
+    } catch (observationError) {
+      report = {
+        status: "unavailable",
+        reason:
+          "the quit-blocker observation failed: " + errorMessage(observationError),
+        observedAt: new Date().toISOString(),
+      };
+    }
+    error.quitObservation = report;
+    try {
+      const reportPath = join(driver.artifactsDir, "quit-blocker-gui-state.json");
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+    } catch {
+      // Evidence, not outcome: a write failure must not mask the close error.
     }
   }
 
