@@ -382,10 +382,12 @@ export interface HostTransport {
   /**
    * Resolves true once the host will accept a script, false if it still would
    * not when `timeoutMs` ran out. Optional; a transport without it is probed
-   * straight away. After Effects on Windows needs it: a `-r` sent while AE is
+   * straight away. Both desktop platforms need it: a script sent while AE is
    * still starting is either dropped without a trace or answered with an
    * "Unable to execute script. The Scripting plugin is not installed." dialog
-   * that then blocks the start (both observed on 26.5x89).
+   * that then blocks the start (both observed on Windows 26.5x89; the macOS
+   * `DoScriptFile` form of the same race raised a modal that deadlocked
+   * readiness, issue #485).
    */
   awaitScriptable?(timeoutMs: number): Promise<boolean>;
 
