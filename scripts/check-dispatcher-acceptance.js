@@ -259,6 +259,20 @@ const AE_VERSION = ${JSON.stringify(aeVersion)};
 const PREPARE_ONLY = ${JSON.stringify(prepareOnly)};
 const WAIT_MS = Number(process.env.A8N_ACCEPTANCE_WAIT_MS ?? 600000);
 
+/* The fake lane's dispatcher heartbeat is rewritten by a timer inside
+ * THIS process — unlike a real AE-hosted dispatcher, whose heartbeat is
+ * written by AE's own idle ticks and cannot be starved by consumer-side
+ * work. When exactly one After Effects app instance exists in the OS
+ * census, session supervision attributes it and its monitor runs
+ * synchronous Accessibility queries that can hold this event loop well
+ * past the production 10s freshness budget (#472: observed on RC
+ * attempt-5, where a busy foreign AE stalled the fake tick until the
+ * isolation-check launch read "no fresh state.json"). The fake lane
+ * therefore gives its transports an explicit, larger budget; the real
+ * lane keeps the default because its heartbeat never depends on this
+ * process. */
+const IN_PROCESS_PEER_HEARTBEAT_STALE_MS = 120_000;
+
 const results = [];
 let failures = 0;
 let scenario = null;
@@ -338,8 +352,18 @@ async function runScenarios(ae) {
 /* Isolation checks shared by both lanes: an unauthorized session is refused,
  * a wrong instance pin never launches, and the reported pin reconnects to
  * the same dispatcher instance. */
-async function runIsolationChecks({ channelDir, instance }) {
-  const transport2 = new DispatcherTransport({ channelDir, hostScriptPath: HOST_SCRIPT });
+async function runIsolationChecks({ channelDir, instance, heartbeatStaleMs }) {
+  // Transport instances (not the {kind} selection) so the fake lane's
+  // in-process-peer freshness budget reaches every launch below; with
+  // heartbeatStaleMs unset this is exactly what the selection built.
+  const dispatcher = (expectedInstance) =>
+    new DispatcherTransport({
+      channelDir,
+      hostScriptPath: HOST_SCRIPT,
+      ...(expectedInstance === undefined ? {} : { expectedInstance }),
+      ...(heartbeatStaleMs === undefined ? {} : { heartbeatStaleMs }),
+    });
+  const transport2 = dispatcher();
   const ae2 = await AfterEffects.launch({
     transport: transport2,
     sessionRoot: tmp("a8n-acc-session2-"),
@@ -359,7 +383,7 @@ async function runIsolationChecks({ channelDir, instance }) {
     let refused = null;
     try {
       await AfterEffects.launch({
-        transport: { kind: "in-ae-dispatcher", channelDir, instance: "not-the-instance" },
+        transport: dispatcher("not-the-instance"),
         hostScript: HOST_SCRIPT,
         sessionRoot: tmp("a8n-acc-session3-"),
       });
@@ -371,7 +395,7 @@ async function runIsolationChecks({ channelDir, instance }) {
 
   if (typeof instance === "string" && instance.length > 0) {
     const ae3 = await AfterEffects.launch({
-      transport: { kind: "in-ae-dispatcher", channelDir, instance },
+      transport: dispatcher(instance),
       hostScript: HOST_SCRIPT,
       sessionRoot: tmp("a8n-acc-session4-"),
       authorization: { extensionMethods: true },
@@ -390,7 +414,11 @@ async function runIsolationChecks({ channelDir, instance }) {
 async function fakeLane() {
   const channelDir = join(tmp("a8n-acc-channel-"), "channel");
   const sessionRoot = tmp("a8n-acc-session-");
-  const transport = new DispatcherTransport({ channelDir, hostScriptPath: HOST_SCRIPT });
+  const transport = new DispatcherTransport({
+    channelDir,
+    hostScriptPath: HOST_SCRIPT,
+    heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS,
+  });
   await transport.prepare();
 
   // Activate the dispatcher inside the fake AE engine, exactly as a human's
@@ -425,8 +453,14 @@ async function fakeLane() {
     boundInstance = scenario.instance;
   });
 
-  // Sessions below need the dispatcher answering.
-  await runIsolationChecks({ channelDir, instance: boundInstance });
+  // Sessions below need the dispatcher answering. The in-process peer's
+  // heartbeat can be starved by this process's own synchronous GUI
+  // supervision, so the fake lane passes the larger freshness budget.
+  await runIsolationChecks({
+    channelDir,
+    instance: boundInstance,
+    heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS,
+  });
 
   // 8. UNKNOWN is never resent: with the dispatcher stopped, a call times
   //    out and exactly one request file remains — nothing is retried.
