@@ -128,10 +128,22 @@ export function parseLsappinfo(text: string): MacAppInstance[] {
   return apps;
 }
 
+/**
+ * Deadline for the small session-inspection commands below. These run
+ * synchronously inside callers that may be inside a bounded wait (e.g.
+ * `record.stop`'s in-session `kill`, #473): an untimeout'd `launchctl`
+ * or `stat` that never answers would freeze the event loop past every
+ * promise-level deadline, so each gets a hard bound and fails closed.
+ */
+const SESSION_PROBE_TIMEOUT_MS = 10_000;
+
 /** The user name of a uid, or `uid-<n>` when the directory service has no name. */
 export function readUsername(uid: number): string {
   try {
-    const out = execFileSync("id", ["-un", String(uid)], { encoding: "utf-8" }).trim();
+    const out = execFileSync("id", ["-un", String(uid)], {
+      encoding: "utf-8",
+      timeout: SESSION_PROBE_TIMEOUT_MS,
+    }).trim();
     return out.length > 0 ? out : `uid-${uid}`;
   } catch {
     return `uid-${uid}`;
@@ -147,7 +159,11 @@ export function readUsername(uid: number): string {
 export function readGuiSession(uid: number): MacSession | null {
   let text: string;
   try {
-    text = execFileSync("launchctl", ["print", `gui/${uid}`], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] });
+    text = execFileSync("launchctl", ["print", `gui/${uid}`], {
+      encoding: "utf-8",
+      timeout: SESSION_PROBE_TIMEOUT_MS,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
   } catch {
     return null;
   }
@@ -171,6 +187,7 @@ export function readGuiSessionFailure(uid: number): string | null {
   try {
     execFileSync("launchctl", ["print", `gui/${uid}`], {
       encoding: "utf-8",
+      timeout: SESSION_PROBE_TIMEOUT_MS,
       stdio: ["ignore", "pipe", "pipe"],
     });
     return null;
@@ -197,6 +214,7 @@ export function consoleSessionUid(): number {
   try {
     const out = execFileSync("stat", ["-f", "%u", "/dev/console"], {
       encoding: "utf-8",
+      timeout: SESSION_PROBE_TIMEOUT_MS,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     const uid = Number(out);

@@ -86,6 +86,24 @@ import {
 export const RECORDING_DEFAULT_MAX_DURATION_MS = 300_000;
 /** Hard cap — a recording never runs longer than this (spec §5.4). */
 export const RECORDING_MAX_DURATION_MS_CAP = 3_600_000;
+/**
+ * Default deadline for one `record.stop`/`finalizeAll` finalize
+ * (#473). Finalize awaits the recorder backend's `stop` (whose own
+ * grace is ~15 s plus in-session `kill` waits), the container probe,
+ * the lease release, coverage accounting, the residue sweep and the
+ * file hash — none of which may pend forever. Two minutes covers the
+ * legitimate worst case (a long `stopGraceMs`, several residue pids,
+ * hashing a multi-GB `.mov`) while still guaranteeing the caller's
+ * await settles; a backend that cannot finalize inside it is recorded
+ * `incomplete: "finalize-timeout"`, never left open and never claimed.
+ */
+export const RECORDING_FINALIZE_TIMEOUT_MS = 120_000;
+/**
+ * Bound on awaiting a GUI lease's `release()` — both inside finalize
+ * and on the `record.start` rollback path. A lease release is a local
+ * file operation; anything slower is a stuck seam, not a slow lease.
+ */
+const LEASE_RELEASE_TIMEOUT_MS = 10_000;
 
 /** The handle `record.start` returns (spec §5.4 `RecordingSession`). */
 export type RecordingSession = {
@@ -297,6 +315,14 @@ export type RecordingControllerOptions = {
   readonly hashFile?: (
     path: string,
   ) => Promise<{ readonly sha256: string; readonly bytes: number | null }>;
+  /**
+   * Deadline for one finalize (`record.stop`, the segment-deadline
+   * finalize, `finalizeAll`). Defaults to
+   * `RECORDING_FINALIZE_TIMEOUT_MS` (120 s). On expiry the segment is
+   * closed through the degraded path as `incomplete:
+   * "finalize-timeout"` — the caller's await always settles.
+   */
+  readonly finalizeTimeoutMs?: number;
   /** Epoch-ms clock; defaults to `Date.now`. Test seam. */
   readonly now?: () => number;
   /** Monotonic-ms clock; defaults to `performance.now`. Test seam. */
@@ -352,6 +378,12 @@ type LiveSegment = {
   forcedIncomplete?: string;
   /** In-flight finalize — concurrent `stop` calls share it. */
   stopping?: Promise<RecordingStopResult>;
+  /**
+   * Set when the finalize deadline fired and the degraded path owns the
+   * segment's index record. A `#finalizeInner` that resolves late must
+   * adopt this result instead of overwriting the honest degraded record.
+   */
+  degradedResult?: Promise<RecordingStopResult>;
 };
 
 const SCOPE_KINDS = new Set(["window", "region", "display", "session"]);
@@ -573,6 +605,11 @@ export class RecordingController {
   #closed = false;
 
   constructor(options: RecordingControllerOptions) {
+    const finalizeTimeoutMs =
+      options.finalizeTimeoutMs ?? RECORDING_FINALIZE_TIMEOUT_MS;
+    if (!Number.isFinite(finalizeTimeoutMs) || finalizeTimeoutMs <= 0) {
+      throw new Error("finalizeTimeoutMs must be a positive number");
+    }
     this.#options = options;
     // Load-or-create, then let the *current* session identity win the
     // scalar fields (a resumed session re-proves pid/start identity).
@@ -919,32 +956,66 @@ export class RecordingController {
       }
     }
     // Final residue sweep: pids belonging to no live segment must not
-    // survive the session.
+    // survive the session. Bounded by the same finalize deadline
+    // (#473): a backend whose `listPids`/`terminate` never settles is
+    // recorded as an unproven sweep, not awaited forever.
+    const sweepTimeoutMs =
+      this.#options.finalizeTimeoutMs ?? RECORDING_FINALIZE_TIMEOUT_MS;
     for (const recorder of this.#recordersUsed) {
-      const survivors = await this.#survivingPids(recorder);
-      if (survivors === null || survivors.length === 0) {
-        continue;
-      }
-      let allTerminated = recorder.terminate !== undefined;
-      for (const pid of survivors) {
-        try {
-          if (
-            recorder.terminate === undefined ||
-            !(await recorder.terminate(pid))
-          ) {
-            allTerminated = false;
-          }
-        } catch {
-          allTerminated = false;
-        }
-      }
-      this.#index.noteUnrecorded(
-        `recorder residue at teardown: ${survivors.length} surviving ` +
-          `pid(s) [${survivors.join(", ")}] ` +
-          `${allTerminated ? "terminated" : "could not be proven terminated"}`,
+      let timer: NodeJS.Timeout | undefined;
+      const swept = this.#residueSweep(recorder).then(
+        () => true,
+        () => true, // the sweep records its own failures; never reject
       );
+      const settled = await Promise.race([
+        swept,
+        new Promise<false>((resolve) => {
+          // Ref'd like the finalize deadline: teardown must settle.
+          timer = setTimeout(() => resolve(false), sweepTimeoutMs);
+        }),
+      ]).finally(() => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+        }
+      });
+      if (!settled) {
+        this.#index.noteUnrecorded(
+          "recorder residue at teardown: the residue sweep did not " +
+            `settle within ${sweepTimeoutMs}ms — residue is unproven`,
+        );
+      }
     }
     this.#saveIndex();
+  }
+
+  /**
+   * One recorder's teardown residue sweep: enumerate surviving pids and
+   * terminate them, recording the outcome as an `unrecorded` gap when
+   * survivors exist. Never throws and never rejects.
+   */
+  async #residueSweep(recorder: ScreenRecorder): Promise<void> {
+    const survivors = await this.#survivingPids(recorder);
+    if (survivors === null || survivors.length === 0) {
+      return;
+    }
+    let allTerminated = recorder.terminate !== undefined;
+    for (const pid of survivors) {
+      try {
+        if (
+          recorder.terminate === undefined ||
+          !(await recorder.terminate(pid))
+        ) {
+          allTerminated = false;
+        }
+      } catch {
+        allTerminated = false;
+      }
+    }
+    this.#index.noteUnrecorded(
+      `recorder residue at teardown: ${survivors.length} surviving ` +
+        `pid(s) [${survivors.join(", ")}] ` +
+        `${allTerminated ? "terminated" : "could not be proven terminated"}`,
+    );
   }
 
   /* ---------------- internal ---------------- */
@@ -1022,7 +1093,29 @@ export class RecordingController {
       return;
     }
     try {
-      await lease.release();
+      // Bounded like every other finalize await (#473): a lease seam
+      // that never settles must not pin `record.stop` open. The release
+      // itself is still invoked — only the *wait* is capped.
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        Promise.resolve(lease.release()),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "GUI lease release did not settle within " +
+                    `${LEASE_RELEASE_TIMEOUT_MS}ms`,
+                ),
+              ),
+            LEASE_RELEASE_TIMEOUT_MS,
+          );
+        }),
+      ]).finally(() => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+        }
+      });
     } catch {
       // Lease release failure is recorded by the lease owner; a stuck
       // release must not block finalize.
@@ -1135,16 +1228,54 @@ export class RecordingController {
   /**
    * The finalize path shared by `stop`, the deadline timer and
    * `finalizeAll`: stop the backend, probe the container, compute
-   * coverage, release the lease, write segment + artifact, save. An
-   * unexpected failure degrades to an honest `incomplete` record rather
-   * than rejecting — a finalize that cannot complete must still leave
-   * evidence of what happened.
+   * coverage, release the lease, write segment + artifact, save.
+   *
+   * Bounded (#473): the whole finalize races a deadline
+   * (`finalizeTimeoutMs`, default `RECORDING_FINALIZE_TIMEOUT_MS`). The
+   * deadline timer is deliberately *ref'd* — an unref'd wait is what let
+   * the RC attempt-5 driver exit on an unsettled await when the event
+   * loop emptied. On expiry the segment is closed through the degraded
+   * path as `incomplete: "finalize-timeout"`; a `#finalizeInner` that
+   * resolves later adopts the degraded result instead of overwriting
+   * the index. An unexpected inner failure degrades the same way as
+   * `incomplete: "finalize-failed"` — a finalize that cannot complete
+   * must still leave evidence of what happened.
    */
   async #finalize(live: LiveSegment): Promise<RecordingStopResult> {
+    const timeoutMs =
+      this.#options.finalizeTimeoutMs ?? RECORDING_FINALIZE_TIMEOUT_MS;
+    let timedOut = false;
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      // Ref'd on purpose: this timer is the guarantee that `stop`
+      // settles. Unref'ing it would let an otherwise-idle process exit
+      // with the await still pending (the r5-planb-c hang).
+      timer = setTimeout(() => {
+        timedOut = true;
+        reject(
+          new Error(
+            `recording finalize did not settle within ${timeoutMs}ms`,
+          ),
+        );
+      }, timeoutMs);
+    });
     try {
-      return await this.#finalizeInner(live);
+      return await Promise.race([this.#finalizeInner(live), deadline]);
     } catch (error) {
-      return this.#finalizeDegraded(live, errorMessage(error));
+      const degraded = this.#finalizeDegraded(
+        live,
+        errorMessage(error),
+        timedOut ? "finalize-timeout" : "finalize-failed",
+      );
+      // Publish before any other continuation can run: a late
+      // `#finalizeInner` sees this and adopts the degraded outcome
+      // rather than writing over it.
+      live.degradedResult = degraded;
+      return degraded;
+    } finally {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
     }
   }
 
@@ -1272,6 +1403,14 @@ export class RecordingController {
         : { authorization: live.authorization }),
     };
 
+    // A finalize deadline may already have closed this segment through
+    // the degraded path while this inner finalize was still awaiting a
+    // backend call. Adopt that outcome — never overwrite the honest
+    // `finalize-timeout`/`finalize-failed` record with late data.
+    if (live.degradedResult !== undefined) {
+      return live.degradedResult;
+    }
+
     if (probe.stats !== undefined) {
       const existing = this.#index.document.captureStats ?? {};
       this.#index.setCaptureStats({
@@ -1310,14 +1449,15 @@ export class RecordingController {
   }
 
   /**
-   * Last-resort finalize when `#finalizeInner` itself failed: still
-   * writes a closed segment marked `incomplete: "finalize-failed"` so
-   * the index never keeps a phantom-open recording, releases the lease,
-   * and reports residue as `"unknown"` (nothing could be proven).
+   * Last-resort finalize when `#finalizeInner` itself failed or its
+   * deadline expired: still writes a closed segment marked `incomplete`
+   * so the index never keeps a phantom-open recording, releases the
+   * lease, and reports residue as `"unknown"` (nothing could be proven).
    */
   async #finalizeDegraded(
     live: LiveSegment,
     reason: string,
+    incomplete: "finalize-failed" | "finalize-timeout" = "finalize-failed",
   ): Promise<RecordingStopResult> {
     clearTimeout(live.timer);
     await this.#releaseLease(live.lease);
@@ -1332,7 +1472,7 @@ export class RecordingController {
       durationMs: Math.max(0, endEpochMs - live.t0EpochMs),
       file: null,
       playable: null,
-      incomplete: "finalize-failed",
+      incomplete,
       coversOperations: null,
       operationIds: [],
       recorderResidue: "unknown",

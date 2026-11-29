@@ -22,6 +22,7 @@ import {
   type RecorderFileProbe,
   type RecorderHandle,
   type RecorderStartRequest,
+  type RecorderStopResult,
   type ScreenRecorder,
 } from "../src/evidence/recording.js";
 import type {
@@ -308,6 +309,102 @@ describe("finalize / residue", () => {
     await ctl.stop(session.id);
     const segment = loadIndex().document.segments.find((s) => s.id === session.id);
     expect(segment?.recorderResidue).toBe("unknown");
+  });
+});
+
+describe("bounded finalize (#473)", () => {
+  /** A recorder promise that never settles — the r5-planb-c hang shape. */
+  const never = <T>(): Promise<T> => new Promise<T>(() => {});
+
+  it("settles record.stop with an honest finalize-timeout when recorder.stop never resolves", async () => {
+    const recorder = new FakeRecorder();
+    recorder.stop = () => never<RecorderStopResult>();
+    const ctl = controller(recorder, {
+      authorizeRecording: () => null,
+      finalizeTimeoutMs: 50,
+    });
+    const session = await ctl.start(SESSION_SCOPE);
+
+    const result = await ctl.stop(session.id);
+    expect(result.segment.incomplete).toBe("finalize-timeout");
+    expect(result.segment.recorderResidue).toBe("unknown");
+    expect(result.segment.endEpochMs).not.toBeNull();
+
+    const doc = loadIndex().document;
+    const segment = doc.segments.find((s) => s.id === session.id);
+    expect(segment?.incomplete).toBe("finalize-timeout");
+    expect(segment?.file).toBeNull();
+    const artifact = doc.artifacts.find((a) => a.id === session.id);
+    expect(artifact?.unavailable?.reason).toContain("finalize");
+    // The segment is closed — it is no longer active.
+    expect(ctl.activeSegmentIds).not.toContain(session.id);
+  });
+
+  it("bounds a finalize that hangs after recorder.stop resolved (partial finalize)", async () => {
+    const recorder = new FakeRecorder();
+    // stop succeeds; the container probe is what never settles.
+    recorder.probe = () => never<RecorderFileProbe>();
+    const ctl = controller(recorder, {
+      authorizeRecording: () => null,
+      finalizeTimeoutMs: 50,
+    });
+    const session = await ctl.start(SESSION_SCOPE);
+
+    const result = await ctl.stop(session.id);
+    expect(result.segment.incomplete).toBe("finalize-timeout");
+    // Partial progress really happened — the stop call reached the
+    // backend; the bound fired on the *finalize*, not fabricated.
+    expect(recorder.stops).toHaveLength(1);
+  });
+
+  it("finalizeAll settles when a recorder stop hangs", async () => {
+    const recorder = new FakeRecorder();
+    recorder.stop = () => never<RecorderStopResult>();
+    const ctl = controller(recorder, {
+      authorizeRecording: () => null,
+      finalizeTimeoutMs: 50,
+    });
+    await ctl.start(SESSION_SCOPE);
+    await ctl.finalizeAll();
+
+    const segment = loadIndex().document.segments.find((s) => s.id === "seg-001");
+    expect(segment?.incomplete).toBe("finalize-timeout");
+    expect(segment?.endEpochMs).not.toBeNull();
+  });
+
+  it("a late-resolving inner finalize adopts the degraded record instead of overwriting it", async () => {
+    let releaseStop: ((value: RecorderStopResult) => void) | undefined;
+    const recorder = new FakeRecorder();
+    recorder.stop = () =>
+      new Promise<RecorderStopResult>((resolve) => {
+        releaseStop = resolve;
+      });
+    const ctl = controller(recorder, {
+      authorizeRecording: () => null,
+      finalizeTimeoutMs: 30,
+    });
+    const session = await ctl.start(SESSION_SCOPE);
+
+    const result = await ctl.stop(session.id);
+    expect(result.segment.incomplete).toBe("finalize-timeout");
+
+    // The backend "finishes" after the deadline: the inner finalize
+    // resumes, runs its remaining awaits, then must adopt the degraded
+    // outcome — the index keeps exactly one honest record.
+    releaseStop?.({ exited: true, exitCode: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const doc = loadIndex().document;
+    const segment = doc.segments.find((s) => s.id === session.id);
+    expect(segment?.incomplete).toBe("finalize-timeout");
+    expect(doc.artifacts.filter((a) => a.id === session.id)).toHaveLength(1);
+  });
+
+  it("rejects a non-positive finalizeTimeoutMs at construction", () => {
+    const recorder = new FakeRecorder();
+    expect(() =>
+      controller(recorder, { finalizeTimeoutMs: 0 }),
+    ).toThrow("finalizeTimeoutMs must be a positive number");
   });
 });
 

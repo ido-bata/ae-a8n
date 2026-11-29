@@ -83,6 +83,7 @@ export type {
 export { RecordingController, RecordingError } from "../evidence/recording.js";
 export {
   RECORDING_DEFAULT_MAX_DURATION_MS,
+  RECORDING_FINALIZE_TIMEOUT_MS,
   RECORDING_MAX_DURATION_MS_CAP,
   parseRecordingAuthorization,
   recordingAttributionRefusal,
