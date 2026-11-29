@@ -69,6 +69,7 @@ import {
   currentUsername,
   type AeScriptingPermission,
 } from "../platform/darwin/scripting-permission.js";
+import { sweepStaleLaunchAppStates } from "../platform/darwin/app-state-registry.js";
 import {
   MAX_DIAGNOSTIC_CHARS,
   psProcesses,
@@ -217,6 +218,16 @@ export type ScriptInvocationOptions = {
     /** Pin the attach to one pid; it must name a single in-scope instance. */
     readonly targetPid?: number;
   };
+  /**
+   * Launch-side AppStates sweep (#477), macOS only: before an owned
+   * launch may start After Effects, `AppStates` records left by deaths
+   * that bypassed terminate/rebuild — `SIGKILL`, a crash, an external
+   * kill — are removed so the next start cannot re-arm the BirthPrefs
+   * crash-repair modal. Resolves with audit lines; a rejection is kept
+   * as an audit line too, never a launch failure. Mainly a test seam;
+   * defaults to `sweepStaleLaunchAppStates` against a fresh census.
+   */
+  readonly sweepAppStates?: () => Promise<readonly string[]>;
 };
 
 /**
@@ -532,6 +543,9 @@ export class ScriptInvocationTransport implements HostTransport {
   #attached: HostProcess | null = null;
   readonly #macScriptingPermission: () => AeScriptingPermission | null;
   readonly #windowCensus: (() => WindowCensus) | undefined;
+  readonly #sweepAppStates: () => Promise<readonly string[]>;
+  /** Audit lines from the most recent launch's AppStates sweep (#477). */
+  #appStateSweepLines: readonly string[] = [];
 
   constructor(options: ScriptInvocationOptions = {}) {
     const platform = options.platform ?? process.platform;
@@ -574,6 +588,14 @@ export class ScriptInvocationTransport implements HostTransport {
     this.#readTargetSession =
       options.readTargetSession ?? (() => readGuiSession(this.#sessionUid));
     this.#consoleUid = options.consoleUid ?? consoleSessionUid;
+    this.#sweepAppStates =
+      options.sweepAppStates ??
+      (() =>
+        sweepStaleLaunchAppStates(this.#platform, {
+          executable: this.#install.executable,
+          processes: () => this.#processes(),
+          sessionUid: this.#sessionUid,
+        }));
     this.#targetSession = platform === "darwin" ? this.#readTargetSession() : null;
   }
 
@@ -932,6 +954,17 @@ export class ScriptInvocationTransport implements HostTransport {
   }
 
   /**
+   * Audit lines from the most recent `launch()`'s AppStates sweep
+   * (#477): what was removed, why the sweep was skipped, or why it
+   * failed. Empty when the platform is not macOS or nothing was
+   * reported. Evidence only — the driver records it in the launch
+   * trace; it never gates anything.
+   */
+  appStateSweepLines(): readonly string[] {
+    return this.#appStateSweepLines;
+  }
+
+  /**
    * Starts After Effects only if it is not already running.
    *
    * Launching is deliberately not awaited to completion: AE takes tens of
@@ -1017,6 +1050,25 @@ export class ScriptInvocationTransport implements HostTransport {
       } catch {
         this.#preexisting = null;
       }
+      // Launch-side AppStates sweep (#477): a death that bypassed
+      // terminate/rebuild — SIGKILL, a crash, an external kill — leaves
+      // a session record that re-arms the BirthPrefs crash-repair modal
+      // on the next start, and this launch is the first point that can
+      // still disarm it. It runs whether or not this session ends up
+      // spawning: the readiness probe's Apple Event can start AE even
+      // when the census above could not prove nothing was running.
+      // Best-effort by contract — the outcome is kept as audit lines
+      // and a sweep failure never fails the launch.
+      this.#appStateSweepLines = await this.#timeLaunchPhase(
+        "app-state-sweep",
+        async () => {
+          try {
+            return await this.#sweepAppStates();
+          } catch (error) {
+            return [`app-state sweep failed: ${errorMessage(error)}`];
+          }
+        },
+      );
       if (this.#preexisting !== null && this.#preexisting.length === 0) {
         // Start it here rather than letting DoScriptFile start it on demand.
         // The Apple Event gives no pid, so "an After Effects appeared after

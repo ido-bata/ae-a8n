@@ -605,6 +605,18 @@ export class AeDriver {
     const readiness: TraceStepTiming[] = [];
     /** The phase the wait is currently in; the failure classifier reads it. */
     let readinessPhase = "process-spawn";
+    /**
+     * Launch-side AppStates sweep audit lines (#477), read from the
+     * transport after `launch()` — including when it threw, since the
+     * sweep runs inside it. Empty for every non-script transport.
+     */
+    const appStateSweep = (): Readonly<Record<string, unknown>> => {
+      if (!(this.#transport instanceof ScriptInvocationTransport)) {
+        return {};
+      }
+      const lines = this.#transport.appStateSweepLines();
+      return lines.length === 0 ? {} : { appStateSweep: [...lines] };
+    };
     const timeReadinessPhase = async <T>(
       stepId: string,
       fn: () => T | Promise<T>,
@@ -727,7 +739,7 @@ export class AeDriver {
       });
       this.#trace.record("session.launch", "ok", Date.now() - began, {
         args: { transport: this.#transport.kind },
-        result: { ...info, ownership: this.ownership() },
+        result: { ...info, ownership: this.ownership(), ...appStateSweep() },
         stepTimings: readiness,
       });
       return info;
@@ -767,7 +779,7 @@ export class AeDriver {
       const detail = {
         args: { transport: this.#transport.kind },
         error: { name: nameOf(error), message: errorMessage(error) },
-        result: { readiness: readinessFailure },
+        result: { readiness: readinessFailure, ...appStateSweep() },
         stepTimings: readiness,
       };
       if (pending === null) {
