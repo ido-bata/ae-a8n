@@ -1,0 +1,15 @@
+{
+  "label": "err-a01",
+  "elapsedMs": 45977,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 48628 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 1
+}

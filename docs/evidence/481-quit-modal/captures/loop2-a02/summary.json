@@ -1,0 +1,12 @@
+{
+  "label": "loop2-a02",
+  "elapsedMs": 148161,
+  "closeOutcome": {
+    "ok": false,
+    "error": {
+      "name": "AfterEffectsError",
+      "message": "session.close failed: After Effects did not exit within 120000 ms of app.quit; it was left running; the process still owns window(s): \"名称未設定プロジェクト\""
+    }
+  },
+  "guiSnapshotCount": 4
+}

@@ -391,6 +391,14 @@ const EXIT_POLL_MS = 250;
  */
 export class HostQuitTimeoutError extends Error {
   readonly blockerDetail: string;
+  /**
+   * Post-deadline GUI observation attached by the session layer (#481):
+   * the same report `ae.guiState({ readings: true })` produces, captured
+   * while the host is still running behind whatever held the quit. Kept
+   * `unknown` here so the driver does not depend on the API layer; the
+   * shape is `GuiStateReport` (src/api/types.ts).
+   */
+  quitObservation?: unknown;
 
   constructor(timeoutMs: number, blockerDetail: string) {
     super(

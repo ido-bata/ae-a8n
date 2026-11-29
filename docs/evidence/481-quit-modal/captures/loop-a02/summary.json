@@ -1,0 +1,15 @@
+{
+  "label": "loop-a02",
+  "elapsedMs": 35830,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 4288 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 1
+}

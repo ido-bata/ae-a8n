@@ -63,12 +63,23 @@ const UNSAVED = win({
   texts: ["Do you want to save changes to project.aep?"],
   buttons: ["Save", "Don't Save", "Cancel"],
 });
+const CONVERSION_NOTICE = win({
+  title: "警告",
+  texts: [
+    "このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する必要があります。元のファイルは変更されません。",
+  ],
+  // The real host lists the sole button with no AX name: "missing value".
+  buttons: ["missing value"],
+});
 const UNKNOWN = win({ title: "Mystery", texts: ["never measured wording"], buttons: ["Maybe"] });
 
 describe("registry invariants", () => {
   it("only auto-safe entries name a press button, and only safe endings", () => {
     const autoSafe = DIALOG_TAXONOMY.filter((spec) => spec.tier === "auto-safe");
-    expect(autoSafe.map((spec) => spec.name)).toEqual(["ae-a8n ui.alert"]);
+    expect(autoSafe.map((spec) => spec.name)).toEqual([
+      "ae-a8n ui.alert",
+      "after-effects-project-conversion-notice",
+    ]);
     for (const spec of DIALOG_TAXONOMY) {
       if (spec.tier === "auto-safe") {
         expect(spec.button).not.toBeNull();
@@ -105,6 +116,7 @@ describe("classification", () => {
     ["after-effects-script-error", "human-required", SCRIPT_ERROR],
     ["after-effects-script-progress", "report-only", SCRIPT_PROGRESS],
     ["after-effects-unsaved-changes", "human-required", UNSAVED],
+    ["after-effects-project-conversion-notice", "auto-safe", CONVERSION_NOTICE],
   ] as const)("classifies %s as %s", (name, tier, window) => {
     const spec = matchDialogClass(window);
     expect(spec?.name).toBe(name);
@@ -121,6 +133,23 @@ describe("classification", () => {
     });
     expect(matchDialogClass(permission)).toBeNull();
     expect(extractDialogContent(permission).tier).toBe("unknown");
+  });
+
+  it("keeps the conversion notice unclassified when its shape differs (#481)", () => {
+    // The class is measured on exactly one shape: the informational
+    // notice plus a single dismissal button. A dialog that only shares
+    // the conversion wording — extra choices, or the safety sentence
+    // missing — is not the measured window and stays unknown.
+    const twoButtons = win({
+      ...CONVERSION_NOTICE,
+      buttons: ["missing value", "Cancel"],
+    });
+    expect(matchDialogClass(twoButtons)).toBeNull();
+    const noSafetyLine = win({
+      ...CONVERSION_NOTICE,
+      texts: ["このプロジェクトはバージョン 26.5.3 から変換する必要があります"],
+    });
+    expect(matchDialogClass(noSafetyLine)).toBeNull();
   });
 
   it("returns null and the quarantine content for an unmeasured window", () => {

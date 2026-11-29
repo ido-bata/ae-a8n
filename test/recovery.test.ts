@@ -337,6 +337,30 @@ describe("which window a recovery may act on", () => {
     expect(choice.dialogClass).toBe("ae-a8n ui.alert");
   });
 
+  it("acts on the measured project-conversion notice and may press its unlabeled button (#481)", () => {
+    // Observed on AE 27.0.0 (docs/evidence/481-quit-modal/): the notice's
+    // sole button has no AX name, so the listing reports "missing value".
+    // The class declares that title as an extra press candidate; the
+    // standard endings still come first.
+    const notice: GuiWindowInfo = {
+      title: "警告",
+      role: "AXWindow",
+      subrole: "AXDialog",
+      buttons: [{ title: "missing value", description: "", position: null, size: null }],
+      texts: [
+        "このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する必要があります。元のファイルは変更されません。",
+      ],
+    };
+    const dialogClass = classifyDialog(notice);
+    expect(dialogClass?.name).toBe("after-effects-project-conversion-notice");
+    expect(dialogClass?.extraPressTitles).toEqual(["missing value"]);
+    const choice = chooseRecoveryWindow([notice]);
+    expect(choice.kind).toBe("known");
+    if (choice.kind === "known") {
+      expect(choice.dialogClass).toBe("after-effects-project-conversion-notice");
+    }
+  });
+
   it("quarantines an unclassified blocking window and reports A8N-SEC-001", () => {
     // "警告" is AE's start-up modal. Its AX title is empty too, but what it
     // says is a sign-in, licence or script-permission decision. Pressing OK

@@ -1,0 +1,15 @@
+{
+  "label": "err-a03",
+  "elapsedMs": 45310,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 75977 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 1
+}

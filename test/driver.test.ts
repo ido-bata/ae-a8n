@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AeDriver, HostUnavailableError } from "../src/driver/driver.js";
+import { HostQuitTimeoutError } from "../src/driver/script-invocation.js";
+import type { HostRecovery } from "../src/driver/recovery.js";
 import { readLaunchProvenance } from "../src/driver/launch-provenance.js";
 import type { PendingLaunch } from "../src/driver/transport.js";
 import { HostError, ProtocolError, parseRequestEnvelope, parseResultEnvelope } from "../src/protocol/envelope.js";
@@ -254,6 +256,97 @@ describe("driver against the fake host", () => {
     const driver = makeDriver();
     await driver.start();
     await expect(driver.start()).rejects.toThrow(/already started/);
+  });
+});
+
+describe("a quit that times out behind a blocking window (#481)", () => {
+  /**
+   * `app.quit` was posted and the host stayed up past the exit budget —
+   * the shape `ScriptInvocationTransport.close()` reports as
+   * `HostQuitTimeoutError`. The fake flips to "gone" only when the
+   * recovery says it dismissed the blocker, so the bounded re-wait is
+   * exercised for real.
+   */
+  class QuitTimeoutTransport extends FakeAfterEffectsTransport {
+    override close(): Promise<void> {
+      if (this.hostStateKind === "alive") {
+        return Promise.reject(
+          new HostQuitTimeoutError(50, "; the process still owns window(s): \"警告\""),
+        );
+      }
+      return Promise.resolve();
+    }
+  }
+
+  function quitDriver(
+    quitting: QuitTimeoutTransport,
+    recovery?: HostRecovery,
+  ): AeDriver {
+    return new AeDriver({
+      transport: quitting,
+      sessionRoot,
+      trace: new TraceRecorder({ file: traceFile }),
+      recoveryGraceMs: 200,
+      ...(recovery === undefined ? {} : { recovery }),
+    });
+  }
+
+  it("dismisses a measured blocker through recovery and completes the quit", async () => {
+    const quitting = new QuitTimeoutTransport();
+    let attempts = 0;
+    const recovery: HostRecovery = {
+      attempt: () => {
+        attempts += 1;
+        quitting.hostStateKind = "gone";
+        return Promise.resolve({
+          recovered: true,
+          outcome: "dismissed",
+          evidence: "pressed the measured OK",
+        });
+      },
+    };
+    const driver = quitDriver(quitting, recovery);
+    await driver.start();
+
+    const result = await driver.stop({ unsavedChanges: "discard" });
+
+    expect(result.quit).toBe(true);
+    expect(attempts).toBe(1);
+    const ops = readTrace().map((event) => `${event.op}:${event.status}`);
+    expect(ops).toContain("session.recover:ok");
+    expect(ops).toContain("session.quit:ok");
+    expect(ops).toContain("session.close:ok");
+  });
+
+  it("keeps the timeout when the blocker is not a measured class", async () => {
+    const quitting = new QuitTimeoutTransport();
+    const recovery: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "quarantined",
+          code: "A8N-SEC-001" as const,
+          evidence: "unclassified window; nothing pressed",
+        }),
+    };
+    const driver = quitDriver(quitting, recovery);
+    await driver.start();
+
+    await expect(driver.stop()).rejects.toBeInstanceOf(HostQuitTimeoutError);
+    // The host is still alive and the session recorded both the failed
+    // quit and the recovery that refused to touch the window.
+    expect(quitting.hostStateKind).toBe("alive");
+    const ops = readTrace().map((event) => `${event.op}:${event.status}`);
+    expect(ops).toContain("session.recover:error");
+    expect(ops).toContain("session.close:error");
+  });
+
+  it("keeps the timeout when no recovery is configured", async () => {
+    const quitting = new QuitTimeoutTransport();
+    const driver = quitDriver(quitting);
+    await driver.start();
+
+    await expect(driver.stop()).rejects.toBeInstanceOf(HostQuitTimeoutError);
   });
 });
 

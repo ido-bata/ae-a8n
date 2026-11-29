@@ -1,0 +1,184 @@
+{
+  "at": "43840ms",
+  "poll": 1,
+  "status": "observed",
+  "windows": [],
+  "unaccounted": [
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1167,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1166,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1165,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1164,
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1161,
+      "bounds": {
+        "x": 0,
+        "y": 612,
+        "width": 500,
+        "height": 500
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "名称未設定プロジェクト",
+      "windowNumber": 1168,
+      "bounds": {
+        "x": 0,
+        "y": 39,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1174,
+      "bounds": {
+        "x": 617,
+        "y": 448,
+        "width": 476,
+        "height": 254
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 1169,
+      "bounds": {
+        "x": 698,
+        "y": 720,
+        "width": 324,
+        "height": 708
+      }
+    }
+  ],
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": [
+    {
+      "surfaceId": "census:1167",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "@ AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1167.png"
+    },
+    {
+      "surfaceId": "census:1166",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "iieriffecteイマンイリ幸信コンポジション マニンク ニン0ランのシドン            ベベルプ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1166.png"
+    },
+    {
+      "surfaceId": "census:1165",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "@ 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1165.png"
+    },
+    {
+      "surfaceId": "census:1164",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "仙還SRIGGlGEス2            AVF",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1164.png"
+    },
+    {
+      "surfaceId": "census:1161",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "buttons": [],
+      "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1161.png"
+    },
+    {
+      "surfaceId": "census:1168",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "re 人@ @ 名称未設定プロジェクト                                                                                                                                              ハバ\nMyvi sti C8 OCO4+T 729 &    Manlozr7 -<§                     デフォルト = レビュー   学習   小さい画面   標準   とととか   > 影\nx 操 コンポジション (なし) =   エフェクトコントロール (なし)                                                                                          Ybea= =\n4 3| by lp Pl\nプロパティ: 選択なし                =\nE21)\nオーディオ\nエフェクト&プリセット\nに」    に」   Z A\nに」  に」\nに」  に」\nに」  ロ\n新規コンポジション                  フッテージから\n新規コンポジション\n29: 今日のヒント\nタイムラインレイヤーの「エフェクト」セクションに移動し、「コンポ\nジットオプション」セクションでマスクを追加することで、個々のエフ\nェクトにレイヤーマスクを適用できます。                                                                                 MS\nNo selection              + Add Cee\n- Steven Schweickert              ",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1168.png"
+    },
+    {
+      "surfaceId": "census:1174",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "After Effects\nAfter Effects: このプロジェクトはバージョン 265.3 (Apple Arm 64)\nから変換する必要があります。元のファイルは変更されません。\n、                                                                                                 )",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1174.png"
+    },
+    {
+      "surfaceId": "census:1169",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "freee                           »\nFaYrIbk =\nQ\n名前     -~ % 種類     サイズ フレ.…\nwe\nae mE? Babpc 面              i,",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_1169.png"
+    }
+  ]
+}
