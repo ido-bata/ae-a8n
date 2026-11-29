@@ -1,0 +1,78 @@
+{
+  "kind": "ae-a8n.gui-evidence/v1",
+  "session": {
+    "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-a",
+    "adapter": "script-invocation",
+    "pid": 45401,
+    "processStartIdentity": "pid-start:1795914226000",
+    "sessionId": "100021",
+    "sessionKind": "console"
+  },
+  "segments": [],
+  "artifacts": [
+    {
+      "id": "render-f2e915c7-5ad0-4bc5-af0d-e928e3979ad7-0",
+      "kind": "render-frame",
+      "role": "original",
+      "path": "r5-planb-a-frame.00000.png",
+      "sha256": "71af17540153e648a6ffe5dcc15000e145e652f2615d7456b2d15f9f1418dda5",
+      "bytes": 9983,
+      "session": {
+        "pid": 45401,
+        "processStartIdentity": "pid-start:1795914226000",
+        "sessionId": "100021",
+        "sessionKind": "console"
+      },
+      "time": {
+        "capturedAt": "2026-11-29T01:09:55.035Z",
+        "t0EpochMs": 1795914595035,
+        "t0MonoMs": 370376.485167,
+        "durationMs": null,
+        "endEpochMs": null
+      },
+      "geometry": {
+        "widthPx": 640,
+        "heightPx": 480,
+        "coordinateSpace": "pixels-top-left"
+      },
+      "provenance": {
+        "producer": "ae-render",
+        "tool": "a8n-host comp.renderFrame"
+      },
+      "operationIds": [
+        "f2e915c7-5ad0-4bc5-af0d-e928e3979ad7"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "requestId": "24a00bd9-794e-4be6-a2e9-d5ab904edb63",
+      "op": "panel.capture",
+      "evidenceRefs": [],
+      "coverage": "none",
+      "uncovered": "panel.capture refused (not-found): no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"__a8n-no-such-panel__\"} (4 window(s) observed)"
+    },
+    {
+      "requestId": "f2e915c7-5ad0-4bc5-af0d-e928e3979ad7",
+      "traceSeq": 31,
+      "op": "comp.renderFrame",
+      "evidenceRefs": [
+        "render-f2e915c7-5ad0-4bc5-af0d-e928e3979ad7-0"
+      ],
+      "coverage": "render"
+    }
+  ],
+  "gaps": {
+    "uncapturable": [
+      "panel.capture refused (not-found): no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"__a8n-no-such-panel__\"} (4 window(s) observed)"
+    ],
+    "unrecorded": [],
+    "orphaned": []
+  },
+  "clock": {
+    "basis": "epoch+mono",
+    "skewEstimateMs": null
+  },
+  "capturedAt": "2026-11-29T01:09:27.197Z",
+  "updatedAt": "2026-11-29T01:09:56.061Z"
+}

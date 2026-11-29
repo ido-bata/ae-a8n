@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 19143 still names the recorded After Effects (started 2026-11-28T23:29:35.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 19143 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 19143; pid 19143 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 19143 is proven gone; removed stale app-state session record 6a7e1b64-9799-457a-beee-7c2b1117c422 (pid 19143) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "9ed82609-330f-49b2-a170-0107cc2d1bf0",
+      "method": "app.info",
+      "since": "2026-11-28T23:30:06.549Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-28T23:36:06.582Z",
+  "deadline": "2026-11-28T23:51:06.582Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 19143 still names the recorded After Effects (started 2026-11-28T23:29:35.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 19143 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 19143",
+    "pid 19143 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 19143 is proven gone",
+    "removed stale app-state session record 6a7e1b64-9799-457a-beee-7c2b1117c422 (pid 19143) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 17576,
+    "pidStart": null,
+    "acquiredAt": "2026-11-28T23:29:46.037Z",
+    "heartbeatAt": "2026-11-28T23:34:24.167Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-28T23:29:46.140Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-28T23:36:06.582Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 19143 still names the recorded After Effects (started 2026-11-28T23:29:35.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 19143 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 19143; pid 19143 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 19143 is proven gone; removed stale app-state session record 6a7e1b64-9799-457a-beee-7c2b1117c422 (pid 19143) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-28T23:36:06.582Z"
+}

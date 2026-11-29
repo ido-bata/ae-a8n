@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 45401 still names the recorded After Effects (started 2026-11-29T01:03:46.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 45401 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 45401; pid 45401 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 45401 is proven gone; removed stale app-state session record 7bc673e1-9788-435f-9552-76c35a8616ab (pid 45401) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "f2e915c7-5ad0-4bc5-af0d-e928e3979ad7",
+      "method": "comp.renderFrame",
+      "since": "2026-11-29T01:09:42.751Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T01:15:52.531Z",
+  "deadline": "2026-11-29T01:30:52.531Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX listing included 1 window(s) no census window accounts for — excluded as unattributed",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 45401 still names the recorded After Effects (started 2026-11-29T01:03:46.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 45401 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 45401",
+    "pid 45401 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 45401 is proven gone",
+    "removed stale app-state session record 7bc673e1-9788-435f-9552-76c35a8616ab (pid 45401) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 44746,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T01:03:47.281Z",
+    "heartbeatAt": "2026-11-29T01:09:57.167Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T01:03:47.282Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T01:09:54.074Z",
+      "reason": "1 blocking window(s): 警告"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-11-29T01:15:52.531Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 45401 still names the recorded After Effects (started 2026-11-29T01:03:46.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 45401 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 45401; pid 45401 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 45401 is proven gone; removed stale app-state session record 7bc673e1-9788-435f-9552-76c35a8616ab (pid 45401) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T01:15:52.531Z"
+}

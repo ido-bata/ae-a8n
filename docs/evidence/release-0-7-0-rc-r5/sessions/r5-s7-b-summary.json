@@ -1,0 +1,27 @@
+{
+  "label": "r5-s7-b",
+  "scenarioId": "RC-S7",
+  "verdict": "fail",
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T00:40:28.203Z",
+      "durationMs": 185376,
+      "expected": "owned launch with rc436 extension",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "After Effects was started (pid 34907, started 2026-11-29T00:40:29.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100021)) but did not answer the readiness probe: After Effects did not answer app.info within 174905ms; the After Effects process is still running but did not answer; the call took 176263ms in total. Readiness: timeout — the host process is present but never answered within the readiness bud"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "After Effects was started (pid 34907, started 2026-11-29T00:40:29.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100021)) but did not answer the readiness probe: After Effects did not answer app.info within 174905ms; the After Effects process is still running but did not answer; the call took 176263ms in total. Readiness: timeout — the host process is present but never answered within the readiness bud"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": null
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s7-b"
+}

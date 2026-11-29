@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 11346 still names the recorded After Effects (started 2026-11-29T00:21:51.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 11346 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 11346; pid 11346 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 11346 is proven gone; removed stale app-state session record ace6add4-9315-4c1e-b649-77426105cbd7 (pid 11346) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [],
+  "enteredAt": "2026-11-29T00:23:51.346Z",
+  "deadline": "2026-11-29T00:38:51.346Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 11346 still names the recorded After Effects (started 2026-11-29T00:21:51.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 11346 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 11346",
+    "pid 11346 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 11346 is proven gone",
+    "removed stale app-state session record ace6add4-9315-4c1e-b649-77426105cbd7 (pid 11346) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 10808,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:21:54.083Z",
+    "heartbeatAt": "2026-11-29T00:21:54.102Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:21:54.096Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:23:51.346Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 11346 still names the recorded After Effects (started 2026-11-29T00:21:51.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 11346 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 11346; pid 11346 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 11346 is proven gone; removed stale app-state session record ace6add4-9315-4c1e-b649-77426105cbd7 (pid 11346) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:23:51.346Z"
+}

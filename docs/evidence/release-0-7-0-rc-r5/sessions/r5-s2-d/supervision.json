@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 1590 still names the recorded After Effects (started 2026-11-29T00:52:05.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 1590 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 1590; pid 1590 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 1590 is proven gone; removed stale app-state session record de08acc4-95ec-4322-af6f-1cbfe641cbac (pid 1590) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "d8df83d6-0b17-44de-a52b-70dc71504aba",
+      "method": "project.open",
+      "since": "2026-11-29T00:52:21.150Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:53:20.561Z",
+  "deadline": "2026-11-29T01:08:20.561Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: target pid is not alive",
+    "rebuild reconciled 1 pending request(s) with a recorded result: 83552969-50ca-4bc3-9272-6ad137ed45dc",
+    "removed stale app-state session record 98030546-15bd-467b-8494-d2c4bd26ba45 (pid 95406) so the next launch cannot re-arm the crash-repair modal",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 1590 still names the recorded After Effects (started 2026-11-29T00:52:05.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 1590 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 1590",
+    "pid 1590 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 1590 is proven gone",
+    "removed stale app-state session record de08acc4-95ec-4322-af6f-1cbfe641cbac (pid 1590) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 700,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:52:06.390Z",
+    "heartbeatAt": "2026-11-29T00:52:35.078Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:50:41.804Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:51:10.491Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "recovering",
+      "at": "2026-11-29T00:52:04.059Z",
+      "reason": "verified rebuild: owned pid 95406 proven gone (pid 95406 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope); relaunching"
+    },
+    {
+      "from": "recovering",
+      "to": "resumed",
+      "at": "2026-11-29T00:52:20.535Z",
+      "reason": "owned After Effects relaunched and re-proven; supervision resumes on the new process"
+    },
+    {
+      "from": "resumed",
+      "to": "blocked",
+      "at": "2026-11-29T00:53:20.561Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 1590 still names the recorded After Effects (started 2026-11-29T00:52:05.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 1590 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 1590; pid 1590 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 1590 is proven gone; removed stale app-state session record de08acc4-95ec-4322-af6f-1cbfe641cbac (pid 1590) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:53:20.561Z"
+}

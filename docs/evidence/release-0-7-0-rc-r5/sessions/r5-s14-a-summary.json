@@ -1,0 +1,119 @@
+{
+  "label": "r5-s14-a",
+  "scenarioId": "RC-S14",
+  "verdict": "fail",
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:27:20.550Z",
+      "durationMs": 29694,
+      "expected": "owned launch",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T00:27:50.244Z",
+      "durationMs": 10720,
+      "expected": "fixture opens",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "record-start",
+      "startedAt": "2026-11-29T00:28:00.965Z",
+      "durationMs": 20708,
+      "expected": "ae.record.start opens a bounded segment",
+      "actual": {
+        "id": "seg-001",
+        "t0EpochMs": 1795912101666,
+        "t0MonoMs": 61651.9575,
+        "scope": {
+          "kind": "display"
+        },
+        "actualScope": {
+          "kind": "display"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "mutate-while-recording",
+      "startedAt": "2026-11-29T00:28:21.673Z",
+      "durationMs": 46254,
+      "expected": "renderFrame during recording",
+      "actual": {
+        "path": "/tmp/rc436r5-sessions/r5-s14-a/artifacts/r5-s14-a-rec-frame.00001.png",
+        "frame": 1,
+        "width": 640,
+        "height": 480
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "record-stop",
+      "startedAt": "2026-11-29T00:29:07.928Z",
+      "durationMs": 19985,
+      "expected": "ae.record.stop finalizes the segment",
+      "actual": {
+        "segment": {
+          "id": "seg-001",
+          "scope": {
+            "kind": "display"
+          },
+          "actualScope": {
+            "kind": "display"
+          },
+          "t0EpochMs": 1795912101666,
+          "t0MonoMs": 61651.9575,
+          "endEpochMs": 1795912127735,
+          "durationMs": 26069,
+          "file": "recordings/seg-001.mov",
+          "playable": true,
+          "incomplete": "deadline-exceeded",
+          "coversOperations": false,
+          "operationIds": [
+            "95bb0d56-f76d-4645-ad1c-f25473d92820",
+            "2a0f3ab7-c7ad-466d-a9de-2c70ec49a127",
+            "0c69f736-0b73-4632-a9e3-f7d4f2819076"
+          ],
+          "recorderResidue": "unknown",
+          "authorization": {
+            "scopes": [
+              "display"
+            ],
+            "sessionKinds": [
+              "isolated",
+              "attached",
+              "console",
+              "unknown"
+            ],
+            "grantedBy": "rc-s14"
+          }
+        },
+        "evidenceId": "seg-001"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:29:27.914Z",
+      "durationMs": 23882,
+      "expected": "close owned",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": "/tmp/rc436r5-sessions/r5-s14-a/teardown-473e0ea7-9971-4d7a-aea9-4f901026a788.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s14-a"
+}

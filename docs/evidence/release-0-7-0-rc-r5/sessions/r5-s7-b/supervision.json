@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 34907 still names the recorded After Effects (started 2026-11-29T00:40:29.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 34907 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 34907; pid 34907 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 34907 is proven gone; removed stale app-state session record ef010a1e-e6c1-42e2-8a1a-ba7cbc83efdd (pid 34907) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "3c79a582-ffd0-4536-8983-2300de66b29b",
+      "method": "app.info",
+      "since": "2026-11-29T00:40:33.752Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:44:00.457Z",
+  "deadline": "2026-11-29T00:59:00.457Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 6 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 7 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "pid 34907 still names the recorded After Effects (started 2026-11-29T00:40:29.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 34907 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 34907",
+    "pid 34907 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 34907 is proven gone",
+    "removed stale app-state session record ef010a1e-e6c1-42e2-8a1a-ba7cbc83efdd (pid 34907) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 34414,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:40:30.617Z",
+    "heartbeatAt": "2026-11-29T00:43:26.299Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:40:30.618Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:44:00.457Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 34907 still names the recorded After Effects (started 2026-11-29T00:40:29.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 34907 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 34907; pid 34907 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 34907 is proven gone; removed stale app-state session record ef010a1e-e6c1-42e2-8a1a-ba7cbc83efdd (pid 34907) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:44:00.457Z"
+}

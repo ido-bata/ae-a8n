@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.teardown/v1",
+  "sessionId": "b6a4a50d-7288-4e1a-b923-4b76cb03022a",
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s7-a",
+  "evaluatedAt": "2026-11-29T00:16:38.896Z",
+  "verdict": "clean",
+  "items": [
+    {
+      "area": "process",
+      "verdict": "clean",
+      "detail": "close={\"quit\":true,\"ownership\":{\"kind\":\"owned\",\"evidence\":\"pid 73351 is still the only instance\"}}; session.close trace ok"
+    },
+    {
+      "area": "input",
+      "verdict": "clean",
+      "detail": "no input operations ran this session"
+    },
+    {
+      "area": "leases",
+      "verdict": "clean",
+      "detail": "0 audit row(s) for pid 73351: 0 acquire, 0 release/reap"
+    },
+    {
+      "area": "recorder",
+      "verdict": "clean",
+      "detail": "no recording ops ran; no evidence index expected"
+    },
+    {
+      "area": "supervision",
+      "verdict": "clean",
+      "detail": "monitor lease free; supervision.json retained as durable state (phase=running) — it expires per its TTL and is required by resume/rebuild, not session residue"
+    },
+    {
+      "area": "artifacts",
+      "verdict": "clean",
+      "detail": "artifacts retained at /tmp/rc436r5-sessions/r5-s7-a/artifacts (evidence, not residue)"
+    }
+  ],
+  "reportPath": null
+}

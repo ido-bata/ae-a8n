@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 69529 still names the recorded After Effects (started 2026-11-28T23:22:56.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 69529 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 69529; pid 69529 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 69529 is proven gone; removed stale app-state session record 0a8c1838-61b3-4c01-8af9-78c6a8ae9ab7 (pid 69529) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "47d83254-d278-49b5-a448-2f82aa4f8803",
+      "method": "app.info",
+      "since": "2026-11-28T23:23:25.062Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-28T23:29:23.849Z",
+  "deadline": "2026-11-28T23:44:23.849Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "pid 69529 still names the recorded After Effects (started 2026-11-28T23:22:56.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 69529 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 69529",
+    "pid 69529 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 69529 is proven gone",
+    "removed stale app-state session record 0a8c1838-61b3-4c01-8af9-78c6a8ae9ab7 (pid 69529) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 68048,
+    "pidStart": null,
+    "acquiredAt": "2026-11-28T23:23:00.853Z",
+    "heartbeatAt": "2026-11-28T23:27:15.501Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-28T23:23:00.860Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-28T23:29:23.849Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 69529 still names the recorded After Effects (started 2026-11-28T23:22:56.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 69529 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 69529; pid 69529 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 69529 is proven gone; removed stale app-state session record 0a8c1838-61b3-4c01-8af9-78c6a8ae9ab7 (pid 69529) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-28T23:29:23.849Z"
+}

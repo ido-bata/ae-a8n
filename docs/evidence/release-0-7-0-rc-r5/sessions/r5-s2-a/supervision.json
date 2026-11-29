@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 39646 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; terminate found the recorded host already gone; removed stale app-state session record d6fba5bd-4761-4081-9a55-1300ab2a7fd8 (pid 39646) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "9030017a-6f44-4117-9fdb-a545322bf51a",
+      "method": "app.info",
+      "since": "2026-11-28T23:52:29.002Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:03:44.738Z",
+  "deadline": "2026-11-29T00:18:44.738Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 10 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: target pid is not alive",
+    "pid 39646 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "terminate found the recorded host already gone",
+    "removed stale app-state session record d6fba5bd-4761-4081-9a55-1300ab2a7fd8 (pid 39646) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 39107,
+    "pidStart": null,
+    "acquiredAt": "2026-11-28T23:52:11.224Z",
+    "heartbeatAt": "2026-11-28T23:53:50.963Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-28T23:52:11.237Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-28T23:53:52.998Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-11-29T00:03:44.738Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 39646 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; terminate found the recorded host already gone; removed stale app-state session record d6fba5bd-4761-4081-9a55-1300ab2a7fd8 (pid 39646) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:03:44.738Z"
+}

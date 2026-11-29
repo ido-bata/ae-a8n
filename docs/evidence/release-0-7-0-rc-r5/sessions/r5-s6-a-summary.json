@@ -1,0 +1,58 @@
+{
+  "label": "r5-s6-a",
+  "scenarioId": "RC-S6",
+  "verdict": "fail",
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:11:02.233Z",
+      "durationMs": 70549,
+      "expected": "owned launch",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject-1",
+      "startedAt": "2026-11-29T00:12:12.784Z",
+      "durationMs": 16830,
+      "expected": "first open",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject-2",
+      "startedAt": "2026-11-29T00:12:29.614Z",
+      "durationMs": 19827,
+      "expected": "second open (prompt opportunity)",
+      "actual": {
+        "error": "UnsavedChangesError",
+        "message": "project.open refused: the open project has unsaved changes"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "UnsavedChangesError",
+        "message": "project.open refused: the open project has unsaved changes"
+      }
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:13:29.361Z",
+      "durationMs": 35920,
+      "expected": "close owned",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": "/tmp/rc436r5-sessions/r5-s6-a/teardown-2fd08960-8683-47a0-9036-3aec18ecb24a.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s6-a"
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "running",
+  "observationHealth": "degraded",
+  "blocking": null,
+  "pendingRequests": [
+    {
+      "id": "1836c3f1-db2a-4188-8fc2-ad567969b16a",
+      "method": "app.info",
+      "since": "2026-11-29T00:24:04.631Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:23:59.973Z",
+  "deadline": null,
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX listing included 2 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign; AX listing included 1 window(s) no census window accounts for — excluded as unattributed; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the After Effects process 21152 is not visible to the Accessibility API of rebui's session; it may have exited."
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 20659,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:23:59.971Z",
+    "heartbeatAt": "2026-11-29T00:24:20.982Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:23:59.973Z",
+      "reason": "supervision started"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:24:23.917Z"
+}

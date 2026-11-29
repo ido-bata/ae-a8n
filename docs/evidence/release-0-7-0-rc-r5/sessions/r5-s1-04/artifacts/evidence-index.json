@@ -1,0 +1,68 @@
+{
+  "kind": "ae-a8n.gui-evidence/v1",
+  "session": {
+    "pid": 61871,
+    "processStartIdentity": "pid-start:1795908979000",
+    "sessionId": "100021",
+    "sessionKind": "console",
+    "sessionRoot": "/tmp/rc436r5-sessions/r5-s1-04",
+    "adapter": "script-invocation"
+  },
+  "segments": [],
+  "artifacts": [
+    {
+      "id": "render-28b14327-63b5-487c-8acc-4027f6e6f979-0",
+      "kind": "render-frame",
+      "role": "original",
+      "path": "r5-s1-04-frame.00000.png",
+      "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+      "bytes": 1271,
+      "session": {
+        "pid": 61871,
+        "processStartIdentity": "pid-start:1795908979000",
+        "sessionId": "100021",
+        "sessionKind": "console"
+      },
+      "time": {
+        "capturedAt": "2026-11-28T23:39:49.134Z",
+        "t0EpochMs": 1795909189134,
+        "t0MonoMs": 234522.233292,
+        "durationMs": null,
+        "endEpochMs": null
+      },
+      "geometry": {
+        "widthPx": 640,
+        "heightPx": 480,
+        "coordinateSpace": "pixels-top-left"
+      },
+      "provenance": {
+        "producer": "ae-render",
+        "tool": "a8n-host comp.renderFrame"
+      },
+      "operationIds": [
+        "28b14327-63b5-487c-8acc-4027f6e6f979"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "requestId": "28b14327-63b5-487c-8acc-4027f6e6f979",
+      "traceSeq": 12,
+      "op": "comp.renderFrame",
+      "evidenceRefs": [
+        "render-28b14327-63b5-487c-8acc-4027f6e6f979-0"
+      ],
+      "coverage": "render"
+    }
+  ],
+  "gaps": {
+    "uncapturable": [],
+    "unrecorded": [],
+    "orphaned": []
+  },
+  "clock": {
+    "basis": "epoch+mono"
+  },
+  "capturedAt": "2026-11-28T23:40:05.383Z",
+  "updatedAt": "2026-11-28T23:40:05.408Z"
+}

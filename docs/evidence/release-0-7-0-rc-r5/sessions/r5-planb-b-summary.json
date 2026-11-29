@@ -1,0 +1,65 @@
+{
+  "label": "r5-planb-b",
+  "scenarioId": "RC-PLAN-B",
+  "verdict": "fail",
+  "ownedPid": 87101,
+  "dropFixture": "/tmp/rc436r5-sessions/r5-planb-b-drop-fixture.png",
+  "dropFixtureSha": "765e6f001d0078c07a53d6b54980b245d8a4fcb38055c75469843d9191722d59",
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T01:19:39.005Z",
+      "durationMs": 16467,
+      "expected": "owned launch AE 2027 + extension",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-29T01:19:55.744Z",
+      "durationMs": 649,
+      "expected": "owned pid attested",
+      "actual": {
+        "pid": 87101,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "activate-owned",
+      "startedAt": "2026-11-29T01:19:56.459Z",
+      "durationMs": 614,
+      "expected": "owned AE frontmost (AX reachability setup)",
+      "actual": {
+        "frontmost": true
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T01:19:57.073Z",
+      "durationMs": 11768,
+      "expected": "fixture opens",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "project.open failed in After Effects: project file not found: /private/tmp/rc436r5-consumer/fixtures/fixture.aep"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "project.open failed in After Effects: project file not found: /private/tmp/rc436r5-consumer/fixtures/fixture.aep"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "residue",
+    "ref": "/tmp/rc436r5-sessions/r5-planb-b/teardown-b76b010a-a157-48b0-a7ba-bd69f68f8b41.json",
+    "note": " AE2027 still running: [{\"pid\":87101,\"executable\":\"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects\"}]"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-b"
+}

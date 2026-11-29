@@ -1,0 +1,69 @@
+{
+  "label": "r5-s2-b",
+  "ownedPid": 7886,
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:03:53.204Z",
+      "durationMs": 87658,
+      "expected": "owned launch of AE 2027",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T00:05:20.864Z",
+      "durationMs": 35496,
+      "expected": "fixture opens",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-29T00:05:56.360Z",
+      "durationMs": 2039,
+      "expected": "owned pid+session attested",
+      "actual": {
+        "pid": 7886,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "crash-sigkill",
+      "startedAt": "2026-11-29T00:05:58.482Z",
+      "durationMs": 0,
+      "expected": "SIGKILL owned pid 7886 (path verified: /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects)",
+      "actual": {
+        "signaled": 7886
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "supervision-process-gone",
+      "startedAt": "2026-11-29T00:05:58.482Z",
+      "durationMs": 1332,
+      "expected": "phase reaches blocked/process-gone",
+      "actual": {
+        "status": "reached",
+        "phase": "blocked",
+        "blocking": {
+          "host": "process-gone",
+          "windows": [],
+          "detail": "host state: process-gone"
+        },
+        "health": "degraded"
+      },
+      "evidenceRefs": []
+    }
+  ],
+  "notes": [
+    "phase1 done: phase=\"blocked\" blocking={\"host\":\"process-gone\",\"windows\":[],\"detail\":\"host state: process-gone\"}"
+  ],
+  "failed": false
+}

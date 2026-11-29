@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 53514 still names the recorded After Effects (started 2026-11-29T00:11:12.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 53514 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 53514; pid 53514 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 53514 is proven gone; removed stale app-state session record bbb8ab3d-e477-4e35-a1db-df122365c1fa (pid 53514) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "7f487728-7be1-4662-806e-817d21c90d8f",
+      "method": "app.info",
+      "since": "2026-11-29T00:11:42.463Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:15:24.480Z",
+  "deadline": "2026-11-29T00:30:24.480Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 8 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "pid 53514 still names the recorded After Effects (started 2026-11-29T00:11:12.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 53514 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 53514",
+    "pid 53514 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 53514 is proven gone",
+    "removed stale app-state session record bbb8ab3d-e477-4e35-a1db-df122365c1fa (pid 53514) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 52601,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:11:17.920Z",
+    "heartbeatAt": "2026-11-29T00:13:36.789Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:11:17.929Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:15:24.480Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 53514 still names the recorded After Effects (started 2026-11-29T00:11:12.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 53514 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 53514; pid 53514 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 53514 is proven gone; removed stale app-state session record bbb8ab3d-e477-4e35-a1db-df122365c1fa (pid 53514) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:15:24.480Z"
+}

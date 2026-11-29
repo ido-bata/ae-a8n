@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "running",
+  "observationHealth": "degraded",
+  "blocking": null,
+  "pendingRequests": [
+    {
+      "id": "9c4652f3-9407-4254-9f1c-f40e819cc64c",
+      "method": "app.info",
+      "since": "2026-11-29T00:21:06.821Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:20:50.847Z",
+  "deadline": null,
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: the After Effects process 5572 is no longer the one this run started (A8N-AE-004); no GUI action was taken."
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 4393,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:20:50.815Z",
+    "heartbeatAt": "2026-11-29T00:21:39.132Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:20:50.847Z",
+      "reason": "supervision started"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:21:41.886Z"
+}

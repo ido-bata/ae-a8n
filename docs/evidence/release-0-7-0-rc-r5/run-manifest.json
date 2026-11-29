@@ -1,0 +1,62 @@
+{
+ "schemaVersion": 1,
+ "kind": "ae-a8n.rc-run-manifest/v1",
+ "spec": "specs/release-acceptance/spec.md",
+ "createdAt": "2026-11-29",
+ "attempt": "re-run 5 / attempt-5 — comprehensive RC real-host acceptance re-run on the post-#469 candidate. Prior runs: run-1 docs/evidence/release-0-7-0-rc/ (environment-blocked), run-2 docs/evidence/release-0-7-0-rc-r2/ (environment-blocked), attempt-3 docs/evidence/release-0-7-0-rc-r3/ (modal-storm), attempt-4 docs/evidence/release-0-7-0-rc-r4/ (best S1 streak 3; quit-timeout + BirthPrefs re-arm), RC-S17 proof docs/evidence/release-0-7-0-rc-s17/, spawn-provenance docs/evidence/458-spawn-provenance/, modal-rearm docs/evidence/modal-rearm/, dialog-perception docs/evidence/dialog-perception/.",
+ "candidate": {
+  "commit": "51ae4d3cba8f701a61535da41fd5aba93c4f7bf7",
+  "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+  "tarballSha256": "580340ade7f195d5ffecf3939c7d733ff7da76f5b53e461a7ca990c04a43e5b4",
+  "package": "@ido-bata/ae-a8n",
+  "version": "0.6.0",
+  "frozenFrom": "origin/release-0-7-0 HEAD at freeze (51ae4d3 = merge of PR #469 / issue #466 AppStates scrub). `npm pack` run in worktree ae-a8n.436-r5 at 51ae4d3; sha256 differs from attempt-4 because #462-#469 product+test code changed package bytes.",
+  "deltaSinceAttempt4": "#462 dialog perception substrate (readings()/dialogOcr), #463 evidence, #464 quit-timeout successor sweep + 120s budget, #465 RC-S14 harness scope fix ({kind:'display'} + authorization grant), #466/#469 AppStates scrub on terminate AND rebuild (BirthPrefs re-arm fix), plus evidence merges."
+ },
+ "platform": {
+  "lane": "macos",
+  "os": "macOS 27.2.1 (darwin 27)",
+  "arch": "arm64",
+  "aeInstall": "/Applications/Adobe After Effects 2027",
+  "aeVersion": "27.0x78",
+  "aeBuild": "78",
+  "note": "AE 2027: zero processes at baseline (env/baseline.txt). AE 2026 pid 77513 RUNNING — user-owned foreign instance, observation target only, NEVER mutated (no terminate/close/input); it serves RC-S8/RC-S12 foreign-observation legitimately. BirthPrefs modal re-arm cycle is FIXED in this candidate (#466: stale AppStates entries scrubbed on terminate/rebuild) — baseline AppStates contains only the live foreign pid 77513 entry; no stale AE 2027 residue. Handling contract if the modal still appears (Adobe-side nondeterminism): readiness failure with census/modal evidence → public AfterEffects.terminate via #458 spawn-provenance → census-verified gone → AppStates scrub verified → retry as NEW attempt; each cycle ledgered as RC-S17 anomaly-handling data."
+ },
+ "fixture": {
+  "id": "fixture.aep",
+  "path": "docs/evidence/release-0-7-0-rc-r5/fixtures/fixture.aep",
+  "sha256": "84d5d91112fcbef9d0cea461afc4e99d06a88822084e9dfb6cf59a63f96768c0",
+  "contents": "one composition 'A8N Acceptance' 640x480@30fps 5s (same fixture as runs 1-4; sha256 verified identical)"
+ },
+ "consumer": {
+  "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API + ae-a8n CLI",
+  "installDir": "/tmp/rc436r5-consumer (npm install of packed tarball ido-bata-ae-a8n-0.6.0.tgz sha256 580340ad…; not committed)",
+  "repoSide": "Plan B GUI helpers (swift sources) are not in the packed tarball; plan-b runs repo-side from the worktree checkout at the same frozen commit, labelled repo-side (same convention as runs 1-4)."
+ },
+ "budgets": {
+  "readinessProbeMs": 180000,
+  "note": "readinessProbeMs is the spec-fixed default (180000). Representative-op budgets declared before the attempt sequence; values carry over unchanged from the run-1..4 manifest ceilings. A breach on this candidate is a finding, not a re-declaration.",
+  "ops": {
+   "session.launch": 120000,
+   "app.info": 60000,
+   "project.open": 60000,
+   "project.info": 120000,
+   "project.state": 120000,
+   "project.comps": 60000,
+   "comp.info": 120000,
+   "comp.renderFrame": 120000,
+   "session.quit": 60000,
+   "session.close": 60000
+  },
+  "opsProvenance": "Same ceiling set as run-1..4 manifests. Run-5 attempt timings measured fresh on 51ae4d3; budgets are NOT relaxed post-hoc. session.close ceiling stays 60s in the manifest; #464 widened the product-side quit exit budget to 120s — a manifest-budget breach caused solely by the widened internal budget is reported as a finding, not silently re-budgeted."
+ },
+ "recordingInCandidate": true,
+ "scenarios": "RC-S1..RC-S17 per specs/release-acceptance/spec.md §8; darwin-applicable rows only; others recorded not-applicable with reason",
+ "environmentNotes": [
+  "Baseline census: AE 2026 pid 77513 (user-owned foreign, running since 05:05 JST) only; zero AE 2027 processes (env/baseline.txt). Foreign pid is NEVER signalled, closed, or given input — observation/activation-for-attribution only where a scenario requires a foreign frontmost window.",
+  "BirthPrefs modal may still appear nondeterministically (Adobe-side). Handling contract identical to runs 3-4: readiness failure with census/modal evidence → AfterEffects.terminate via spawn-provenance (#458, permit terminate-owned-host) → census-verified gone → verify AppStates scrub (#466) → retry as a NEW attempt. No SIGKILL of residue, no dialog input, no waiting for a human. Each modal-blocked cycle is ledgered and counts as RC-S17 anomaly-handling evidence including the no-re-arm check.",
+  "Input source baseline: PressAndHold + ABC (env/baseline.txt). Clipboard sha256 baseline recorded.",
+  "Harness: docs/evidence/release-0-7-0-rc-r5/harness/ (inherited from attempt-4 harness incl. the #465 s14 fix; paths retargeted rc436r4→rc436r5, candidate identity updated to 51ae4d3/580340ad, FOREIGN_AE_2026_PID=77513).",
+  "Supervisor-process kills inside RC-S12/RC-S15 target only the node supervisor process the harness itself spawned (the honest-death path under test); AE processes are never signalled outside the sanctioned terminate path, except the RC-S2 owned-crash simulation which SIGKILLs only the path-verified owned pid."
+ ]
+}

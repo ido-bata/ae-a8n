@@ -1,0 +1,330 @@
+{
+  "label": "r5-planb-a",
+  "scenarioId": "RC-PLAN-B",
+  "verdict": "fail",
+  "ownedPid": 45401,
+  "dropFixture": "/tmp/rc436r5-sessions/r5-planb-a-drop-fixture.png",
+  "dropFixtureSha": "765e6f001d0078c07a53d6b54980b245d8a4fcb38055c75469843d9191722d59",
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T01:03:45.038Z",
+      "durationMs": 16236,
+      "expected": "owned launch AE 2027 + extension",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-29T01:04:01.561Z",
+      "durationMs": 627,
+      "expected": "owned pid attested",
+      "actual": {
+        "pid": 45401,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "activate-owned",
+      "startedAt": "2026-11-29T01:04:02.288Z",
+      "durationMs": 746,
+      "expected": "owned AE frontmost (AX reachability setup)",
+      "actual": {
+        "frontmost": true
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T01:04:03.034Z",
+      "durationMs": 12882,
+      "expected": "fixture opens",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "gui-state",
+      "startedAt": "2026-11-29T01:04:15.916Z",
+      "durationMs": 61243,
+      "expected": "ae.guiState() window assessment",
+      "actual": {
+        "status": "unavailable",
+        "windows": null,
+        "action": null,
+        "axSuspect": null
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "windowops-focused-state",
+      "startedAt": "2026-11-29T01:05:17.159Z",
+      "durationMs": 2041,
+      "expected": "windowOps(focusedOnly).state()",
+      "actual": {
+        "resolution": "focused-window",
+        "title": "",
+        "subrole": "AXFloatingWindow",
+        "frame": {
+          "x": 698,
+          "y": 720,
+          "width": 324,
+          "height": 708
+        },
+        "index": 0,
+        "attribution": "owned",
+        "windowNumber": 15188
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "workspace-observe",
+      "startedAt": "2026-11-29T01:05:19.788Z",
+      "durationMs": 87323,
+      "expected": "workspace.observe()",
+      "actual": {
+        "keys": [
+          "pid",
+          "identity",
+          "menu",
+          "panels",
+          "failures",
+          "xml",
+          "observedAt"
+        ],
+        "active": null
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "workspace-list",
+      "startedAt": "2026-11-29T01:06:47.111Z",
+      "durationMs": 21504,
+      "expected": "workspace.listWorkspaces()",
+      "actual": {
+        "error": "WorkspaceError",
+        "message": "the menu-bar accessibility query in rebui's session failed: 423:428: execution error: System Eventsでエラーが起きました: every lineを{}に設定できません。 (-10006)"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "WorkspaceError",
+        "message": "the menu-bar accessibility query in rebui's session failed: 423:428: execution error: System Eventsでエラーが起きました: every lineを{}に設定できません。 (-10006)"
+      }
+    },
+    {
+      "stepId": "workspace-monitors",
+      "startedAt": "2026-11-29T01:07:08.616Z",
+      "durationMs": 55239,
+      "expected": "workspace.monitorReport()",
+      "actual": {
+        "topology": null,
+        "displays": null
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "workspace-verifyRestore",
+      "startedAt": "2026-11-29T01:08:03.855Z",
+      "durationMs": 35880,
+      "expected": "workspace.verifyRestore(observed)",
+      "actual": {
+        "verdict": "unknown"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "layers-before",
+      "startedAt": "2026-11-29T01:08:52.987Z",
+      "durationMs": 11869,
+      "expected": "comp.layers() baseline",
+      "actual": 0,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "prep-addText",
+      "startedAt": "2026-11-29T01:09:04.856Z",
+      "durationMs": 14531,
+      "expected": "addTextLayer x2 (timeline-layer oracle needs >=2 layers)",
+      "actual": 2,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "panel-identify-Project",
+      "startedAt": "2026-11-29T01:09:19.387Z",
+      "durationMs": 1942,
+      "expected": "ae.panel({\"titleMatch\":\"contains\",\"title\":\"Project\"}).identify()",
+      "actual": {
+        "error": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"Project\"} (4 window(s) observed)"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"Project\"} (4 window(s) observed)"
+      }
+    },
+    {
+      "stepId": "panel-identify-A8N Acceptance",
+      "startedAt": "2026-11-29T01:09:21.329Z",
+      "durationMs": 1901,
+      "expected": "ae.panel({\"titleMatch\":\"contains\",\"title\":\"A8N Acceptance\"}).identify()",
+      "actual": {
+        "error": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"A8N Acceptance\"} (4 window(s) observed)"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"A8N Acceptance\"} (4 window(s) observed)"
+      }
+    },
+    {
+      "stepId": "panel-identify-Composition",
+      "startedAt": "2026-11-29T01:09:23.230Z",
+      "durationMs": 2060,
+      "expected": "ae.panel({\"titleMatch\":\"contains\",\"title\":\"Composition\"}).identify()",
+      "actual": {
+        "error": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"Composition\"} (4 window(s) observed)"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"Composition\"} (4 window(s) observed)"
+      }
+    },
+    {
+      "stepId": "panel-capture-refusal",
+      "startedAt": "2026-11-29T01:09:25.290Z",
+      "durationMs": 1910,
+      "expected": "panel.capture() on unresolvable locator refuses honestly",
+      "actual": {
+        "error": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"__a8n-no-such-panel__\"} (4 window(s) observed)"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "PanelError",
+        "message": "no attributed window of pid 45401 matched the locator {\"titleMatch\":\"contains\",\"title\":\"__a8n-no-such-panel__\"} (4 window(s) observed)"
+      }
+    },
+    {
+      "stepId": "windowops-move-gated",
+      "startedAt": "2026-11-29T01:09:27.914Z",
+      "durationMs": 1,
+      "expected": "windowOps.move(0,0) — gate decision recorded",
+      "actual": {
+        "refused": "WindowOpsError",
+        "message": "window move cannot run under focusedOnly resolution: the AXFocusedWindow path is observe-class only (#406) — the act vehicle addresses enumerated windows and no focused-element mutation vehicle exists yet (A-SAFETY review required). Nothing was mutat"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "dragdrop-dropFile",
+      "startedAt": "2026-11-29T01:09:28.524Z",
+      "durationMs": 1233,
+      "expected": "ae.dragDrop().dropFile(fixture PNG → project panel)",
+      "actual": {
+        "error": "DragDropError",
+        "message": "the window at listing index 1 changed since resolution (\"\" → \"警告\"); nothing was posted"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "DragDropError",
+        "message": "the window at listing index 1 changed since resolution (\"\" → \"警告\"); nothing was posted"
+      }
+    },
+    {
+      "stepId": "dragdrop-element-timeline",
+      "startedAt": "2026-11-29T01:09:41.780Z",
+      "durationMs": 847,
+      "expected": "ae.dragDrop().dragElement(timeline-layer reorder)",
+      "actual": {
+        "error": "DragDropError",
+        "message": "the window at listing index 1 changed since resolution (\"\" → \"警告\"); nothing was posted"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "DragDropError",
+        "message": "the window at listing index 1 changed since resolution (\"\" → \"警告\"); nothing was posted"
+      }
+    },
+    {
+      "stepId": "dragdrop-other-refusal",
+      "startedAt": "2026-11-29T01:09:42.627Z",
+      "durationMs": 123,
+      "expected": "dragElement(element:\"other\") refuses",
+      "actual": {
+        "refused": "DragDropError",
+        "message": "element-drag refused by the mutation gate: drag-drop element-drag (other) is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, #427) keeps refused: only the real-host-proven targets (project-item, timeline-layer, panel-tab "
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "renderFrame-evidence",
+      "startedAt": "2026-11-29T01:09:42.750Z",
+      "durationMs": 12313,
+      "expected": "comp.renderFrame(0) artifact",
+      "actual": {
+        "path": "/tmp/rc436r5-sessions/r5-planb-a/artifacts/r5-planb-a-frame.00000.png",
+        "frame": 0,
+        "width": 640,
+        "height": 480
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "record-start",
+      "startedAt": "2026-11-29T01:09:55.063Z",
+      "durationMs": 686,
+      "expected": "ae.record.start(screen, bounded)",
+      "actual": {
+        "error": "RecordingError",
+        "message": "unknown capture scope: \"screen\" (expected a CaptureScope object: {kind:\"window\"|\"region\"|\"display\"|\"session\", ...})"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "RecordingError",
+        "message": "unknown capture scope: \"screen\" (expected a CaptureScope object: {kind:\"window\"|\"region\"|\"display\"|\"session\", ...})"
+      }
+    },
+    {
+      "stepId": "evidence-index",
+      "startedAt": "2026-11-29T01:09:55.749Z",
+      "durationMs": 1,
+      "expected": "ae.evidence index readback (join check)",
+      "actual": {
+        "segments": 0,
+        "artifacts": 1,
+        "gaps": null
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T01:09:55.750Z",
+      "durationMs": 14111,
+      "expected": "close owned (discard — fixture may be dirty from prep)",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": "/tmp/rc436r5-sessions/r5-planb-a/teardown-c26f1dc5-8171-4d5a-b04f-7269e9b55273.json",
+    "note": " AE2027 still running: [{\"pid\":45401,\"executable\":\"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects\"}]"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-a"
+}

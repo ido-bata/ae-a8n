@@ -1,0 +1,112 @@
+{
+  "collectedAt": "2026-11-29T00:52:47.410Z",
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-d",
+  "artifactsDir": "/tmp/rc436r5-sessions/r5-s2-d/artifacts",
+  "bundleDir": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics",
+  "host": {
+    "state": "alive",
+    "ownership": {
+      "kind": "owned",
+      "evidence": "pid 1590 is still the only instance"
+    },
+    "pid": 1590,
+    "transport": "script-invocation"
+  },
+  "crashReports": [],
+  "logs": [
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/f0de4e2c-58b2-4114-baf4-2d8205e21332.envelope",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/external/f0de4e2c-58b2-4114-baf4-2d8205e21332.envelope",
+      "bytes": 310,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/__sentry-event",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/3da86942-2b43-409b-4996-3d5e8e5660d1.run/__sentry-event",
+      "bytes": 1681,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/__sentry-breadcrumb1",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/3da86942-2b43-409b-4996-3d5e8e5660d1.run/__sentry-breadcrumb1",
+      "bytes": 8479,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/After_Effects_2026-11-29.log",
+      "sourcePath": "/Users/rebui/Library/Logs/Adobe/GrowthSDK/Production/After Effects_2026-11-29.log",
+      "bytes": 262144,
+      "truncated": true,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/UXPLogs_2026-11-29_09-52-11_068751.log",
+      "sourcePath": "/Users/rebui/Library/Logs/Adobe/Adobe After Effects 2027/UXPLogs_2026-11-29_09-52-11_068751.log",
+      "bytes": 33228,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/session.json",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/3da86942-2b43-409b-4996-3d5e8e5660d1.run/session.json",
+      "bytes": 225,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/Adobe_PDFLFonts.lst",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/Typesupport/Adobe_PDFLFonts.lst",
+      "bytes": 14238,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/d6f55452-dc9d-4afe-47e8-bb50f971e6bc.envelope",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.0/SentryIO-db/external/d6f55452-dc9d-4afe-47e8-bb50f971e6bc.envelope",
+      "bytes": 310,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/__sentry-event-2",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.0/SentryIO-db/a56e8f67-6ae6-4ed5-1a4f-9c95ec160c01.run/__sentry-event",
+      "bytes": 1470,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/3da86942-2b43-409b-4996-3d5e8e5660d1.run.lock",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/3da86942-2b43-409b-4996-3d5e8e5660d1.run.lock",
+      "bytes": 0,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/settings.dat",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/settings.dat",
+      "bytes": 40,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/logs/__sentry-breadcrumb2",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/3da86942-2b43-409b-4996-3d5e8e5660d1.run/__sentry-breadcrumb2",
+      "bytes": 0,
+      "truncated": false,
+      "attribution": "app"
+    }
+  ],
+  "trace": {
+    "sourcePath": "/tmp/rc436r5-sessions/r5-s2-d/trace.jsonl",
+    "bundlePath": "/tmp/rc436r5-sessions/r5-s2-d/artifacts/diagnostics/trace.jsonl",
+    "events": 19,
+    "truncated": false
+  },
+  "notes": [
+    "the diagnostics bundle is unsanitised: collected files can contain user names, absolute paths, project names and serial numbers. It is written only under this session's artifact directory and is never uploaded — review it before sharing.",
+    "no crash reports matched the After Effects binaries and the session window; a kill or a clean quit leaves none either, so an empty list is not evidence of how the host ended"
+  ]
+}
