@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "macos",
-  "commit": "e3326782ca150f59092c7670877813fe5381dd18",
-  "tarballSha256": "f04768d18f90b1189f1a05e5cda6e764a73f553b988126bb00d28c369358e87c",
-  "recordedAt": "2026-11-18",
-  "verdict": "pass",
-  "evidence": "docs/evidence/windows-2026-11-18/../ (macOS runs: packaged 0.3.0 local E2E 4/4 PASS on AE 2027 27.0x78, session traces under /tmp/a8n-e2e-{run1,run2,rc1,rc2}; scoped guarantee per owner decision — isolated backend rows remain UNVERIFIED in #57/#62/#74)"
+  "commit": "51ae4d3cba8f701a61535da41fd5aba93c4f7bf7",
+  "tarballSha256": "580340ade7f195d5ffecf3939c7d733ff7da76f5b53e461a7ca990c04a43e5b4",
+  "recordedAt": "2026-11-29",
+  "verdict": "fail",
+  "evidence": "docs/evidence/release-0-7-0-rc-r5/ (attempt-5 comprehensive real-host RC on AE 2027 27.0x78: dominant defect #471 — session.close ReferenceError after project open, deterministic; RC-S1 streak 0; acceptance-metrics deny on safety-residue x3; dispatcher-acceptance fake lane fail #472)"
 }

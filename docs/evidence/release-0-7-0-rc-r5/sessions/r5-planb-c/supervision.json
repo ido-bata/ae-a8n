@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 7022 still names the recorded After Effects (started 2026-11-29T01:23:16.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 7022 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 7022; pid 7022 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 7022 is proven gone; removed stale app-state session record 296d6109-57ca-40a9-b6af-d0d1f1576a81 (pid 7022) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "2e838ccc-aa4d-4060-ab10-f15cf9cf6be3",
+      "method": "project.open",
+      "since": "2026-11-29T01:23:33.090Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T01:35:09.702Z",
+  "deadline": "2026-11-29T01:50:09.702Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 7022 still names the recorded After Effects (started 2026-11-29T01:23:16.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 7022 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 7022",
+    "pid 7022 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 7022 is proven gone",
+    "removed stale app-state session record 296d6109-57ca-40a9-b6af-d0d1f1576a81 (pid 7022) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 6366,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T01:23:17.622Z",
+    "heartbeatAt": "2026-11-29T01:31:39.605Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T01:23:17.625Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T01:35:09.702Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 7022 still names the recorded After Effects (started 2026-11-29T01:23:16.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 7022 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 7022; pid 7022 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 7022 is proven gone; removed stale app-state session record 296d6109-57ca-40a9-b6af-d0d1f1576a81 (pid 7022) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T01:35:09.702Z"
+}

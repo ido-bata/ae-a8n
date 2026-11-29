@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 54227 still names the recorded After Effects (started 2026-11-29T00:27:23.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 54227 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 54227; pid 54227 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 54227 is proven gone; removed stale app-state session record 988b8ad1-9647-4f9a-9cb2-e3437ce6a22f (pid 54227) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "5b8a18fe-179b-481f-8cf5-44a4f5ac0341",
+      "method": "app.info",
+      "since": "2026-11-29T00:27:36.290Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:30:39.153Z",
+  "deadline": "2026-11-29T00:45:39.153Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "pid 54227 still names the recorded After Effects (started 2026-11-29T00:27:23.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 54227 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 54227",
+    "pid 54227 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 54227 is proven gone",
+    "removed stale app-state session record 988b8ad1-9647-4f9a-9cb2-e3437ce6a22f (pid 54227) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 53485,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:27:25.470Z",
+    "heartbeatAt": "2026-11-29T00:29:41.379Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:27:25.499Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:30:39.153Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 54227 still names the recorded After Effects (started 2026-11-29T00:27:23.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 54227 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 54227; pid 54227 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 54227 is proven gone; removed stale app-state session record 988b8ad1-9647-4f9a-9cb2-e3437ce6a22f (pid 54227) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:30:39.153Z"
+}

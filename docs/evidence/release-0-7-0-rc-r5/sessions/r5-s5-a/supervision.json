@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "host state: process-gone"
+  },
+  "pendingRequests": [
+    {
+      "id": "8d10465c-14c2-400a-9d50-ca80b783cb92",
+      "method": "app.info",
+      "since": "2026-11-29T00:09:01.747Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:10:46.864Z",
+  "deadline": "2026-11-29T00:25:46.864Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: target pid is not alive"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 39069,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:08:47.181Z",
+    "heartbeatAt": "2026-11-29T00:10:44.468Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:08:47.188Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:10:46.864Z",
+      "reason": "host state: process-gone"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:10:46.874Z"
+}

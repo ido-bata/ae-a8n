@@ -352,8 +352,22 @@ try {
   });
   notes.push(`renderFrame: ${JSON.stringify(render.ok ? render.value : String(render.error?.message).slice(0, 200)).slice(0, 300)}`);
 
-  const rec = await steps.try("record-start", "ae.record.start(screen, bounded)", async () => {
-    return await ae.record.start("screen", { maxDurationMs: 15000, fps: 30 });
+  const rec = await steps.try("record-start", "ae.record.start({kind:'display'}, bounded+grant)", async () => {
+    // CaptureScope vocabulary is window|region|display|session (spec §5.2);
+    // "screen" is a channel/artifact-kind label, not a scope. `display`
+    // needs an explicit §5.7 grant naming scope kind + session kind.
+    return await ae.record.start(
+      { kind: "display" },
+      {
+        maxDurationMs: 15000,
+        fps: 30,
+        authorization: {
+          scopes: ["display"],
+          sessionKinds: ["isolated", "attached", "console", "unknown"],
+          grantedBy: "rc-plan-b",
+        },
+      },
+    );
   });
   notes.push(`record.start: ${rec.ok ? JSON.stringify(rec.value).slice(0, 250) : rec.error?.name + " " + String(rec.error?.message).slice(0, 250)}`);
   if (rec.ok) {

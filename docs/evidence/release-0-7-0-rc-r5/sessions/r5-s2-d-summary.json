@@ -1,0 +1,119 @@
+{
+  "label": "r5-s2-d",
+  "scenarioId": "RC-S2",
+  "verdict": "pass",
+  "ownedPid": 95406,
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:50:39.313Z",
+      "durationMs": 17307,
+      "expected": "owned launch of AE 2027",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T00:50:56.620Z",
+      "durationMs": 12522,
+      "expected": "fixture opens",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-29T00:51:09.142Z",
+      "durationMs": 630,
+      "expected": "owned pid+session attested",
+      "actual": {
+        "pid": 95406,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "crash-sigkill",
+      "startedAt": "2026-11-29T00:51:09.837Z",
+      "durationMs": 0,
+      "expected": "SIGKILL owned pid 95406 (path verified: /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects)",
+      "actual": {
+        "signaled": 95406
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "supervision-process-gone",
+      "startedAt": "2026-11-29T00:51:09.837Z",
+      "durationMs": 1027,
+      "expected": "phase reaches blocked/process-gone",
+      "actual": {
+        "status": "reached",
+        "phase": "blocked",
+        "blocking": {
+          "host": "process-gone",
+          "windows": [],
+          "detail": "host state: process-gone"
+        },
+        "health": "degraded"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "rebuild",
+      "startedAt": "2026-11-29T00:52:02.952Z",
+      "durationMs": 17842,
+      "expected": "AfterEffects.rebuild resumes a new owned generation",
+      "actual": {
+        "ownership": {
+          "kind": "owned",
+          "evidence": "pid 1590 is still the only instance"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "post-rebuild-state",
+      "startedAt": "2026-11-29T00:52:21.147Z",
+      "durationMs": 1,
+      "expected": "supervisionState reports resumed/healthy",
+      "actual": {
+        "phase": "resumed",
+        "health": "degraded"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "post-rebuild-project",
+      "startedAt": "2026-11-29T00:52:21.148Z",
+      "durationMs": 12775,
+      "expected": "fixture re-opens on rebuilt session",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:52:33.923Z",
+      "durationMs": 13821,
+      "expected": "rebuilt session closes owned",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": "/tmp/rc436r5-sessions/r5-s2-d/teardown-cadb9b0a-94f4-45e9-80ef-f490da6a751d.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-d"
+}

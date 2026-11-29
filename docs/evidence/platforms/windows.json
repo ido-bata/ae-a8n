@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "windows",
-  "commit": "e3326782ca150f59092c7670877813fe5381dd18",
-  "tarballSha256": "f04768d18f90b1189f1a05e5cda6e764a73f553b988126bb00d28c369358e87c",
-  "recordedAt": "2026-11-18",
-  "verdict": "pass",
-  "evidence": "docs/evidence/windows-2026-11-18/ (packaged 0.3.0 local E2E 2/2 PASS on AE 2027 27.0 via herdr device-windows; scoped guarantee per owner decision — isolated T092 rows remain UNVERIFIED in #74)"
+  "commit": "51ae4d3cba8f701a61535da41fd5aba93c4f7bf7",
+  "tarballSha256": "580340ade7f195d5ffecf3939c7d733ff7da76f5b53e461a7ca990c04a43e5b4",
+  "recordedAt": "2026-11-29",
+  "verdict": "unverified",
+  "evidence": "no windows-lane run in attempt-5 (docs/evidence/release-0-7-0-rc-r5/ is darwin-only per run manifest); prior windows evidence was recorded against commit e3326782ca150f59092c7670877813fe5381dd18 and does not bind this candidate"
 }

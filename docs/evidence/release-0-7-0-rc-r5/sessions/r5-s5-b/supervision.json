@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "host state: process-gone"
+  },
+  "pendingRequests": [
+    {
+      "id": "911d555d-599c-4694-85a9-456c5adc761c",
+      "method": "rc436.unmarkedAlert",
+      "since": "2026-11-29T00:44:17.778Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:47:16.608Z",
+  "deadline": "2026-11-29T01:02:16.608Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: target pid is not alive"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 68363,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:44:03.358Z",
+    "heartbeatAt": "2026-11-29T00:47:16.208Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:44:03.359Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:47:16.608Z",
+      "reason": "host state: process-gone"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:47:16.609Z"
+}

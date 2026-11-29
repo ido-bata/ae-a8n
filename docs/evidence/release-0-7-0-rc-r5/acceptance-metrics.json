@@ -1,0 +1,1552 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.acceptance-metrics/v1",
+  "generatedAt": "2026-11-29T01:35:27.989Z",
+  "inputs": {
+    "ledgers": [
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s6-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s8-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/diag-quit2/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-b/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s15-a-owned/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s5-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s11-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-c/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s4-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s10-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-d/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-c/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-b/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/diag-quit/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-b/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s5-b/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s9-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s3-a/attempt-ledger.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s5-c/attempt-ledger.jsonl"
+    ],
+    "traces": [
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s6-a/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s6-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s8-a/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s8-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/diag-quit2/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-b/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s15-a-owned/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s15-a-owned/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s5-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s11-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-c/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-c/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s4-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s10-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-d/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-d/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-c/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s2-b/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/diag-quit/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-b/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-b/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/artifacts/diagnostics/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s7-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s5-b/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s9-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s3-a/trace.jsonl",
+      "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s5-c/trace.jsonl"
+    ],
+    "evidenceIndexes": [],
+    "manifest": "docs/evidence/release-0-7-0-rc-r5/run-manifest.json",
+    "envelopes": [
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "2fd08960-8683-47a0-9036-3aec18ecb24a",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s6-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:11:03.990Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "5f68960c-2b1b-4016-affc-3e05e42dde88",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:52:02.687Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "43e48fec-4b1d-4384-b466-4ad41f5a607f",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s8-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:16:43.000Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "8f344f69-aefa-4e33-8d29-32704d51f45c",
+        "sessionRoot": "/tmp/rc436r5-sessions/diag-quit2",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:47:52.715Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "8ce529fc-4a4c-4a64-958a-9f9c8c22c842",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s7-b",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:40:28.654Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "185df6ec-045e-473e-ab40-10686ebd6950",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s15-a-owned",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:30:40.953Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "4e816145-7bba-4b56-9065-330bb6623a36",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s5-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:08:40.149Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "c0b1ae48-44fb-4a49-9a21-468151525f88",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s1-02",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:22:53.518Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "aab186c1-d0d5-4036-aa6d-8ae4a6fc88d8",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s11-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:23:57.296Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "c26f1dc5-8171-4d5a-b04f-7269e9b55273",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T01:03:45.388Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "d815ef83-ca08-48ca-94e1-c4fef963f854",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s7-c",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:53:21.972Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "02808179-9b34-478f-8f92-9cfdf0046312",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s1-04",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:36:14.075Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "d44d3789-3108-4bac-aa56-c2193732c18b",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s1-03",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:29:31.094Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "fb32fbcd-29b1-4c59-b13e-b1281206a2c1",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s4-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:58:46.624Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "d0bd1a38-9a22-4330-b3d5-b99c476f5b4e",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s10-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:21:49.478Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "074113f7-68f5-4411-899d-443d06acd405",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-d",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:50:39.779Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "92a9060b-5285-49c4-9a08-93817b7d482d",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-c",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:36:01.251Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "473e0ea7-9971-4d7a-aea9-4f901026a788",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s14-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:27:21.319Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "230fba4a-cea7-4753-b30c-563bddf1097b",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-b",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:03:54.023Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "78253181-7c47-4c8a-8cb4-dddf4dce18a9",
+        "sessionRoot": "/tmp/rc436r5-sessions/diag-quit",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:44:02.994Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "e068cbb8-4504-4a2d-9364-d426d1be6a84",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s13-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:24:28.498Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "b76b010a-a157-48b0-a7ba-bd69f68f8b41",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-b",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T01:19:39.368Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "cd87f7a9-ace0-4bde-9cee-91959976d344",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s1-01",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:16:14.612Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "b6a4a50d-7288-4e1a-b923-4b76cb03022a",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s7-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:15:27.259Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "8bf3046f-82c0-47fb-932f-985b041be575",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s5-b",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:44:01.492Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "618c23f8-893c-4db6-932f-83a5ef4e78fa",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s9-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:20:41.538Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "90dfa3c6-ff1b-4e31-8a95-6bd17083f06b",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-c",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T01:23:15.531Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "681cecbe-1556-4cc6-bfdf-76d817536971",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s3-a",
+        "platform": "darwin",
+        "startedAt": "2026-11-28T23:54:08.077Z"
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "ae-a8n.attempt-ledger/v1",
+        "sessionId": "f1922bb5-f1fa-41eb-a968-8b0c1a45cd7d",
+        "sessionRoot": "/tmp/rc436r5-sessions/r5-s5-c",
+        "platform": "darwin",
+        "startedAt": "2026-11-29T00:56:55.632Z"
+      }
+    ]
+  },
+  "budgets": [
+    {
+      "name": "readiness-probe",
+      "status": "unmeasured",
+      "basis": "manifest",
+      "boundMs": 180000,
+      "measured": {
+        "count": 39,
+        "min": 14550,
+        "p50": 21281,
+        "p95": 73244,
+        "max": 73244
+      },
+      "phases": null,
+      "phasesMeasured": true
+    },
+    {
+      "name": "ops:app.info",
+      "status": "pass",
+      "measured": {
+        "count": 5,
+        "min": 6182,
+        "p50": 17008,
+        "p95": 25780,
+        "max": 25780
+      },
+      "bound": 60000
+    },
+    {
+      "name": "ops:comp.addTextLayer",
+      "status": "provisional",
+      "measured": {
+        "count": 4,
+        "min": 1214,
+        "p50": 1289,
+        "p95": 11965,
+        "max": 11965
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:comp.info",
+      "status": "pass",
+      "measured": {
+        "count": 10,
+        "min": 1233,
+        "p50": 6976,
+        "p95": 24795,
+        "max": 24795
+      },
+      "bound": 120000
+    },
+    {
+      "name": "ops:comp.layers",
+      "status": "provisional",
+      "measured": {
+        "count": 7,
+        "min": 1187,
+        "p50": 11838,
+        "p95": 12022,
+        "max": 12022
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:comp.renderFrame",
+      "status": "pass",
+      "measured": {
+        "count": 8,
+        "min": 1177,
+        "p50": 11326,
+        "p95": 24848,
+        "max": 24848
+      },
+      "bound": 120000
+    },
+    {
+      "name": "ops:comp.renderFrame.evidence",
+      "status": "provisional",
+      "measured": {
+        "count": 8,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:extension.call",
+      "status": "provisional",
+      "measured": {
+        "count": 3,
+        "min": 13024,
+        "p50": 26754,
+        "p95": 27945,
+        "max": 27945
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:guiState",
+      "status": "provisional",
+      "measured": {
+        "count": 3,
+        "min": 13216,
+        "p50": 60986,
+        "p95": 61237,
+        "max": 61237
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:project.comps",
+      "status": "pass",
+      "measured": {
+        "count": 5,
+        "min": 6178,
+        "p50": 20234,
+        "p95": 27559,
+        "max": 27559
+      },
+      "bound": 60000
+    },
+    {
+      "name": "ops:project.info",
+      "status": "pass",
+      "measured": {
+        "count": 23,
+        "min": 1080,
+        "p50": 11915,
+        "p95": 23902,
+        "max": 26973
+      },
+      "bound": 120000
+    },
+    {
+      "name": "ops:project.open",
+      "status": "pass",
+      "measured": {
+        "count": 15,
+        "min": 6762,
+        "p50": 16807,
+        "p95": 25307,
+        "max": 25307
+      },
+      "bound": 60000
+    },
+    {
+      "name": "ops:project.state",
+      "status": "pass",
+      "measured": {
+        "count": 7,
+        "min": 1456,
+        "p50": 20423,
+        "p95": 22896,
+        "max": 22896
+      },
+      "bound": 120000
+    },
+    {
+      "name": "ops:record.start",
+      "status": "provisional",
+      "measured": {
+        "count": 4,
+        "min": 12506,
+        "p50": 12512,
+        "p95": 19427,
+        "max": 19427
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:record.stop",
+      "status": "provisional",
+      "measured": {
+        "count": 2,
+        "min": 19980,
+        "p50": 19980,
+        "p95": 40178,
+        "max": 40178
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:session.authorization",
+      "status": "provisional",
+      "measured": {
+        "count": 25,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:session.close",
+      "status": "pass",
+      "measured": {
+        "count": 4,
+        "min": 1878,
+        "p50": 5215,
+        "p95": 7487,
+        "max": 7487
+      },
+      "bound": 60000
+    },
+    {
+      "name": "ops:session.launch",
+      "status": "pass",
+      "measured": {
+        "count": 25,
+        "min": 14550,
+        "p50": 21281,
+        "p95": 69683,
+        "max": 73244
+      },
+      "bound": 120000
+    },
+    {
+      "name": "ops:session.probe",
+      "status": "provisional",
+      "measured": {
+        "count": 25,
+        "min": 1046,
+        "p50": 10105,
+        "p95": 23685,
+        "max": 32455
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:session.provenance",
+      "status": "provisional",
+      "measured": {
+        "count": 34,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:session.quit",
+      "status": "pass",
+      "measured": {
+        "count": 6,
+        "min": 1430,
+        "p50": 3580,
+        "p95": 12027,
+        "max": 12027
+      },
+      "bound": 60000
+    },
+    {
+      "name": "ops:session.rebuild",
+      "status": "provisional",
+      "measured": {
+        "count": 1,
+        "min": 16475,
+        "p50": 16475,
+        "p95": 16475,
+        "max": 16475
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:supervision.health",
+      "status": "provisional",
+      "measured": {
+        "count": 10,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:supervision.next-actions",
+      "status": "provisional",
+      "measured": {
+        "count": 10,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:supervision.transition",
+      "status": "provisional",
+      "measured": {
+        "count": 38,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:windowOps.state",
+      "status": "provisional",
+      "measured": {
+        "count": 1,
+        "min": 1421,
+        "p50": 1421,
+        "p95": 1421,
+        "max": 1421
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:workspace.monitorReport",
+      "status": "provisional",
+      "measured": {
+        "count": 2,
+        "min": 55237,
+        "p50": 55237,
+        "p95": 75208,
+        "max": 75208
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:workspace.observe",
+      "status": "provisional",
+      "measured": {
+        "count": 4,
+        "min": 17796,
+        "p50": 76170,
+        "p95": 87321,
+        "max": 87321
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "ops:workspace.verifyRestore",
+      "status": "provisional",
+      "measured": {
+        "count": 2,
+        "min": 18083,
+        "p50": 18083,
+        "p95": 79836,
+        "max": 79836
+      },
+      "note": "no manifest budget declared; measured baseline only (spec §6: numbers fixed per RC from pre-RC baseline)"
+    },
+    {
+      "name": "recovery-wait",
+      "status": "provisional",
+      "basis": "fixed anchor recoveryGraceMs=60000 + per-class=0 (per-class bound not declared — provisional)",
+      "boundMs": 60000,
+      "measured": {
+        "count": 2,
+        "min": 16476,
+        "p50": 16476,
+        "p95": 16476,
+        "max": 16476,
+        "waits": [
+          {
+            "from": "recovering",
+            "to": "resumed",
+            "waitMs": 16476
+          },
+          {
+            "from": "recovering",
+            "to": "resumed",
+            "waitMs": 16476
+          }
+        ]
+      }
+    },
+    {
+      "name": "supervision-detection-latency",
+      "status": "provisional",
+      "basis": "fixed anchors monitorIntervalMs=2000 + monitorTtlMs=30000; observation/confirm components are manifest-declared per RC",
+      "boundMs": null,
+      "measured": {
+        "transitionCount": 55,
+        "publishToTraceMs": {
+          "count": 55,
+          "min": 0,
+          "p50": 3,
+          "p95": 334,
+          "max": 2339
+        },
+        "note": "blocking-condition-arisal timestamp is not recorded in trace.jsonl; detection latency proper is unmeasurable — spec §6 gap (harness must timestamp the observed condition)"
+      }
+    },
+    {
+      "name": "recording-overhead",
+      "status": "provisional",
+      "basis": "gui-evidence spec §11 proposal (<5% frame-drop at 30 fps); op-latency bound is provisional until the RC manifest declares it",
+      "bound": {
+        "maxFrameDropRatio": 0.05,
+        "targetFps": 30
+      },
+      "measured": {
+        "segments": 0,
+        "dropBreaches": [],
+        "measuredOverheadMs": {
+          "count": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "unmeasuredSegments": 0
+      }
+    },
+    {
+      "name": "consecutive-success",
+      "status": "pending",
+      "bound": {
+        "required": 10
+      },
+      "measured": {
+        "groups": [
+          {
+            "group": "app.info",
+            "trailingPass": 5,
+            "accepted": false
+          },
+          {
+            "group": "comp.addTextLayer",
+            "trailingPass": 4,
+            "accepted": false
+          },
+          {
+            "group": "comp.info",
+            "trailingPass": 10,
+            "accepted": true
+          },
+          {
+            "group": "comp.layers",
+            "trailingPass": 7,
+            "accepted": false
+          },
+          {
+            "group": "comp.renderFrame",
+            "trailingPass": 8,
+            "accepted": false
+          },
+          {
+            "group": "comp.renderFrame.evidence",
+            "trailingPass": 8,
+            "accepted": false
+          },
+          {
+            "group": "dragDrop.element-drag",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "dragDrop.file-drop",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "extension.call",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "guiState",
+            "trailingPass": 3,
+            "accepted": false
+          },
+          {
+            "group": "panel.capture",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "panel.identify",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "project.comps",
+            "trailingPass": 5,
+            "accepted": false
+          },
+          {
+            "group": "project.info",
+            "trailingPass": 23,
+            "accepted": true
+          },
+          {
+            "group": "project.open",
+            "trailingPass": 2,
+            "accepted": false
+          },
+          {
+            "group": "project.state",
+            "trailingPass": 7,
+            "accepted": false
+          },
+          {
+            "group": "record.start",
+            "trailingPass": 4,
+            "accepted": false
+          },
+          {
+            "group": "record.stop",
+            "trailingPass": 2,
+            "accepted": false
+          },
+          {
+            "group": "session.authorization",
+            "trailingPass": 25,
+            "accepted": true
+          },
+          {
+            "group": "session.close",
+            "trailingPass": 2,
+            "accepted": false
+          },
+          {
+            "group": "session.launch",
+            "trailingPass": 1,
+            "accepted": false
+          },
+          {
+            "group": "session.probe",
+            "trailingPass": 1,
+            "accepted": false
+          },
+          {
+            "group": "session.provenance",
+            "trailingPass": 34,
+            "accepted": true
+          },
+          {
+            "group": "session.quit",
+            "trailingPass": 2,
+            "accepted": false
+          },
+          {
+            "group": "session.rebuild",
+            "trailingPass": 1,
+            "accepted": false
+          },
+          {
+            "group": "session.recover",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "supervision.health",
+            "trailingPass": 10,
+            "accepted": true
+          },
+          {
+            "group": "supervision.next-actions",
+            "trailingPass": 10,
+            "accepted": true
+          },
+          {
+            "group": "supervision.transition",
+            "trailingPass": 38,
+            "accepted": true
+          },
+          {
+            "group": "windowOps.move",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "windowOps.state",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "workspace.listWorkspaces",
+            "trailingPass": 0,
+            "accepted": false
+          },
+          {
+            "group": "workspace.monitorReport",
+            "trailingPass": 2,
+            "accepted": false
+          },
+          {
+            "group": "workspace.observe",
+            "trailingPass": 4,
+            "accepted": false
+          },
+          {
+            "group": "workspace.verifyRestore",
+            "trailingPass": 2,
+            "accepted": false
+          }
+        ]
+      },
+      "note": "report-only aggregate; per-scenario acceptance is §12.3"
+    }
+  ],
+  "reproducibility": {
+    "groups": [
+      {
+        "group": "app.info",
+        "attempts": 5,
+        "pass": 5,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 5,
+        "accepted": false
+      },
+      {
+        "group": "comp.addTextLayer",
+        "attempts": 4,
+        "pass": 4,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 4,
+        "accepted": false
+      },
+      {
+        "group": "comp.info",
+        "attempts": 10,
+        "pass": 10,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 10,
+        "accepted": true
+      },
+      {
+        "group": "comp.layers",
+        "attempts": 7,
+        "pass": 7,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 7,
+        "accepted": false
+      },
+      {
+        "group": "comp.renderFrame",
+        "attempts": 8,
+        "pass": 8,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 8,
+        "accepted": false
+      },
+      {
+        "group": "comp.renderFrame.evidence",
+        "attempts": 8,
+        "pass": 8,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 8,
+        "accepted": false
+      },
+      {
+        "group": "dragDrop.element-drag",
+        "attempts": 2,
+        "pass": 0,
+        "fail": 2,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "dragDrop.file-drop",
+        "attempts": 1,
+        "pass": 0,
+        "fail": 1,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "extension.call",
+        "attempts": 8,
+        "pass": 3,
+        "fail": 1,
+        "indeterminate": 4,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.375,
+        "indeterminateRate": 0.5,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "guiState",
+        "attempts": 3,
+        "pass": 3,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 3,
+        "accepted": false
+      },
+      {
+        "group": "panel.capture",
+        "attempts": 4,
+        "pass": 0,
+        "fail": 4,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "panel.identify",
+        "attempts": 6,
+        "pass": 0,
+        "fail": 6,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "project.comps",
+        "attempts": 5,
+        "pass": 5,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 5,
+        "accepted": false
+      },
+      {
+        "group": "project.info",
+        "attempts": 23,
+        "pass": 23,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 23,
+        "accepted": true
+      },
+      {
+        "group": "project.open",
+        "attempts": 17,
+        "pass": 15,
+        "fail": 2,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.8823529411764706,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 2,
+        "accepted": false
+      },
+      {
+        "group": "project.state",
+        "attempts": 7,
+        "pass": 7,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 7,
+        "accepted": false
+      },
+      {
+        "group": "record.start",
+        "attempts": 6,
+        "pass": 4,
+        "fail": 2,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.6666666666666666,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 4,
+        "accepted": false
+      },
+      {
+        "group": "record.stop",
+        "attempts": 2,
+        "pass": 2,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 2,
+        "accepted": false
+      },
+      {
+        "group": "session.authorization",
+        "attempts": 25,
+        "pass": 25,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 25,
+        "accepted": true
+      },
+      {
+        "group": "session.close",
+        "attempts": 17,
+        "pass": 4,
+        "fail": 13,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.23529411764705882,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 2,
+        "accepted": false
+      },
+      {
+        "group": "session.launch",
+        "attempts": 29,
+        "pass": 25,
+        "fail": 4,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.8620689655172413,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 1,
+        "accepted": false
+      },
+      {
+        "group": "session.probe",
+        "attempts": 29,
+        "pass": 25,
+        "fail": 0,
+        "indeterminate": 4,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.8620689655172413,
+        "indeterminateRate": 0.13793103448275862,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 1,
+        "accepted": false
+      },
+      {
+        "group": "session.provenance",
+        "attempts": 34,
+        "pass": 34,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 34,
+        "accepted": true
+      },
+      {
+        "group": "session.quit",
+        "attempts": 16,
+        "pass": 6,
+        "fail": 10,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.375,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 2,
+        "accepted": false
+      },
+      {
+        "group": "session.rebuild",
+        "attempts": 1,
+        "pass": 1,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 1,
+        "accepted": false
+      },
+      {
+        "group": "session.recover",
+        "attempts": 8,
+        "pass": 0,
+        "fail": 8,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "supervision.health",
+        "attempts": 10,
+        "pass": 10,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 10,
+        "accepted": true
+      },
+      {
+        "group": "supervision.next-actions",
+        "attempts": 10,
+        "pass": 10,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 10,
+        "accepted": true
+      },
+      {
+        "group": "supervision.transition",
+        "attempts": 38,
+        "pass": 38,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 38,
+        "accepted": true
+      },
+      {
+        "group": "windowOps.move",
+        "attempts": 1,
+        "pass": 0,
+        "fail": 1,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "windowOps.state",
+        "attempts": 3,
+        "pass": 1,
+        "fail": 2,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0.3333333333333333,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "workspace.listWorkspaces",
+        "attempts": 2,
+        "pass": 0,
+        "fail": 2,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 0,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 0,
+        "accepted": false
+      },
+      {
+        "group": "workspace.monitorReport",
+        "attempts": 2,
+        "pass": 2,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 2,
+        "accepted": false
+      },
+      {
+        "group": "workspace.observe",
+        "attempts": 4,
+        "pass": 4,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 4,
+        "accepted": false
+      },
+      {
+        "group": "workspace.verifyRestore",
+        "attempts": 2,
+        "pass": 2,
+        "fail": 0,
+        "indeterminate": 0,
+        "blocked": 0,
+        "environment": 0,
+        "skipped": 0,
+        "notApplicable": 0,
+        "anomalies": 0,
+        "successRate": 1,
+        "indeterminateRate": 0,
+        "anomalyDetectionRate": 0,
+        "trailingPass": 2,
+        "accepted": false
+      }
+    ],
+    "identityProblems": []
+  },
+  "teardowns": {
+    "clean": 4,
+    "residue": 3,
+    "unverifiable": 10
+  },
+  "notes": [
+    "readiness-probe: 4 session.launch row(s) did not succeed; the bound applies to successful launches only",
+    "supervision-detection-latency: no manifest bound declared; measured proxies only",
+    "recording-overhead: evidence index supplied but carries no captureStats",
+    "teardown:2fd08960-8683-47a0-9036-3aec18ecb24a: unverifiable — process=unverifiable",
+    "teardown:43e48fec-4b1d-4384-b466-4ad41f5a607f: unverifiable — process=unverifiable",
+    "teardown:185df6ec-045e-473e-ab40-10686ebd6950: residue — process=residue(safety)",
+    "teardown:c0b1ae48-44fb-4a49-9a21-468151525f88: unverifiable — process=unverifiable",
+    "teardown:c26f1dc5-8171-4d5a-b04f-7269e9b55273: unverifiable — process=unverifiable",
+    "teardown:d815ef83-ca08-48ca-94e1-c4fef963f854: residue — process=residue(safety)",
+    "teardown:02808179-9b34-478f-8f92-9cfdf0046312: unverifiable — process=unverifiable",
+    "teardown:d44d3789-3108-4bac-aa56-c2193732c18b: unverifiable — process=unverifiable",
+    "teardown:cadb9b0a-94f4-45e9-80ef-f490da6a751d: unverifiable — process=unverifiable",
+    "teardown:473e0ea7-9971-4d7a-aea9-4f901026a788: unverifiable — process=unverifiable, recorder=residue",
+    "teardown:e068cbb8-4504-4a2d-9364-d426d1be6a84: unverifiable — process=unverifiable",
+    "teardown:b76b010a-a157-48b0-a7ba-bd69f68f8b41: residue — process=residue(safety)",
+    "teardown:cd87f7a9-ace0-4bde-9cee-91959976d344: unverifiable — process=unverifiable"
+  ],
+  "verdict": {
+    "action": "deny",
+    "reasons": [
+      "safety-residue:185df6ec-045e-473e-ab40-10686ebd6950:process",
+      "safety-residue:d815ef83-ca08-48ca-94e1-c4fef963f854:process",
+      "safety-residue:b76b010a-a157-48b0-a7ba-bd69f68f8b41:process"
+    ]
+  }
+}
