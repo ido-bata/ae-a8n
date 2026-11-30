@@ -231,7 +231,9 @@ describe("three-step focus proof (spec §5.3)", () => {
     };
     const record = await runInputPlan(plan, deps({ poster, focus }));
     expect(record.verdict).toBe("indeterminate");
-    expect(record.refusal?.code).toBe("focus-lost");
+    // Foreign pid took focus mid-sequence — the FFY typed verdict,
+    // distinct from an in-target focus-lost.
+    expect(record.refusal?.code).toBe("blocked-foreign-focus");
     expect(record.focus.changedMidSequence).toBe(true);
     // Steps 0 posted; step 1's guard saw the move and aborted — step 2
     // never posted. Only the first key-press's down/up hit the poster.

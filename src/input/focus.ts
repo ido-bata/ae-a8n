@@ -149,9 +149,14 @@ export async function proveSessionStreamFocus(
         };
       }
       if (!focusHoldersMatch(expected, now)) {
+        // Foreign Focus Yield: another pid took focus mid-sequence is a
+        // different failure than our own target losing focus — callers
+        // act on the two codes differently.
+        const code: InputErrorCode =
+          now.pid !== expected.pid ? "blocked-foreign-focus" : "focus-lost";
         return {
           ok: false,
-          code: "focus-lost",
+          code,
           reason:
             `focus moved before step ${stepIndex}: holder is now pid ` +
             `${now.pid}${now.element === null ? "" : ` element ${now.element}`}` +

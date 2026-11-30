@@ -187,7 +187,14 @@ export type InputErrorCode =
   /** Focus could not be proven on the intended element before posting. */
   | "focus-unproven"
   /** Focus moved to a different element mid-sequence; the op aborted. */
-  | "focus-lost";
+  | "focus-lost"
+  /**
+   * A foreign pid took focus mid-sequence (Foreign Focus Yield) —
+   * distinct from `focus-lost` so callers can tell "our target moved"
+   * from "another application stole focus". Posted steps are reported;
+   * cleanup already released pressed keys.
+   */
+  | "blocked-foreign-focus";
 
 /**
  * The explicit authorization session-stream and user-global

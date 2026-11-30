@@ -26,6 +26,8 @@ import type {
   BlockingInfo,
   DialogTier,
   HostLevelState,
+  ObservationCapability,
+  ObservationCapabilityState,
   SupervisionWindow,
 } from "./types.js";
 
@@ -84,6 +86,16 @@ export type ProbeSnapshot =
        * unproven — never "zero windows".
        */
       readonly census?: ProbeCensus;
+      /**
+       * Per-capability availability this observation actually exercised
+       * (#509). Only channels the probe really queried appear — capture,
+       * OCR and dialog-perception are pull-based and never appear here;
+       * their last-known state lives on the durable document instead.
+       * Absent keys mean "not exercised this tick", never "ok".
+       */
+      readonly capabilities?: Partial<
+        Record<ObservationCapability, ObservationCapabilityState>
+      >;
     }
   | {
       readonly ok: false;

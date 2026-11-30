@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AfterEffects } from "../src/index.js";
 import { AfterEffectsError, contextualise } from "../src/api/errors.js";
-import { AeDriver, TimeoutError } from "../src/driver/driver.js";
+import { AeDriver, HostUnavailableError, TimeoutError } from "../src/driver/driver.js";
 import type { HostRecovery } from "../src/driver/recovery.js";
 import {
   collectSessionDiagnostics,
@@ -192,6 +192,61 @@ describe("timeout host classification", () => {
     };
     const error = await timeoutOf(driverFor(transport, recovery).call("app.info", {}));
     expect(error.hostCondition).toBe("modal");
+  });
+
+  it("modal timeouts carry the typed modal-blocked contract: detect, never auto-dismiss, authorized relaunch before human (#509)", () => {
+    let thrown: unknown;
+    try {
+      contextualise("app.info", new TimeoutError("app.info", 100, "modal"));
+    } catch (error) {
+      thrown = error;
+    }
+    const wrapped = thrown as AfterEffectsError;
+    expect(wrapped.hostCondition).toBe("modal");
+    const actions = wrapped.nextActions ?? [];
+    const codes = actions.map((action) => action.code);
+    expect(codes).toContain("runtime.timeout.modal");
+    // PoC-D (#498) + goal G2: an AE modal kills the process and synthetic
+    // Return does not reach it — dismiss is never contracted. The designed
+    // recovery is the authorized terminate→rebuild path on an owned
+    // session; a human is the residual for consent/data classes or
+    // unproven ownership, not the default.
+    const rebuild = actions.find((action) => action.code === "session.rebuild");
+    expect(rebuild?.kind).toBe("automatic");
+    expect(rebuild?.allowed).toBe(false);
+    expect(rebuild?.action).toContain("terminate-owned-host");
+    const human = actions.find((action) => action.kind === "human");
+    expect(human?.allowed).toBe(false);
+    expect(human?.action).toContain("consent or data decision");
+  });
+
+  it("a modal-blocked readiness failure carries the authorized relaunch path, human only as residual (#509)", () => {
+    const readiness = {
+      phase: "probe",
+      reason: "modal-blocked" as const,
+      code: "modal-blocked:after-effects-crash-repair",
+      detail: "1 blocking window(s) observed",
+      modal: {
+        dialogClass: "after-effects-crash-repair",
+        tier: "human-required",
+        code: "A8N-SEC-001",
+        title: "Crash Repair",
+        host: "window",
+      },
+    };
+    let thrown: unknown;
+    try {
+      contextualise("app.launch", new HostUnavailableError("no answer", readiness));
+    } catch (error) {
+      thrown = error;
+    }
+    const wrapped = thrown as AfterEffectsError;
+    const actions = wrapped.nextActions ?? [];
+    const rebuild = actions.find((action) => action.code === "session.rebuild");
+    expect(rebuild?.kind).toBe("automatic");
+    expect(rebuild?.allowed).toBe(false);
+    expect(rebuild?.action).toContain("modal-blocked:after-effects-crash-repair");
+    expect(actions.some((action) => action.kind === "human")).toBe(true);
   });
 
   it("surfaces hostCondition on the public error, with the TimeoutError as cause", () => {

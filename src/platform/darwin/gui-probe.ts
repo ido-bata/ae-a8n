@@ -346,12 +346,33 @@ export class MacGuiProbe implements GuiProbe {
       listingSuspect: state.axSuspect,
     };
 
+    // Per-capability availability (#509): report only the channels this
+    // observation actually exercised. `capture`, `ocr` and
+    // `dialog-perception` are pull-based and never appear in a tick —
+    // their state lives on the durable document from explicit runs.
+    const capabilities: NonNullable<
+      Extract<ProbeSnapshot, { ok: true }>["capabilities"]
+    > = {
+      census: state.windowServer.available ? "ok" : "unavailable",
+      // The accessibility listing is one channel of several: suspect or
+      // partially-attributed listings are degraded evidence, not an AX
+      // outage verdict — the census still answers.
+      accessibility:
+        state.axSuspect ||
+        state.axForeignWindowCount > 0 ||
+        state.axUnmatchedWindowCount > 0
+          ? "degraded"
+          : "ok",
+      process: "ok",
+    };
+
     return {
       ok: true,
       windows,
       host,
       frontmost: state.frontmost,
       census,
+      capabilities,
       ...(degraded.length > 0 ? { degraded } : {}),
     };
   }

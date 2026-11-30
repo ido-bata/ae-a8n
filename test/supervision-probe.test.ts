@@ -909,3 +909,67 @@ describe("SupervisionMonitor", () => {
     }
   });
 });
+
+describe("observation capabilities (#509)", () => {
+  it("merges per-tick capability reports into the durable document", async () => {
+    const dir = tmpSession();
+    try {
+      let censusState: "ok" | "unavailable" = "ok";
+      const probe: GuiProbe = {
+        observe: () => ({
+          ok: true,
+          host: "none",
+          windows: [],
+          capabilities: {
+            census: censusState,
+            accessibility: "degraded",
+            process: "ok",
+          },
+        }),
+      };
+      const started = SupervisionMonitor.start({
+        sessionDir: dir,
+        probe,
+        ownerId: "test-monitor",
+        pid: process.pid,
+        now: () => new Date("2026-01-01T00:00:00Z"),
+        sleep: async () => {},
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      try {
+        await started.monitor.tick();
+        const report = started.monitor.report();
+        expect(report.status).toBe("observed");
+        if (report.status !== "observed") return;
+        const caps = report.doc.observationCapabilities;
+        expect(caps?.census?.state).toBe("ok");
+        expect(caps?.accessibility?.state).toBe("degraded");
+        expect(caps?.process?.state).toBe("ok");
+        // Pull-based channels the tick never exercised stay absent —
+        // absent is honest, never "ok".
+        expect(caps?.capture).toBeUndefined();
+        expect(caps?.ocr).toBeUndefined();
+        expect(caps?.["dialog-perception"]).toBeUndefined();
+        expect(caps?.census?.at).toBe("2026-01-01T00:00:00.000Z");
+
+        // A degraded channel on the next tick overwrites state but keeps
+        // reporting freshness; untouched channels keep their last `at`.
+        censusState = "unavailable";
+        await started.monitor.tick();
+        const second = started.monitor.report();
+        if (second.status !== "observed") return;
+        expect(second.doc.observationCapabilities?.census?.state).toBe(
+          "unavailable",
+        );
+        expect(second.doc.observationCapabilities?.accessibility?.at).toBe(
+          "2026-01-01T00:00:00.000Z",
+        );
+      } finally {
+        started.monitor.stop();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -394,6 +394,11 @@ export {
   recordingAttributionRefusal,
   recordingRequiresAuthorization,
 } from "./evidence/recording.js";
+export {
+  captureStats,
+  type CaptureStats,
+  type CaptureVerdict,
+} from "./evidence/png-stats.js";
 export type {
   RecorderFileProbe,
   RecorderHandle,

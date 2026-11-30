@@ -510,7 +510,7 @@ describe("focus proof (session-stream)", () => {
     });
     const record = await input.press("a", { times: 3 });
     expect(record.verdict).toBe("indeterminate");
-    expect(record.refusal?.code).toBe("focus-lost");
+    expect(record.refusal?.code).toBe("blocked-foreign-focus");
     expect(record.focus.changedMidSequence).toBe(true);
     // Steps 0 and 1 posted; step 2 was aborted before posting.
     expect(record.steps).toHaveLength(2);
