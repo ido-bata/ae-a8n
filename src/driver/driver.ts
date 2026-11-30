@@ -48,6 +48,13 @@ import type {
   PendingLaunch,
 } from "./transport.js";
 import { ScriptNotSentError } from "./transport.js";
+import { DISPATCHER_TRANSPORT_KIND } from "./transport.js";
+import {
+  transportPathProfile,
+  type ReadinessStageRecord,
+  type ReadinessStageStatus,
+} from "../operations/readiness.js";
+import type { OperationPath } from "../operations/contract.js";
 
 export type StopOptions = {
   /** "discard" permits throwing away the open project's unsaved changes. */
@@ -769,9 +776,20 @@ export class AeDriver {
           }
         }
       });
+      // Readiness decomposition (#508): the launch result names which of
+      // the five stages proved what, on which delivery path. GUI
+      // observation is recorded `not-required` — no window appearance is
+      // a launch gate; supervision observes independently.
+      const readinessReport = this.#readinessStages(readiness, null);
       this.#record("session.launch", "ok", Date.now() - began, {
         args: { transport: this.#transport.kind },
-        result: { ...info, ownership: this.ownership(), ...appStateSweep() },
+        result: {
+          ...info,
+          ownership: this.ownership(),
+          ...appStateSweep(),
+          readinessPath: readinessReport.path,
+          readinessStages: readinessReport.stages,
+        },
         stepTimings: readiness,
       });
       return info;
@@ -808,10 +826,16 @@ export class AeDriver {
       // (`still-launching`), an actively refused probe (`probe-failure`),
       // or a silent-but-present host (`timeout`).
       const pending = this.#transport.pendingLaunch?.() ?? null;
+      const failedStages = this.#readinessStages(readiness, readinessPhase, pending !== null);
       const detail = {
         args: { transport: this.#transport.kind },
         error: { name: nameOf(error), message: errorMessage(error) },
-        result: { readiness: readinessFailure, ...appStateSweep() },
+        result: {
+          readiness: readinessFailure,
+          readinessPath: failedStages.path,
+          readinessStages: failedStages.stages,
+          ...appStateSweep(),
+        },
         stepTimings: readiness,
       };
       if (pending === null) {
@@ -1327,6 +1351,114 @@ export class AeDriver {
       epoch: this.#sessionId,
       ...detail,
     });
+  }
+
+  /**
+   * Decompose a finished (or failed) launch wait into the five readiness
+   * stages (#508). `failedPhase` is the `readinessPhase` the wait died
+   * in, or null on success. Stage status is derived only from what the
+   * wait actually proved — a stage the path does not have is
+   * `not-required`, a stage the evidence cannot prove is `unproven`,
+   * and `map=loaded` never appears here at all: it is an input to
+   * `bootstrap-injection`, not a stage verdict.
+   */
+  #readinessStages(
+    steps: readonly TraceStepTiming[],
+    failedPhase: string | null,
+    spawnPending = false,
+  ): { readonly path: OperationPath | null; readonly stages: readonly ReadinessStageRecord[] } {
+    const ms = (stepId: string): number =>
+      steps
+        .filter((step) => step.stepId === stepId)
+        .reduce((total, step) => total + step.durationMs, 0);
+    const kind = this.#transport.kind;
+    const path = transportPathProfile(kind)?.path ?? null;
+    const scriptableOffered = this.#transport.awaitScriptable !== undefined;
+    const dispatcher = kind === DISPATCHER_TRANSPORT_KIND;
+    const spawnFailed = failedPhase === "process-spawn";
+    const scriptableFailed = failedPhase === "scriptable-wait";
+    const handshakeFailed =
+      failedPhase === "extendscript-response" || failedPhase === "handshake";
+
+    const stage = (
+      name: ReadinessStageRecord["stage"],
+      status: ReadinessStageStatus,
+      durationMs: number,
+      detail?: string,
+    ): ReadinessStageRecord => ({
+      stage: name,
+      status,
+      durationMs,
+      ...(detail === undefined ? {} : { detail }),
+    });
+
+    // script-invocation: awaitScriptable is the plugin-image injection
+    // gate (#485/#495). in-ae-dispatcher: the same hook waits for a fresh
+    // heartbeat — a workload prerequisite, not an injection condition —
+    // because delivery is a file drop plus scheduleTask. Neither path
+    // treats the probe's answer as readiness; only the handler response
+    // (extendscript-response / handshake) completes transport-handshake.
+    const injection: ReadinessStageStatus = !scriptableOffered || dispatcher
+      ? "not-required"
+      : failedPhase === null
+        ? "reached"
+        : scriptableFailed
+          ? "failed"
+          : "unproven";
+    const workload: ReadinessStageStatus = !dispatcher
+      ? "not-required"
+      : failedPhase === null || handshakeFailed
+        ? "reached"
+        : scriptableFailed
+          ? "failed"
+          : "unproven";
+
+    return {
+      path,
+      stages: [
+        stage(
+          "process-identity",
+          // A pending launch record proves a process exists but not that
+          // it is usable: identity is `unproven`, never `failed` — the
+          // spawn itself did happen.
+          spawnFailed ? (spawnPending ? "unproven" : "failed") : "reached",
+          ms("process-spawn"),
+          `transport ${kind} launch resolved`,
+        ),
+        stage(
+          "gui-observation",
+          "not-required",
+          0,
+          "no window appearance is a launch gate; supervision observes independently",
+        ),
+        stage(
+          "bootstrap-injection",
+          injection,
+          ms("scriptable-wait"),
+          dispatcher
+            ? "delivery is file drop + scheduleTask; no plugin-image condition"
+            : "first-injection conditions for the ExtendScript handler",
+        ),
+        stage(
+          "transport-handshake",
+          failedPhase === null
+            ? "reached"
+            : handshakeFailed
+              ? "failed"
+              : "unproven",
+          ms("extendscript-response") + ms("handshake"),
+          "handler answered within the readiness deadline",
+        ),
+        stage(
+          "workload-prerequisite",
+          workload,
+          ms("scriptable-wait"),
+          dispatcher
+            ? "fresh dispatcher heartbeat before first dispatch"
+            : "no transport-specific precondition",
+        ),
+      ],
+    };
   }
 
   /** Invoke a host method and return its result, unwrapped. */
