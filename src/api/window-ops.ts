@@ -28,19 +28,12 @@
  *     `automated test` at most.
  */
 
-import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import type { MacSession } from "../driver/mac-session.js";
+import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
 import {
   darwinWindowOpsOps,
   sessionWindowCensus,
   sessionWindowOpsExec,
-  DARWIN_WINDOW_OPS_HELPERS,
   type DarwinWindowOpsExec,
 } from "../windowops/darwin.js";
 import { WindowOpsController } from "../windowops/controller.js";
@@ -220,75 +213,15 @@ export type WindowOpsOpsFactory = (
 // MARK: - darwin helper resolution
 
 /**
- * Walk up from this module looking for the repo's
- * `scripts/isolated-session/window-ops.swift` + `input-focus.swift`
- * sources. Works from both `src/api/` (vitest) and `dist/api/`
- * (compiled) because both sit two levels under the package root.
- * Returns null when the sources are not shipped — the installed npm
- * package does not carry `scripts/`, so a packaged consumer gets
- * `unavailable`, never a guessed path.
- */
-function findDarwinWindowOpsSources(): string | null {
-  let dir = dirname(fileURLToPath(import.meta.url));
-  for (let i = 0; i < 8; i += 1) {
-    const candidate = join(dir, "scripts", "isolated-session");
-    if (
-      existsSync(join(candidate, "window-ops.swift")) &&
-      existsSync(join(candidate, "input-focus.swift"))
-    ) {
-      return candidate;
-    }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
-}
-
-/**
  * Compile the darwin window-ops helpers into a content-keyed cache
  * under the OS temp dir and return the binary directory — or null when
- * the sources are absent or `swiftc` fails. Compilation is a one-time,
- * local, side-effect-bounded step (`swiftc -O`, the same invocation
- * the helper headers document); the binaries are Mach-O executables
- * run inside the target session via `runInSession`. This is the *only*
- * place helpers are built; `src/windowops/darwin.ts` itself never
- * compiles.
+ * the sources are absent or `swiftc` fails. The implementation lives in
+ * `src/platform/darwin/window-ops-helpers.ts` so the recovery press path
+ * (#330) shares the same compile cache; this stays as the public seam
+ * name the API surface already exports.
  */
 export function ensureDarwinWindowOpsHelpers(): string | null {
-  const srcDir = findDarwinWindowOpsSources();
-  if (srcDir === null) {
-    return null;
-  }
-  try {
-    const hash = createHash("sha256");
-    for (const name of DARWIN_WINDOW_OPS_HELPERS) {
-      hash.update(name);
-      hash.update("\0");
-      hash.update(readFileSync(join(srcDir, `${name}.swift`)));
-    }
-    const outDir = join(
-      tmpdir(),
-      `ae-a8n-window-ops-helpers-${hash.digest("hex").slice(0, 16)}`,
-    );
-    const complete = DARWIN_WINDOW_OPS_HELPERS.every((name) =>
-      existsSync(join(outDir, name)),
-    );
-    if (complete) {
-      return outDir;
-    }
-    mkdirSync(outDir, { recursive: true });
-    for (const name of DARWIN_WINDOW_OPS_HELPERS) {
-      execFileSync("swiftc", ["-O", join(srcDir, `${name}.swift`), "-o", join(outDir, name)], {
-        stdio: "pipe",
-      });
-    }
-    return outDir;
-  } catch {
-    // No swiftc, no sources readable, compile failure — all mean the
-    // helpers are unavailable, which the ops report honestly.
-    return null;
-  }
+  return ensureDarwinWindowOpsHelpersDir();
 }
 
 /**

@@ -33,6 +33,7 @@ import {
   type WindowServerWindow,
 } from "../platform/darwin/window-census.js";
 import { captureStats } from "../evidence/png-stats.js";
+import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
 import { errorMessage } from "../errors.js";
 import {
   acquireGuiLease,
@@ -1013,6 +1014,7 @@ export class MacGuiRecovery {
   readonly #census: (() => WindowCensus) | undefined;
   readonly #lease: GuiLeaseController;
   readonly #runSession: typeof runInSession;
+  readonly #runSessionSeamed: boolean;
   readonly #windowOpsHelpersDir: string | undefined;
   readonly #verifyProcess: ((pid: number) => boolean) | undefined;
   readonly #readTargetSession: () => MacSession | null;
@@ -1058,6 +1060,7 @@ export class MacGuiRecovery {
         ownerId: options.ownerId ?? "ae-a8n",
       });
     this.#runSession = options.runSession ?? runInSession;
+    this.#runSessionSeamed = options.runSession !== undefined;
     this.#windowOpsHelpersDir = options.windowOpsHelpersDir;
     this.#verifyProcess = options.verifyProcess;
     this.#readTargetSession =
@@ -1601,12 +1604,122 @@ export class MacGuiRecovery {
       .join(",");
   }
 
+  /**
+   * The compiled window-ops helpers for the pid-accurate press path
+   * (#330), resolved lazily: an explicit `windowOpsHelpersDir` wins;
+   * otherwise the shared content-keyed compile cache is tried once per
+   * instance — but only when `runSession` is the real runner. An
+   * injected `runSession` double must see a deterministic command
+   * stream, so seamed instances never take the helper path unless the
+   * test asked for it explicitly. `null` means no helpers — the
+   * AppleScript press remains the vehicle.
+   */
+  #resolvedWindowOpsHelpersDir: string | null | undefined;
+  #windowOpsHelpers(): string | null {
+    if (this.#resolvedWindowOpsHelpersDir === undefined) {
+      this.#resolvedWindowOpsHelpersDir =
+        this.#windowOpsHelpersDir ??
+        (this.#runSessionSeamed || process.platform !== "darwin"
+          ? null
+          : ensureDarwinWindowOpsHelpersDir());
+    }
+    return this.#resolvedWindowOpsHelpersDir;
+  }
+
+  /**
+   * The pid-accurate press vehicle (#330): `window-ops act --op press`
+   * binds `AXUIElementCreateApplication(pid)`, so the window it presses
+   * is provably this pid's — System Events' `windows of process`
+   * enumerates by bundle id and returns another same-bundle-id
+   * instance's windows on multi-install hosts.
+   *
+   * Returns the helper's verdict as a boolean, or null when the helper
+   * could not produce a verdict at all (spawn failure, non-zero exit,
+   * unusable receipt, AX-level `failed`) — the caller then falls back
+   * to the AppleScript press, which re-verifies the same identity.
+   * `not-found`/`ambiguous`/`missing` are definitive pid-accurate
+   * answers and never fall back: a confused listing must not get a
+   * second chance to press a foreign twin.
+   */
+  #pressButtonViaWindowOps(
+    helpersDir: string,
+    buttonTitle: string,
+    expected: GuiWindowInfo,
+    expectedText: string,
+  ): boolean | null {
+    const frame = expected.frame;
+    if (frame == null) {
+      return null;
+    }
+    const frameArg = [frame.x, frame.y, frame.width, frame.height]
+      .map((value) => String(value))
+      .join(",");
+    const result = this.#runSession(
+      this.#session,
+      join(helpersDir, "window-ops"),
+      [
+        "act",
+        "--pid",
+        String(this.#pid),
+        "--op",
+        "press",
+        "--title",
+        expected.title,
+        "--subrole",
+        expected.subrole ?? "-",
+        "--frame",
+        frameArg,
+        "--button",
+        buttonTitle,
+        "--text",
+        expectedText,
+      ],
+      { timeoutMs: 30_000 },
+    );
+    if (result.status !== 0) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(result.stdout) as { verdict?: unknown };
+      switch (parsed.verdict) {
+        case "performed":
+          return true;
+        case "not-found":
+        case "ambiguous":
+        case "missing":
+          return false;
+        default:
+          return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
   #pressButton(
     windowIndex: number,
     title: string,
     expected?: GuiWindowInfo,
     expectedText = "",
   ): boolean {
+    // The pid-accurate vehicle goes first whenever the caller named the
+    // window's frame — the identity the helper re-verifies inside the
+    // session is the same frame+title+subrole PRESS_BUTTON_SCRIPT
+    // checks, minus the bundle-confused enumeration (#330).
+    if (expected?.frame != null) {
+      const helpersDir = this.#windowOpsHelpers();
+      if (helpersDir !== null) {
+        const verdict = this.#pressButtonViaWindowOps(
+          helpersDir,
+          title,
+          expected,
+          expectedText,
+        );
+        if (verdict !== null) {
+          return verdict;
+        }
+      }
+    }
     const result = this.#osascript(PRESS_BUTTON_SCRIPT, [
       String(this.#pid),
       String(windowIndex),

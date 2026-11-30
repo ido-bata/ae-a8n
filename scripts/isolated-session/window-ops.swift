@@ -119,11 +119,15 @@ let WINDOW_ROLES: Set<String> = [
 ]
 
 func windowCandidates(_ app: AXUIElement) -> [AXUIElement] {
-    var seen = Set<UInt>()
     var out: [AXUIElement] = []
     func add(_ el: AXUIElement) {
-        let id = UInt(bitPattern: Unmanaged.passUnretained(el).toOpaque())
-        if seen.insert(id).inserted { out.append(el) }
+        // AXUIElement proxies are not pointer-stable: the same window can
+        // arrive as a fresh object through AXWindows and again through
+        // AXChildren. Deduplicate on element identity (CFEqual), not the
+        // proxy pointer — AE vends its dialog window twice this way, and
+        // pointer dedup alone reports it as two windows (#330).
+        if out.contains(where: { CFEqual($0, el) }) { return }
+        out.append(el)
     }
     if let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] {
         for w in windows { add(w) }
@@ -343,6 +347,43 @@ func findTarget(
     return matches[0]
 }
 
+/// Depth-first search helpers for the `press` op. Depth-capped like
+/// ax-press.swift: AE nests dialog buttons a few levels down, and an
+/// unbounded walk on a pathological tree must not hang the helper.
+let PRESS_MAX_DEPTH = 12
+
+func elementChildren(_ element: AXUIElement) -> [AXUIElement] {
+    (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+}
+
+func windowHasText(_ element: AXUIElement, _ needle: String, depth: Int) -> Bool {
+    if depth > PRESS_MAX_DEPTH { return false }
+    if let value = attribute(element, kAXValueAttribute) as? String,
+       value.contains(needle) { return true }
+    if axString(element, kAXTitleAttribute)?.contains(needle) == true { return true }
+    for child in elementChildren(element) {
+        if windowHasText(child, needle, depth: depth + 1) { return true }
+    }
+    return false
+}
+
+func pressButton(_ element: AXUIElement, title: String, depth: Int) -> Bool {
+    if depth > PRESS_MAX_DEPTH { return false }
+    let role = axString(element, kAXRoleAttribute)
+    if role == "AXButton" {
+        let name = axString(element, kAXTitleAttribute) ?? ""
+        let description = axString(element, kAXDescriptionAttribute) ?? ""
+        let value = axString(element, kAXValueAttribute) ?? ""
+        if name == title || description == title || value == title {
+            return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+        }
+    }
+    for child in elementChildren(element) {
+        if pressButton(child, title: title, depth: depth + 1) { return true }
+    }
+    return false
+}
+
 func cmdAct(_ args: [String]) -> Int32 {
     guard let pid = argValue(args, "--pid").flatMap({ pid_t($0) }) else {
         FileHandle.standardError.write(Data("window-ops: act needs --pid\n".utf8))
@@ -362,6 +403,36 @@ func cmdAct(_ args: [String]) -> Int32 {
     let (_, records) = listWindows(pid)
     guard let target = findTarget(records, title: title, subrole: subrole, frame: expectedFrame),
           let window = target else { return 0 }
+
+    // `press` mutates through AXPress on the pid-accurate element — never
+    // through System Events, whose window enumeration is bundle-id scoped
+    // and can return another same-bundle-id instance's windows (#330). The
+    // window identity is the same findTarget frame+title+subrole check the
+    // geometry ops use; `--button` names the AXButton (title, description
+    // or value) and `--text`, when given, must appear as a static text
+    // inside THAT window before anything is pressed — the same identity
+    // contract PRESS_BUTTON_SCRIPT enforced through confused AX.
+    if op == "press" {
+        guard let buttonTitle = argValue(args, "--button"), !buttonTitle.isEmpty else {
+            emit(["verdict": "failed", "detail": "press needs --button"])
+            return 0
+        }
+        let expectedText = argValue(args, "--text") ?? ""
+        if !expectedText.isEmpty && !windowHasText(window.element, expectedText, depth: 0) {
+            emit([
+                "verdict": "not-found",
+                "detail": "the window no longer contains the expected text",
+            ])
+            return 0
+        }
+        guard pressButton(window.element, title: buttonTitle, depth: 0) else {
+            emit(["verdict": "not-found", "detail": "no button named \(buttonTitle)"])
+            return 0
+        }
+        let post = describe(window.element, index: window.index)
+        emit(["verdict": "performed", "window": windowJSON(post)])
+        return 0
+    }
 
     var targetDisplay: CGRect? = nil
     var axError: AXError = .success
