@@ -1,6 +1,7 @@
 # AE自律操作ランタイムの再構成仕様
 
 - 状態: Proposed — 条件付き承認の指摘を反映済み、現行実装突合・技術選定待ち
+- 達成目標・完了判定: [goal.md](goal.md)
 - Program: [#337](https://github.com/ido-bata/ae-a8n/issues/337)
 - 設計整備: [#490](https://github.com/ido-bata/ae-a8n/issues/490)
 - 実装突合・技術選定ゲート: [#492](https://github.com/ido-bata/ae-a8n/issues/492)
