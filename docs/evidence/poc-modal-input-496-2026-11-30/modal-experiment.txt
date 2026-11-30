@@ -1,0 +1,31 @@
+PoC-C-1 (#496) controlled modal experiment — 2026-11-30 ~11:10 JST
+Target: osascript `display dialog` (fully owned, no foreign app touched)
+Script: display dialog "POC496-MODAL-TEST dialog text" buttons {"POC_OK"}
+        default button "POC_OK" with title "poc496"
+
+RUN 1 (positive):
+- census: {"pid":13708,"owner":"osascript","layer":8,"onScreen":true,
+           "name":"poc496","windowNumber":2594,
+           "bounds":{"x":645,"y":275,"width":420,"height":132}}
+  -> AX 不使用で pid+owner+title+layer+geometry により対象解決 (<1s)
+- screencapture -R645,275,420,132 + Vision OCR:
+    "POC_OK" button at normalized (0.795,0.171)-(0.924,0.291)
+    -> screen coords (1006,377) @2x
+- input-mouse click --x 1006 --y 377 --tap session -> {"ok":true}
+- oracle: osascript stdout = "button returned:POC_OK"  => 正しいボタン押下を証明
+
+RUN 2 (negative control):
+- dialog re-fired; click at dialog body (855,341) -> dialog survived
+  ("NEGATIVE CONTROL PASS: dialog still up after body click")
+- OCR-guided click (1006,377) again -> "button returned:POC_OK"
+
+TextEdit panel typing attempt (marker doc pid 60054, owned document):
+- session-tap click (500,300) + type "POC496-TYPED-TEST-9942" (44 events)
+  + Cmd+S: file gained only "PO" prefix; remaining chars lost when the
+  user switched frontmost to Finder mid-sequence (foreign focus churn).
+- to-pid 60054 type (44 events) + to-pid Cmd+S: no landing — CGEventPostToPid
+  delivers to the app queue but text requires a key window/first responder;
+  the app was not frontmost.
+- After `tell application "TextEdit" to activate`: frontmost=TextEdit,
+  session-tap type "ZZ9" still did not land (focus had already moved to Finder
+  again — user is actively using the machine).
