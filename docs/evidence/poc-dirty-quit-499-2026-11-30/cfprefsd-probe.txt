@@ -1,0 +1,17 @@
+cfprefsd write-path probe — 2026-11-30, test domain com.ae-a8n.poc494.cfprefsd-test2 (created and deleted; AE domains untouched)
+
+Sequence:
+1. defaults write warmKey            -> cfprefsd cache primed
+2. PlistBuddy Add :sneakyKey direct  -> direct plist write bypassing cfprefsd
+3. defaults read sneakyKey           -> returned "direct-plist-value" (visible!)
+4. repeat read after sync delay      -> still visible; raw plist retained both keys
+
+Result: on this macOS 26.x build, a direct plist write to a domain NOT held
+open by a live app IS picked up by `defaults read` — cfprefsd did not clobber
+it in this scenario. The documented risk (app-state-registry.ts header:
+"the preferences daemon owns this file and would otherwise restore its
+cached copy") specifically concerns domains a LIVE app holds cached — e.g.
+com.Adobe.After Effects while AE runs. That case was NOT tested (would
+require mutating the real domain under a live AE — out of PoC scope).
+Conclusion: defaults export/import remains the correct write path; the
+empirical clobber could not be reproduced in the safe scenario tested.
