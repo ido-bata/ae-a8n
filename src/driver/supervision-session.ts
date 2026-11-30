@@ -90,6 +90,14 @@ export type SessionSupervisionOptions = {
   readonly intervalMs?: number;
   readonly ownerId?: string;
   /**
+   * Session epoch stamped on every published supervision document (#507):
+   * the driver generation's identity, so observation and execution stores
+   * correlate and stale writers fence out. Omit only when no session
+   * generation exists (e.g. the detached supervisor observing a pid it
+   * did not launch).
+   */
+  readonly epoch?: string | null;
+  /**
    * Session trace the monitor's publishes and read-side health evaluations
    * are recorded into (#287). Optional: without it supervision still
    * publishes durable state, it just leaves no trace rows.
@@ -214,17 +222,26 @@ export class SessionSupervision {
   readonly #monitor: SupervisionMonitor;
   readonly #probe: GuiProbe;
   readonly #tracer: SupervisionSessionTracer | null;
+  /**
+   * Live publish listeners (#507): the execution side subscribes here so a
+   * blocking phase reaches a waiting request without waiting for the next
+   * poll tick. Listeners are evidence consumers only — they cannot write
+   * supervision state and cannot authorize a resend.
+   */
+  readonly #listeners: Set<(doc: SupervisionStateDoc) => void>;
 
   private constructor(
     sessionRoot: string,
     monitor: SupervisionMonitor,
     probe: GuiProbe,
     tracer: SupervisionSessionTracer | null,
+    listeners: Set<(doc: SupervisionStateDoc) => void>,
   ) {
     this.#sessionRoot = sessionRoot;
     this.#monitor = monitor;
     this.#probe = probe;
     this.#tracer = tracer;
+    this.#listeners = listeners;
   }
 
   /**
@@ -242,20 +259,27 @@ export class SessionSupervision {
     }
     const tracer =
       options.trace === undefined ? null : new SupervisionSessionTracer(options.trace);
+    const listeners = new Set<(doc: SupervisionStateDoc) => void>();
     const started = SupervisionMonitor.start({
       sessionDir: options.sessionRoot,
       probe,
       ownerId: options.ownerId ?? "ae-a8n-session",
       pid: process.pid,
       ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
+      ...(options.epoch === undefined ? {} : { epoch: options.epoch }),
       ...(options.pendingRequests === undefined
         ? {}
         : { pendingRequests: options.pendingRequests }),
       // Phase transitions are traced from the publish side: the monitor is
       // the only writer, so every phase it enters lands here exactly once.
-      ...(tracer === null
-        ? {}
-        : { onPublish: (doc: SupervisionStateDoc) => tracer.notePublished(doc) }),
+      // The same publish fans out to live listeners (#507) — the driver's
+      // blocking watch resolves on publish instead of the next poll tick.
+      onPublish: (doc: SupervisionStateDoc) => {
+        tracer?.notePublished(doc);
+        for (const listener of listeners) {
+          listener(doc);
+        }
+      },
     });
     if (!started.ok) {
       return null;
@@ -269,7 +293,21 @@ export class SessionSupervision {
       started.monitor,
       probe,
       tracer,
+      listeners,
     );
+  }
+
+  /**
+   * Subscribe to every published supervision document (#507). Returns an
+   * unsubscribe function. The listener sees the same document the durable
+   * store just accepted — it is a notification, not a second source of
+   * truth; `report()` remains the read path.
+   */
+  subscribe(listener: (doc: SupervisionStateDoc) => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 
   /**

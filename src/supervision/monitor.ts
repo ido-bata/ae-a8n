@@ -19,13 +19,17 @@
  *     a torn write can never replace the last good document (atomic rename).
  */
 
+import { randomUUID } from "node:crypto";
+
 import type { GuiProbe } from "./probe.js";
 import { snapshotToBlocking } from "./probe.js";
 import {
   acquireMonitorLease,
+  monitorLeaseHolder,
   type MonitorLease,
 } from "./lease.js";
 import { dialogClassByName } from "../platform/dialog-taxonomy.js";
+import { deriveSupervisionAxes } from "./axes.js";
 import {
   applySupervisionEvent,
   initialSupervisionDoc,
@@ -33,6 +37,7 @@ import {
   type SupervisionEvent,
 } from "./machine.js";
 import {
+  observationWriteVerdict,
   readSupervisionState,
   supervisionReport,
   writeSupervisionState,
@@ -108,6 +113,13 @@ export type SupervisionMonitorOptions = {
   readonly hostProbe?: () => HostLevelState | undefined;
   /** Pending requests the driver wants reflected in the document. */
   readonly pendingRequests?: () => readonly PendingRequest[];
+  /**
+   * Session epoch of the driver generation this monitor observes (#507).
+   * Carried on every published document so consumers can fence stale
+   * writers and correlate the observation store with the execution store.
+   * When omitted the document's existing epoch is preserved.
+   */
+  readonly epoch?: string | null;
   readonly now?: () => Date;
   readonly sleep?: (ms: number) => Promise<void>;
   /** Called after every published document (trace hook). */
@@ -139,6 +151,10 @@ export class SupervisionMonitor {
   #stopped = false;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #running = false;
+  /** Fencing token issued to this monitor instance (#507). */
+  readonly #fencingToken: string;
+  /** Last published revision; continues the on-disk counter on takeover. */
+  #revision: number;
 
   private constructor(options: SupervisionMonitorOptions, lease: MonitorLease, doc: SupervisionStateDoc) {
     this.#options = options;
@@ -146,6 +162,8 @@ export class SupervisionMonitor {
     this.#doc = doc;
     this.#now = options.now ?? (() => new Date());
     this.#sleep = options.sleep ?? defaultSleep;
+    this.#fencingToken = `fence-${randomUUID()}`;
+    this.#revision = typeof doc.revision === "number" ? doc.revision : 0;
   }
 
   /**
@@ -175,6 +193,12 @@ export class SupervisionMonitor {
       doc = initialSupervisionDoc({ now });
     }
     const monitor = new SupervisionMonitor(options, acquired.lease, doc);
+    // The fencing token and epoch are stamped on every publish, not baked
+    // into the loaded document: a takeover keeps the previous epoch until
+    // this writer proves it can publish.
+    if (options.epoch !== undefined) {
+      monitor.#doc = { ...monitor.#doc, epoch: options.epoch };
+    }
     monitor.#publish();
     return { ok: true, monitor };
   }
@@ -237,8 +261,9 @@ export class SupervisionMonitor {
   /**
    * Replace the pending-request list and publish (#286). Used by rebuild
    * reconciliation: requests proven resolved leave the list, unproven ones
-   * are marked `unknown` — the monitor's own tick merge only *adds* the
-   * live driver's in-flight request, so it cannot express this.
+   * are marked `unknown`. The next tick's projection refresh (#507)
+   * rewrites the list from the execution store, which carries the same
+   * reconciliation across the epoch handoff.
    */
   setPendingRequests(requests: readonly PendingRequest[]): void {
     this.#doc = { ...this.#doc, pendingRequests: requests };
@@ -260,6 +285,48 @@ export class SupervisionMonitor {
   }
 
   #publish(): void {
+    // Fencing gate (#507): the lease makes this process the only
+    // cooperating writer, but a stale writer racing a takeover — or a
+    // non-cooperating file write — must not overwrite a live document.
+    // Refusal stops the monitor: its heartbeat going stale is the honest
+    // signal that observation lost write authority.
+    const disk = readSupervisionState(this.#options.sessionDir);
+    const diskDoc = disk.kind === "state" ? disk.doc : null;
+    // Lease currency is checked on every publish, not only on the tick
+    // heartbeat: a `dispatch()`/`setPendingRequests()` publish can race a
+    // takeover, and the fencing verdict must see the loss immediately.
+    const holder = monitorLeaseHolder(this.#options.sessionDir);
+    const leaseHeld =
+      holder !== null &&
+      holder.ownerId === this.#lease.record.ownerId &&
+      holder.pid === this.#lease.record.pid &&
+      holder.acquiredAt === this.#lease.record.acquiredAt;
+    const verdict = observationWriteVerdict(
+      diskDoc,
+      this.#fencingToken,
+      leaseHeld,
+    );
+    if (verdict === "refuse") {
+      this.#stopped = true;
+      return;
+    }
+    if (verdict === "takeover" && diskDoc?.fencingToken != null) {
+      this.#doc = {
+        ...this.#doc,
+        evidence: [
+          ...this.#doc.evidence,
+          `fencing takeover: writer token ${diskDoc.fencingToken} superseded by ${this.#fencingToken}`,
+        ].slice(-MAX_HISTORY),
+      };
+    }
+    this.#revision += 1;
+    this.#doc = {
+      ...this.#doc,
+      revision: this.#revision,
+      epoch: this.#options.epoch ?? this.#doc.epoch ?? null,
+      fencingToken: this.#fencingToken,
+      axes: deriveSupervisionAxes(this.#doc),
+    };
     writeSupervisionState(this.#options.sessionDir, this.#doc);
     this.#options.onPublish?.(this.#doc);
   }
@@ -291,7 +358,12 @@ export class SupervisionMonitor {
     }
 
     const pending = this.#options.pendingRequests?.() ?? [];
-    if (pending.length > 0 && this.#doc.pendingRequests.length === 0) {
+    // pendingRequests is a projection of the execution store (#507), not
+    // an event-sourced merge: refresh it every tick so settled requests
+    // leave the document instead of lingering as phantom pending work.
+    // When no callback is wired the document keeps whatever
+    // `setPendingRequests` last reconciled.
+    if (this.#options.pendingRequests !== undefined) {
       this.#doc = { ...this.#doc, pendingRequests: pending };
     }
 

@@ -50,6 +50,20 @@ export type TraceEvent = {
    * caller/telemetry wrapper assigned.
    */
   readonly requestId?: string;
+  /**
+   * Session/driver generation this event belongs to (#507, FR-07): the
+   * epoch minted at launch so trace rows correlate with the execution
+   * store's epoch and the observation store's `epoch` field across
+   * rebuilds and relaunches.
+   */
+  readonly epoch?: string;
+  /**
+   * UNKNOWN continuation verdict for timed-out operations (#507):
+   * `allow-same-target-reads` | `hold-session-mutations` |
+   * `hold-shared-resource-operations`, resolved from the operation
+   * contract's effect scope. Present only on timeout rows.
+   */
+  readonly unknownContinuation?: string;
   /** Structured expectation the op was judged against, when one exists. */
   readonly expected?: unknown;
   /** Structured observed outcome, when the op produced one. */
@@ -160,6 +174,8 @@ export class TraceRecorder {
       result?: Readonly<Record<string, unknown>>;
       error?: { name: string; message: string };
       requestId?: string;
+      epoch?: string;
+      unknownContinuation?: string;
       expected?: unknown;
       actual?: unknown;
       outcome?: TraceOutcome;
@@ -184,6 +200,10 @@ export class TraceRecorder {
         : { result: redact(detail.result, 0) as Record<string, unknown> }),
       ...(detail.error === undefined ? {} : { error: detail.error }),
       ...(detail.requestId === undefined ? {} : { requestId: detail.requestId }),
+      ...(detail.epoch === undefined ? {} : { epoch: detail.epoch }),
+      ...(detail.unknownContinuation === undefined
+        ? {}
+        : { unknownContinuation: detail.unknownContinuation }),
       ...(detail.expected === undefined
         ? {}
         : { expected: redact(detail.expected, 0) }),

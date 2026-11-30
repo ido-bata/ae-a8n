@@ -340,6 +340,8 @@ export type StartBootSupervisionOptions = {
   readonly sessionRoot: string;
   readonly pendingRequests: () => readonly PendingRequest[];
   readonly trace?: SupervisionTraceSink;
+  /** Session epoch stamped on the boot monitor's documents (#507). */
+  readonly epoch?: string | null;
   /** Test seam: replaces `SessionSupervision.start`. */
   readonly start?: (options: SessionSupervisionOptions) => SessionSupervision | null;
 };
@@ -370,6 +372,7 @@ export function startBootSupervision(
     verifyPid: (target) => options.transport.recoveryTargetPid() === target,
     pendingRequests: options.pendingRequests,
     ...(options.trace === undefined ? {} : { trace: options.trace }),
+    ...(options.epoch === undefined ? {} : { epoch: options.epoch }),
   });
 }
 
@@ -580,7 +583,10 @@ export async function openAfterEffects(
     transport,
     sessionRoot,
     trace,
-    supervision: { report: () => supervision?.report() ?? null },
+    supervision: {
+      report: () => supervision?.report() ?? null,
+      subscribe: (listener) => supervision?.subscribe(listener) ?? (() => undefined),
+    },
     ...(bootTransport === null
       ? {}
       : {
@@ -589,10 +595,8 @@ export async function openAfterEffects(
               bootSupervision = startBootSupervision({
                 transport: bootTransport,
                 sessionRoot,
-                pendingRequests: () => {
-                  const pending = driver.pendingRequest();
-                  return pending === null ? [] : [pending];
-                },
+                epoch: driver.sessionId,
+                pendingRequests: () => driver.pendingRequests(),
                 trace,
               });
             },
@@ -687,12 +691,10 @@ export async function openAfterEffects(
       supervision = SessionSupervision.start({
         sessionRoot,
         pid: supervisionTarget.pid,
+        epoch: driver.sessionId,
         target: { platform: "darwin", session: supervisionTarget.session },
         verifyPid: (pid) => driver.recoveryTarget()?.pid === pid,
-        pendingRequests: () => {
-          const pending = driver.pendingRequest();
-          return pending === null ? [] : [pending];
-        },
+        pendingRequests: () => driver.pendingRequests(),
         // Supervision transitions and monitor health land in the same
         // trace.jsonl every other session operation does (#287).
         trace,
@@ -716,12 +718,10 @@ export async function openAfterEffects(
         supervision = SessionSupervision.start({
           sessionRoot,
           pid,
+          epoch: driver.sessionId,
           target: { platform: "win32", session: { sessionId } },
           verifyPid: (target) => transport.recoveryTargetPid() === target,
-          pendingRequests: () => {
-            const pending = driver.pendingRequest();
-            return pending === null ? [] : [pending];
-          },
+          pendingRequests: () => driver.pendingRequests(),
           trace,
         });
       }
@@ -748,12 +748,10 @@ export async function openAfterEffects(
         supervision = SessionSupervision.start({
           sessionRoot,
           pid: attested.pid,
+          epoch: driver.sessionId,
           target: { platform: "darwin", session: guiSession },
           verifyPid: (pid) => driver.hostAttestation().pid === pid,
-          pendingRequests: () => {
-            const pending = driver.pendingRequest();
-            return pending === null ? [] : [pending];
-          },
+          pendingRequests: () => driver.pendingRequests(),
           trace,
         });
       }
@@ -773,12 +771,10 @@ export async function openAfterEffects(
           supervision = SessionSupervision.start({
             sessionRoot,
             pid: attributed.pid,
+            epoch: driver.sessionId,
             target: { platform: "darwin", session: attributed.session },
             verifyPid: attributed.verifyPid,
-            pendingRequests: () => {
-              const pending = driver.pendingRequest();
-              return pending === null ? [] : [pending];
-            },
+            pendingRequests: () => driver.pendingRequests(),
             trace,
           });
         }

@@ -16,6 +16,11 @@ import type { MacSession } from "./mac-session.js";
 import { classifyAnomaly, type AnomalyKind } from "./anomaly.js";
 import { classifyOperationRetry } from "./operation-policy.js";
 import {
+  operationContract,
+  unknownContinuationFor,
+} from "../operations/contract.js";
+import { ExecutionRequestStore } from "../execution/request-store.js";
+import {
   recoveryEvidenceRecord,
   writeRecoveryEvidence,
 } from "./recovery-evidence.js";
@@ -78,6 +83,7 @@ import type {
   PendingRequest,
   SupervisionPhase,
   SupervisionReport,
+  SupervisionStateDoc,
   SupervisionWindow,
 } from "../supervision/types.js";
 import type { ProbeCensus, ProbeSnapshot } from "../supervision/probe.js";
@@ -341,7 +347,16 @@ export type DriverOptions = {
    * timeout path would run, so a dialog does not have to burn the whole
    * budget first. The hook only reads; it never presses anything itself.
    */
-  readonly supervision?: { report(): SupervisionReport | null };
+  readonly supervision?: {
+    report(): SupervisionReport | null;
+    /**
+     * Publish subscription (#507): the monitor fans each accepted document
+     * out to subscribers, so a blocking phase reaches a waiting request at
+     * publish time instead of the next poll tick. Optional — the poll
+     * remains the fallback when no live hook is wired.
+     */
+    subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+  };
   /**
    * Boot supervision hook (#339): invoked by `start()` after the
    * transport's `launch()` has run its process census and before the
@@ -443,7 +458,12 @@ export class AeDriver {
   readonly #readinessTimeoutMs: number;
   readonly #recovery: HostRecovery | undefined;
   readonly #recoveryGraceMs: number;
-  readonly #supervision: { report(): SupervisionReport | null } | undefined;
+  readonly #supervision:
+    | {
+        report(): SupervisionReport | null;
+        subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+      }
+    | undefined;
   readonly #bootSupervision:
     | {
         start(): void;
@@ -454,6 +474,11 @@ export class AeDriver {
     | undefined;
   /** The request currently inside `#settle`, for supervision's pending list. */
   #inFlight: { readonly id: string; readonly method: string; readonly since: string } | null = null;
+  /**
+   * The execution store handle (#507): this driver's durable record of
+   * every dispatched request, joined to the observation store by epoch.
+   */
+  readonly #execution: ExecutionRequestStore;
   #started = false;
   #closed = false;
   /**
@@ -489,6 +514,9 @@ export class AeDriver {
     // stable names. A person approves that folder once and every later call
     // runs without another approval.
     this.#stagedHostScriptPath = stageHostScript(this.#paths.staging, this.#hostScriptPath);
+    this.#execution = new ExecutionRequestStore(this.#paths.root, {
+      epoch: this.#sessionId,
+    });
     writeSessionManifest(this.#paths, {
       transport: options.transport.kind,
       hostScript: this.#hostScriptPath,
@@ -573,11 +601,11 @@ export class AeDriver {
           executable: pending.executable,
         },
       });
-      this.#trace.record("session.provenance", "ok", 0, {
+      this.#record("session.provenance", "ok", 0, {
         result: { phase: "spawned", pid: pending.pid },
       });
     } catch (error) {
-      this.#trace.record("session.provenance", "error", 0, {
+      this.#record("session.provenance", "error", 0, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
     }
@@ -672,7 +700,7 @@ export class AeDriver {
       try {
         this.#bootSupervision?.start();
       } catch (error) {
-        this.#trace.record("session.supervision", "error", 0, {
+        this.#record("session.supervision", "error", 0, {
           error: { name: nameOf(error), message: errorMessage(error) },
         });
       }
@@ -735,13 +763,13 @@ export class AeDriver {
               host: ownedProcess,
             });
           } catch (error) {
-            this.#trace.record("session.provenance", "error", 0, {
+            this.#record("session.provenance", "error", 0, {
               error: { name: nameOf(error), message: errorMessage(error) },
             });
           }
         }
       });
-      this.#trace.record("session.launch", "ok", Date.now() - began, {
+      this.#record("session.launch", "ok", Date.now() - began, {
         args: { transport: this.#transport.kind },
         result: { ...info, ownership: this.ownership(), ...appStateSweep() },
         stepTimings: readiness,
@@ -787,7 +815,7 @@ export class AeDriver {
         stepTimings: readiness,
       };
       if (pending === null) {
-        this.#trace.record("session.launch", "error", Date.now() - began, detail);
+        this.#record("session.launch", "error", Date.now() - began, detail);
         throw error;
       }
       // The launch failed — possibly inside `transport.launch()` itself,
@@ -798,7 +826,7 @@ export class AeDriver {
       this.#recordSpawnProvenance(pending);
       this.#leftRunning = { launch: pending, cause: error };
       const leftRunning = new HostLeftRunningError(pending, error, readinessFailure);
-      this.#trace.record("session.launch", "error", Date.now() - began, {
+      this.#record("session.launch", "error", Date.now() - began, {
         ...detail,
         result: {
           readiness: readinessFailure,
@@ -1168,7 +1196,7 @@ export class AeDriver {
         }
       }
       this.#closed = true;
-      this.#trace.record("session.close", "ok", Date.now() - began, {
+      this.#record("session.close", "ok", Date.now() - began, {
         result: { quit: result.quit, ownership: result.ownership.kind, ...(result.reason === undefined ? {} : { reason: result.reason }) },
       });
       return result;
@@ -1185,14 +1213,14 @@ export class AeDriver {
           ownership: this.ownership(),
           reason: `quit refused: it reached a different After Effects instance than the one that answered this session (${error.message})`,
         };
-        this.#trace.record("session.close", "ok", Date.now() - began, {
+        this.#record("session.close", "ok", Date.now() - began, {
           result: { quit: false, ownership: result.ownership.kind, reason: result.reason ?? "" },
         });
         return result;
       }
       // The trace row lands first so the diagnostics bundle collected below
       // contains the close failure that triggered it.
-      this.#trace.record("session.close", "error", Date.now() - began, {
+      this.#record("session.close", "error", Date.now() - began, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
       if (!refused) {
@@ -1261,7 +1289,44 @@ export class AeDriver {
       since: inFlight.since,
       state: "in-flight",
       transport: this.#transport.kind,
+      effectScope: operationContract(inFlight.method).effectScope,
     };
+  }
+
+  /**
+   * Every request whose outcome is not yet proven, from the execution
+   * store (#507): in-flight plus timed-out/unknown records the previous
+   * generation or a late reconcile left behind. This is the observation
+   * store's pending-request projection — evidence only, never a resend
+   * authorization.
+   */
+  pendingRequests(): PendingRequest[] {
+    return this.#execution.unresolvedRequests().map((request) => ({
+      id: request.id,
+      method: request.method,
+      since: request.since,
+      state: request.state,
+      ...(request.transport === null ? {} : { transport: request.transport }),
+      effectScope: request.effectScope,
+    }));
+  }
+
+  /**
+   * Every trace row this driver writes carries the session epoch (#507,
+   * FR-07): the generation id minted at construction, so rows correlate
+   * with the execution store's `epoch` and the observation store's
+   * `epoch` field across rebuilds and relaunches.
+   */
+  #record(
+    op: string,
+    status: TraceStatus,
+    durationMs: number,
+    detail: Parameters<TraceRecorder["record"]>[3] = {},
+  ): void {
+    this.#trace.record(op, status, durationMs, {
+      epoch: this.#sessionId,
+      ...detail,
+    });
   }
 
   /** Invoke a host method and return its result, unwrapped. */
@@ -1306,8 +1371,46 @@ export class AeDriver {
     // #settle decides the outcome — including the timeout recovery — and
     // this is the one place its trace row is written, so no path can record
     // twice or forget to record.
-    const settled = await this.#settle(id, method, params, request, timeoutMs);
-    this.#trace.record(op, settled.status, Date.now() - began, settled.detail);
+    let settled: SettledCall;
+    try {
+      settled = await this.#settle(id, method, params, request, timeoutMs);
+    } catch (error) {
+      // A settle that throws (e.g. ScriptNotSentError) still leaves an
+      // execution record: the request was dispatched and its outcome is
+      // the thrown error, never silently absent.
+      this.#execution.recordRequestSettled(id, {
+        state: "settled",
+        outcome: "error",
+      });
+      throw error;
+    }
+    this.#execution.recordRequestSettled(id, {
+      state: settled.status === "timeout" ? "timed-out" : "settled",
+      outcome:
+        settled.status === "ok"
+          ? settled.detail["result"] !== null &&
+            typeof settled.detail["result"] === "object" &&
+            (settled.detail["result"] as Record<string, unknown>)["recovered"] === true
+            ? "recovered"
+            : "ok"
+          : settled.status === "timeout"
+            ? "timeout"
+            : "error",
+    });
+    this.#record(op, settled.status, Date.now() - began, {
+      ...settled.detail,
+      // First-class correlation (#507, FR-07): the request id and the
+      // UNKNOWN continuation verdict sit next to `args`, not buried in
+      // them, so ledger consumers never parse args to join stores.
+      requestId: id,
+      ...(settled.status === "timeout"
+        ? {
+            unknownContinuation: unknownContinuationFor(
+              operationContract(method).effectScope,
+            ),
+          }
+        : {}),
+    });
     if (settled.status === "ok") {
       return settled.value;
     }
@@ -1339,7 +1442,17 @@ export class AeDriver {
       | { args: Record<string, unknown>; error: { name: string; message: string } }
       | undefined;
 
-    this.#inFlight = { id, method, since: new Date().toISOString() };
+    const inFlightSince = new Date().toISOString();
+    this.#inFlight = { id, method, since: inFlightSince };
+    const contract = operationContract(method);
+    this.#execution.recordRequestSent({
+      id,
+      method,
+      transport: this.#transport.kind,
+      effectClass: contract.effectClass,
+      effectScope: contract.effectScope,
+      since: inFlightSince,
+    });
     try {
       writeRequest(this.#paths, request);
       const entry = entryScriptPath(this.#paths.root, id);
@@ -1499,6 +1612,10 @@ export class AeDriver {
             // is read (#342): read-only / verified-retry / unknown-side-effect
             // is the contract a consumer branches on for resend decisions.
             retryClass: classifyOperationRetry(method),
+            // The UNKNOWN-hold scope the operation contract declares
+            // (#507): consumers reconcile against this, never against a
+            // guessed blast radius.
+            effectScope: operationContract(method).effectScope,
             ...(failure instanceof TimeoutError && failure.hostCondition !== undefined
               ? {
                   hostCondition: failure.hostCondition,
@@ -1590,7 +1707,7 @@ export class AeDriver {
     try {
       outcome = await recovery.attempt({ requestId: id, method, timeoutMs });
     } catch (error) {
-      this.#trace.record("session.recover", "error", 0, {
+      this.#record("session.recover", "error", 0, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
       return { kind: "unresolved", sawWindow: false };
@@ -1616,11 +1733,11 @@ export class AeDriver {
       }),
     );
     if (evidence.path === null) {
-      this.#trace.record("session.recover-evidence", "error", 0, {
+      this.#record("session.recover-evidence", "error", 0, {
         error: { name: "EvidenceWriteError", message: evidence.error ?? "unknown" },
       });
     }
-    this.#trace.record("session.recover", outcome.recovered ? "ok" : "error", 0, {
+    this.#record("session.recover", outcome.recovered ? "ok" : "error", 0, {
       result: {
         recovered: outcome.recovered,
         evidence: outcome.evidence,
@@ -1732,21 +1849,47 @@ export class AeDriver {
       if (supervision === undefined) {
         return never;
       }
-      while (!cancelled && !abort.signal.aborted) {
-        await sleep(SUPERVISION_POLL_MS);
-        if (cancelled || abort.signal.aborted) {
-          return never;
+      // Notification path (#507): a published blocking phase resolves the
+      // watch at publish time. The 1s poll below stays as the fallback for
+      // hooks without a live subscription and for publishes that raced the
+      // subscribe call.
+      let notified = false;
+      let unsubscribe: (() => void) | undefined;
+      const onPublish = new Promise<void>((resolve) => {
+        unsubscribe = supervision.subscribe?.((doc) => {
+          if (
+            !cancelled &&
+            !abort.signal.aborted &&
+            SUPERVISION_WAIT_PHASES.has(doc.phase)
+          ) {
+            notified = true;
+            abort.abort();
+            resolve();
+          }
+        });
+      });
+      try {
+        while (!cancelled && !abort.signal.aborted) {
+          await Promise.race([sleep(SUPERVISION_POLL_MS), onPublish]);
+          if (cancelled || abort.signal.aborted) {
+            return never;
+          }
+          if (notified) {
+            return "blocked";
+          }
+          const report = supervision.report();
+          if (
+            report?.status === "observed" &&
+            SUPERVISION_WAIT_PHASES.has(report.doc.phase)
+          ) {
+            abort.abort();
+            return "blocked";
+          }
         }
-        const report = supervision.report();
-        if (
-          report?.status === "observed" &&
-          SUPERVISION_WAIT_PHASES.has(report.doc.phase)
-        ) {
-          abort.abort();
-          return "blocked";
-        }
+        return never;
+      } finally {
+        unsubscribe?.();
       }
-      return never;
     })();
     return { fired, cancel: () => { cancelled = true; } };
   }
