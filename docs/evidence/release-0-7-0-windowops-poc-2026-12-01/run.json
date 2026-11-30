@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-01",
+  "host": "verify clone ~/.ae-a8n-verify (AE 27.0x78 build 78, original signature)",
+  "pid": 2123,
+  "vehicle": "window-ops helper act --op (direct AXUIElement, pid-scoped)",
+  "target": "main project window '名称未設定プロジェクト' (AXLayoutArea/AXDialog subrole)",
+  "originalFrame": {"x": 40, "y": 69, "width": 1710, "height": 1073},
+  "ops": {
+    "move":     {"verdict": "performed", "after": {"x": 80, "y": 99, "width": 1710, "height": 1073}},
+    "resize":   {"verdict": "performed", "after": {"x": 80, "y": 99, "width": 1590, "height": 973}},
+    "restoreGeometry": {"verdict": "partial", "note": "resize+move back; AE clamped to 1630x1013 (app-enforced minimum), not a vehicle failure"},
+    "minimize": {"verdict": "failed", "detail": "AX error -25205 applying minimize", "note": "AXMiniaturized not settable on AXLayoutArea/AXDialog-subrole main window"},
+    "unminimize": {"verdict": "failed", "detail": "AX error -25205 applying restore"},
+    "maximize": {"verdict": "performed", "after": {"x": 0, "y": 0, "width": 1710, "height": 1112}, "note": "display frame = full screen real estate"}
+  },
+  "identityGuard": "stale-frame attempt correctly refused 'no window matched the expected identity' (TOCTOU re-verify works)",
+  "notTested": "focus op (activates app = console focus steal; deferred to isolated session), minimize on standard AXWindow-class panels"
+}
