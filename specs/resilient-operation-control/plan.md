@@ -1,6 +1,6 @@
 # 閉ループ制御への再構成 — 技術選定・実装計画
 
-- 状態: Proposed — 条件付き承認の指摘を反映済み
+- 状態: Accepted — #492 の突合・PoC 採否・確定差分記録（[decisions.md](decisions.md)）により昇格。実装は IMPL-1〜5 の独立 Issue で進行
 - 達成目標・完了判定: [goal.md](goal.md)
 - 実装突合・技術選定ゲート: [#492](https://github.com/ido-bata/ae-a8n/issues/492)
 - 要求: [spec.md](spec.md)
