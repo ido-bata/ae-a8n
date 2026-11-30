@@ -194,6 +194,25 @@ describe("timeout host classification", () => {
     expect(error.hostCondition).toBe("modal");
   });
 
+  it("modal timeouts carry the typed modal-blocked contract: detect, never auto-dismiss, relaunch is a human call (#509)", () => {
+    let thrown: unknown;
+    try {
+      contextualise("app.info", new TimeoutError("app.info", 100, "modal"));
+    } catch (error) {
+      thrown = error;
+    }
+    const wrapped = thrown as AfterEffectsError;
+    expect(wrapped.hostCondition).toBe("modal");
+    const codes = (wrapped.nextActions ?? []).map((action) => action.code);
+    expect(codes).toContain("runtime.timeout.modal");
+    // PoC-D (#498): an AE modal kills the process — the contract offers
+    // supervision inspection and a human relaunch path, never an
+    // automated dismiss.
+    const human = (wrapped.nextActions ?? []).find((action) => action.kind === "human");
+    expect(human?.allowed).toBe(false);
+    expect(human?.action).toContain("relaunch");
+  });
+
   it("surfaces hostCondition on the public error, with the TimeoutError as cause", () => {
     let thrown: unknown;
     try {

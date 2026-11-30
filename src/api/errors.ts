@@ -264,6 +264,9 @@ function timeoutNextActions(hostCondition: HostCondition | undefined): readonly 
     case "modal":
       // A blocking window may still be recovered by supervision; the
       // durable report is the authority on whether automation may act.
+      // PoC-D (#498): an After Effects modal effectively kills the
+      // process — the contract is detect → typed `modal-blocked` →
+      // relaunch suggestion, never automatic dismiss.
       return [
         waitAction(
           "runtime.timeout.modal",
@@ -272,6 +275,11 @@ function timeoutNextActions(hostCondition: HostCondition | undefined): readonly 
         inspectAction(
           "runtime.timeout.modal",
           "Read the supervision report for the blocking window's tier and classification before deciding anything else.",
+        ),
+        humanAction(
+          "runtime.timeout.modal",
+          "requires-human",
+          "An After Effects modal cannot be dismissed programmatically (measured: synthetic Return does not reach it and can crash the host). A human resolves the dialog, then the session is relaunched — do not resend the timed-out request.",
         ),
       ];
     case "gone":
