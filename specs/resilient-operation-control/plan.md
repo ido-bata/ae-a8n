@@ -1,14 +1,17 @@
 # 閉ループ制御への再構成 — 技術選定・実装計画
 
-- 状態: Proposed
+- 状態: Proposed — 条件付き承認の指摘を反映済み
+- 実装突合・技術選定ゲート: [#492](https://github.com/ido-bata/ae-a8n/issues/492)
 - 要求: [spec.md](spec.md)
-- 外部提案: [Neon 改訂仕様 v2](../../docs/evidence/release-0-7-0-review/neon-revised-design-v2.md)
+- 外部提案（履歴資料・規範ではない）: [Neon 改訂仕様 v2](../../docs/evidence/release-0-7-0-review/neon-revised-design-v2.md)
 - #337 / #490 / #436 / #347
 - 現行資料: [#488 dossier](../../docs/evidence/release-0-7-0-review/README.md)
 
 ## 1. 進め方
 
-方式未確立のまま #436 のattemptを反復しない。過去の失敗・ログ・候補を保全し、まず既存コードと証跡から維持・変更・撤去の差分を特定する。少数の対照実験で技術仮説を判定し、独立レビューで設計・採否条件を評価する。結果と依存が確定したsliceから実装へ進む。全PoC完了を独立したsliceの不必要な待ち条件としない。包括受入だけは必要な方式・実装・統合が完了してから実施する。
+方式未確立のまま #436 のattemptを反復しない。過去の失敗・ログ・候補を保全し、まず既存コードと証跡から維持・変更・撤去の差分を特定する。少数の対照実験で技術仮説を判定し、下記の採否条件に従って技術選定を記録する。結果と依存が確定したsliceから実装へ進む。全PoC完了を独立したsliceの不必要な待ち条件としない。包括受入だけは必要な方式・実装・統合が完了してから実施する。
+
+PoC-A〜EはmacOSの対象AE buildでの成立性確定を先行する。WindowsのUIA/Win32、入力、capture、bootstrap、profile管理は同等の契約を別PoCで評価し、対応するIssueと証跡を #492 から追跡する。Windows未検証をAC-07で明示し、macOSの成立をWindowsに一般化しない。Windows要求をscopeから削除しない。Windowsの独立した調査・実験準備は並行できる。
 
 ### 現行資産の突合対象
 
@@ -22,19 +25,40 @@
 | #343〜#346、panel/input/workspace/evidence specs、下流関連Issue | 非AX基盤の再利用、実GUI操作と内部APIの区別、GUI・render証跡、下流契約 |
 | #431〜#436、ADR-0008、release-acceptance | ledger、タイミング、teardown、性能予算、保証境界、固定候補、受入シナリオと結果分類 |
 
-既存実装の調査は別エージェントが行う。現行コード・PR・証跡で採否の根拠を確定し、既存Issueとの重複を整理する。上表は突合指定であり、未確認の実装の存在・欠如を断定しない。
+#492 の実行者が現行コード・PR・証跡を基準SHAに固定して突合する。上表の各行に file:line、呼出経路、既存契約、証跡、維持/変更/撤去、移行・互換、対応Issueを記録し、既存Issueとの重複を整理する。未確認の実装の存在・欠如を断定しない。特に観測writerと実行writer、既存leaseの権威、通知購読と世代fencing、UNKNOWNの依存scopeを先に突合する。
+
+各sliceの実装着手条件は、関連する現行コード突合、PoCの採否、既存Spec/ADRの差分・受入条件・依存の確定である。#492 はこのゲートの追跡Issueであり、独立sliceを全体のclose待ちにしない。ProposedからAcceptedへの昇格は必要な突合・選定・正本の整合が揃ったときに実行者が明示する。別の第三者レビューを待つことは追加条件としない。
 
 ## 2. 技術成立性の対照PoC
 
 各PoCは原則3〜5試行の比較、軽量RTT測定など必要な箇所のみ10回程度から開始する。半日等の時間枠は初期提案とし、各実験前に経過時間、試行数、資源、cleanup期限を固定する。失敗時に成功するまで同じ試行を続けない。結果は成立・不成立・不明に区分し、新しい仮説を立てる条件を記録する。既存の生証跡から判定可能なら再実験を省略する。
 
-| ID / 追跡 | 仮説と最小比較 | 測定・採否条件 |
-| --- | --- | --- |
-| PoC-A / FR-02/06/07 | AX flapping・撮影暗転の原因層分離。現行helperと固定識別の最小probeを同一GUIセッションで比較。Finder、自前可視marker、AE通常窓、AE modalを対照。 | 生AXError、取得ms、TCC trust、署名/CDHash、session、census、画素統計、capture API、sample。OS/セッション/helper/AEプロセス/AE UIの原因候補を区別。複合・不明も記録し、使える経路を特定。3回の分類を一般化しない。 |
-| PoC-B / FR-01/05 | #487のmap時刻、window出現、初回投入、handler/transport応答を比較。bootstrap自体の安全性を確かめる。 | 各phase時刻、実送出、modal発生、readiness結果、timeout、cleanup。安全に初回投入可能な条件・別bootstrap経路を判定。既存実験を活用し、異常を起こす比較は隔離・認可済み環境に限定。 |
-| PoC-C / FR-03/06/07 | AXなしの実GUI操作。既知modal、代表panel control、Timeline等の縦切りを対象に、対象限定入力、認可済み前面化＋入力、ショートカットを比較。 | 対象根拠、DPI、window帰属・遮蔽、入力到達、事後oracle、操作時間、focus/foreign割込み、cleanup。3/3の到達と負例は技術成立の根拠のみ。失敗は原因・適用範囲を記録し代替方式を検討。 |
-| PoC-D / FR-01/02/04/05 | 既存script-invocation、dispatcher、native-channelの正常時RTT、modal中の応答と死活分離、解消後復帰を比較。必要時にCEP Node最小probeを追加。 | RTT分布、初期導入、process/transport状態、結果回収、復帰、認可、OS差。既存方式が予算と機能を満たせば再利用。CEP/AEGPは比較で必要性が示された場合のみ候補。 |
-| PoC-E / FR-02/03/08 | dirty終了→起動の循環。管理された隔離環境で通常終了、異常終了、許可されたprofile復元を比較。共有環境は非破壊・認可済みの起動終了と観測に限定。 | profile差分、変更主体、起動/終了時間、modal、再発、元データ・対象外領域、次作業。AE自身の通常Prefs変更を無断書換えと区別。隔離profileの範囲を立証し、共有設定を強制復元しない。 |
+| ID / 追跡 | 仮説と最小比較・測定 | Go（構造的成立条件） | No-Go / 不明時のPivot条件 | Pivot先（候補、実証前） |
+| --- | --- | --- | --- | --- |
+| PoC-A / FR-02/06/07 | AX flapping・撮影暗転。現行helperと固定識別の最小probe、同じGUIセッションのFinder・可視marker・AE通常窓・modalを比較。生AXError、時間、TCC/署名/CDHash、session、census、画素統計、capture API、sample。 | 対照により利用可能な観測軸、障害候補・不明範囲を識別し、既知の正負対照で安全な経路選択が可能。現行helperが安定し予算内なら維持。 | 現行helperだけ失敗する、対照も失敗する、対象窓のみ暗転が継続する、観測の鮮度/期限が守れない場合は当該方式を保留。署名差だけでTCC原因を断定しない。 | 固定識別/署名の最小helper分離・TCC責任主体の診断、GUIセッション再構成、ScreenCaptureKitのwindow/display経路と既存captureの比較、census＋process診断。別経路でも不明ならopaqueとして安全な復旧へ。 |
+| PoC-B / FR-01/05 | #487のmap時刻、window出現、初回投入、handler/transport応答を比較。各phase時刻、実送出、modal、timeout、cleanupを計測。危険な対照は認可済み隔離環境のみ。 | 初回投入の前提を独立した証拠で満たせ、bootstrapからtransport readinessまで循環なく到達。3/3の最小対照で副作用・起動阻害なし。 | mapと登録完了の不一致、unknown後の投入で異常、bootstrap自体がmodal/閉塞を誘発、前提が循環する場合はその投入経路を棄却。猶予延長で解決扱いしない。 | 既存in-AE startup script / dispatcher事前activation、認可済みCEP startup hook、native-channelの初期化signal、AE側準備完了ファイル/nonce handshake。導入負担・OS/AE互換・安全性を比較し、既存契約を再利用。 |
+| PoC-C-1 / FR-03/06/07 | AXなしの既知modal・文字付きpanel control。対象限定入力、認可済み前面化＋入力、フォーカス確認済みshortcutを比較。対象根拠、DPI、遮蔽、事後oracle、時間、割込み、cleanup。 | 正負対照で対象解決と入力到達・事後照合が成立。最小3/3到達、対象外送出なし、foreign割込み時に譲歩。 | 撮影不能、曖昧な対象、座標/フォーカス不一致、入力拒否、oracleなし、部分入力後に結果不明なら当該経路を棄却。 | 別capture経路、AX/UIAが健全な場合の構造解決、視覚構造アンカー＋入力方式の比較、認可済み環境分離。opaque modalは安全な復旧・離脱。 |
+| PoC-C-2 / FR-03/06/07 | 非テキストのTimeline keyframe/indicator、scrub/drag等と実OS IME。テンプレート、相対幾何、レイアウト＋視覚検証、実キー・入力ソース・composition/commit/cancelを比較。 | 代表非テキスト操作のターゲット解決・実入力・事後oracle、実OS IMEの変換/確定・取消・復元が検証可能な範囲で成立。部分入力・foreign割込みの負例を通す。 | 視覚候補が一意でない、dragが届かない、IME入力到達/確定を照合できない、状態復元が保証できない場合は該当能力を保留。 | 既存locator/AX/UIAとの複合、別視覚アンカーや入力vehicle、隔離session、CEP/ScriptUI/native別のfixture。CDP compositionや直接value設定は実OS IMEの代替証明にしない。内部APIは意味操作としてのみ別提供。 |
+| PoC-D / FR-01/02/04/05 | script-invocation、dispatcher、native-channelを個別比較。通常RTT、modal中の死活・閉塞分離、解除後の復帰、request IDと結果回収、導入負担。 | 下記D1〜D3の構造的条件を満たす経路を候補として維持し、事前固定した比較予算で性能を評価。 | D1〜D3のいずれかが成立しない、または予算超過の支配的コストを解消できない場合は、その方式の役割・採用範囲を縮小。 | 既存経路のOOB監視/結果台帳/再接続改善、session単位helper、最小CEP Node probeの比較。CEPでも成立しない場合のみ追加AEGP/native bridgeを検討。 |
+| PoC-E / FR-02/03/08 | dirty終了→起動循環。認可済み隔離環境で通常終了、異常終了、管理profile復元を比較。共有環境は非破壊観測・認可済み起動終了のみ。profile差分・変更主体・cfprefsd・modal・再発・時間・次作業。 | 再発循環を断つ方式が成立し、対象外データ・認証・設定の保護と再起動後の目的達成を確認。共有環境は独立の継続条件を立証。 | profile復元で再発、cfprefsdによる書き戻し、共有参照や認証領域の混入、dirty復旧が不明なら当該復元方式を棄却。 | 管理profile境界の再特定・正常終了改善、既知modal復旧、専用ユーザー/remote hostの比較。無断の共有Prefs変更や認証状態変更は不可。 |
+
+#### PoC-Dの第一関門（性能目標から独立）
+
+- D1: AEプロセスの生存とメインスレッド閉塞を、独立した観測または期限付きの明確な境界で区別できる。単なる長時間timeoutを死活判定にしない。
+- D2: 既知modalの解消後、AE再起動や手動再接続を要求せず次の正規操作が疎通する。自動再接続が必要なら方式・時間・結果を記録する。
+- D3: request IDに結合した重複防止・権威ある結果回収・UNKNOWNの非再送を既存構造または具体的な移行で成立させられる。
+
+まずD1〜D3を満たす候補を選別する。性能の比較条件は実験前に §3 の初期目標・打切り候補とbaselineから固定し、途中で閾値を緩めない。最終SLOは方式採否後・包括受入前に確定する。構造的条件を満たしても性能不足なら改善またはPivotする。
+
+#### PoC-C-2のoracleと安全性
+
+非テキストUIは対象の外形、親panel・相対位置、テンプレート、時刻・zoom・scroll・DPI変化を組み合わせ、実操作前後の画像と意味状態readbackを対照する。dragはmouse down/move/upと実際の順序・位置変化を記録し、座標到達だけで成功としない。
+
+IMEは実OS入力ソースの識別・切替、物理/合成キー入力の経路、未確定文字列や候補ウィンドウの観測可能範囲、変換・確定・取消後の実フィールド値、画面、入力ソース・押下状態の復元を記録する。CEPのprotocol composition（Tier 1a）、実OS IME（Tier 1b）、ScriptUI/native/customの実入力と確定値（Tier 2）を別判定する。観測不能なcomposition内部は未証明とし、clipboard/direct valueのみを実OS IMEのPASSとしない。foreign focus割込み時の中断、押下解放、無断再前面化0回、後続独立作業を検証する。
+
+#### PoC-Eの設定境界
+
+AE Prefs、アプリ固有の復旧状態、共有キャッシュ・外部参照、Adobe認証/ライセンス関連ディレクトリを実パス・所有者・参照先で区別する。cfprefsdのキャッシュ・遅延書戻しの有無を起動前・終了後・復元後の観測で確認し、ファイルハッシュだけで隔離や永続性を断定しない。AE自身の通常書き込みとツールの変更を分離する。認証・ライセンス・OS権限の自動変更、共有設定の削除/復元は禁止する。
 
 ### 技術選定の記録
 
@@ -64,9 +88,9 @@ timeout延長で成立扱いしない。期限は全工程の親予算と整合�
 
 | ID | 分割する実装責務 | 依存 |
 | --- | --- | --- |
-| IMPL-1 | 状態契約・schema互換、観測鮮度/epoch、操作前提評価、実行中通知、有限の経路選択 | A/Eの該当結果、既存安全契約 |
+| IMPL-1 | 二つのwriter権威・schema互換、観測鮮度/epoch fencing、操作前提評価、実行中通知、UNKNOWN依存scope、有限の経路選択 | A/Eの該当結果、#492の該当突合、既存安全契約 |
 | IMPL-2 | 経路別bootstrap/readiness、初回投入gate、#487の危険経路撤去、deadline | B、IMPL-1の該当契約 |
-| IMPL-3 | capture品質、非AX target resolver、入力・結果oracle、既存AXとの切替、panel・modalからPlan B各縦切り | A/C、IMPL-1の該当契約 |
+| IMPL-3 | capture品質、非AX target resolver、入力・結果oracle、Foreign Focus Yield、既存AXとの切替、panel・modal・非テキスト・実OS IMEの縦切り | A/C、IMPL-1の該当契約 |
 | IMPL-4 | transport契約・結果照合、Graceful Quiesce、terminate/rebuild連携、隔離profile、dirty予防 | D/E、IMPL-1/2の該当契約 |
 | IMPL-5 | 公開API・CLI・MCP・VSCode・ae-testへの共通制御接続、既存重複経路の撤去、consumer契約 | 各sliceの公開契約確定 |
 | ACCEPT | 固定候補での包括実機受入、consumer・実エージェント評価 | 必要実装・下流統合、確定したSpec/ADR・SLO |
@@ -88,8 +112,8 @@ timeout延長で成立扱いしない。期限は全工程の親予算と整合�
 
 ## 6. レビュー・delivery境界
 
-この文書はレビュー用の設計仕様・計画である。Neon等の独立レビュアーが仕様、技術仮説、採否条件、実装差分を評価し、著者の記述をレビュー済みとは扱わない。根拠・判断・受入条件をGitの正本に固定する。
+本計画はNeonの条件付き承認の指摘を反映した実行の正本である。#490は設計文書の整備、#492は現行コード突合・技術選定・既存正本との整合を追跡する。#490のcloseは技術選定完了を意味しない。PoC結果と根拠・判断・受入条件をGitの正本に固定し、別の第三者レビュー待ちを追加しない。
 
 既存の採用済みvendored skillsおよび lock を利用し、上流現名称は rebuildup/aude-skills とする。固定済み版・hashを無断更新しない。AGENTS.mdとlockに残る旧名称は別途移行の対象とし、このdocs PRでskill更新しない。
 
-ticketごとの局所・契約検証と、freeze後の包括受入を分ける。release→main・npm公開は別の明示承認を必要とする。#347は承認されていない。独立レビューと技術検証の結果に基づく計画更新なしに#436の反復を再開しない。
+ticketごとの局所・契約検証と、freeze後の包括受入を分ける。release→main・npm公開は別の明示承認を必要とする。#347は承認されていない。#492の突合と技術検証、必要実装・下流統合・固定候補・受入条件の確定なしに#436の反復を再開しない。
