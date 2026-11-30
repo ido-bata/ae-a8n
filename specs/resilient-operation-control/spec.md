@@ -128,7 +128,7 @@ Plan Bの対象はダイアログ、CEP、ScriptUI、ネイティブ・独自描
 
 共有環境での既定は即譲歩（無断の再前面化0回）。明示的に許可された再取得条件、有限時間・回数、対象とfocusの再証明、前回結果の照合がすべて成立する場合のみ再開できる。人間の操作を奪い続けない。対象操作をBLOCKED_FOREIGN_FOCUS等の型付き結果で離脱でき、独立作業や非GUI経路は継続できる。隔離環境でもforeign割込みを無視せず同じ帰属・入力安全性契約を維持する。
 
-**確定差分（#509 実装済み分）**: 観測文書は `observationCapabilities` で経路別可用性（census/accessibility/capture/ocr/dialog-perception/process、state+鮮度）を保持し、tick が実際に使った経路だけを更新する（未報告は absent であり `ok` と見なさない）。capture 品質判定は file size>0 から PNG 画素統計（黒画面率・平均輝度・支配色）へ強化済み。FFY の型付き離脱は `blocked-foreign-focus`（他 pid が focus 奪取）と `focus-lost`（同一 pid 内の移動/読取不能）に分離され、中断時は自前押下のみ cleanup 経路で解放する。modal は census+OCR 検出を維持しつつ自動 dismiss を契約化せず、typed `modal-blocked`（起動 readiness）/ `hostCondition:"modal"`+human nextAction（実行時 timeout、relaunch は人間判断）として返す。
+**確定差分（#509 実装済み分）**: 観測文書は `observationCapabilities` で経路別可用性（census/accessibility/capture/ocr/dialog-perception/process、state+鮮度）を保持し、tick が実際に使った経路だけを更新する（未報告は absent であり `ok` と見なさない）。capture 品質判定は file size>0 から PNG 画素統計（黒画面率・平均輝度・支配色）へ強化済み。FFY の型付き離脱は `blocked-foreign-focus`（他 pid が focus 奪取）と `focus-lost`（同一 pid 内の移動/読取不能）に分離され、中断時は自前押下のみ cleanup 経路で解放する。modal は census+OCR 検出を維持しつつキー送出による自動 dismiss は契約化しない（CGEvent Return は AE modal に無効・crash 実測 — これは一方式の不成立であり復旧要求の撤回ではない）。modal-blocked の回復は自律経路が既定: 所有権証明済み session では認可済み terminate→rebuild（AppStates scrub で crash-repair の再発を防ぐ）を通常公開経路として実行し、auto-safe class は計測済み press を使う。人間判断は consent/データ系 class（licence・sign-in・未保存変更）・所有権未証明・認可済み再起動の反復でも同一 class が残る場合に限定する（goal G2）。
 
 ### 3.5 終了・環境の予防的管理
 

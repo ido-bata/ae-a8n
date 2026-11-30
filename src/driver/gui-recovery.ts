@@ -22,8 +22,7 @@
  *      in the target session.
  */
 
-import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -1957,8 +1956,7 @@ export function boundedObservationRunSession(
  */
 export function screenshotLooksReal(path: string): boolean {
   try {
-    const stat = execFileSync("stat", ["-f", "%z", path], { encoding: "utf-8" });
-    if (Number(stat.trim()) <= 0) {
+    if (statSync(path).size <= 0) {
       return false;
     }
   } catch {

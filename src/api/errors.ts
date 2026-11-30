@@ -265,8 +265,11 @@ function timeoutNextActions(hostCondition: HostCondition | undefined): readonly 
       // A blocking window may still be recovered by supervision; the
       // durable report is the authority on whether automation may act.
       // PoC-D (#498): an After Effects modal effectively kills the
-      // process — the contract is detect → typed `modal-blocked` →
-      // relaunch suggestion, never automatic dismiss.
+      // process, and PoC-C-1 (#496) measured that synthetic Return does
+      // not reach it — so key-level dismiss is NOT the recovery. The
+      // recovery is the authorized relaunch path on an owned session;
+      // a human is needed only for consent/data classes or unproven
+      // ownership (goal G2 — detection alone is not recovery).
       return [
         waitAction(
           "runtime.timeout.modal",
@@ -276,10 +279,18 @@ function timeoutNextActions(hostCondition: HostCondition | undefined): readonly 
           "runtime.timeout.modal",
           "Read the supervision report for the blocking window's tier and classification before deciding anything else.",
         ),
+        nextAction({
+          kind: "automatic",
+          allowed: false,
+          code: "session.rebuild",
+          reason: "requires-permission",
+          action:
+            "On an owned session the designed recovery is authorized relaunch, not a dialog click: `AfterEffects.terminate({ sessionRoot, permit: \"terminate-owned-host\" })` when the host still lives, then `AfterEffects.rebuild({ sessionRoot })` — termination scrubs the AppStates record so crash-repair modals do not re-arm. Withheld from automation: it signals a live process, so it needs the explicit permit grant first.",
+        }),
         humanAction(
           "runtime.timeout.modal",
           "requires-human",
-          "An After Effects modal cannot be dismissed programmatically (measured: synthetic Return does not reach it and can crash the host). A human resolves the dialog, then the session is relaunched — do not resend the timed-out request.",
+          "A human resolves the dialog only when the blocking class is a consent or data decision (licence, sign-in, unsaved changes), the session cannot prove ownership, or the authorized relaunch already ran and the same class persists. Do not resend the timed-out request — its outcome is unproven.",
         ),
       ];
     case "gone":
@@ -398,6 +409,55 @@ export function contextualise(op: string, error: unknown): never {
         ],
       },
     );
+  }
+  if (error instanceof HostUnavailableError) {
+    // A failed readiness wait carries its own classification (#444): a
+    // `modal-blocked` launch gets the same authorized-recovery contract a
+    // runtime modal timeout does — relaunch on an owned session, human
+    // only for consent/data classes or unproven ownership (goal G2).
+    const readiness = error.readiness;
+    const nextActions: NextAction[] = [
+      inspectAction(
+        "runtime.readiness",
+        "The readiness wait failed with a structured classification; `ae.supervisionState()` and the session trace carry the blocking evidence.",
+      ),
+    ];
+    if (readiness?.reason === "modal-blocked") {
+      nextActions.push(
+        nextAction({
+          kind: "automatic",
+          allowed: false,
+          code: "session.rebuild",
+          reason: "requires-permission",
+          action:
+            `The launch saw ${readiness.code}: on an owned session the designed recovery is authorized relaunch — ` +
+            '`AfterEffects.terminate({ sessionRoot, permit: "terminate-owned-host" })` when the host still lives, ' +
+            "then `AfterEffects.rebuild({ sessionRoot })` (or a fresh `launch`) — termination scrubs the AppStates " +
+            "record so crash-repair modals do not re-arm. Withheld from automation: it signals a live process, so it " +
+            "needs the explicit permit grant first.",
+        }),
+        humanAction(
+          "runtime.readiness.modal",
+          "requires-human",
+          "A human resolves the dialog only when the blocking class is a consent or data decision (licence, sign-in, unsaved changes), the session cannot prove ownership, or the authorized relaunch already ran and the same class persists.",
+        ),
+      );
+    } else if (readiness?.reason === "probe-failure" || readiness?.reason === "timeout") {
+      nextActions.push(
+        nextAction({
+          kind: "automatic",
+          allowed: false,
+          code: "session.rebuild",
+          reason: "session-policy",
+          action:
+            "`AfterEffects.rebuild` may relaunch only after supervision proves process loss on an owned session; attached and unknown sessions are never restarted.",
+        }),
+      );
+    }
+    throw new AfterEffectsError(`${op} failed: ${error.message}`, op, {
+      cause: error,
+      nextActions,
+    });
   }
   if (error instanceof TimeoutError) {
     throw new AfterEffectsError(error.message, op, {

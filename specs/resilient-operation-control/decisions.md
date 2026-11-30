@@ -11,12 +11,12 @@
 | --- | --- | --- | --- | --- |
 | A（AX flapping・capture 暗転・対照観測） | #494 closed | AX は launch-transient で window 0 報告・flapping 実測。`AXManualAccessibility` -25205。osascript System Events も 0 window。WindowServer census + visual anchor が必須の対照経路 | **Go**: census+OCR/visual anchor を独立観測軸として採用。AX 単独依存を排除 | `docs/evidence/poc-observation-494-2026-11-30/` |
 | B（bootstrap・初回投入・vmmap gate） | #495 closed | DoScriptFile は open 後 0.5–4.7s に発火し 4/4 成功（AE が AE を ~5–6s queue）。vmmap loaded は実 capability を 2–5s 遅延報告 | **Go（維持）**: 現行 awaitScriptable は保守的だが安全。pivot（startup script/ready-file handshake）は不要。初回投入 gate は「AE queue を吸収する deadline 設計」として IMPL-2 へ | `docs/evidence/poc-bootstrap-495-2026-11-30/` |
-| C-1（AX 非依存 modal/panel 入力） | #496 closed | osascript alert を census+OCR で 549ms 検出、body click 負例・button click 正例ともに事後照合成立 | **Go**: 非 AX 入力経路を採用。CGEvent Return による modal dismiss は不可（AE は relaunch 要）→ modal 対処は「検出→人間/再起動判断」に限定し自動 dismiss を契約化しない | `docs/evidence/poc-modal-input-496-2026-11-30/` |
+| C-1（AX 非依存 modal/panel 入力） | #496 closed | osascript alert を census+OCR で 549ms 検出、body click 負例・button click 正例ともに事後照合成立 | **Go**: 非 AX 入力経路を採用。CGEvent Return による modal dismiss は不可（AE は relaunch 要）→ **キー送出による自動 dismiss は契約化しない**（一方式の不成立であり復旧要求の撤回ではない）。modal-blocked の回復は自律経路を既定とする: auto-safe class は計測済み press、所有権証明済み session は認可済み terminate→rebuild（AppStates scrub で crash-repair 再発を防止）、人間判断は consent/データ系 class・所有権未証明・再起動反復後の同一 class 残留に限定（goal G2） | `docs/evidence/poc-modal-input-496-2026-11-30/` |
 | C-2（非テキスト UI・実 OS IME・Foreign Focus Yield） | #497 closed | Tier1a/1b/2 は #379 既証で成立。非テキスト UI（keyframe/drag）は未検証。focus guard + pressed-set cleanup は spec §3.4 と整合 | **条件付き Go**: IME/入力基盤は維持。非テキスト target resolver・drag oracle は IMPL-3 の縦切りとして実証を引き継ぐ。Foreign Focus Yield の drag/IME 中断 cleanup は IMPL-3 で完成 | `docs/evidence/poc-ime-focusyield-497-2026-11-30/` + `docs/evidence/ime-realhost-2026-11-28/` |
 | D（transport 比較・D1〜D3） | #498 closed | RTT: si p50=184ms / disp p50=313ms。main-thread block 8s: disp は heartbeat stall も call 成功（6670ms）、si は timeout+in-flight で回復不能。modal 中は両者 30s timeout、AE relaunch 必要 | **Go（棲み分け確定）**: 通常操作は si（低遅延）、長時間監視・block 耐性は disp。D1（生存/閉塞の区別）は heartbeat stall 計測で可能、D2（modal 解消後の無再起動疎通）は modal が AE を殺すため **不成立 → modal は「検出→relaunch 要求」として typed 結果化**、D3（request ID 結合の非再送・結果回収）は既存で充足。native-channel 署名なしは file channel 前提の既存 trust boundary を維持 | `docs/evidence/poc-transport-498-2026-11-30/` |
 | E（dirty 終了→起動循環・profile） | #499 closed | scrubSessionAppStates/sweepSessionAppStates が rebuild/terminate/launch に配線済み（#466/#477）。cfprefsd・共有参照・認証領域の分離は実測で確認 | **Go**: AppStates 管理は維持。Golden profile・認証領域非接触は IMPL-4 の隔離 profile 契約へ | `docs/evidence/poc-dirty-quit-499-2026-11-30/` + `docs/evidence/477/` |
 
-D1〜D3 判定: D1=成立（heartbeat stall と call timeout の分離で区別可能）、D2=**不成立→契約変更**（modal は AE process を実質殺す。自動復帰を約束せず typed `modal-blocked` + relaunch 提案に変更）、D3=成立（既存 requestId single-use + claimed marker + late-result 照合）。
+D1〜D3 判定: D1=成立（heartbeat stall と call timeout の分離で区別可能）、D2=**不成立→契約変更**（modal は AE process を実質殺す。modal 解消後の無再起動疎通は成立しないため、回復は再起動を含む認可済み経路で成立させる: typed `modal-blocked` + 所有権証明済み session の terminate→rebuild 実行。人間判断への置換は consent/データ系 class と所有権未証明に限定し、検出・拒否のみを復旧成功としない — goal G2）、D3=成立（既存 requestId single-use + claimed marker + late-result 照合）。
 
 ## 2. 設計確定（突合で「新規/変更」と判定した項目）
 
@@ -49,7 +49,7 @@ D1〜D3 判定: D1=成立（heartbeat stall と call timeout の分離で区別�
 - capture 品質: `screenshotLooksReal` の file size>0 判定を画素統計（黒画面・単色・offscreen 検出）へ強化。ScreenCaptureKit 経路は PoC-A の比較結果を踏まえ必要時に検討。
 - 非 AX target resolver: 既存 `src/panels/resolve.ts` 等に `遮蔽・focus・視覚アンカー` を追加。非テキスト UI（keyframe/indicator/drag）は IMPL-3 の縦切りで外形+相対幾何+テンプレート+事後 oracle を実証（PoC-C-2 残課題）。
 - Foreign Focus Yield: focus guard（既存）に加え、drag/IME 中断時の cleanup 経路と `BLOCKED_FOREIGN_FOCUS` 型付き結果を完成。無断再前面化 0 回は維持。
-- modal: 検出は census+OCR で可能（PoC-C-1）だが **自動 dismiss は契約化しない**（CGEvent Return は AE modal に効かず crash リスク実測）。typed `modal-blocked` + relaunch 提案へ。
+- modal: 検出は census+OCR で可能（PoC-C-1）。キー送出による自動 dismiss は契約化しない（CGEvent Return は AE modal に無効・crash リスク実測 — 一方式の不成立に留め、復旧要求は撤回しない）。回復契約は「検出→分類→自律回復 ladder→typed 結果」: auto-safe class は計測済み press、環境起因の human-required class と未分類の起動阻害は所有権証明済み session の認可済み terminate→rebuild（bounded 試行、AppStates scrub 済み）で解消し、readiness 以降の実操作まで到達する。consent/データ系 class（licence・sign-in・未保存変更）・所有権未証明・再起動反復でも同一 class が残る場合のみ人間判断へ typed safe-exit する。
 
 ### 2.6 transport 契約・終了・profile（IMPL-4）
 
@@ -84,3 +84,8 @@ plan §4 の IMPL-1〜5 を独立 Issue に分解（#492 close 時に起票）�
 - native-channel file channel の真正性を将来強化するか（現状は既存 trust boundary で維持、spec FR-04 の「権威ある readback」は充足）
 - ae-devtools/ae-test consumer の実装状況（別 repo、G5 で実証）
 - open Issue のコード merge 済み・Issue open 残りの棚卸し（#494-#499 close に伴い別途整理）
+- modal-blocked の自律回復 ladder の実装（auto-safe press・前提修正・認可済み terminate→rebuild の bounded 実行と結果照合）は IMPL-4（#510）で実装し、real-host で G2 の正例（起動阻害 modal 解消→readiness 以降の実操作）を証明する。現行の typed 結果と nextActions は契約どおりの経路を指すが、launch/readiness 失敗時の自動再試行は未実装 — 「検出・拒否・診断」を復旧成功としない
+
+## 6. 訂正履歴
+
+- 2026-11-30: 当初の PoC-C-1/D 記述と #509/#510 の ticket 文は「CGEvent Return が AE modal に効かない」実測を根拠に modal 対処を「検出→人間/再起動判断」へ置き換えていた。これは特定方式（一つの dismiss 手段）の不成立を理由に G2 の自律復旧要求を実質撤回するものであり、goal.md §4「個別の方法が失敗したことは作業全体の停止条件ではない」および制約「特定方式の失敗を要求撤回の根拠にしない」に反するため訂正した。キー送出 dismiss を契約化しない判断自体は維持し、回復の既定経路を認可済み terminate→rebuild・auto-safe press・前提修正の自律 ladder に改めた。人間判断は consent/データ系 class・所有権未証明・再起動反復後の同一 class 残留に限定する。
