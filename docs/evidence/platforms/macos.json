@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 1,
-  "platform": "macos",
-  "commit": "51ae4d3cba8f701a61535da41fd5aba93c4f7bf7",
-  "tarballSha256": "580340ade7f195d5ffecf3939c7d733ff7da76f5b53e461a7ca990c04a43e5b4",
-  "recordedAt": "2026-11-29",
-  "verdict": "fail",
-  "evidence": "docs/evidence/release-0-7-0-rc-r5/ (attempt-5 comprehensive real-host RC on AE 2027 27.0x78: dominant defect #471 — session.close ReferenceError after project open, deterministic; RC-S1 streak 0; acceptance-metrics deny on safety-residue x3; dispatcher-acceptance fake lane fail #472)"
+ "schemaVersion": 1,
+ "platform": "macos",
+ "commit": "a274a14e8ae434df16d5b426f21a0f5a287d746d",
+ "tarballSha256": "32acbcffc91f663c417a2b2e50fad05164c585442bf5faf97fa500808a8e165c",
+ "recordedAt": "2026-12-01",
+ "verdict": "unverified",
+ "evidence": "docs/evidence/release-0-7-0-rc-r9/ (attempt-9 full-matrix real-host RC on verify clone AE 27.0x78, packed tarball 32acbcff: 12 pass / 5 fail / 1 environment / 1 blocked; RC-S1 streak 11 consecutive pass; fails are console-session GUI-press boundary (S3/S4/S5 — isolated session required), foreign-app unresponsive env (S8), AX-nonvend shape (S6 env), TCC grants present (S9 blocked); no product-defect fail observed; full pass remains unverified pending isolated-session lane; prior attempt-5 fail record superseded)"
 }

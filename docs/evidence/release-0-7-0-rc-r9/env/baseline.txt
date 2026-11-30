@@ -1,0 +1,12 @@
+Tue Dec  1 06:41:51 JST 2026
+--- sw_vers ---
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+--- ae pids ---
+12180 /Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects
+54916 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects
+91168 /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects
+--- candidate ---
+commit a274a14e8ae434df16d5b426f21a0f5a287d746d
+tarball sha256 32acbcffc91f663c417a2b2e50fad05164c585442bf5faf97fa500808a8e165c
