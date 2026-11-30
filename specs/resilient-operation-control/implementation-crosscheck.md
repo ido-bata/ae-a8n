@@ -112,11 +112,11 @@
 
 ## 4. Proposed→Accepted の自己評価
 
-spec §5 の昇格条件「現行資産との突合、技術選定、既存正本への確定差分を記録」を本書で充足した。残る条件:
+spec §5 の昇格条件「現行資産との突合、技術選定、既存正本への確定差分を記録」を本書で充足した。残る条件は 2026-11-30 に全て解消済み:
 
-1. **PoC-A〜E の Go/No-Go/Pivot 記録**（各 PoC の候補方式・baseline・仮説・手順・正負対照・環境・予算・全結果・残る不明点・採否理由・関連 US/FR/AC）。
-2. **確定差分の正本反映**: IMPL-1〜5 の実装 Issue 分解、既存 Spec/ADR（execution-model、gui-supervision、panel-interaction、ime-input、workspace-editing、gui-evidence、release-acceptance）への確定差分。
-3. **独立軸 schema・epoch/fencing・通知・effect scope・経路選択の設計確定**（本突合で「新規/変更」と判定した項目）。
+1. ~~**PoC-A〜E の Go/No-Go/Pivot 記録**~~ → #494〜#499 で実施・close、採否は [decisions.md](decisions.md) §1 に集約。
+2. ~~**確定差分の正本反映**~~ → IMPL-1〜5 を独立 Issue に分解、確定差分は [decisions.md](decisions.md) §2/§3 に記録し対象正本を明示。
+3. ~~**独立軸 schema・epoch/fencing・通知・effect scope・経路選択の設計確定**~~ → [decisions.md](decisions.md) §2 で確定。
 
 Accepted は技術設計の確定であり、実用性受入・公開承認ではない（spec §5、goal §5）。
 
