@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "ae-a8n.execution/v1",
+  "epoch": "92fa6ac9-e39c-48cd-8721-c3ba3ef2a378",
+  "revision": 8,
+  "fencingToken": "exec-bd30fce1-87dc-4777-80c3-831c8c7257d4",
+  "requests": [
+    {
+      "id": "9b87b9ce-1629-4ffe-b2ae-f73f2894fe55",
+      "method": "app.info",
+      "transport": "script-invocation",
+      "effectClass": "read-only",
+      "effectScope": "target",
+      "state": "unknown",
+      "since": "2026-11-30T16:21:59.057Z",
+      "settledAt": "2026-11-30T16:23:50.924Z",
+      "outcome": "timeout"
+    },
+    {
+      "id": "8e7624eb-61e8-4884-b596-89ead5b753b4",
+      "method": "app.info",
+      "transport": "script-invocation",
+      "effectClass": "read-only",
+      "effectScope": "target",
+      "state": "settled",
+      "since": "2026-11-30T16:24:08.780Z",
+      "settledAt": "2026-11-30T16:24:08.933Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "b8aff5f8-4482-44ed-a121-512637d275ce",
+      "method": "project.info",
+      "transport": "script-invocation",
+      "effectClass": "read-only",
+      "effectScope": "target",
+      "state": "settled",
+      "since": "2026-11-30T16:24:09.073Z",
+      "settledAt": "2026-11-30T16:24:09.215Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "bf492bf1-b000-423b-8327-c6a46b35d950",
+      "method": "app.quit",
+      "transport": "script-invocation",
+      "effectClass": "unknown-side-effect",
+      "effectScope": "session",
+      "state": "settled",
+      "since": "2026-11-30T16:24:09.270Z",
+      "settledAt": "2026-11-30T16:24:09.642Z",
+      "outcome": "ok"
+    }
+  ],
+  "updatedAt": "2026-11-30T16:24:09.643Z"
+}

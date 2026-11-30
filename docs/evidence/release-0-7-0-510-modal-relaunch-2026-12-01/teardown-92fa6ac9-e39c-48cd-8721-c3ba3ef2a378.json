@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.teardown/v1",
+  "sessionId": "92fa6ac9-e39c-48cd-8721-c3ba3ef2a378",
+  "sessionRoot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-1pnzOH",
+  "evaluatedAt": "2026-11-30T16:24:10.360Z",
+  "verdict": "clean",
+  "items": [
+    {
+      "area": "process",
+      "verdict": "clean",
+      "detail": "close={\"quit\":true,\"ownership\":{\"kind\":\"owned\",\"evidence\":\"pid 22741 is still the only instance\"}}; session.close trace ok"
+    },
+    {
+      "area": "input",
+      "verdict": "clean",
+      "detail": "no input operations ran this session"
+    },
+    {
+      "area": "leases",
+      "verdict": "clean",
+      "detail": "0 audit row(s) for pid 22741: 0 acquire, 0 release/reap"
+    },
+    {
+      "area": "recorder",
+      "verdict": "clean",
+      "detail": "no recording ops ran; no evidence index expected"
+    },
+    {
+      "area": "supervision",
+      "verdict": "clean",
+      "detail": "monitor lease free; supervision.json retained as durable state (phase=recovering) — it expires per its TTL and is required by resume/rebuild, not session residue"
+    },
+    {
+      "area": "artifacts",
+      "verdict": "clean",
+      "detail": "artifacts retained at /var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-1pnzOH/artifacts (evidence, not residue)"
+    }
+  ],
+  "reportPath": null
+}
