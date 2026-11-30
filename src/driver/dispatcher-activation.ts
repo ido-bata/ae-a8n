@@ -82,7 +82,15 @@ export function dispatcherActivationScript(config: DispatcherActivationConfig): 
   lines.push(
     "  }",
     "};",
-    `$.evalFile(new File(${es3StringLiteral(toPosixPath(join(config.channelDir, "a8n-host.js")))}));`,
+    `var __a8nHostFile = new File(${es3StringLiteral(toPosixPath(join(config.channelDir, "a8n-host.js")))});`,
+    // A Startup entry runs on every AE launch forever: a channel root that
+    // was cleaned up must skip silently instead of modal-blocking or
+    // crashing the host. Errors from a host file that *does* exist still
+    // propagate — the "already active" refusal and real defects must stay
+    // observable.
+    "if (__a8nHostFile.exists) {",
+    "  $.evalFile(__a8nHostFile);",
+    "}",
     "",
   );
   return lines.join("\n");
