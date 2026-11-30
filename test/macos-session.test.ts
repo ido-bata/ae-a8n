@@ -669,6 +669,109 @@ describe("the pid attribution of a press target (#330)", () => {
     // fourth command.
     expect(commands).toBe(3);
   });
+
+  const HELPER_BIN = join("/fake/helpers", "window-ops");
+
+  it("presses through the pid-accurate window-ops helper when helpers are configured (#330)", () => {
+    // With `windowOpsHelpersDir` set, the press vehicle is
+    // `window-ops act --op press` — AXUIElementCreateApplication(pid),
+    // immune to the bundle-id-confused `windows of process`
+    // enumeration. A `performed` verdict is final: no AppleScript press
+    // and no coordinate fallback run.
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program, args) => {
+        calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN) {
+          return {
+            status: 0,
+            stdout: '{"verdict":"performed"}',
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return { status: 0, stdout: OWNED_LISTING, stderr: "", timedOut: false };
+      },
+    });
+    expect(gui.pressButtonIn(1, "OK", ownedWindow, "ae-a8n:")).toBe(true);
+    // re-attribution listing, then the helper press — and nothing else.
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.program).toBe(HELPER_BIN);
+    expect(calls[1]?.args.slice(0, 4)).toEqual(["act", "--pid", "4242", "--op"]);
+    expect(calls[1]?.args).toContain("press");
+    expect(calls[1]?.args).toContain("--frame");
+    expect(calls[1]?.args).toContain("650,185,410,342");
+  });
+
+  it("a definitive helper verdict never reaches the confused AppleScript press (#330)", () => {
+    // `not-found`/`ambiguous` are pid-accurate answers: the helper has
+    // already proven the button is not in THIS pid's window, so the
+    // bundle-confused AppleScript press must not get a second chance at
+    // a same-bundle-id twin. `pressButton` (no coordinate fallback)
+    // returns false outright.
+    const programs: string[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program) => {
+        programs.push(program);
+        if (program === HELPER_BIN) {
+          return {
+            status: 0,
+            stdout: '{"verdict":"ambiguous","candidates":["1:a","2:b"]}',
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return { status: 0, stdout: OWNED_LISTING, stderr: "", timedOut: false };
+      },
+    });
+    expect(gui.pressButton(1, "OK", ownedWindow, "ae-a8n:")).toBe(false);
+    // One helper call; the AppleScript press never ran.
+    expect(programs).toEqual([HELPER_BIN]);
+  });
+
+  it("falls back to the AppleScript press when the helper cannot answer (#330)", () => {
+    // A non-zero helper exit or unusable receipt is not a verdict — the
+    // press degrades to PRESS_BUTTON_SCRIPT, which re-verifies the same
+    // identity through its own checks.
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program, args) => {
+        calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN) {
+          return { status: 1, stdout: "", stderr: "boom", timedOut: false };
+        }
+        return { status: 0, stdout: "CLICKED", stderr: "", timedOut: false };
+      },
+    });
+    expect(gui.pressButton(1, "OK", ownedWindow, "ae-a8n:")).toBe(true);
+    // `pressButton` re-lists nothing: helper first, AppleScript second.
+    expect(calls.map((call) => call.program)).toEqual([
+      HELPER_BIN,
+      "/usr/bin/osascript",
+    ]);
+    expect(calls[1]?.args.slice(0, 2)).toEqual(["-e", expect.any(String)]);
+  });
 });
 
 describe("panel window operations (#343)", () => {
