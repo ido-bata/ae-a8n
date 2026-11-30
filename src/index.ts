@@ -853,6 +853,7 @@ export {
   isPidAttributedWindow,
   MacGuiRecovery,
   parseUiListing,
+  parseWindowOpsState,
   screenshotLooksReal,
   type AxWindowAttribution,
   type GuiAppState,

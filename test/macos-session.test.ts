@@ -22,6 +22,7 @@ import {
   PRESS_BUTTON_SCRIPT,
   isBlockingWindow,
   parseUiListing,
+  parseWindowOpsState,
 } from "../src/driver/gui-recovery.js";
 import { consoleSessionUid, parseLaunchctlGuiSession, parseLsappinfo, startInSession } from "../src/driver/mac-session.js";
 import { AX_PANE_WALK_SCRIPT } from "../src/panels/docked/index.js";
@@ -149,6 +150,111 @@ describe("what the accessibility query reports", () => {
   it("leaves frame unset on a malformed G record — never a wrong match", () => {
     const parsed = parseUiListing("W||AXWindow|AXDialog\nG|garbage\nG|1,2\n");
     expect(parsed.windows[0]?.frame).toBeUndefined();
+  });
+});
+
+describe("the window-ops state receipt (#330)", () => {
+  const receipt = JSON.stringify({
+    pid: 4242,
+    frontmostPid: 4242,
+    axTrusted: true,
+    windows: [
+      {
+        index: 1,
+        title: "",
+        role: "AXLayoutArea",
+        subrole: "AXFloatingWindow",
+        frame: { x: 0, y: 39, width: 1710, height: 1073 },
+        miniaturized: null,
+        main: null,
+        focused: null,
+        texts: [],
+        buttons: [],
+      },
+      {
+        index: 2,
+        title: "通知",
+        role: "AXWindow",
+        subrole: "AXDialog",
+        frame: { x: 725, y: 264, width: 260, height: 176 },
+        miniaturized: null,
+        main: null,
+        focused: true,
+        texts: ["警告", "閉じてください"],
+        buttons: [
+          {
+            title: "OK",
+            description: "",
+            value: "",
+            x: 800,
+            y: 380,
+            width: 82,
+            height: 26,
+          },
+        ],
+      },
+    ],
+  });
+
+  it("maps the receipt onto the GuiWindowInfo listing shape", () => {
+    const parsed = parseWindowOpsState(receipt, 4242);
+    expect(parsed?.frontmost).toBe(true);
+    expect(parsed?.windows).toHaveLength(2);
+    expect(parsed?.windows[1]).toEqual({
+      title: "通知",
+      role: "AXWindow",
+      subrole: "AXDialog",
+      texts: ["警告", "閉じてください"],
+      buttons: [
+        {
+          title: "OK",
+          description: "",
+          position: { x: 800, y: 380 },
+          size: { width: 82, height: 26 },
+        },
+      ],
+      frame: { x: 725, y: 264, width: 260, height: 176 },
+    });
+  });
+
+  it("reports not-frontmost when another pid holds focus", () => {
+    const parsed = parseWindowOpsState(
+      receipt.replace('"frontmostPid":4242', '"frontmostPid":999'),
+      4242,
+    );
+    expect(parsed?.frontmost).toBe(false);
+  });
+
+  it("reads a null subrole/frame/button-geometry as absent, never guessed", () => {
+    const bare = JSON.stringify({
+      frontmostPid: null,
+      windows: [
+        {
+          title: "",
+          role: "AXWindow",
+          subrole: null,
+          frame: null,
+          texts: [1, "ok", null],
+          buttons: [{ title: "OK", x: null, y: null, width: null, height: null }],
+        },
+      ],
+    });
+    const parsed = parseWindowOpsState(bare, 4242);
+    expect(parsed?.windows[0]?.subrole).toBeNull();
+    expect(parsed?.windows[0]?.frame).toBeNull();
+    expect(parsed?.windows[0]?.texts).toEqual(["ok"]);
+    expect(parsed?.windows[0]?.buttons[0]).toEqual({
+      title: "OK",
+      description: "",
+      position: null,
+      size: null,
+    });
+  });
+
+  it("refuses anything that is not a usable receipt", () => {
+    expect(parseWindowOpsState("not json", 4242)).toBeNull();
+    expect(parseWindowOpsState("{}", 4242)).toBeNull();
+    expect(parseWindowOpsState('{"windows":[]}', 4242)).toBeNull();
   });
 });
 

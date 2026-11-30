@@ -523,6 +523,105 @@ export function parseUiListing(text: string): { frontmost: boolean; windows: Gui
   return { frontmost, windows };
 }
 
+/**
+ * The `window-ops state --deep` receipt mapped onto the same listing
+ * shape `parseUiListing` produces (#330/#528). Returns null on anything
+ * that is not a well-formed receipt with at least one window — an
+ * empty AX tree cannot be told apart from a dead process here, and the
+ * AppleScript listing owns the `MISSING` verdict for that case.
+ */
+export function parseWindowOpsState(
+  text: string,
+  pid: number,
+): { frontmost: boolean; windows: GuiWindowInfo[] } | null {
+  let state: { frontmostPid?: unknown; windows?: unknown };
+  try {
+    state = JSON.parse(text) as typeof state;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(state.windows) || state.windows.length === 0) {
+    return null;
+  }
+  const windows = state.windows.map((entry) => {
+    const w = entry as {
+      title?: unknown;
+      role?: unknown;
+      subrole?: unknown;
+      frame?: unknown;
+      texts?: unknown;
+      buttons?: unknown;
+    };
+    return {
+      title: typeof w.title === "string" ? w.title : "",
+      role: typeof w.role === "string" ? w.role : "",
+      subrole: typeof w.subrole === "string" ? w.subrole : null,
+      texts: Array.isArray(w.texts)
+        ? w.texts.filter((t): t is string => typeof t === "string")
+        : [],
+      buttons: Array.isArray(w.buttons)
+        ? w.buttons.map((b) => {
+            const button = b as {
+              title?: unknown;
+              description?: unknown;
+              value?: unknown;
+              x?: unknown;
+              y?: unknown;
+              width?: unknown;
+              height?: unknown;
+            };
+            const x = typeof button.x === "number" ? button.x : null;
+            const y = typeof button.y === "number" ? button.y : null;
+            const width = typeof button.width === "number" ? button.width : null;
+            const height = typeof button.height === "number" ? button.height : null;
+            return {
+              title:
+                typeof button.title === "string"
+                  ? button.title
+                  : typeof button.value === "string"
+                    ? button.value
+                    : "",
+              description:
+                typeof button.description === "string" ? button.description : "",
+              position: x !== null && y !== null ? { x, y } : null,
+              size: width !== null && height !== null ? { width, height } : null,
+            };
+          })
+        : [],
+      frame: parseHelperFrame(w.frame),
+    };
+  });
+  return {
+    frontmost: state.frontmostPid === pid,
+    windows,
+  };
+}
+
+/**
+ * The `frame` object `window-ops state` emits (`{x,y,width,height}` or
+ * null) mapped onto `GuiFrame`; anything malformed reads as no frame —
+ * the same degrade rule the `G|` line follows.
+ */
+function parseHelperFrame(frame: unknown): GuiFrame | null {
+  if (typeof frame !== "object" || frame === null) {
+    return null;
+  }
+  const f = frame as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };
+  if (
+    typeof f.x !== "number" ||
+    typeof f.y !== "number" ||
+    typeof f.width !== "number" ||
+    typeof f.height !== "number" ||
+    !Number.isFinite(f.x) ||
+    !Number.isFinite(f.y) ||
+    !Number.isFinite(f.width) ||
+    !Number.isFinite(f.height)
+  ) {
+    return null;
+  }
+  return { x: f.x, y: f.y, width: f.width, height: f.height };
+}
+
 /** A point the accessibility API reported, as "x,y". */
 function parsePoint(text: string | undefined): { x: number; y: number } | null {
   const parts = splitNumbers(text);
@@ -1210,14 +1309,19 @@ export class MacGuiRecovery {
   /** The windows of the After Effects instance, as the Accessibility API sees them. */
   listWindows(): GuiAppState {
     this.#observe("listWindows");
-    const result = this.#osascript(LIST_WINDOWS_SCRIPT, [String(this.#pid)]);
-    if (result.stdout.trim() === "MISSING") {
-      throw new GuiRecoveryError(
-        `the After Effects process ${this.#pid} is not visible to the Accessibility API of ` +
-          `${this.#session.username}'s session; it may have exited.`,
-      );
-    }
-    const parsed = parseUiListing(result.stdout);
+    // The pid-accurate vehicle first (#330/#528): `window-ops state
+    // --deep` binds AXUIElementCreateApplication(pid), so the listing can
+    // never return another same-bundle-id instance's windows the way
+    // System Events' `windows of process` does — and its in-process AX
+    // reads are an order of magnitude cheaper than the osascript walk.
+    // Seamed instances (tests, the bounded supervisor) keep the
+    // AppleScript listing so their command stream stays deterministic.
+    const parsed =
+      this.#runSessionSeamed
+        ? null
+        : this.#listWindowsViaWindowOps(this.#windowOpsHelpers());
+    const listing =
+      parsed ?? this.#listWindowsViaAppleScript();
     // The census is a second session command after the listing: the
     // process is re-verified before it too, for the same reason. The
     // refusal must not be swallowed by the census's degrade-to-unavailable
@@ -1233,7 +1337,50 @@ export class MacGuiRecovery {
         reason: `window census failed: ${errorMessage(error)}`,
       };
     }
-    return assessGuiObservation(this.#pid, parsed.frontmost, parsed.windows, census);
+    return assessGuiObservation(this.#pid, listing.frontmost, listing.windows, census);
+  }
+
+  /**
+   * The AppleScript listing — the original vehicle, kept as the
+   * fallback for hosts without the compiled helpers and for every
+   * seamed instance. Throws `GuiRecoveryError` when the process is not
+   * visible to the session's Accessibility API at all.
+   */
+  #listWindowsViaAppleScript(): { frontmost: boolean; windows: GuiWindowInfo[] } {
+    const result = this.#osascript(LIST_WINDOWS_SCRIPT, [String(this.#pid)]);
+    if (result.stdout.trim() === "MISSING") {
+      throw new GuiRecoveryError(
+        `the After Effects process ${this.#pid} is not visible to the Accessibility API of ` +
+          `${this.#session.username}'s session; it may have exited.`,
+      );
+    }
+    return parseUiListing(result.stdout);
+  }
+
+  /**
+   * The pid-accurate listing (#330): `window-ops state --deep` run in
+   * the target session. Returns null — never a partial answer — when
+   * the helpers are absent, the helper fails, its receipt does not
+   * parse, or it reports zero windows: an empty AX tree cannot be told
+   * apart from a dead process here, and the AppleScript listing owns
+   * the `MISSING` verdict for that case.
+   */
+  #listWindowsViaWindowOps(
+    helpersDir: string | null,
+  ): { frontmost: boolean; windows: GuiWindowInfo[] } | null {
+    if (helpersDir === null) {
+      return null;
+    }
+    const result = this.#runSession(
+      this.#session,
+      join(helpersDir, "window-ops"),
+      ["state", "--pid", String(this.#pid), "--deep"],
+      { timeoutMs: 30_000 },
+    );
+    if (result.status !== 0) {
+      return null;
+    }
+    return parseWindowOpsState(result.stdout, this.#pid);
   }
 
   /** The windows that keep the application from taking a script. */

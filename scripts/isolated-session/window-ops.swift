@@ -13,6 +13,11 @@
 //           AXMiniaturized, AXMain, AXFocused, plus the frontmost pid and
 //           which window index holds keyboard focus. One JSON object on
 //           stdout. Missing attributes are null, never guessed.
+//           `--deep` additionally walks dialog/sheet/alert-shaped
+//           windows for their static texts and buttons (title,
+//           description, frame) — the pid-accurate equivalent of the
+//           LIST_WINDOWS_SCRIPT children walk, for the recovery
+//           listing path (#330/#528).
 //
 //           Two extra read-only fields carry the AE non-vending shape
 //           (#406): `axTrusted` is AXIsProcessTrusted() for the helper's
@@ -154,6 +159,8 @@ struct WindowRecord {
     let miniaturized: Bool?
     let main: Bool?
     let focused: Bool?
+    var texts: [String] = []
+    var buttons: [[String: Any]] = []
 }
 
 func describe(_ element: AXUIElement, index: Int) -> WindowRecord {
@@ -240,6 +247,8 @@ func windowJSON(_ w: WindowRecord) -> [String: Any] {
         "miniaturized": w.miniaturized ?? NSNull(),
         "main": w.main ?? NSNull(),
         "focused": w.focused ?? NSNull(),
+        "texts": w.texts,
+        "buttons": w.buttons,
     ]
 }
 
@@ -255,12 +264,82 @@ func emit(_ object: [String: Any]) {
 
 // MARK: - state
 
+/// Depth cap for the `--deep` texts/buttons walk — same bound the press
+/// op uses; AE nests dialog content a few levels down and an unbounded
+/// walk on a pathological tree must not hang the helper.
+let LIST_MAX_DEPTH = 12
+/// Output bounds: a hostile or buggy tree must not produce an unbounded
+/// receipt. Generous vs. real dialogs (tens of texts, a handful of
+/// buttons).
+let LIST_MAX_TEXTS = 400
+let LIST_MAX_BUTTONS = 100
+
+/// The same shape gate LIST_WINDOWS_SCRIPT applies before walking a
+/// window's children (#528): only dialog/sheet/alert-shaped surfaces
+/// carry blocking evidence, and a full-size main window's subtree is
+/// the entire application UI.
+func isDialogShaped(role: String, subrole: String?) -> Bool {
+    let needles = ["Dialog", "Sheet", "Alert"]
+    if needles.contains(where: { role.contains($0) }) { return true }
+    if let sub = subrole, needles.contains(where: { sub.contains($0) }) { return true }
+    return false
+}
+
+/// Depth-first collection of the static texts and buttons inside one
+/// window — the pid-accurate equivalent of the osascript listing's
+/// `static texts of w` / `buttons of w` reads. Buttons carry their own
+/// frame because the coordinate fallback clicks their centers.
+func collectWindowDetails(
+    _ element: AXUIElement, depth: Int,
+    texts: inout [String], buttons: inout [[String: Any]]
+) {
+    if depth > LIST_MAX_DEPTH || texts.count >= LIST_MAX_TEXTS
+        || buttons.count >= LIST_MAX_BUTTONS { return }
+    let role = axString(element, kAXRoleAttribute)
+    if role == "AXStaticText" {
+        let value = attribute(element, kAXValueAttribute) as? String
+        let title = axString(element, kAXTitleAttribute)
+        let text = (value?.isEmpty == false ? value : nil) ?? title
+        if let text, !text.isEmpty { texts.append(text) }
+        return
+    }
+    if role == "AXButton" {
+        let position = axPoint(element, kAXPositionAttribute)
+        let size = axSize(element, kAXSizeAttribute)
+        buttons.append([
+            "title": axString(element, kAXTitleAttribute) ?? "",
+            "description": axString(element, kAXDescriptionAttribute) ?? "",
+            "value": axString(element, kAXValueAttribute) ?? "",
+            "x": position?.x ?? NSNull(),
+            "y": position?.y ?? NSNull(),
+            "width": size?.width ?? NSNull(),
+            "height": size?.height ?? NSNull(),
+        ])
+    }
+    for child in elementChildren(element) {
+        collectWindowDetails(child, depth: depth + 1, texts: &texts, buttons: &buttons)
+    }
+}
+
 func cmdState(_ args: [String]) -> Int32 {
     guard let pid = argValue(args, "--pid").flatMap({ pid_t($0) }) else {
         FileHandle.standardError.write(Data("window-ops: state needs --pid\n".utf8))
         return 2
     }
-    let (_, records) = listWindows(pid)
+    let deep = args.contains("--deep")
+    var records = listWindows(pid).1
+    if deep {
+        for i in records.indices {
+            let w = records[i]
+            if isDialogShaped(role: w.role, subrole: w.subrole) {
+                var texts: [String] = []
+                var buttons: [[String: Any]] = []
+                collectWindowDetails(w.element, depth: 0, texts: &texts, buttons: &buttons)
+                records[i].texts = texts
+                records[i].buttons = buttons
+            }
+        }
+    }
     // Which window index holds keyboard focus: AXFocused flag first,
     // then the app's AXFocusedWindow matched back to the listing.
     var focusedIndex: Int? = records.first(where: { $0.focused == true })?.index
