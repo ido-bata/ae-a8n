@@ -49,6 +49,12 @@ const SECOND_SCRIPT = win({
     "After Effects warning: Attempt was made to run a second script while another script was already running. Second script was not run.",
   ],
 });
+const SECOND_SCRIPT_JA = win({
+  title: "After Effects",
+  texts: [
+    "ほかのスクリプトを実行中に2つめのスクリプトを実行しようとしたため、2つめのスクリプトは実行されませんでした。",
+  ],
+});
 const SCRIPT_ERROR = win({
   title: "After Effects",
   texts: ["Unable to execute script at line 0. Object is invalid"],
@@ -113,6 +119,7 @@ describe("classification", () => {
   it.each([
     ["ae-a8n ui.alert", "auto-safe", ALERT],
     ["after-effects-second-script", "human-required", SECOND_SCRIPT],
+    ["after-effects-second-script", "human-required", SECOND_SCRIPT_JA],
     ["after-effects-script-error", "human-required", SCRIPT_ERROR],
     ["after-effects-script-progress", "report-only", SCRIPT_PROGRESS],
     ["after-effects-unsaved-changes", "human-required", UNSAVED],

@@ -304,10 +304,14 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
         "Full text recorded: 'After Effects warning: Attempt was made to run a second script " +
         "while another script was already running. Second script was not run.' Seen in the " +
         "persistent cases at the first project.open after launch; AE was responsive and idle " +
-        "behind it, and a fresh -r ran nothing. Cause unknown; rare (4 in ~150 sessions).",
+        "behind it, and a fresh -r ran nothing. Cause unknown; rare (4 in ~150 sessions). " +
+        "Also observed 2026-11-30 on macOS AE 27.0.0.78 in Japanese: 「ほかのスクリプトを実行中に" +
+        "2つめのスクリプトを実行しようとしたため、2つめのスクリプトは実行されませんでした」 — " +
+        "triggered by a DoScriptFile dispatched while a prior script's engine work was still " +
+        "finishing (#523).",
     },
     matches: (window) =>
-      /second script while another script|another script was already running/iu.test(
+      /second script while another script|another script was already running|2つめのスクリプト|ほかのスクリプトを実行中/iu.test(
         windowText(window),
       ),
     extract: (window) => ({
