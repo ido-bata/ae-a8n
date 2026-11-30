@@ -12,7 +12,13 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { AeDriver, HostUnavailableError, TimeoutError } from "../driver/driver.js";
+import {
+  AeDriver,
+  HostLeftRunningError,
+  HostUnavailableError,
+  TimeoutError,
+  type ReadinessFailure,
+} from "../driver/driver.js";
 import {
   currentSession,
   readGuiSession,
@@ -52,11 +58,14 @@ import {
   requirePositive,
   Session,
 } from "./session.js";
+import { TERMINATE_PERMIT } from "./types.js";
 import type {
   ApplicationInfo,
   LaunchOptions,
+  TerminateReport,
   TransportSelection,
 } from "./types.js";
+import { terminateSessionHost } from "./terminate.js";
 
 /**
  * The wait after a GUI recovery, in milliseconds.
@@ -385,6 +394,7 @@ export async function openAfterEffects(
   adopt: LaunchProvenance | null,
   op: string,
   attach?: { readonly targetPid?: number },
+  modalRelaunchesLeft: number = MAX_MODAL_BLOCK_RELAUNCHES,
 ): Promise<OpenedSession> {
   // `session` is the one option every consumer of `options` below reads, so
   // it is validated and normalised once here rather than at each use.
@@ -644,6 +654,19 @@ export async function openAfterEffects(
     if (attach !== undefined) {
       throw attachStartFailure(op, error);
     }
+    if (modalRelaunchesLeft > 0) {
+      const relaunched = await relaunchAfterModalBlock(
+        opts,
+        sessionRoot,
+        adopt,
+        op,
+        error,
+        modalRelaunchesLeft,
+      );
+      if (relaunched !== null) {
+        return relaunched;
+      }
+    }
     contextualise(op, error);
   }
   if (environment !== undefined) {
@@ -799,6 +822,114 @@ export async function openAfterEffects(
   }
   session.modalExpectations = expectedModalsActive ? expectedModals : null;
   return { session, probe, extensionMethods };
+}
+
+/**
+ * How many times a `modal-blocked` launch may recycle its own spawned host
+ * and try once more (#510). One retry bounds the cost of a persistent
+ * blocker while still recovering the transient case — a startup dialog
+ * that clears on a fresh process, or one the dead host's AppStates scrub
+ * removes.
+ */
+const MAX_MODAL_BLOCK_RELAUNCHES = 1;
+
+/**
+ * Dialog classes whose blocker is a persistent human decision: relaunching
+ * re-raises the same window on the next start, so the bounded retry is
+ * skipped and the typed failure — whose nextActions name the authorized
+ * terminate → rebuild path — stands as the answer.
+ */
+const RELAUNCH_FUTILE_DIALOG_CLASSES: ReadonlySet<string> = new Set([
+  "adobe-sign-in",
+  "adobe-licence",
+  "after-effects-unsaved-changes",
+  "script-file-network-permission",
+]);
+
+/**
+ * Whether a `modal-blocked` readiness failure may recycle its host and
+ * relaunch once (#510). Exported so the decision — not the terminate it
+ * gates — is what a unit test pins. `false` covers every non-modal
+ * reason and the dialog classes a restart cannot clear.
+ */
+export function modalBlockRelaunchEligible(
+  readiness: ReadinessFailure | undefined,
+): boolean {
+  if (readiness?.reason !== "modal-blocked") {
+    return false;
+  }
+  const dialogClass = readiness.modal?.dialogClass ?? null;
+  return dialogClass === null || !RELAUNCH_FUTILE_DIALOG_CLASSES.has(dialogClass);
+}
+
+/**
+ * The launch-side half of the modal recovery ladder (#510). When the
+ * readiness wait fails `modal-blocked` on a host this launch spawned —
+ * `HostLeftRunningError`, the case where spawn provenance was recorded —
+ * the run does not hand the wedged process to a person first. It takes
+ * the same authorized path a caller would: `terminate` under its permit
+ * (graceful first, force only as the escalation the permit already
+ * consents to), which re-proves pid + start identity against a live
+ * census before signalling anything, then relaunches once in the same
+ * session root so the trace and supervision record stay continuous.
+ *
+ * Returns the relaunched session, or null when the failure is not a
+ * relaunch case — no spawned host to recycle, a dialog class that
+ * survives a restart, a terminate that cannot prove disappearance, or
+ * the retry budget spent. Null falls through to the typed failure.
+ */
+async function relaunchAfterModalBlock(
+  options: LaunchOptions,
+  sessionRoot: string,
+  adopt: LaunchProvenance | null,
+  op: string,
+  error: unknown,
+  relaunchesLeft: number,
+): Promise<OpenedSession | null> {
+  if (!(error instanceof HostLeftRunningError)) {
+    return null;
+  }
+  if (!modalBlockRelaunchEligible(error.readiness)) {
+    return null;
+  }
+  const dialogClass = error.readiness?.modal?.dialogClass ?? null;
+  const trace = new TraceRecorder({ file: join(sessionRoot, "trace.jsonl") });
+  trace.record("session.launch.relaunch", "ok", 0, {
+    args: {
+      dialogClass,
+      tier: error.readiness?.modal?.tier ?? null,
+    },
+    result: { relaunchesLeft },
+  });
+  let report: TerminateReport;
+  try {
+    report = await terminateSessionHost({
+      sessionRoot,
+      permit: TERMINATE_PERMIT,
+      force: true,
+    });
+  } catch (terminateError) {
+    trace.record("session.launch.relaunch", "error", 0, {
+      error: { name: "TerminateRefused", message: errorMessage(terminateError) },
+    });
+    return null;
+  }
+  if (!report.disappearanceProven) {
+    trace.record("session.launch.relaunch", "error", 0, {
+      error: {
+        name: "RelaunchSkipped",
+        message: `terminate outcome ${report.outcome}: host disappearance not proven`,
+      },
+    });
+    return null;
+  }
+  return openAfterEffects(
+    { ...options, sessionRoot },
+    adopt,
+    op,
+    undefined,
+    relaunchesLeft - 1,
+  );
 }
 
 /**
