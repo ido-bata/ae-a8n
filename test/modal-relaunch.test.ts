@@ -57,6 +57,53 @@ describe("modalBlockRelaunchEligible (#510)", () => {
     expect(modalBlockRelaunchEligible(readiness())).toBe(true);
   });
 
+  it("allows a relaunch for a timeout whose census suspects an AX-invisible modal", () => {
+    // Real-host signature (#510): an approval dialog the accessibility
+    // layer cannot list leaves the host silent — `timeout`, not
+    // `modal-blocked` — with unaccounted on-screen windows.
+    expect(
+      modalBlockRelaunchEligible(
+        readiness({
+          reason: "timeout",
+          code: "timeout",
+          observation: {
+            census: {
+              available: true,
+              windowCount: 9,
+              onScreenCount: 3,
+              unaccountedWindowCount: 2,
+              attributedWindowCount: 0,
+              listingSuspect: true,
+            },
+            unobservableModalSuspect: true,
+            blockingWindowCount: 0,
+            degraded: [],
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a plain timeout with no modal suspect", () => {
+    expect(
+      modalBlockRelaunchEligible(
+        readiness({
+          reason: "timeout",
+          code: "timeout",
+          observation: {
+            census: null,
+            unobservableModalSuspect: false,
+            blockingWindowCount: 0,
+            degraded: [],
+          },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      modalBlockRelaunchEligible(readiness({ reason: "timeout", code: "timeout" })),
+    ).toBe(false);
+  });
+
   it("refuses classes a restart cannot clear", () => {
     for (const dialogClass of [
       "adobe-sign-in",

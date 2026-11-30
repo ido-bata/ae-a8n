@@ -455,12 +455,20 @@ export function contextualise(op: string, error: unknown): never {
       nextActions: [
         inspectAction(
           error.code,
-          "The launched host is still running and is not this session's to quit; its pid and identity are recorded in launch provenance.",
+          "The launched host is still running; its pid and identity are recorded in launch provenance (phase \"spawned\"), so terminate can re-prove it live.",
         ),
+        nextAction({
+          kind: "automatic",
+          allowed: true,
+          code: "runtime.host-left-running",
+          reason: "permitted",
+          action:
+            "Terminate the spawned host via `AfterEffects.terminate({ sessionRoot, permit: \"terminate-owned-host\" })` — graceful first, force only as the escalation the permit consents to — then launch or rebuild again. Never resend the probe that failed.",
+        }),
         humanAction(
           "runtime.host-left-running",
           "requires-human",
-          "A human decides whether to keep or quit the leftover After Effects process; automation never quits a host it does not own.",
+          "Only when terminate cannot prove the recorded host (census unreadable or ambiguous) does a human decide whether to keep or quit the leftover After Effects process.",
         ),
       ],
     });
