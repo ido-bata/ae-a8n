@@ -100,15 +100,15 @@
 
 既存 Issue の再利用を優先し、重複を作らない。いずれも macOS 先行、Windows は独立 lane。
 
-| PoC | 提案 Issue | 既存再利用 | 依存・備考 |
+| PoC | Issue | 既存再利用 | 依存・備考 |
 | --- | --- | --- | --- |
-| PoC-A（AX flapping・capture 暗転・対照観測） | 新規 Issue（macOS） | #321/#322/#330/#451/#462 の知見を前提事実として参照。#288（real-host matrix）の一部として位置付け可能 | 独立。少数試行+軽量 RTT。TCC/署名/CDHash・GUI session・census・画素統計・capture API・sample を記録 |
-| PoC-B（bootstrap・初回投入・vmmap tri-state の限界） | 新規 Issue（macOS） | #485/#487 の実装と dossier §8 を前提。#276（dispatcher activation 自動化）と隣接 | 独立。in-AE startup script / dispatcher 事前 activation / native-channel 初期化 signal / 準備完了 handshake を比較 |
-| PoC-C-1（AX 非依存の既知 modal・文字付き panel 入力） | 新規 Issue（macOS） | #343 T002（panel PoC）、#462 substrate、#357（direct-AX vehicle） | A/C の該当契約。撮影不能・曖昧対象・座標不一致・部分入力の負例を含む |
-| PoC-C-2（非テキスト UI・実 OS IME） | #344 配下の継続、または新規検証 Issue | #371-#376（実装済み）、#379（ime-realhost 実施済み） | 既存証跡で判定可能な範囲を先に評価し、不足分のみ実機。Tier1a/1b/2 を別判定 |
-| PoC-D（transport 比較・D1〜D3 第一関門） | 新規 Issue（macOS） | #127/#146（dispatcher/native-channel）、#294/#295（attestation/detached） | D1（生存と閉塞の区別）→D2（modal 解消後の無再起動疎通）→D3（request ID 結合の重複防止・結果回収・UNKNOWN 非再送）の順で判定 |
-| PoC-E（dirty 終了→起動循環・profile 管理） | 新規 Issue（macOS） | #443/#464/#466/#477/#481（個別対処済み）、isolated-ae spec | cfprefsd 書戻し・共有参照・認証領域の区別を実測。共有環境は非破壊のみ |
-| Windows lane | 別 tracking Issue（Windows） | #282/#283/#316/#323/#324/#329/#483 | macOS PoC の契約を移植。未検証を PASS にしない |
+| PoC-A（AX flapping・capture 暗転・対照観測） | [#494](https://github.com/ido-bata/ae-a8n/issues/494)（macOS） | #321/#322/#330/#451/#462 の知見を前提事実として参照。#288（real-host matrix）の一部として位置付け可能 | 独立。少数試行+軽量 RTT。TCC/署名/CDHash・GUI session・census・画素統計・capture API・sample を記録 |
+| PoC-B（bootstrap・初回投入・vmmap tri-state の限界） | [#495](https://github.com/ido-bata/ae-a8n/issues/495)（macOS） | #485/#487 の実装と dossier §8 を前提。#276（dispatcher activation 自動化）と隣接 | 独立。in-AE startup script / dispatcher 事前 activation / native-channel 初期化 signal / 準備完了 handshake を比較 |
+| PoC-C-1（AX 非依存の既知 modal・文字付き panel 入力） | [#496](https://github.com/ido-bata/ae-a8n/issues/496)（macOS） | #343 T002（panel PoC）、#462 substrate、#357（direct-AX vehicle） | A/C の該当契約。撮影不能・曖昧対象・座標不一致・部分入力の負例を含む |
+| PoC-C-2（非テキスト UI・実 OS IME・Foreign Focus Yield） | [#497](https://github.com/ido-bata/ae-a8n/issues/497)（macOS） | #344 配下、#371-#376（実装済み）、#379（ime-realhost 実施済み） | 既存証跡で判定可能な範囲を先に評価し、不足分のみ実機。Tier1a/1b/2 を別判定 |
+| PoC-D（transport 比較・D1〜D3 第一関門） | [#498](https://github.com/ido-bata/ae-a8n/issues/498)（macOS） | #127/#146（dispatcher/native-channel）、#294/#295（attestation/detached） | D1（生存と閉塞の区別）→D2（modal 解消後の無再起動疎通）→D3（request ID 結合の重複防止・結果回収・UNKNOWN 非再送）の順で判定 |
+| PoC-E（dirty 終了→起動循環・profile 管理） | [#499](https://github.com/ido-bata/ae-a8n/issues/499)（macOS） | #443/#464/#466/#477/#481（個別対処済み）、isolated-ae spec | cfprefsd 書戻し・共有参照・認証領域の区別を実測。共有環境は非破壊のみ |
+| Windows lane | [#500](https://github.com/ido-bata/ae-a8n/issues/500) | #282/#283/#316/#323/#324/#329/#483 | macOS PoC の契約を移植。未検証を PASS にしない。実機 lane 未確保は blocker として明示 |
 
 ## 4. Proposed→Accepted の自己評価
 
