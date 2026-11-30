@@ -33,6 +33,16 @@ export type OpTelemetryOptions = {
   readonly sessionId: string;
   /** Ledger file override (tests); defaults to `<sessionRoot>/attempt-ledger.jsonl`. */
   readonly ledgerFile?: string;
+  /**
+   * UNKNOWN-hold admission check (#511): invoked at the top of `run`
+   * with the op name; throw to refuse the operation before `fn`
+   * executes. The session wires this to the driver's
+   * `unknownHoldForScope` for registry-declared GUI mutations, so the
+   * same hold that gates `driver.call` also gates the GUI lanes that
+   * never cross the bridge. Absent = no hold enforcement (tests,
+   * non-session constructions).
+   */
+  readonly holdCheck?: (op: string) => void;
 };
 
 export type ObserveOpOptions<T> = {
@@ -130,8 +140,10 @@ function resolveExpectation(
 export class OpTelemetry {
   readonly trace: TraceRecorder;
   readonly ledger: AttemptLedger;
+  readonly #options: OpTelemetryOptions;
 
   constructor(options: OpTelemetryOptions) {
+    this.#options = options;
     this.trace = options.trace;
     this.ledger = new AttemptLedger({
       sessionId: options.sessionId,
@@ -155,6 +167,12 @@ export class OpTelemetry {
     fn: () => T | Promise<T>,
     options: ObserveOpOptions<T> = {},
   ): Promise<T> {
+    // UNKNOWN-hold gate (#511): a declared GUI mutation is refused
+    // before it runs while an UNKNOWN outcome still covers its scope —
+    // nothing is sent to the host, matching the dispatch gate's
+    // "nothing ran" semantics. Read ops are never in the registry, so
+    // reconcile reads continue while a hold stands.
+    this.#options.holdCheck?.(op);
     const began = Date.now();
     const requestId = options.requestId ?? `req-${randomUUID()}`;
     let result: T | undefined;

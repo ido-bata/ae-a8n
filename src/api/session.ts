@@ -9,6 +9,8 @@
  */
 
 import type { AeDriver } from "../driver/driver.js";
+import { UnknownScopeHoldError } from "../driver/driver.js";
+import { guiMutationScope } from "../operations/gui-ops.js";
 import type { ExpectedModalRegistry } from "../driver/expected-modals.js";
 import { requireExpectedModal, type ExpectedModalSpec } from "../driver/expected-modals.js";
 import type { SessionSupervision } from "../driver/supervision-session.js";
@@ -64,6 +66,21 @@ export class Session {
       trace,
       sessionRoot: driver.sessionRoot,
       sessionId: driver.sessionId,
+      // UNKNOWN-hold gate for the GUI lanes (#511): registry-declared
+      // mutations consult the same hold `driver.call` enforces, so a
+      // session-scoped UNKNOWN cannot be sidestepped through windowOps,
+      // menus, input or any other non-bridge surface. Observe ops are
+      // absent from the registry and always pass.
+      holdCheck: (op) => {
+        const scope = guiMutationScope(op);
+        if (scope === null) {
+          return;
+        }
+        const hold = driver.unknownHoldForScope(scope);
+        if (hold !== null) {
+          throw new UnknownScopeHoldError(hold.scopes, hold.requestIds, op);
+        }
+      },
     });
     trace.subscribe((event) => {
       this.events.push(event);
