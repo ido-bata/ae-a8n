@@ -80,6 +80,7 @@ import type {
   PendingRequest,
   SupervisionPhase,
   SupervisionReport,
+  SupervisionStateDoc,
   SupervisionWindow,
 } from "../supervision/types.js";
 import type { ProbeCensus, ProbeSnapshot } from "../supervision/probe.js";
@@ -343,7 +344,16 @@ export type DriverOptions = {
    * timeout path would run, so a dialog does not have to burn the whole
    * budget first. The hook only reads; it never presses anything itself.
    */
-  readonly supervision?: { report(): SupervisionReport | null };
+  readonly supervision?: {
+    report(): SupervisionReport | null;
+    /**
+     * Publish subscription (#507): the monitor fans each accepted document
+     * out to subscribers, so a blocking phase reaches a waiting request at
+     * publish time instead of the next poll tick. Optional — the poll
+     * remains the fallback when no live hook is wired.
+     */
+    subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+  };
   /**
    * Boot supervision hook (#339): invoked by `start()` after the
    * transport's `launch()` has run its process census and before the
@@ -445,7 +455,12 @@ export class AeDriver {
   readonly #readinessTimeoutMs: number;
   readonly #recovery: HostRecovery | undefined;
   readonly #recoveryGraceMs: number;
-  readonly #supervision: { report(): SupervisionReport | null } | undefined;
+  readonly #supervision:
+    | {
+        report(): SupervisionReport | null;
+        subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+      }
+    | undefined;
   readonly #bootSupervision:
     | {
         start(): void;
@@ -1800,21 +1815,47 @@ export class AeDriver {
       if (supervision === undefined) {
         return never;
       }
-      while (!cancelled && !abort.signal.aborted) {
-        await sleep(SUPERVISION_POLL_MS);
-        if (cancelled || abort.signal.aborted) {
-          return never;
+      // Notification path (#507): a published blocking phase resolves the
+      // watch at publish time. The 1s poll below stays as the fallback for
+      // hooks without a live subscription and for publishes that raced the
+      // subscribe call.
+      let notified = false;
+      let unsubscribe: (() => void) | undefined;
+      const onPublish = new Promise<void>((resolve) => {
+        unsubscribe = supervision.subscribe?.((doc) => {
+          if (
+            !cancelled &&
+            !abort.signal.aborted &&
+            SUPERVISION_WAIT_PHASES.has(doc.phase)
+          ) {
+            notified = true;
+            abort.abort();
+            resolve();
+          }
+        });
+      });
+      try {
+        while (!cancelled && !abort.signal.aborted) {
+          await Promise.race([sleep(SUPERVISION_POLL_MS), onPublish]);
+          if (cancelled || abort.signal.aborted) {
+            return never;
+          }
+          if (notified) {
+            return "blocked";
+          }
+          const report = supervision.report();
+          if (
+            report?.status === "observed" &&
+            SUPERVISION_WAIT_PHASES.has(report.doc.phase)
+          ) {
+            abort.abort();
+            return "blocked";
+          }
         }
-        const report = supervision.report();
-        if (
-          report?.status === "observed" &&
-          SUPERVISION_WAIT_PHASES.has(report.doc.phase)
-        ) {
-          abort.abort();
-          return "blocked";
-        }
+        return never;
+      } finally {
+        unsubscribe?.();
       }
-      return never;
     })();
     return { fired, cancel: () => { cancelled = true; } };
   }

@@ -583,7 +583,10 @@ export async function openAfterEffects(
     transport,
     sessionRoot,
     trace,
-    supervision: { report: () => supervision?.report() ?? null },
+    supervision: {
+      report: () => supervision?.report() ?? null,
+      subscribe: (listener) => supervision?.subscribe(listener) ?? (() => undefined),
+    },
     ...(bootTransport === null
       ? {}
       : {
