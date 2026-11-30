@@ -1,10 +1,11 @@
 # AE自律操作ランタイムの再構成仕様
 
-- 状態: Proposed — 独立技術レビュー・PoCによる技術選定前
+- 状態: Proposed — 条件付き承認の指摘を反映済み、現行実装突合・技術選定待ち
 - Program: [#337](https://github.com/ido-bata/ae-a8n/issues/337)
 - 設計整備: [#490](https://github.com/ido-bata/ae-a8n/issues/490)
+- 実装突合・技術選定ゲート: [#492](https://github.com/ido-bata/ae-a8n/issues/492)
 - 技術選定・実装計画: [plan.md](plan.md)
-- 外部設計レビュー: [Neon 改訂仕様 v2](../../docs/evidence/release-0-7-0-review/neon-revised-design-v2.md)
+- 外部設計レビュー（履歴資料・規範ではない）: [Neon 改訂仕様 v2](../../docs/evidence/release-0-7-0-review/neon-revised-design-v2.md)
 - 現行実装と受入証跡: [独立レビュー dossier](../../docs/evidence/release-0-7-0-review/README.md)
 
 ## 1. 目的と問題
@@ -39,8 +40,10 @@ AEをエージェントが開発・検証で実用的な速度で操作し、突
 flowchart TD
   A[Agent / ae-devtools / ae-test] --> B[Existing public operation entrypoints]
   B --> C[Operation control: prerequisites / deadline / reconcile]
-  C --> S[Supervision and session state]
+  C --> X[Execution and lease store]
   C --> R[Execution and recovery routing]
+  S[Observation-only supervisor] --> V[Observation store]
+  V --> C
   S --> O[Independent observation channels]
   R --> T[AE transports / scoped native input]
   O --> H[AE and OS]
@@ -50,7 +53,7 @@ flowchart TD
 
 ### 3.1 状態と権限
 
-状態正本は単一writer・lease・永続状態を基礎とする。既存のsupervision phaseはライフサイクルの投影として維持できる。単一enumを全能力の真偽に利用しない。
+状態の権威を以下の二つの論理ストアに分け、各ストアに単一writerを置く。既存のsupervision phaseはライフサイクルの投影として維持できる。単一enumを全能力の真偽に利用しない。
 
 | 独立した情報 | 必要な内容 |
 | --- | --- |
@@ -63,7 +66,16 @@ flowchart TD
 | Hygiene | dirty shutdown、既知初期状態、profile drift、復元可否 |
 | Requests / outcomes | request ID、effect class、投入状況、結果、照合、UNKNOWN、旧世代 |
 
-不明・矛盾・複合障害を表現する。状態更新の出典、鮮度、期限、世代を保持する。単調なepochの生成・fencing、既存provenanceとの関係、互換schemaの具体形は現行実装突合後に決定する。共有状態の参照のみでは投入時の安全性を保証できないため、操作の直前に必要な対象・認可・観測を再確認する。
+#### 書き込み権威
+
+| 論理ストア | 単一writer | 正本となる事実 |
+| --- | --- | --- |
+| Observation Store | monitor leaseを保持するmonitor | process identityの観測、census/AX/UIA/capture/OCR、readiness/transportの観測値、hygieneの観測値、heartbeat、観測revision・時刻 |
+| Execution & Lease Store | Operation Controller / dispatch serializerとして調停された実行側writer | session epochとprovenance参照、対象・隔離・認可の確定記録、mutation lease、request ID・effect scope、投入/IN_FLIGHT/UNKNOWN/照合結果、終了・dirty処置記録 |
+
+二つのストアは論理的な権威境界であり、新規DBや常駐プロセスを必須にしない。既存のmutation lease、provenance、request/result envelopeが持つ権威を移管・重複実装せず、実行側writerはそれらの正規契約を通して調停する。monitorは認可の発行、leaseの獲得、投入や結果確定、復旧操作を行わない。実行側は観測ストアの事実を書き換えない。観測値と実行側の判断・処置を別々に保存する。
+
+両者をsession epoch・process identity・request ID（該当する場合）で結合する。実行側が世代を確定し、monitorは帰属を照合した観測のみを当該世代として公開する。writer交代・lease失効後の旧writer書き込み、古い世代の通知・入力・結果による新世代の更新を拒否する。旧世代の権威ある遅延結果は旧requestの照合にのみ利用する。観測revisionと発行元、鮮度、期限、不明・矛盾・複合障害を表現する。スナップショットが古い・不整合・欠落の場合は、その情報を必要とする操作だけを拒否または再観測する。共有状態の参照だけで安全性を保証せず、投入直前に対象・認可・mutation lease・世代を再確認する。具体的なschema、永続化・fencing方式、既存provenanceとの移行は #492 で確定する。
 
 ### 3.2 操作制御
 
@@ -77,7 +89,21 @@ flowchart TD
 4. 結果不明の副作用は照合が成立するまで再送しない。再実行の可否と別の独立操作の可否は区別する。通信回復やmodal消滅だけで元操作の成功としない。
 5. 復旧不能な操作を安全に打ち切り、構造化結果・証跡を返す。影響する資源・世代を隔離し、独立した後続作業へ進む。安全離脱は元目的の達成ではない。
 
-監視は観測専用の責務を維持できる。既存の単一writerと実行側の調停を崩さず、投入可否・実行中通知・復旧判断を連携させる方法を設計する。
+#### 実行中の通知
+
+実行側は投入前から終了・照合までObservation Storeの該当世代を購読する。イベント通知、または期限内の短周期購読を利用し、revision更新・monitor lease失効・観測鮮度超過・対象消失・異常検出を、transport応答や通常timeoutとは独立した待機解除の入力とする。更新を受けたら現在のrequest・影響範囲・残り期限・認可を再評価する。購読開始と初期snapshot取得の間の更新、通知欠落・重複・順序逆転・旧世代の通知を扱い、欠落時はsnapshot再取得で整合させる。通知は診断・経路再評価を促すもので、host側の処理停止や未送出を証明しない。送出済み操作を勝手に再送せず、元の結果の回収・照合を維持する。検出から実行側再評価までの遅延にも有限予算を設ける。
+
+#### UNKNOWNの影響範囲と継続条件
+
+操作契約に読み書きする資源・依存関係・effect scopeを宣言する。不明な任意スクリプトは影響を狭く推定せず、sessionまたは共有資源まで保守的に拡張する。
+
+| Scope | 継続条件 |
+| --- | --- |
+| Target-scoped | 同一作業コピー・project・comp等の影響対象と、それに依存する成果物への副作用操作を保留。権威あるreadback/結果照合、または認可済みの作業コピー破棄・既知状態からの再生成で解除する。再生成は旧UNKNOWNの成功を意味しない。照合用read-onlyは許可条件を満たす場合に実行する。 |
+| Session-scoped | process/transportの状態・実行中request・共有session資源の影響が不明なら同一sessionでの通常操作を保留。read-only疎通と実行中操作の停止/整合を再証明、または認可済みterminate後に消失証明しrebuildして新世代を確立する。単なるping成功では汚染された作業コピーを解除しない。 |
+| Independent work | 別作業コピー・別テスト・別sessionで、影響対象や共有資源、出力、入力、未解決requestに依存しないことを確認して継続する。同一sessionを再利用する場合はsession健全性と影響範囲の解消が必要。別sessionでも共有資源への影響が未解決なら独立としない。 |
+
+依存関係を証明できない操作は隔離し、無関係な作業まで一律停止しない。元requestのUNKNOWN、後続の継続可否、後続の実結果を別々に記録する。ae-testでは旧context失効・新規fixtureと元テスト結果を維持する。
 
 ### 3.3 Readinessと通信
 
@@ -93,13 +119,19 @@ Census、プロセス診断、AX/UIA、撮影、OCRを組み合わせる。観�
 
 操作対象はPID、window identity、実要素または視覚的アンカー、構造・幾何、DPI、遮蔽、focusの複合根拠で解決する。OCR文字一致だけのクリック、未知ダイアログへの盲目的入力、座標候補の総当たりは禁止する。送出直前の再観測・mutation lease・認可確認、操作中の必要な再検証、事後条件、キー/マウス/IMEの後処理を共通化する。直前確認はTOCTOUリスクの低減であり完全な排他保証ではない。
 
-Plan Bの対象はダイアログ、CEP、ScriptUI、ネイティブ・独自描画UI、パネルの特定・サイズ変更・配置、Timeline・Project panel・Comp viewer、layer/property/keyframe/effect、メニュー、file dialog、drag/drop、スクロール、テキスト・IME入力、画面撮影・録画。#343〜#346の要求を維持し、代表シナリオで縦切りする。CEP composition protocolと実OS IMEを混同しない。
+Plan Bの対象はダイアログ、CEP、ScriptUI、ネイティブ・独自描画UI、パネルの特定・サイズ変更・配置、Timeline・Project panel・Comp viewer、layer/property/keyframe/effect、メニュー、file dialog、drag/drop、スクロール、テキスト・IME入力、画面撮影・録画。#343〜#346の要求を維持し、代表シナリオで縦切りする。非テキストUIにはテンプレート・相対幾何・レイアウト＋視覚照合を候補とし、実際の操作到達と事後oracleを必要とする。CEP composition protocolと実OS IMEを混同しない。OS入力ソース、実キー入力、未確定/変換/確定/取消の観測可能範囲、確定文字列と状態復元を個別に記録する。
+
+#### Foreign Focus Yield
+
+共有環境では人間・通知・他アプリによるfocus/前面/遮蔽の変化を検出した時点で新規入力を中断する。自分が押下したキー・修飾キー・マウスボタンのみを安全な経路で解放し、drag/IMEの中断・cleanup結果を確認する。対象外アプリへの追加入力や人間の入力状態の書換えを避け、解放・取消の安全性や結果が証明できなければ残留/UNKNOWNとして記録する。途中まで入力した操作を未実行扱いしない。
+
+共有環境での既定は即譲歩（無断の再前面化0回）。明示的に許可された再取得条件、有限時間・回数、対象とfocusの再証明、前回結果の照合がすべて成立する場合のみ再開できる。人間の操作を奪い続けない。対象操作をBLOCKED_FOREIGN_FOCUS等の型付き結果で離脱でき、独立作業や非GUI経路は継続できる。隔離環境でもforeign割込みを無視せず同じ帰属・入力安全性契約を維持する。
 
 ### 3.5 終了・環境の予防的管理
 
 通常終了、起動前の状態確認、設定汚染の予防、異常終了後の再起動を一つのlifecycleとして設計する。#458のspawn provenance、#466のdirty循環対策を突合し、既存の安全離脱を統合する。
 
-共有環境では設定を無断変更しない。ownedであっても終了・データ破棄の認可は別。隔離環境では管理範囲が実証されたprofileだけを復元候補とする。Golden profileはAE自身が通常生成する差分、認証・ライセンス・権限、共有参照先を考慮し、許可された状態のみ扱う。すべてのprojectの破棄、無条件のSIGKILL、共有Prefsの削除は禁止する。隔離してもデータ損失リスクがゼロとはみなさない。
+共有環境ではForeign Focus Yieldを適用し、設定を無断変更しない。ownedであっても終了・データ破棄の認可は別。隔離環境では管理範囲が実証されたprofileだけを復元候補とする。Golden profileはAE自身が通常生成する差分、認証・ライセンス・権限、共有参照先を考慮し、許可された状態のみ扱う。すべてのprojectの破棄、無条件のSIGKILL、共有Prefsの削除は禁止する。隔離してもデータ損失リスクがゼロとはみなさない。
 
 ## 4. 受入契約
 
@@ -115,8 +147,14 @@ Plan Bの対象はダイアログ、CEP、ScriptUI、ネイティブ・独自描
 
 既存 [release acceptance spec](../release-acceptance/spec.md) と #436 を包括受入の正本として維持する。採用方式が確定した後に、その正本へシナリオ・判定軸・性能予算を反映する。現行の失敗・非PASSを取り消さない。
 
+### 追加の契約検証
+
+- AC-08（FR-01/02/03/04）: 二つのwriter権威、世代fencing、通知欠落・重複・lease失効、異常通知による有限時間内の再評価を検証する。通知だけで送出済みrequestをキャンセル済みとみなさない。
+- AC-09（FR-04/08）: target/session/shared-resourceのUNKNOWNで依存作業を阻止し、証明された独立作業を継続できることを正負例で検証する。
+- AC-10（FR-03/06/08）: focus割込み、drag/IME中断、押下状態の解放と結果照合、無断の再前面化なしを検証する。
+
 ## 5. 非目標・未確定事項
 
 新しい汎用GUIフレームワーク、独自OCR/encoder、任意の副作用を完全に巻き戻す仕組み、ae-farmの責務変更は非目標。未知のダイアログを無条件に操作できることも保証しない。人間の意思決定が真に不可欠な場合には証拠付きで限定的にエスカレーションする。
 
-Neonの提案に含まれる具体的なstate型、epoch実装、50ms等の数値、OCR照合、常駐形態、通信方式、Golden profile、各OSの到達性は技術仮説または暫定案。確定する条件は [plan.md](plan.md) に記載する。独立レビュー担当が採否・不足を評価し、設計文書の作成者はその評価を代行しない。
+Neonの提案に含まれる具体的なstate型、epoch実装、50ms等の数値、OCR照合、常駐形態、通信方式、Golden profile、各OSの到達性は技術仮説または暫定案。確定する条件は [plan.md](plan.md) に記載する。外部レビュー原文は履歴資料として保全する。規範は本仕様とplan.mdであり、原案の単列Readiness、所有権と隔離の合成型、固定SLO、無条件の終了・設定復元・安全離脱の成功扱いは採用しない。#492 で現行資産との突合、技術選定、既存正本への確定差分を記録し、ProposedからAcceptedへの移行条件を満たす。新たな第三者レビュー待ちを進行条件に追加しない。Acceptedは技術設計の確定であり実用性受入・公開承認ではない。
