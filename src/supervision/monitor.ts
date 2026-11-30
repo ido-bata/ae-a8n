@@ -261,8 +261,9 @@ export class SupervisionMonitor {
   /**
    * Replace the pending-request list and publish (#286). Used by rebuild
    * reconciliation: requests proven resolved leave the list, unproven ones
-   * are marked `unknown` — the monitor's own tick merge only *adds* the
-   * live driver's in-flight request, so it cannot express this.
+   * are marked `unknown`. The next tick's projection refresh (#507)
+   * rewrites the list from the execution store, which carries the same
+   * reconciliation across the epoch handoff.
    */
   setPendingRequests(requests: readonly PendingRequest[]): void {
     this.#doc = { ...this.#doc, pendingRequests: requests };
@@ -357,7 +358,12 @@ export class SupervisionMonitor {
     }
 
     const pending = this.#options.pendingRequests?.() ?? [];
-    if (pending.length > 0 && this.#doc.pendingRequests.length === 0) {
+    // pendingRequests is a projection of the execution store (#507), not
+    // an event-sourced merge: refresh it every tick so settled requests
+    // leave the document instead of lingering as phantom pending work.
+    // When no callback is wired the document keeps whatever
+    // `setPendingRequests` last reconciled.
+    if (this.#options.pendingRequests !== undefined) {
       this.#doc = { ...this.#doc, pendingRequests: pending };
     }
 
