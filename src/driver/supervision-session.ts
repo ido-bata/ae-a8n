@@ -34,6 +34,7 @@ import {
   MacGuiRecovery,
 } from "./gui-recovery.js";
 import { MacGuiProbe } from "../platform/darwin/gui-probe.js";
+import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
 import { createTesseractOcr } from "../platform/darwin/ocr.js";
 import { readDialogSurfaces } from "../platform/darwin/dialog-perception.js";
 import { join } from "node:path";
@@ -330,6 +331,13 @@ export class SessionSupervision {
         return options.probe;
       }
       const verifyPid = options.verifyPid ?? (() => true);
+      // The bounded `runSession` below marks the recovery instance
+      // "seamed", which would otherwise hold `listWindows()` on the
+      // AppleScript path — a path that vends no windows for After
+      // Effects, so the probe could only ever report `axSuspect`. Opt in
+      // to the pid-accurate `window-ops state` listing explicitly; it
+      // runs through the same bounded session runner.
+      const windowOpsHelpersDir = ensureDarwinWindowOpsHelpersDir();
       let recovery: MacGuiRecovery;
       try {
         recovery = new MacGuiRecovery({
@@ -346,6 +354,7 @@ export class SessionSupervision {
           // that hangs past the monitor TTL would make this live monitor
           // report `monitor-lost`; bounding it degrades the tick instead.
           runSession: boundedObservationRunSession(),
+          ...(windowOpsHelpersDir === null ? {} : { windowOpsHelpersDir }),
         });
       } catch {
         return null;
