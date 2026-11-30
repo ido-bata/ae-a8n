@@ -17,6 +17,13 @@
  * never an input to `chooseAction`/`chooseRecoveryWindow`.
  */
 
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
+
 import {
   isBlockingWindow,
   isPidAttributedWindow,
@@ -182,11 +189,44 @@ export type DialogPerceptionDeps = {
   readonly captureWindow?: (path: string, windowNumber: number) => string | Promise<string>;
   /** Bounded OCR runner (`createTesseractOcr`); absent means no OCR. */
   readonly ocr?: OcrRunner;
+  /**
+   * Prepares the OCR input image (#528): tesseract cost scales with
+   * pixels, and a Retina capture of a large AE window runs ~10s, so the
+   * default downsamples to a bounded size via `sips`. The full-resolution
+   * capture stays the recorded evidence; only the OCR input is reduced.
+   * Any failure returns the original path — OCR honesty is unchanged.
+   */
+  readonly prepareOcrImage?: (path: string) => Promise<string>;
   /** Directory the capture PNGs are written to (created by the caller). */
   readonly evidenceDir: string;
   /** Pixel reads per call before the rest defer (spec §3 budget). */
   readonly maxPixelReads?: number;
 };
+
+/** Longest edge kept for the OCR input; dialog text stays legible. */
+export const OCR_IMAGE_MAX_EDGE = 1600;
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * Default `prepareOcrImage`: `sips -Z` resample into a sibling temp
+ * file. `sips` is part of macOS, needs no permissions the capture did
+ * not already need, and runs in ~100ms — three orders below the tesseract
+ * time it saves on a full-size capture. A missing `sips`, a failed
+ * resample, or a non-image input all degrade to the original path.
+ */
+async function downscaleOcrImage(path: string): Promise<string> {
+  const out = join(tmpdir(), `ae-a8n-ocr-${randomUUID()}.png`);
+  try {
+    await execFileAsync("/usr/bin/sips", ["-Z", String(OCR_IMAGE_MAX_EDGE), "--out", out, path], {
+      timeout: 15_000,
+    });
+    return out;
+  } catch {
+    rmSync(out, { force: true });
+    return path;
+  }
+}
 
 /**
  * One `DialogReading` per enumerated surface. AX surfaces never touch the
@@ -209,12 +249,18 @@ export async function readDialogSurfaces(
   const maxPixelReads = deps.maxPixelReads ?? DEFAULT_MAX_PIXEL_READS;
   let pixelReads = 0;
 
-  const readings: DialogReading[] = [];
-  for (const surface of surfaces) {
+  // Readings stay in surface order. Census-only surfaces defer their
+  // capture+OCR to a bounded-parallel second pass (#528): each surface
+  // is an independent screencapture+tesseract pair, and running them
+  // sequentially made `readings: true` cost ~1.7s per surface.
+  const readings: (DialogReading | undefined)[] = new Array(surfaces.length);
+  const pixelTasks: { index: number; surface: DialogSurface; windowNumber: number }[] = [];
+
+  surfaces.forEach((surface, index) => {
     if (surface.kind === "ax-window") {
       const listingIndex = Number(surface.surfaceId.slice(3));
       const window = axByIndex.get(listingIndex);
-      readings.push(
+      readings[index] =
         window === undefined
           ? {
               pid: state.pid,
@@ -225,15 +271,14 @@ export async function readDialogSurfaces(
               confidence: "unreadable",
               unreadableReason: "the AX window vanished between enumeration and reading",
             }
-          : axReading(state, surface, window),
-      );
-      continue;
+          : axReading(state, surface, window);
+      return;
     }
 
     // Census-only surface: pixel channel, then bounded OCR.
     const windowNumber = surface.census?.windowNumber ?? null;
     if (windowNumber === null) {
-      readings.push({
+      readings[index] = {
         pid: state.pid,
         surfaceId: surface.surfaceId,
         source: "none",
@@ -241,11 +286,11 @@ export async function readDialogSurfaces(
         modality: "unknown",
         confidence: "unreadable",
         unreadableReason: "the census row carries no window number to capture",
-      });
-      continue;
+      };
+      return;
     }
     if (deps.captureWindow === undefined || deps.ocr === undefined) {
-      readings.push({
+      readings[index] = {
         pid: state.pid,
         surfaceId: surface.surfaceId,
         source: "none",
@@ -256,11 +301,11 @@ export async function readDialogSurfaces(
           deps.captureWindow === undefined
             ? "no window-capture seam is configured for this observation"
             : "no OCR engine is configured for this observation",
-      });
-      continue;
+      };
+      return;
     }
     if (pixelReads >= maxPixelReads) {
-      readings.push({
+      readings[index] = {
         pid: state.pid,
         surfaceId: surface.surfaceId,
         source: "none",
@@ -268,17 +313,38 @@ export async function readDialogSurfaces(
         modality: "unknown",
         confidence: "unreadable",
         unreadableReason: `deferred: the ${maxPixelReads}-surface pixel-read budget for this call is spent`,
-      });
-      continue;
+      };
+      return;
     }
     pixelReads += 1;
+    pixelTasks.push({ index, surface, windowNumber });
+  });
 
+  // `pixelTasks` is only populated when both seams exist (the gate
+  // above refuses earlier), but TypeScript cannot see that — narrow
+  // once here rather than per call.
+  const captureWindow = deps.captureWindow;
+  const ocr = deps.ocr;
+  if (captureWindow === undefined || ocr === undefined) {
+    return {
+      pid: state.pid,
+      observedAt: new Date().toISOString(),
+      surfaces,
+      readings: readings as DialogReading[],
+    };
+  }
+  const readPixels = async (task: {
+    index: number;
+    surface: DialogSurface;
+    windowNumber: number;
+  }): Promise<void> => {
+    const { index, surface, windowNumber } = task;
     const capturePath = `${deps.evidenceDir}/dialog-${surface.surfaceId.replace(/[^A-Za-z0-9_-]/g, "_")}.png`;
-    let capturedPath: string | undefined;
+    let capturedPath: string;
     try {
-      capturedPath = await deps.captureWindow(capturePath, windowNumber);
+      capturedPath = await captureWindow(capturePath, windowNumber);
     } catch (error) {
-      readings.push({
+      readings[index] = {
         pid: state.pid,
         surfaceId: surface.surfaceId,
         source: "none",
@@ -286,30 +352,39 @@ export async function readDialogSurfaces(
         modality: "unknown",
         confidence: "unreadable",
         unreadableReason: `window capture failed: ${error instanceof Error ? error.message : String(error)}`,
-      });
-      continue;
+      };
+      return;
     }
 
-    const ocr = await deps.ocr(capturedPath);
-    const summary = ocrSummary(ocr);
-    const text = ocr.text?.trim() ?? "";
-    if (!ocr.ok) {
-      readings.push({
+    const prepare = deps.prepareOcrImage ?? downscaleOcrImage;
+    const ocrInput = await prepare(capturedPath);
+    let result: OcrResult;
+    try {
+      result = await ocr(ocrInput);
+    } finally {
+      if (ocrInput !== capturedPath) {
+        rmSync(ocrInput, { force: true });
+      }
+    }
+    const summary = ocrSummary(result);
+    const text = result.text?.trim() ?? "";
+    if (!result.ok) {
+      readings[index] = {
         pid: state.pid,
         surfaceId: surface.surfaceId,
         source: "pixels",
         buttons: [],
         modality: "unknown",
         confidence: "unreadable",
-        unreadableReason: ocr.timedOut
-          ? `OCR timed out: ${ocr.reason ?? "killed at the timeout"}`
-          : `OCR failed: ${ocr.reason ?? "unknown engine error"}`,
+        unreadableReason: result.timedOut
+          ? `OCR timed out: ${result.reason ?? "killed at the timeout"}`
+          : `OCR failed: ${result.reason ?? "unknown engine error"}`,
         evidence: { capturePath: capturedPath, ocr: summary },
-      });
-      continue;
+      };
+      return;
     }
     if (text === "") {
-      readings.push({
+      readings[index] = {
         pid: state.pid,
         surfaceId: surface.surfaceId,
         source: "pixels",
@@ -318,10 +393,10 @@ export async function readDialogSurfaces(
         confidence: "unreadable",
         unreadableReason: "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
         evidence: { capturePath: capturedPath, ocr: summary },
-      });
-      continue;
+      };
+      return;
     }
-    readings.push({
+    readings[index] = {
       pid: state.pid,
       surfaceId: surface.surfaceId,
       source: "pixels",
@@ -330,13 +405,21 @@ export async function readDialogSurfaces(
       modality: "unknown",
       confidence: "partial",
       evidence: { capturePath: capturedPath, ocr: summary },
-    });
+    };
+  };
+
+  // Bounded fan-out: captures and OCR are independent subprocesses, so
+  // a small fixed width removes the serial ~1.7s-per-surface cost
+  // without stampeding the host (#528).
+  const PIXEL_READ_CONCURRENCY = 4;
+  for (let i = 0; i < pixelTasks.length; i += PIXEL_READ_CONCURRENCY) {
+    await Promise.all(pixelTasks.slice(i, i + PIXEL_READ_CONCURRENCY).map(readPixels));
   }
 
   return {
     pid: state.pid,
     observedAt: new Date().toISOString(),
     surfaces,
-    readings,
+    readings: readings as DialogReading[],
   };
 }

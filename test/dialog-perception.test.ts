@@ -266,6 +266,10 @@ describe("readDialogSurfaces", () => {
           return path;
         },
         ocr: () => ocrs[i++]!(),
+        // Identity prepare keeps the sequence fake deterministic under
+        // the bounded-parallel pixel pass (#528); the real default runs
+        // `sips`, whose failure timing would reorder these calls.
+        prepareOcrImage: (path) => Promise.resolve(path),
         maxPixelReads: 5,
       },
     );
