@@ -92,3 +92,7 @@ Review of the dispatcher contract established that three authorities had been co
 - [After Effects scripting: Startup/Shutdown](https://ae-scripting.docsforadobe.dev/introduction/overview/)
 - [Adobe UXP transition announcement, 2026-09-24](https://blog.developer.adobe.com/en/publish/2026/09/investing-in-the-future-of-creative-cloud-extensibility-uxp-comes-to-our-flagship-applications)
 - [AE UXP developer forum update, 2026-11-06](https://forums.creativeclouddeveloper.com/t/after-effects-is-adding-uxp-plugin-support-private-beta-now-open/12273)
+
+## Addendum: execution store and operation contract (#507, 2026-11)
+
+Per #337/#492 decisions, dispatched operations now resolve a public contract before running (`operationContract`): effect class, UNKNOWN-hold scope (`target`/`session`/`shared-resource`), candidate transports, result oracle, permissions — undeclared methods get the conservative default. The driver's durable execution record (`ae-a8n.execution/v1`) is the authority for request settlement; an UNKNOWN outcome carries a typed continuation verdict (`unknownContinuationFor`) while the non-resend principle is unchanged. Trace rows carry `requestId` + `epoch` first-class (FR-07 skeleton). None of this alters the transport authority boundaries above: connection targeting, per-operation authorization, and termination authority are untouched.
