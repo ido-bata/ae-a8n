@@ -55,6 +55,7 @@ D1〜D3 判定: D1=成立（heartbeat stall と call timeout の分離で区別�
 
 - **決定**: transport 別の結果 envelope・request ledger durable 化（再起動跨ぎ照合）を整備。Graceful Quiesce と terminate/rebuild 連携は既存契約を維持しつつ、operation contract の effect scope に応じた UNKNOWN reconcile を追加。
 - 隔離 profile: AppStates scrub/sweep は維持。Golden profile・cfprefsd 書戻し対策・認証/ライセンス領域への非接触を IMPL-4 の契約として明文化（PoC-E の実測境界に基づく）。dirty 予防は既存 #443/#464/#471/#481 を統合。
+- **modal 回復 ladder（#510、launch 側 slice 実装済み）**: 起動時 `modal-blocked` は、spawn provenance を持つ所有 host に限り launch 自身が `terminate`（permit・census 再証明・消失証明）→ 同一 sessionRoot で bounded（1 回）relaunch を自律実行する。restart で解消しない class（adobe-sign-in / adobe-licence / unsaved-changes / script-file-network-permission）は retry せず typed failure を返し、その nextActions が認可済み terminate→rebuild 経路を指す。実行時 modal は従来どおり auto-safe press・quarantine・typed 結果で、所有権証明済み session の terminate→rebuild は consumer が nextActions に従って実行する。キー送出による自動 dismiss は契約化しない（PoC-C-1/D の実測境界）。real-host 正例証跡は G 受入 (#436) で採る。
 
 ### 2.7 公開面・受入（IMPL-5 / ACCEPT）
 
