@@ -15,7 +15,10 @@ import { entryScriptPath, stageHostScript, writeBootstrapScript } from "./bootst
 import type { MacSession } from "./mac-session.js";
 import { classifyAnomaly, type AnomalyKind } from "./anomaly.js";
 import { classifyOperationRetry } from "./operation-policy.js";
-import { operationContract } from "../operations/contract.js";
+import {
+  operationContract,
+  unknownContinuationFor,
+} from "../operations/contract.js";
 import { ExecutionRequestStore } from "../execution/request-store.js";
 import {
   recoveryEvidenceRecord,
@@ -598,11 +601,11 @@ export class AeDriver {
           executable: pending.executable,
         },
       });
-      this.#trace.record("session.provenance", "ok", 0, {
+      this.#record("session.provenance", "ok", 0, {
         result: { phase: "spawned", pid: pending.pid },
       });
     } catch (error) {
-      this.#trace.record("session.provenance", "error", 0, {
+      this.#record("session.provenance", "error", 0, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
     }
@@ -697,7 +700,7 @@ export class AeDriver {
       try {
         this.#bootSupervision?.start();
       } catch (error) {
-        this.#trace.record("session.supervision", "error", 0, {
+        this.#record("session.supervision", "error", 0, {
           error: { name: nameOf(error), message: errorMessage(error) },
         });
       }
@@ -760,13 +763,13 @@ export class AeDriver {
               host: ownedProcess,
             });
           } catch (error) {
-            this.#trace.record("session.provenance", "error", 0, {
+            this.#record("session.provenance", "error", 0, {
               error: { name: nameOf(error), message: errorMessage(error) },
             });
           }
         }
       });
-      this.#trace.record("session.launch", "ok", Date.now() - began, {
+      this.#record("session.launch", "ok", Date.now() - began, {
         args: { transport: this.#transport.kind },
         result: { ...info, ownership: this.ownership(), ...appStateSweep() },
         stepTimings: readiness,
@@ -812,7 +815,7 @@ export class AeDriver {
         stepTimings: readiness,
       };
       if (pending === null) {
-        this.#trace.record("session.launch", "error", Date.now() - began, detail);
+        this.#record("session.launch", "error", Date.now() - began, detail);
         throw error;
       }
       // The launch failed — possibly inside `transport.launch()` itself,
@@ -823,7 +826,7 @@ export class AeDriver {
       this.#recordSpawnProvenance(pending);
       this.#leftRunning = { launch: pending, cause: error };
       const leftRunning = new HostLeftRunningError(pending, error, readinessFailure);
-      this.#trace.record("session.launch", "error", Date.now() - began, {
+      this.#record("session.launch", "error", Date.now() - began, {
         ...detail,
         result: {
           readiness: readinessFailure,
@@ -1193,7 +1196,7 @@ export class AeDriver {
         }
       }
       this.#closed = true;
-      this.#trace.record("session.close", "ok", Date.now() - began, {
+      this.#record("session.close", "ok", Date.now() - began, {
         result: { quit: result.quit, ownership: result.ownership.kind, ...(result.reason === undefined ? {} : { reason: result.reason }) },
       });
       return result;
@@ -1210,14 +1213,14 @@ export class AeDriver {
           ownership: this.ownership(),
           reason: `quit refused: it reached a different After Effects instance than the one that answered this session (${error.message})`,
         };
-        this.#trace.record("session.close", "ok", Date.now() - began, {
+        this.#record("session.close", "ok", Date.now() - began, {
           result: { quit: false, ownership: result.ownership.kind, reason: result.reason ?? "" },
         });
         return result;
       }
       // The trace row lands first so the diagnostics bundle collected below
       // contains the close failure that triggered it.
-      this.#trace.record("session.close", "error", Date.now() - began, {
+      this.#record("session.close", "error", Date.now() - began, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
       if (!refused) {
@@ -1308,6 +1311,24 @@ export class AeDriver {
     }));
   }
 
+  /**
+   * Every trace row this driver writes carries the session epoch (#507,
+   * FR-07): the generation id minted at construction, so rows correlate
+   * with the execution store's `epoch` and the observation store's
+   * `epoch` field across rebuilds and relaunches.
+   */
+  #record(
+    op: string,
+    status: TraceStatus,
+    durationMs: number,
+    detail: Parameters<TraceRecorder["record"]>[3] = {},
+  ): void {
+    this.#trace.record(op, status, durationMs, {
+      epoch: this.#sessionId,
+      ...detail,
+    });
+  }
+
   /** Invoke a host method and return its result, unwrapped. */
   async call<T>(method: string, params: Record<string, unknown> = {}, options: CallOptions = {}): Promise<T> {
     return (await this.#call(method, params, options)) as T;
@@ -1376,7 +1397,20 @@ export class AeDriver {
             ? "timeout"
             : "error",
     });
-    this.#trace.record(op, settled.status, Date.now() - began, settled.detail);
+    this.#record(op, settled.status, Date.now() - began, {
+      ...settled.detail,
+      // First-class correlation (#507, FR-07): the request id and the
+      // UNKNOWN continuation verdict sit next to `args`, not buried in
+      // them, so ledger consumers never parse args to join stores.
+      requestId: id,
+      ...(settled.status === "timeout"
+        ? {
+            unknownContinuation: unknownContinuationFor(
+              operationContract(method).effectScope,
+            ),
+          }
+        : {}),
+    });
     if (settled.status === "ok") {
       return settled.value;
     }
@@ -1673,7 +1707,7 @@ export class AeDriver {
     try {
       outcome = await recovery.attempt({ requestId: id, method, timeoutMs });
     } catch (error) {
-      this.#trace.record("session.recover", "error", 0, {
+      this.#record("session.recover", "error", 0, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
       return { kind: "unresolved", sawWindow: false };
@@ -1699,11 +1733,11 @@ export class AeDriver {
       }),
     );
     if (evidence.path === null) {
-      this.#trace.record("session.recover-evidence", "error", 0, {
+      this.#record("session.recover-evidence", "error", 0, {
         error: { name: "EvidenceWriteError", message: evidence.error ?? "unknown" },
       });
     }
-    this.#trace.record("session.recover", outcome.recovered ? "ok" : "error", 0, {
+    this.#record("session.recover", outcome.recovered ? "ok" : "error", 0, {
       result: {
         recovered: outcome.recovered,
         evidence: outcome.evidence,

@@ -692,9 +692,11 @@ export {
 export {
   BUILTIN_OPERATION_PATHS,
   operationContract,
+  unknownContinuationFor,
   type EffectScope,
   type OperationContract,
   type OperationPath,
+  type UnknownContinuation,
 } from "./operations/contract.js";
 
 export type {

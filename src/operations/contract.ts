@@ -37,6 +37,40 @@ import {
  */
 export type EffectScope = "target" | "session" | "shared-resource";
 
+/**
+ * What may continue while this operation's outcome is UNKNOWN
+ * (decisions.md §2.3, #507 AC). The verdict is typed so a consumer never
+ * has to re-derive the rule from the scope string:
+ *
+ *   - `allow-same-target-reads` — the effect is confined to one target;
+ *     reads against that same target may continue, everything else waits
+ *     for reconciliation.
+ *   - `hold-session-mutations` — session-scoped state may be inconsistent;
+ *     mutations are held, reads may continue.
+ *   - `hold-shared-resource-operations` — a resource outside the session
+ *     may be partially written; operations touching shared resources are
+ *     held until reconciled.
+ *
+ * The non-resend principle is unchanged: no verdict here ever authorizes
+ * re-dispatching the UNKNOWN operation itself.
+ */
+export type UnknownContinuation =
+  | "allow-same-target-reads"
+  | "hold-session-mutations"
+  | "hold-shared-resource-operations";
+
+/** Resolve the UNKNOWN continuation verdict for an effect scope. */
+export function unknownContinuationFor(scope: EffectScope): UnknownContinuation {
+  switch (scope) {
+    case "target":
+      return "allow-same-target-reads";
+    case "session":
+      return "hold-session-mutations";
+    case "shared-resource":
+      return "hold-shared-resource-operations";
+  }
+}
+
 /** Transports a built-in method can be delivered through. */
 export type OperationPath =
   | "script-invocation"

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUILTIN_OPERATION_PATHS,
   operationContract,
+  unknownContinuationFor,
 } from "../src/operations/contract.js";
 import { BUILTIN_HOST_METHODS } from "../src/api/capabilities.js";
 
@@ -48,5 +49,15 @@ describe("operationContract", () => {
       expect(contract.capabilityId, method).not.toBeNull();
       expect(contract.candidatePaths.length, method).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("unknownContinuationFor (#507)", () => {
+  it("maps each effect scope to its typed verdict", () => {
+    expect(unknownContinuationFor("target")).toBe("allow-same-target-reads");
+    expect(unknownContinuationFor("session")).toBe("hold-session-mutations");
+    expect(unknownContinuationFor("shared-resource")).toBe(
+      "hold-shared-resource-operations",
+    );
   });
 });
