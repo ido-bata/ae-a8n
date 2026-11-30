@@ -205,6 +205,14 @@ Rules:
    permission denied / refused for safety.
 8. Adobe's licensing rules and concurrent-use limits are recorded, not assumed.
 
+**Confirmed deltas (#510, PoC-E `docs/evidence/poc-dirty-quit-499-2026-11-30/` + `docs/evidence/477/`).** The isolation profile's write boundary is fixed by real paths and owners, not file hashes:
+
+- **AppStates lifecycle (採用維持)**: `AppStates` lives in the *shared* prefs domain `~/Library/Preferences/com.Adobe.After Effects*.plist`, common to every AE version — which is why scrub/sweep select by version prefix. `terminateSessionHost` scrubs the dead session's records (#466) and launch sweeps stale records before AE can arm BirthPrefs (#477); both stay wired. Known gap under observation: records in the older schema (no `ProcessID`/`OriginalMetadata`) match neither selector — whether they can arm BirthPrefs is unverified and recorded as a residual risk, not silently assumed safe.
+- **Non-contact areas**: `~/Library/Application Support/Adobe/{OOBE,Common,GUDE,UPI}`, CCX Process, `Adobe PCD` and equivalent auth/licence stores are out of AE scope — automation never reads-modifies-writes them (FR-05.6/8). Version-scoped prefs (`~/Library/Preferences/Adobe/After Effects/{ver}/`), CEP extensions, and regenerable caches are the only writable AE-adjacent areas.
+- **cfprefsd discipline**: editing an AE-owned domain directly while AE runs risks cfprefsd write-back clobbering; writes go through `defaults` export/import paths only when AE is not running, and never to auth/licence domains. (Live-app write-back itself remains Unverified — requires a dedicated user/remote host per the PoC-E pivot.)
+- **Golden profile / managed-profile restore**: deferred — comparison needs the dedicated-user/remote-host environment; until then the shared-environment contract is "non-destructive observation + authorized launch/quit" only.
+- **Dirty-quit prevention** is one lifecycle, not scattered fixes: #443 quit fail-fast, #464 untitled-window successor sweep + quit budget, #471 invalid-object guard, #481 quit-blocking modal classification, and the AppStates scrub/sweep above.
+
 ## 7. Product surface
 
 See [contracts/cli.md](contracts/cli.md),

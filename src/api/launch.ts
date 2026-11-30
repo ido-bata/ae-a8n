@@ -847,24 +847,39 @@ const RELAUNCH_FUTILE_DIALOG_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a `modal-blocked` readiness failure may recycle its host and
+ * Whether a failed launch readiness wait may recycle its spawned host and
  * relaunch once (#510). Exported so the decision — not the terminate it
  * gates — is what a unit test pins. `false` covers every non-modal
  * reason and the dialog classes a restart cannot clear.
+ *
+ * Two shapes qualify: a classified `modal-blocked`, and a `timeout` whose
+ * probe observation reports `unobservableModalSuspect` — census windows
+ * the accessibility listing cannot account for, the same modal-blocked
+ * case one observation short of proof (real-host evidence: an
+ * AX-invisible approval dialog produced exactly this signature). The
+ * suspect is evidence for the bounded retry, not a verdict; a persistent
+ * blocker simply fails the retry and surfaces the typed error.
  */
 export function modalBlockRelaunchEligible(
   readiness: ReadinessFailure | undefined,
 ): boolean {
-  if (readiness?.reason !== "modal-blocked") {
+  if (readiness === undefined) {
     return false;
   }
-  const dialogClass = readiness.modal?.dialogClass ?? null;
-  return dialogClass === null || !RELAUNCH_FUTILE_DIALOG_CLASSES.has(dialogClass);
+  if (readiness.reason === "modal-blocked") {
+    const dialogClass = readiness.modal?.dialogClass ?? null;
+    return dialogClass === null || !RELAUNCH_FUTILE_DIALOG_CLASSES.has(dialogClass);
+  }
+  return (
+    readiness.reason === "timeout" &&
+    readiness.observation?.unobservableModalSuspect === true
+  );
 }
 
 /**
  * The launch-side half of the modal recovery ladder (#510). When the
- * readiness wait fails `modal-blocked` on a host this launch spawned —
+ * readiness wait fails `modal-blocked` — or `timeout` with an
+ * unobservable-modal suspect — on a host this launch spawned —
  * `HostLeftRunningError`, the case where spawn provenance was recorded —
  * the run does not hand the wedged process to a person first. It takes
  * the same authorized path a caller would: `terminate` under its permit

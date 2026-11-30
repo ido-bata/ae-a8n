@@ -129,7 +129,11 @@ import {
   effectControlsForTarget,
   type EffectControlsCapabilities,
 } from "./effect-controls.js";
-import { supervisionReport, type SupervisionReport } from "../supervision/index.js";
+import {
+  supervisionReport,
+  type PendingRequest,
+  type SupervisionReport,
+} from "../supervision/index.js";
 import { writeTeardownVerdict } from "../observability/teardown.js";
 import { observeOp } from "../observability/telemetry.js";
 import type { StillEvidenceContext } from "../evidence/stills.js";
@@ -1607,6 +1611,35 @@ export class AfterEffects {
    */
   supervisionState(): SupervisionReport {
     return supervisionReport(this.#session.driver.sessionRoot);
+  }
+
+  /**
+   * Requests whose outcome is not yet proven (#510): in-flight,
+   * timed-out and UNKNOWN records from the execution store, joined to
+   * the observation store by epoch + request id. Evidence only — a
+   * listed request is never resent; `unknown` entries are what
+   * `acknowledgeUnknown` disposes and what the UNKNOWN-hold gate waits
+   * on before covered mutations may dispatch again.
+   */
+  pendingRequests(): readonly PendingRequest[] {
+    return this.#session.driver.pendingRequests();
+  }
+
+  /**
+   * Dispose one UNKNOWN request under the caller's authorization (#510):
+   * `"reconciled"` when an authoritative readback or the recorded result
+   * proved what happened, `"discarded"` when the affected work copy was
+   * abandoned or regenerated from a known state. Returns whether the
+   * record transitioned — only `unknown` requests may be acknowledged,
+   * so proven history is never rewritten. The request's true outcome
+   * stays unproven; the disposition is what releases the hold its
+   * effect scope placed on covered mutations.
+   */
+  acknowledgeUnknown(
+    requestId: string,
+    resolution: "reconciled" | "discarded",
+  ): boolean {
+    return this.#session.driver.acknowledgeUnknown(requestId, resolution);
   }
 
   /**

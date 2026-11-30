@@ -12,6 +12,7 @@ import {
   HostQuarantinedError,
   HostUnavailableError,
   TimeoutError,
+  UnknownScopeHoldError,
 } from "../driver/driver.js";
 import { errorMessage } from "../errors.js";
 import type { HostCondition } from "../driver/driver.js";
@@ -40,6 +41,7 @@ export {
   ProtocolError,
   ScriptNotSentError,
   TimeoutError,
+  UnknownScopeHoldError,
 };
 
 export class AfterEffectsError extends Error {
@@ -521,12 +523,20 @@ export function contextualise(op: string, error: unknown): never {
       nextActions: [
         inspectAction(
           error.code,
-          "The launched host is still running and is not this session's to quit; its pid and identity are recorded in launch provenance.",
+          "The launched host is still running; its pid and identity are recorded in launch provenance (phase \"spawned\"), so terminate can re-prove it live.",
         ),
+        nextAction({
+          kind: "automatic",
+          allowed: true,
+          code: "runtime.host-left-running",
+          reason: "permitted",
+          action:
+            "Terminate the spawned host via `AfterEffects.terminate({ sessionRoot, permit: \"terminate-owned-host\" })` — graceful first, force only as the escalation the permit consents to — then launch or rebuild again. Never resend the probe that failed.",
+        }),
         humanAction(
           "runtime.host-left-running",
           "requires-human",
-          "A human decides whether to keep or quit the leftover After Effects process; automation never quits a host it does not own.",
+          "Only when terminate cannot prove the recorded host (census unreadable or ambiguous) does a human decide whether to keep or quit the leftover After Effects process.",
         ),
       ],
     });
@@ -547,6 +557,35 @@ export function contextualise(op: string, error: unknown): never {
           "runtime.host-quarantined",
           "requires-permission",
           "A human resolves the licence/sign-in/permission prompt inside After Effects; automation never approves consent, licence or OS permission dialogs.",
+        ),
+      ],
+    });
+  }
+  if (error instanceof UnknownScopeHoldError) {
+    // The UNKNOWN-hold gate (#510): nothing was sent. The release is the
+    // caller's authorized disposition — reconcile against an authoritative
+    // readback or acknowledge the affected work copy as discarded — or a
+    // terminate → rebuild into a new epoch. Reads continue meanwhile.
+    throw new AfterEffectsError(error.message, op, {
+      cause: error,
+      code: error.code,
+      nextActions: [
+        inspectAction(
+          error.code,
+          "Nothing was sent. `ae.pendingRequests()` lists the UNKNOWN request(s) holding this operation; their recorded results and the session trace are the reconcile evidence.",
+        ),
+        nextAction({
+          kind: "automatic",
+          allowed: true,
+          code: "runtime.unknown-hold",
+          reason: "permitted",
+          action:
+            "After reconciling against an authoritative readback, call `ae.acknowledgeUnknown(requestId, \"reconciled\")`; if the affected work copy is abandoned or regenerated from a known state, `ae.acknowledgeUnknown(requestId, \"discarded\")`. The request's true outcome stays unproven either way.",
+        }),
+        humanAction(
+          "runtime.unknown-hold",
+          "requires-human",
+          "If the UNKNOWN cannot be reconciled or safely discarded, terminate the owned host (`permit: \"terminate-owned-host\"`) and rebuild the session; a human decides only when neither path is provable.",
         ),
       ],
     });

@@ -34,8 +34,24 @@ export const EXECUTION_STATE_FILE = "execution.json";
 /** Settled history is bounded; unresolved records are never dropped. */
 export const MAX_EXECUTION_REQUESTS = 100;
 
-export type ExecutionRequestState = "in-flight" | "settled" | "timed-out" | "unknown";
+export type ExecutionRequestState =
+  | "in-flight"
+  | "settled"
+  | "timed-out"
+  | "unknown"
+  | "acknowledged";
 export type ExecutionRequestOutcome = "ok" | "error" | "timeout" | "recovered";
+/**
+ * How a consumer disposed an `unknown` request (#510): `reconciled` —
+ * an authoritative readback or recorded result proved what happened;
+ * `discarded` — the affected work copy was abandoned or regenerated from
+ * a known state under the consumer's authorization. The request's true
+ * outcome stays unproven; the resolution records the disposition, not a
+ * guessed result.
+ */
+export type ExecutionRequestResolution = "reconciled" | "discarded";
+/** States whose outcome is not yet proven — the unresolved projection. */
+export type ExecutionUnresolvedState = "in-flight" | "timed-out" | "unknown";
 
 export type ExecutionRequestRecord = {
   readonly id: string;
@@ -51,6 +67,8 @@ export type ExecutionRequestRecord = {
   /** ISO-8601; when the outcome was recorded, null while unresolved. */
   readonly settledAt: string | null;
   readonly outcome: ExecutionRequestOutcome | null;
+  /** Present only on `acknowledged` records: the consumer's disposition. */
+  readonly resolution?: ExecutionRequestResolution;
 };
 
 export type ExecutionStateDoc = {
@@ -73,7 +91,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const REQUEST_STATES = new Set<string>(["in-flight", "settled", "timed-out", "unknown"]);
+const REQUEST_STATES = new Set<string>([
+  "in-flight",
+  "settled",
+  "timed-out",
+  "unknown",
+  "acknowledged",
+]);
 const REQUEST_OUTCOMES = new Set<string>(["ok", "error", "timeout", "recovered"]);
 
 function isExecutionRequest(value: unknown): value is ExecutionRequestRecord {
@@ -228,16 +252,51 @@ export class ExecutionRequestStore {
 
   /** Requests whose outcome is not yet proven (for supervision joins). */
   unresolvedRequests(): readonly (ExecutionRequestRecord & {
-    readonly state: Exclude<ExecutionRequestState, "settled">;
+    readonly state: ExecutionUnresolvedState;
   })[] {
     return this.#doc.requests.filter(
       (request): request is ExecutionRequestRecord & {
-        readonly state: Exclude<ExecutionRequestState, "settled">;
+        readonly state: ExecutionUnresolvedState;
       } =>
         request.state === "in-flight" ||
         request.state === "timed-out" ||
         request.state === "unknown",
     );
+  }
+
+  /**
+   * Dispose one `unknown` request under consumer authorization (#510):
+   * `reconciled` when an authoritative readback or recorded result proved
+   * what happened, `discarded` when the affected work copy was abandoned
+   * or regenerated from a known state. Only `unknown` records transition
+   * — a settled, in-flight or already-acknowledged id is refused, so the
+   * release can never rewrite proven history. Returns whether the record
+   * transitioned.
+   */
+  acknowledgeUnknown(
+    id: string,
+    resolution: ExecutionRequestResolution,
+  ): boolean {
+    const target = this.#doc.requests.find((request) => request.id === id);
+    if (target === undefined || target.state !== "unknown") {
+      return false;
+    }
+    const at = this.#now().toISOString();
+    this.#doc = {
+      ...this.#doc,
+      requests: this.#doc.requests.map((request) =>
+        request.id === id
+          ? {
+              ...request,
+              state: "acknowledged" as const,
+              settledAt: at,
+              resolution,
+            }
+          : request,
+      ),
+    };
+    this.#persist();
+    return true;
   }
 
   /** Record that a request was dispatched. Upserts by request id. */
@@ -332,7 +391,7 @@ function boundRequests(
     (request) => request.state === "in-flight" || request.state === "timed-out" || request.state === "unknown",
   );
   const settled = requests.filter(
-    (request) => request.state === "settled",
+    (request) => request.state === "settled" || request.state === "acknowledged",
   );
   const keepSettled = Math.max(0, MAX_EXECUTION_REQUESTS - unresolved.length);
   return [...unresolved, ...settled.slice(-keepSettled)];
