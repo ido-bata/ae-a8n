@@ -29,6 +29,7 @@ import type {
   SupervisionStateDoc,
 } from "./types.js";
 import {
+  OBSERVATION_CAPABILITY_NAMES,
   SUPERVISION_AXIS_NAMES,
   SUPERVISION_PHASES,
   SUPERVISION_SCHEMA_VERSION,
@@ -61,6 +62,8 @@ const HOST_STATES = new Set<string>([
 const TIERS = new Set<string>(["auto-safe", "human-required", "report-only", "unknown"]);
 const AXIS_STATES = new Set<string>(["ok", "degraded", "blocked", "unknown", "unavailable"]);
 const AXIS_NAMES = new Set<string>(SUPERVISION_AXIS_NAMES);
+const CAPABILITY_NAMES = new Set<string>(OBSERVATION_CAPABILITY_NAMES);
+const CAPABILITY_STATES = new Set<string>(["ok", "degraded", "unavailable"]);
 
 function isSupervisionAxis(value: unknown): value is SupervisionAxis {
   return (
@@ -80,6 +83,24 @@ function isSupervisionAxes(value: unknown): value is SupervisionAxes {
   // healthy".
   return SUPERVISION_AXIS_NAMES.every(
     (name) => AXIS_NAMES.has(name) && isSupervisionAxis(value[name]),
+  );
+}
+
+function isObservationCapabilities(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  // Partial by contract (#509): only channels that reported appear, so
+  // every key present must be a declared capability with a well-formed
+  // record — but absence is honest, not corrupt.
+  return Object.entries(value).every(
+    ([name, record]) =>
+      CAPABILITY_NAMES.has(name) &&
+      isRecord(record) &&
+      typeof record["state"] === "string" &&
+      CAPABILITY_STATES.has(record["state"]) &&
+      typeof record["at"] === "string" &&
+      (record["detail"] === undefined || typeof record["detail"] === "string"),
   );
 }
 
@@ -206,6 +227,12 @@ export function decodeSupervisionDoc(value: unknown): SupervisionStateDoc | null
     return null;
   }
   if (value["axes"] !== undefined && !isSupervisionAxes(value["axes"])) {
+    return null;
+  }
+  if (
+    value["observationCapabilities"] !== undefined &&
+    !isObservationCapabilities(value["observationCapabilities"])
+  ) {
     return null;
   }
   const phase = value["phase"] as SupervisionPhase;

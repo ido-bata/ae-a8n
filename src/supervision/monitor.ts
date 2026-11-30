@@ -42,6 +42,7 @@ import {
   supervisionReport,
   writeSupervisionState,
 } from "./state.js";
+import { OBSERVATION_CAPABILITY_NAMES } from "./types.js";
 import type {
   BlockingInfo,
   HostLevelState,
@@ -373,6 +374,22 @@ export class SupervisionMonitor {
     if (!snapshot.ok) {
       this.#apply({ kind: "probe-degraded", reason: snapshot.reason });
     } else {
+      // Per-capability observation availability (#509): merge what this
+      // tick's probe actually exercised into the durable record. Channels
+      // absent from the snapshot keep their last report — including its
+      // `at` timestamp, so staleness stays visible; a channel that never
+      // reported is simply absent, never "ok".
+      if (snapshot.capabilities !== undefined) {
+        const at = this.#now().toISOString();
+        const merged = { ...(this.#doc.observationCapabilities ?? {}) };
+        for (const name of OBSERVATION_CAPABILITY_NAMES) {
+          const state = snapshot.capabilities[name];
+          if (state !== undefined) {
+            merged[name] = { state, at };
+          }
+        }
+        this.#doc = { ...this.#doc, observationCapabilities: merged };
+      }
       const blocking = snapshotToBlocking(snapshot);
       const host =
         hostOverride === undefined || hostOverride === "none"

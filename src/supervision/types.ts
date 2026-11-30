@@ -185,6 +185,49 @@ export type SupervisionAxis = {
 
 export type SupervisionAxes = Record<SupervisionAxisName, SupervisionAxis>;
 
+/**
+ * Per-capability observation availability (#509,
+ * specs/resilient-operation-control §3.4 row "Observation"). The spec
+ * keeps census / accessibility listing / pixel capture / OCR /
+ * dialog-perception / process diagnostics as independent availability
+ * facts — an AX outage must never read as "observation is fine", and a
+ * capture channel that was never exercised reports nothing rather than
+ * a guessed `ok`.
+ *
+ * This is deliberately NOT part of `SupervisionAxes`: axes answer "what
+ * is proven now"; this record answers "which channel last answered and
+ * how", with per-channel freshness (`at`) so a stale capability is
+ * visible as stale.
+ */
+export const OBSERVATION_CAPABILITY_NAMES = [
+  "census",
+  "accessibility",
+  "capture",
+  "ocr",
+  "dialog-perception",
+  "process",
+] as const;
+
+export type ObservationCapability =
+  (typeof OBSERVATION_CAPABILITY_NAMES)[number];
+
+export type ObservationCapabilityState =
+  | "ok"
+  | "degraded"
+  | "unavailable";
+
+export type ObservationCapabilityRecord = {
+  readonly state: ObservationCapabilityState;
+  /** ISO-8601; when this channel last reported. */
+  readonly at: string;
+  /** Short evidence note (degraded reason, unavailability cause). */
+  readonly detail?: string;
+};
+
+export type ObservationCapabilities = Partial<
+  Record<ObservationCapability, ObservationCapabilityRecord>
+>;
+
 /** One recorded phase transition, kept bounded for audit. */
 export type SupervisionTransition = {
   readonly from: SupervisionPhase | "init";
@@ -239,6 +282,12 @@ export type SupervisionStateDoc = {
   readonly fencingToken?: string | null;
   /** Independent capability axes; absent on pre-#507 documents. */
   readonly axes?: SupervisionAxes;
+  /**
+   * Per-capability observation availability (#509); absent on documents
+   * written before the capability record existed — readers treat absence
+   * as "no channel has reported", never as all-ok.
+   */
+  readonly observationCapabilities?: ObservationCapabilities;
   /** ISO-8601; when this document was last written. */
   readonly updatedAt: string;
 };
