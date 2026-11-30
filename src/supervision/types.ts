@@ -126,6 +126,13 @@ export type PendingRequest = {
    * flight. Optional — older documents and transports may omit it.
    */
   readonly transport?: string;
+  /**
+   * The effect scope an UNKNOWN outcome of this request blocks (#507):
+   * `target` / `session` / `shared-resource`. Absent on documents and
+   * drivers that predate the operation contract — readers must treat
+   * absence as "scope unproven", the widest hold.
+   */
+  readonly effectScope?: string;
 };
 
 /** The monitor lease holder recorded in the state document. */

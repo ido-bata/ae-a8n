@@ -683,6 +683,20 @@ export {
   type VerificationAxis,
 } from "./api/capabilities.js";
 
+/*
+ * Operation contract surface (#507, resilient-operation-control §3.2):
+ * the per-method declaration of effect class, UNKNOWN scope, candidate
+ * transports, oracle and permissions every dispatched operation resolves
+ * to before it runs.
+ */
+export {
+  BUILTIN_OPERATION_PATHS,
+  operationContract,
+  type EffectScope,
+  type OperationContract,
+  type OperationPath,
+} from "./operations/contract.js";
+
 export type {
   ApplicationInfo,
   AttachOptions,

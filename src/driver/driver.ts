@@ -15,6 +15,8 @@ import { entryScriptPath, stageHostScript, writeBootstrapScript } from "./bootst
 import type { MacSession } from "./mac-session.js";
 import { classifyAnomaly, type AnomalyKind } from "./anomaly.js";
 import { classifyOperationRetry } from "./operation-policy.js";
+import { operationContract } from "../operations/contract.js";
+import { ExecutionRequestStore } from "../execution/request-store.js";
 import {
   recoveryEvidenceRecord,
   writeRecoveryEvidence,
@@ -454,6 +456,11 @@ export class AeDriver {
     | undefined;
   /** The request currently inside `#settle`, for supervision's pending list. */
   #inFlight: { readonly id: string; readonly method: string; readonly since: string } | null = null;
+  /**
+   * The execution store handle (#507): this driver's durable record of
+   * every dispatched request, joined to the observation store by epoch.
+   */
+  readonly #execution: ExecutionRequestStore;
   #started = false;
   #closed = false;
   /**
@@ -489,6 +496,9 @@ export class AeDriver {
     // stable names. A person approves that folder once and every later call
     // runs without another approval.
     this.#stagedHostScriptPath = stageHostScript(this.#paths.staging, this.#hostScriptPath);
+    this.#execution = new ExecutionRequestStore(this.#paths.root, {
+      epoch: this.#sessionId,
+    });
     writeSessionManifest(this.#paths, {
       transport: options.transport.kind,
       hostScript: this.#hostScriptPath,
@@ -1261,6 +1271,7 @@ export class AeDriver {
       since: inFlight.since,
       state: "in-flight",
       transport: this.#transport.kind,
+      effectScope: operationContract(inFlight.method).effectScope,
     };
   }
 
@@ -1306,7 +1317,32 @@ export class AeDriver {
     // #settle decides the outcome — including the timeout recovery — and
     // this is the one place its trace row is written, so no path can record
     // twice or forget to record.
-    const settled = await this.#settle(id, method, params, request, timeoutMs);
+    let settled: SettledCall;
+    try {
+      settled = await this.#settle(id, method, params, request, timeoutMs);
+    } catch (error) {
+      // A settle that throws (e.g. ScriptNotSentError) still leaves an
+      // execution record: the request was dispatched and its outcome is
+      // the thrown error, never silently absent.
+      this.#execution.recordRequestSettled(id, {
+        state: "settled",
+        outcome: "error",
+      });
+      throw error;
+    }
+    this.#execution.recordRequestSettled(id, {
+      state: settled.status === "timeout" ? "timed-out" : "settled",
+      outcome:
+        settled.status === "ok"
+          ? settled.detail["result"] !== null &&
+            typeof settled.detail["result"] === "object" &&
+            (settled.detail["result"] as Record<string, unknown>)["recovered"] === true
+            ? "recovered"
+            : "ok"
+          : settled.status === "timeout"
+            ? "timeout"
+            : "error",
+    });
     this.#trace.record(op, settled.status, Date.now() - began, settled.detail);
     if (settled.status === "ok") {
       return settled.value;
@@ -1339,7 +1375,17 @@ export class AeDriver {
       | { args: Record<string, unknown>; error: { name: string; message: string } }
       | undefined;
 
-    this.#inFlight = { id, method, since: new Date().toISOString() };
+    const inFlightSince = new Date().toISOString();
+    this.#inFlight = { id, method, since: inFlightSince };
+    const contract = operationContract(method);
+    this.#execution.recordRequestSent({
+      id,
+      method,
+      transport: this.#transport.kind,
+      effectClass: contract.effectClass,
+      effectScope: contract.effectScope,
+      since: inFlightSince,
+    });
     try {
       writeRequest(this.#paths, request);
       const entry = entryScriptPath(this.#paths.root, id);
@@ -1499,6 +1545,10 @@ export class AeDriver {
             // is read (#342): read-only / verified-retry / unknown-side-effect
             // is the contract a consumer branches on for resend decisions.
             retryClass: classifyOperationRetry(method),
+            // The UNKNOWN-hold scope the operation contract declares
+            // (#507): consumers reconcile against this, never against a
+            // guessed blast radius.
+            effectScope: operationContract(method).effectScope,
             ...(failure instanceof TimeoutError && failure.hostCondition !== undefined
               ? {
                   hostCondition: failure.hostCondition,
