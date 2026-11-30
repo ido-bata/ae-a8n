@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "none",
+    "windows": [
+      {
+        "title": "missing value",
+        "role": "AXLayoutArea",
+        "subrole": "AXDialog",
+        "texts": [
+          "After Effects 警告: ほかのスクリプトを実行中に 2 つめのスクリプトを実行しようとしたため、2 つめのスクリプトは実行されませんでした。 この動作を変更するには、「DoScript\"your_script_here\" with override」を使用してください。",
+          "After Effects"
+        ],
+        "buttons": [
+          "missing value"
+        ],
+        "blocking": true,
+        "tier": "human-required",
+        "dialogClass": "after-effects-second-script",
+        "code": "A8N-AE-004",
+        "content": {
+          "dialogClass": "after-effects-second-script",
+          "tier": "human-required",
+          "code": "A8N-AE-004",
+          "evidenceLevel": "real-host",
+          "fields": {
+            "message": "After Effects 警告: ほかのスクリプトを実行中に 2 つめのスクリプトを実行しようとしたため、2 つめのスクリプトは実行されませんでした。 この動作を変更するには、「DoScript\"your_script_here\" with override」を使用してください。",
+            "detail": "After Effects 警告: ほかのスクリプトを実行中に 2 つめのスクリプトを実行しようとしたため、2 つめのスクリプトは実行されませんでした。 この動作を変更するには、「DoScript\"your_script_here\" with override」を使用してください。 / After Effects"
+          },
+          "summary": "after-effects-second-script AXLayoutArea/AXDialog [missing value] \"missing value\" — After Effects 警告: ほかのスクリプトを実行中に 2 つめのスクリプトを実行しようとしたため、2 つめのスクリプトは実行されませんでした。 この動作を変更するには、「DoScript\"your_script_here\" with override」を使用してください。 / After Effects"
+        }
+      },
+      {
+        "title": "スクリプト sleeper.jsx を実行中...",
+        "role": "AXLayoutArea",
+        "subrole": "AXDialog",
+        "texts": [
+          "missing value",
+          "Script execution time 0 minutes 11 seconds."
+        ],
+        "buttons": [
+          "missing value"
+        ],
+        "blocking": true,
+        "tier": "report-only",
+        "dialogClass": "after-effects-script-progress",
+        "code": null,
+        "content": {
+          "dialogClass": "after-effects-script-progress",
+          "tier": "report-only",
+          "code": null,
+          "evidenceLevel": "real-host",
+          "fields": {},
+          "summary": "after-effects-script-progress AXLayoutArea/AXDialog [missing value] \"スクリプト sleeper.jsx を実行中...\" — missing value / Script execution time 0 minutes 11 seconds."
+        }
+      },
+      {
+        "title": "missing value",
+        "role": "AXLayoutArea",
+        "subrole": "AXFloatingWindow",
+        "texts": [],
+        "buttons": [],
+        "blocking": false,
+        "tier": "report-only",
+        "dialogClass": null,
+        "code": null,
+        "content": {
+          "dialogClass": null,
+          "tier": "unknown",
+          "code": "A8N-SEC-001",
+          "evidenceLevel": null,
+          "fields": {},
+          "summary": "unclassified AXLayoutArea/AXFloatingWindow \"missing value\""
+        }
+      }
+    ],
+    "detail": "2 blocking window(s): after-effects-second-script, after-effects-script-progress; dispatch contention: 19464f8b-901c-44bd-a2f9-8ee6eb28da04 (app.quit, in-flight, transport script-invocation); the in-flight request's outcome is uncertain and is never resent — the transport's one-in-flight serialization owns the root cause (#41)"
+  },
+  "pendingRequests": [
+    {
+      "id": "19464f8b-901c-44bd-a2f9-8ee6eb28da04",
+      "method": "app.quit",
+      "since": "2026-11-30T14:05:45.274Z",
+      "state": "in-flight",
+      "transport": "script-invocation",
+      "effectScope": "session"
+    }
+  ],
+  "enteredAt": "2026-11-30T14:05:53.591Z",
+  "deadline": "2026-11-30T14:20:53.591Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 2 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 8 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "dispatch contention: 19464f8b-901c-44bd-a2f9-8ee6eb28da04 (app.quit, in-flight, transport script-invocation); the in-flight request's outcome is uncertain and is never resent — the transport's one-in-flight serialization owns the root cause (#41)",
+    "probe-degraded: AX listing included 1 window(s) no census window accounts for — excluded as unattributed"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 63552,
+    "pidStart": null,
+    "acquiredAt": "2026-11-30T14:05:28.065Z",
+    "heartbeatAt": "2026-11-30T14:05:47.217Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-30T14:05:28.066Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-30T14:05:53.591Z",
+      "reason": "2 blocking window(s): after-effects-second-script, after-effects-script-progress; dispatch contention: 19464f8b-901c-44bd-a2f9-8ee6eb28da04 (app.quit, in-flight, transport script-invocation); the in-flight request's outcome is uncertain and is never resent — the transport's one-in-flight serialization owns the root cause (#41)"
+    }
+  ],
+  "updatedAt": "2026-11-30T14:05:53.591Z",
+  "epoch": "1fe5e21a-e4df-4b5d-843b-3a3fd9e72a97",
+  "revision": 6,
+  "fencingToken": "fence-8a8501ea-2472-40eb-9946-da7a052862ff",
+  "axes": {
+    "process-identity": {
+      "state": "ok",
+      "detail": null
+    },
+    "ownership": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "isolation": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "authorization": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "readiness-transport": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "observation": {
+      "state": "degraded",
+      "detail": "probe reported degraded evidence"
+    },
+    "hygiene": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "requests-outcomes": {
+      "state": "ok",
+      "detail": "1 request(s) tracked"
+    }
+  },
+  "observationCapabilities": {
+    "census": {
+      "state": "ok",
+      "at": "2026-11-30T14:05:53.590Z"
+    },
+    "accessibility": {
+      "state": "degraded",
+      "at": "2026-11-30T14:05:53.590Z"
+    },
+    "process": {
+      "state": "ok",
+      "at": "2026-11-30T14:05:53.590Z"
+    }
+  }
+}

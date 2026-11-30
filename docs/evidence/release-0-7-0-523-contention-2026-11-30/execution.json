@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "ae-a8n.execution/v1",
+  "epoch": "1fe5e21a-e4df-4b5d-843b-3a3fd9e72a97",
+  "revision": 4,
+  "fencingToken": "exec-ed141b9d-65a3-4f65-a5cc-347f620cc6b0",
+  "requests": [
+    {
+      "id": "0cb32dd1-842f-41c7-99b1-b2ae7d4a75d3",
+      "method": "app.info",
+      "transport": "script-invocation",
+      "effectClass": "read-only",
+      "effectScope": "target",
+      "state": "settled",
+      "since": "2026-11-30T14:05:33.737Z",
+      "settledAt": "2026-11-30T14:05:34.013Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "19464f8b-901c-44bd-a2f9-8ee6eb28da04",
+      "method": "app.quit",
+      "transport": "script-invocation",
+      "effectClass": "unknown-side-effect",
+      "effectScope": "session",
+      "state": "timed-out",
+      "since": "2026-11-30T14:05:45.274Z",
+      "settledAt": "2026-11-30T14:05:53.619Z",
+      "outcome": "timeout"
+    }
+  ],
+  "updatedAt": "2026-11-30T14:05:53.619Z"
+}
