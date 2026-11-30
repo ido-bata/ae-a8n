@@ -1,0 +1,31 @@
+PoC-A supplemental manual AX probes — 2026-11-30 ~11:00 JST, console session uid 501
+Helpers compiled ad hoc: ax-children.swift (AXWindows/AXChildren/AXExtrasMenuBar),
+ax-manual.swift (AXManualAccessibility force-set attempt). All reported trusted=true.
+
+pid  owner              AXWindows  AXChildren contents
+60054 テキストエディット   0          1 (AXMenuBar only)   [census: 6 windows incl. marker doc]
+804   Finder             1          2 (AXMenuBar + AXScrollArea)
+82124 After Effects 2026  0          1 (AXMenuBar only)   [census: 8 windows, project window named]
+777   Vivaldi            0          1 (AXMenuBar only)
+791   Ghostty            0          1 (AXMenuBar only)
+792   Muse               0          2 (AXMenuBar x2)
+1288  RunCat Neo         0          2 (AXMenuBar x2)
+1363  UniClipboard       0          1 (AXMenuBar only)
+1207  AltTab             0          2 (AXMenuBar x2)
+775   MenuBarAgent       7-6        (vendored, agrees with census)
+
+System Events (osascript, launchctl asuser 501) `count windows`:
+  TextEdit=0  Vivaldi=0  Ghostty=0  Finder=0  — same signature as raw AX.
+
+AXManualAccessibility force-set: AXUIElementSetAttributeValue returned
+-25205 (kAXErrorAttributeUnsupported) on TextEdit and AE; no change.
+
+TextEdit activated via `open -a` before re-query: still AXWindows=0.
+
+Interpretation: on this host/macOS 26.x build, regular apps vend essentially
+NO AX windows to external clients at this time — a systemic AX outage,
+not per-app flapping. Only agent-type processes (MenuBarAgent) and
+partial vendors (Finder AXScrollArea, herdr-ui, WizTreeMac) respond.
+AE 2026's axRaw fluctuated 0 (run1) -> 2 (run2) across ~1h — the only
+observed intra-day AX flap, consistent with #304's AXLayoutArea/dialog
+UI-element path appearing intermittently.
