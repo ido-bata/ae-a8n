@@ -1845,8 +1845,12 @@ export class AeDriver {
           } catch (recoveryError) {
             // A quarantined host is an answer about the session, recorded on
             // session.recover; the operation still leaves its one record.
+            // The request was dispatched and timed out, and the recovery
+            // that would have reconciled it could not run — its outcome is
+            // unknowable, so it settles as `timeout` (unresolved, late
+            // result still possible), never as a proven `error` (#529).
             return {
-              status: "error",
+              status: "timeout",
               error: recoveryError,
               detail: {
                 ...(outcomeDetail ?? { args: { ...params } }),

@@ -289,6 +289,30 @@ describe("a timeout followed by a recovery", () => {
     const ops = readOps("app.info");
     expect(ops).toHaveLength(1);
   });
+
+  it("leaves the quarantined request unresolved, not settled-error (#529)", async () => {
+    // The request was dispatched and timed out; quarantine only means the
+    // recovery refused to touch the blocker. The operation's outcome is
+    // still unknowable — a late result may yet arrive — so the execution
+    // record must stay `timed-out` (visible to pendingRequests), never
+    // `settled`/`error`, which would claim a proven failure.
+    const transport = new BlockedTransport();
+    const recovery: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "quarantined",
+          code: "A8N-SEC-001",
+          evidence: "a licence dialog is open; nothing was pressed",
+        }),
+    };
+    const driver = startDriver(transport, recovery);
+    await driver.call("app.info", {}).catch(() => undefined);
+    const pending = driver.pendingRequests();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.method).toBe("app.info");
+    expect(pending[0]?.state).toBe("timed-out");
+  });
 });
 
 describe("which window a recovery may act on", () => {
