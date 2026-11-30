@@ -593,10 +593,7 @@ export async function openAfterEffects(
                 transport: bootTransport,
                 sessionRoot,
                 epoch: driver.sessionId,
-                pendingRequests: () => {
-                  const pending = driver.pendingRequest();
-                  return pending === null ? [] : [pending];
-                },
+                pendingRequests: () => driver.pendingRequests(),
                 trace,
               });
             },
@@ -694,10 +691,7 @@ export async function openAfterEffects(
         epoch: driver.sessionId,
         target: { platform: "darwin", session: supervisionTarget.session },
         verifyPid: (pid) => driver.recoveryTarget()?.pid === pid,
-        pendingRequests: () => {
-          const pending = driver.pendingRequest();
-          return pending === null ? [] : [pending];
-        },
+        pendingRequests: () => driver.pendingRequests(),
         // Supervision transitions and monitor health land in the same
         // trace.jsonl every other session operation does (#287).
         trace,
@@ -724,10 +718,7 @@ export async function openAfterEffects(
           epoch: driver.sessionId,
           target: { platform: "win32", session: { sessionId } },
           verifyPid: (target) => transport.recoveryTargetPid() === target,
-          pendingRequests: () => {
-            const pending = driver.pendingRequest();
-            return pending === null ? [] : [pending];
-          },
+          pendingRequests: () => driver.pendingRequests(),
           trace,
         });
       }
@@ -757,10 +748,7 @@ export async function openAfterEffects(
           epoch: driver.sessionId,
           target: { platform: "darwin", session: guiSession },
           verifyPid: (pid) => driver.hostAttestation().pid === pid,
-          pendingRequests: () => {
-            const pending = driver.pendingRequest();
-            return pending === null ? [] : [pending];
-          },
+          pendingRequests: () => driver.pendingRequests(),
           trace,
         });
       }
@@ -783,10 +771,7 @@ export async function openAfterEffects(
             epoch: driver.sessionId,
             target: { platform: "darwin", session: attributed.session },
             verifyPid: attributed.verifyPid,
-            pendingRequests: () => {
-              const pending = driver.pendingRequest();
-              return pending === null ? [] : [pending];
-            },
+            pendingRequests: () => driver.pendingRequests(),
             trace,
           });
         }

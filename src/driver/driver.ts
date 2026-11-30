@@ -1275,6 +1275,24 @@ export class AeDriver {
     };
   }
 
+  /**
+   * Every request whose outcome is not yet proven, from the execution
+   * store (#507): in-flight plus timed-out/unknown records the previous
+   * generation or a late reconcile left behind. This is the observation
+   * store's pending-request projection — evidence only, never a resend
+   * authorization.
+   */
+  pendingRequests(): PendingRequest[] {
+    return this.#execution.unresolvedRequests().map((request) => ({
+      id: request.id,
+      method: request.method,
+      since: request.since,
+      state: request.state,
+      ...(request.transport === null ? {} : { transport: request.transport }),
+      effectScope: request.effectScope,
+    }));
+  }
+
   /** Invoke a host method and return its result, unwrapped. */
   async call<T>(method: string, params: Record<string, unknown> = {}, options: CallOptions = {}): Promise<T> {
     return (await this.#call(method, params, options)) as T;

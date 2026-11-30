@@ -227,9 +227,13 @@ export class ExecutionRequestStore {
   }
 
   /** Requests whose outcome is not yet proven (for supervision joins). */
-  unresolvedRequests(): readonly ExecutionRequestRecord[] {
+  unresolvedRequests(): readonly (ExecutionRequestRecord & {
+    readonly state: Exclude<ExecutionRequestState, "settled">;
+  })[] {
     return this.#doc.requests.filter(
-      (request) =>
+      (request): request is ExecutionRequestRecord & {
+        readonly state: Exclude<ExecutionRequestState, "settled">;
+      } =>
         request.state === "in-flight" ||
         request.state === "timed-out" ||
         request.state === "unknown",
