@@ -12,6 +12,7 @@ import {
   HostQuarantinedError,
   HostUnavailableError,
   TimeoutError,
+  UnknownScopeHoldError,
 } from "../driver/driver.js";
 import { errorMessage } from "../errors.js";
 import type { HostCondition } from "../driver/driver.js";
@@ -40,6 +41,7 @@ export {
   ProtocolError,
   ScriptNotSentError,
   TimeoutError,
+  UnknownScopeHoldError,
 };
 
 export class AfterEffectsError extends Error {
@@ -479,6 +481,35 @@ export function contextualise(op: string, error: unknown): never {
           "runtime.host-quarantined",
           "requires-permission",
           "A human resolves the licence/sign-in/permission prompt inside After Effects; automation never approves consent, licence or OS permission dialogs.",
+        ),
+      ],
+    });
+  }
+  if (error instanceof UnknownScopeHoldError) {
+    // The UNKNOWN-hold gate (#510): nothing was sent. The release is the
+    // caller's authorized disposition — reconcile against an authoritative
+    // readback or acknowledge the affected work copy as discarded — or a
+    // terminate → rebuild into a new epoch. Reads continue meanwhile.
+    throw new AfterEffectsError(error.message, op, {
+      cause: error,
+      code: error.code,
+      nextActions: [
+        inspectAction(
+          error.code,
+          "Nothing was sent. `ae.pendingRequests()` lists the UNKNOWN request(s) holding this operation; their recorded results and the session trace are the reconcile evidence.",
+        ),
+        nextAction({
+          kind: "automatic",
+          allowed: true,
+          code: "runtime.unknown-hold",
+          reason: "permitted",
+          action:
+            "After reconciling against an authoritative readback, call `ae.acknowledgeUnknown(requestId, \"reconciled\")`; if the affected work copy is abandoned or regenerated from a known state, `ae.acknowledgeUnknown(requestId, \"discarded\")`. The request's true outcome stays unproven either way.",
+        }),
+        humanAction(
+          "runtime.unknown-hold",
+          "requires-human",
+          "If the UNKNOWN cannot be reconciled or safely discarded, terminate the owned host (`permit: \"terminate-owned-host\"`) and rebuild the session; a human decides only when neither path is provable.",
         ),
       ],
     });

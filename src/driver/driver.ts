@@ -18,8 +18,12 @@ import { classifyOperationRetry } from "./operation-policy.js";
 import {
   operationContract,
   unknownContinuationFor,
+  type OperationContract,
 } from "../operations/contract.js";
-import { ExecutionRequestStore } from "../execution/request-store.js";
+import {
+  ExecutionRequestStore,
+  type ExecutionRequestResolution,
+} from "../execution/request-store.js";
 import {
   recoveryEvidenceRecord,
   writeRecoveryEvidence,
@@ -324,6 +328,34 @@ export class HostLeftRunningError extends Error {
     if (readiness !== undefined) {
       this.readiness = readiness;
     }
+  }
+}
+
+/**
+ * A mutation was refused before dispatch because an earlier request's
+ * outcome is still UNKNOWN and its declared effect scope covers this
+ * operation (#510, spec §UNKNOWNの影響範囲と継続条件). Nothing was sent;
+ * the hold releases when the named requests are reconciled or
+ * acknowledged, or when the session is rebuilt into a new epoch.
+ */
+export class UnknownScopeHoldError extends Error {
+  readonly code = "A8N-UNK-001" as const;
+  /** The effect scopes the held UNKNOWN requests declared. */
+  readonly heldScopes: readonly string[];
+  /** The UNKNOWN request ids this refusal waits on. */
+  readonly requestIds: readonly string[];
+
+  constructor(heldScopes: readonly string[], requestIds: readonly string[], method: string) {
+    super(
+      `${method} was not sent: ${requestIds.length} earlier request(s) ` +
+        `left an UNKNOWN outcome in scope ${heldScopes.join(", ")}, and this ` +
+        "operation's effect scope is covered by that hold. Reads may continue; " +
+        "reconcile or acknowledge the UNKNOWN request(s), or rebuild the session, " +
+        "before mutating again.",
+    );
+    this.name = "UnknownScopeHoldError";
+    this.heldScopes = heldScopes;
+    this.requestIds = requestIds;
   }
 }
 
@@ -1336,6 +1368,81 @@ export class AeDriver {
   }
 
   /**
+   * The UNKNOWN records that hold dispatching `contract`, or null when the
+   * operation may proceed (#510). Only `unknown`-state records hold —
+   * `timed-out` within this epoch may still deliver a late result, and
+   * `in-flight` is live. Read-only operations are never held: the spec's
+   * reconcile reads must stay possible while a hold stands.
+   *
+   * Scope coverage follows spec §UNKNOWNの影響範囲と継続条件, conservatively
+   * where the record cannot prove independence: a `session` UNKNOWN holds
+   * every mutation, a `target` UNKNOWN holds every mutation too (the
+   * contract records no target identity, so no mutation is provably
+   * independent of it), and a `shared-resource` UNKNOWN holds only
+   * operations in that same scope.
+   */
+  #unknownHold(
+    contract: OperationContract,
+  ): { readonly scopes: readonly string[]; readonly requestIds: readonly string[] } | null {
+    if (contract.effectClass === "read-only") {
+      return null;
+    }
+    const held = this.#execution
+      .unresolvedRequests()
+      .filter((request) => request.state === "unknown");
+    if (held.length === 0) {
+      return null;
+    }
+    const scopes = new Set<string>();
+    const requestIds: string[] = [];
+    for (const request of held) {
+      const covers =
+        request.effectScope === "session" ||
+        request.effectScope === "target" ||
+        request.effectScope === contract.effectScope;
+      if (covers) {
+        scopes.add(request.effectScope);
+        requestIds.push(request.id);
+      }
+    }
+    return requestIds.length === 0 ? null : { scopes: [...scopes], requestIds };
+  }
+
+  /**
+   * Dispose one UNKNOWN request under consumer authorization (#510):
+   * `reconciled` when an authoritative readback or the recorded result
+   * proved what happened, `discarded` when the affected work copy was
+   * abandoned or regenerated from a known state. Returns whether the
+   * record transitioned — only `unknown` records may be acknowledged, so
+   * this can never rewrite proven history. The disposition is recorded
+   * durably and traced; the request's true outcome stays unproven.
+   */
+  acknowledgeUnknown(
+    requestId: string,
+    resolution: ExecutionRequestResolution,
+  ): boolean {
+    if (this.#closed) {
+      throw new Error("driver is closed");
+    }
+    if (resolution !== "reconciled" && resolution !== "discarded") {
+      throw new TypeError("resolution must be \"reconciled\" or \"discarded\"");
+    }
+    const acknowledged = this.#execution.acknowledgeUnknown(requestId, resolution);
+    this.#record("session.unknown-acknowledge", acknowledged ? "ok" : "error", 0, {
+      args: { requestId, resolution },
+      ...(acknowledged
+        ? {}
+        : {
+            error: {
+              name: "UnknownRequest",
+              message: `no UNKNOWN request ${requestId} to acknowledge`,
+            },
+          }),
+    });
+    return acknowledged;
+  }
+
+  /**
    * Every trace row this driver writes carries the session epoch (#507,
    * FR-07): the generation id minted at construction, so rows correlate
    * with the execution store's `epoch` and the observation store's
@@ -1499,6 +1606,19 @@ export class AeDriver {
           ? { session: { id: this.#sessionId, require: true } }
           : {}),
     };
+
+    // UNKNOWN-hold gate (#510, spec §UNKNOWNの影響範囲と継続条件): a
+    // mutation whose effect scope an earlier request's UNKNOWN outcome
+    // still covers is refused before dispatch — nothing is sent, and the
+    // refusal names the requests to reconcile. `app.quit` is exempt:
+    // ending the session never depends on proving the unproven state,
+    // and the host's own unsaved-changes guard still applies inside AE.
+    if (method !== "app.quit") {
+      const hold = this.#unknownHold(operationContract(method));
+      if (hold !== null) {
+        throw new UnknownScopeHoldError(hold.scopes, hold.requestIds, method);
+      }
+    }
 
     // #settle decides the outcome — including the timeout recovery — and
     // this is the one place its trace row is written, so no path can record

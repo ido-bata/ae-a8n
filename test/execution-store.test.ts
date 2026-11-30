@@ -101,6 +101,50 @@ describe("ExecutionRequestStore", () => {
     expect(read.doc.requests.map((r) => r.id)).toEqual(["r1"]);
   });
 
+  it("acknowledges only unknown records, with the disposition recorded", () => {
+    const dir = makeDir();
+    const store = new ExecutionRequestStore(dir, { epoch: "epoch-1", now: () => NOW });
+    store.recordRequestSent({ ...sent("u1", "layer.applyEffect"), effectClass: "unknown-side-effect" });
+    store.recordRequestSent(sent("u2", "app.info"));
+    store.recordRequestSettled("u1", { state: "unknown", outcome: "timeout" });
+    store.recordRequestSettled("u2", { state: "settled", outcome: "ok" });
+
+    // Only `unknown` transitions: settled history and missing ids refuse.
+    expect(store.acknowledgeUnknown("u2", "discarded")).toBe(false);
+    expect(store.acknowledgeUnknown("missing", "reconciled")).toBe(false);
+    expect(store.acknowledgeUnknown("u1", "reconciled")).toBe(true);
+    // And it transitions once — proven dispositions are not rewritten.
+    expect(store.acknowledgeUnknown("u1", "discarded")).toBe(false);
+
+    const read = readExecutionState(dir);
+    expect(read.kind).toBe("state");
+    if (read.kind !== "state") return;
+    const byId = new Map(read.doc.requests.map((r) => [r.id, r]));
+    expect(byId.get("u1")?.state).toBe("acknowledged");
+    expect(byId.get("u1")?.resolution).toBe("reconciled");
+    expect(byId.get("u1")?.outcome).toBe("timeout");
+    expect(byId.get("u2")?.state).toBe("settled");
+    // Acknowledged records leave the unresolved projection.
+    expect(store.unresolvedRequests().map((r) => r.id)).toEqual([]);
+  });
+
+  it("carries acknowledged records across an epoch handoff as history", () => {
+    const dir = makeDir();
+    const first = new ExecutionRequestStore(dir, { epoch: "epoch-1", now: () => NOW });
+    first.recordRequestSent({ ...sent("u1", "layer.applyEffect"), effectClass: "unknown-side-effect" });
+    first.recordRequestSettled("u1", { state: "unknown", outcome: "timeout" });
+    first.acknowledgeUnknown("u1", "discarded");
+
+    const second = new ExecutionRequestStore(dir, { epoch: "epoch-2", now: () => later });
+    const read = readExecutionState(dir);
+    expect(read.kind).toBe("state");
+    if (read.kind !== "state") return;
+    const record = read.doc.requests.find((r) => r.id === "u1");
+    expect(record?.state).toBe("acknowledged");
+    expect(record?.resolution).toBe("discarded");
+    expect(second.unresolvedRequests()).toEqual([]);
+  });
+
   it("reports absent honestly and treats corrupt as corrupt", () => {
     const dir = makeDir();
     expect(readExecutionState(dir).kind).toBe("absent");
