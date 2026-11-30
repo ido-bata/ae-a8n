@@ -1334,12 +1334,14 @@ export class MacGuiRecovery {
     // never return another same-bundle-id instance's windows the way
     // System Events' `windows of process` does — and its in-process AX
     // reads are an order of magnitude cheaper than the osascript walk.
-    // Seamed instances (tests, the bounded supervisor) keep the
-    // AppleScript listing so their command stream stays deterministic.
-    const parsed =
-      this.#runSessionSeamed
-        ? null
-        : this.#listWindowsViaWindowOps(this.#windowOpsHelpers());
+    // `#windowOpsHelpers()` decides availability: an explicit
+    // `windowOpsHelpersDir` opts a seamed instance in — the supervision
+    // probes inject `boundedObservationRunSession` for bounding, not for
+    // test determinism, and without the opt-in their listing stayed on
+    // the AppleScript path, which vends no windows for After Effects at
+    // all. A seamed instance with no explicit dir keeps the AppleScript
+    // listing so its command stream stays deterministic.
+    const parsed = this.#listWindowsViaWindowOps(this.#windowOpsHelpers());
     const listing =
       parsed ?? this.#listWindowsViaAppleScript();
     // The census is a second session command after the listing: the

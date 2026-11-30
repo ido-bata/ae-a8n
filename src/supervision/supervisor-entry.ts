@@ -31,6 +31,7 @@ import {
 import { censusPidVerifier } from "../driver/supervision-session.js";
 import { readUsername, type MacSession } from "../driver/mac-session.js";
 import { MacGuiProbe } from "../platform/darwin/gui-probe.js";
+import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
 import { SupervisionMonitor } from "./monitor.js";
 import type { GuiProbe } from "./probe.js";
 
@@ -84,6 +85,11 @@ async function main(): Promise<number> {
   };
   const verifyPid = censusPidVerifier(session);
 
+  // The bounded `runSession` marks the recovery instance "seamed";
+  // opt in to the pid-accurate `window-ops state` listing explicitly or
+  // the probe's AppleScript listing vends no windows for After Effects
+  // and every tick degrades to `axSuspect`.
+  const windowOpsHelpersDir = ensureDarwinWindowOpsHelpersDir();
   let recovery: MacGuiRecovery;
   try {
     recovery = new MacGuiRecovery({
@@ -99,6 +105,7 @@ async function main(): Promise<number> {
       // (#450 — RC run-2 measured a 60s AX stall against a restarting
       // foreign AE while the lease kept beating).
       runSession: boundedObservationRunSession(),
+      ...(windowOpsHelpersDir === null ? {} : { windowOpsHelpersDir }),
     });
   } catch {
     return 0;

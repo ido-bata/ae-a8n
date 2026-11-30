@@ -830,7 +830,8 @@ describe("the pid attribution of a press target (#330)", () => {
     // `window-ops act --op press` — AXUIElementCreateApplication(pid),
     // immune to the bundle-id-confused `windows of process`
     // enumeration. A `performed` verdict is final: no AppleScript press
-    // and no coordinate fallback run.
+    // and no coordinate fallback run. The re-attribution listing inside
+    // the lease takes the same pid-accurate `state` vehicle.
     const calls: { program: string; args: string[] }[] = [];
     const gui = new MacGuiRecovery({
       session,
@@ -842,6 +843,39 @@ describe("the pid attribution of a press target (#330)", () => {
       windowOpsHelpersDir: "/fake/helpers",
       runSession: (_s, program, args) => {
         calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN && args[0] === "state") {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              pid: 4242,
+              frontmostPid: 4242,
+              axTrusted: true,
+              windows: [
+                {
+                  index: 1,
+                  title: "",
+                  role: "AXWindow",
+                  subrole: "AXDialog",
+                  frame: { x: 650, y: 185, width: 410, height: 342 },
+                  texts: ["ae-a8n: close me"],
+                  buttons: [
+                    {
+                      title: "OK",
+                      description: "",
+                      value: "",
+                      x: 660,
+                      y: 195,
+                      width: 80,
+                      height: 32,
+                    },
+                  ],
+                },
+              ],
+            }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
         if (program === HELPER_BIN) {
           return {
             status: 0,
@@ -924,6 +958,79 @@ describe("the pid attribution of a press target (#330)", () => {
       "/usr/bin/osascript",
     ]);
     expect(calls[1]?.args.slice(0, 2)).toEqual(["-e", expect.any(String)]);
+  });
+
+  it("lists windows through the pid-accurate helper when a seamed instance opts in (#330)", () => {
+    // The supervision probes inject `boundedObservationRunSession` — a
+    // production bounder, not a test double. With an explicit
+    // `windowOpsHelpersDir` the listing must take `window-ops state
+    // --deep` (pid-scoped AX) rather than the AppleScript path, which
+    // vends no windows for After Effects and pinned supervision to
+    // `axSuspect` on every tick.
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program, args) => {
+        calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN) {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              pid: 4242,
+              frontmostPid: 4242,
+              axTrusted: true,
+              windows: [
+                {
+                  index: 1,
+                  title: "",
+                  role: "AXLayoutArea",
+                  subrole: "AXDialog",
+                  frame: { x: 0, y: 39, width: 1710, height: 1073 },
+                  texts: [],
+                  buttons: [],
+                },
+              ],
+            }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return { status: 0, stdout: "", stderr: "", timedOut: false };
+      },
+    });
+    const state = gui.listWindows();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.program).toBe(HELPER_BIN);
+    expect(calls[0]?.args.slice(0, 4)).toEqual(["state", "--pid", "4242", "--deep"]);
+    expect(state.windows).toHaveLength(1);
+    expect(state.windows[0]?.axPidScoped).toBe(true);
+  });
+
+  it("keeps the AppleScript listing for a seamed instance without helpers (#330)", () => {
+    // Test doubles that inject `runSession` and no helpers dir must see
+    // the deterministic AppleScript stream — the helper opt-in is
+    // explicit, never ambient.
+    const programs: string[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => ({ available: false, reason: "no census in test" }),
+      lease,
+      runSession: (_s, program) => {
+        programs.push(program);
+        return { status: 0, stdout: OWNED_LISTING, stderr: "", timedOut: false };
+      },
+    });
+    gui.listWindows();
+    expect(programs).toEqual(["/usr/bin/osascript"]);
   });
 });
 
