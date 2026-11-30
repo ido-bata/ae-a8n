@@ -830,7 +830,8 @@ describe("the pid attribution of a press target (#330)", () => {
     // `window-ops act --op press` — AXUIElementCreateApplication(pid),
     // immune to the bundle-id-confused `windows of process`
     // enumeration. A `performed` verdict is final: no AppleScript press
-    // and no coordinate fallback run.
+    // and no coordinate fallback run. The re-attribution listing inside
+    // the lease takes the same pid-accurate `state` vehicle.
     const calls: { program: string; args: string[] }[] = [];
     const gui = new MacGuiRecovery({
       session,
@@ -842,6 +843,39 @@ describe("the pid attribution of a press target (#330)", () => {
       windowOpsHelpersDir: "/fake/helpers",
       runSession: (_s, program, args) => {
         calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN && args[0] === "state") {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              pid: 4242,
+              frontmostPid: 4242,
+              axTrusted: true,
+              windows: [
+                {
+                  index: 1,
+                  title: "",
+                  role: "AXWindow",
+                  subrole: "AXDialog",
+                  frame: { x: 650, y: 185, width: 410, height: 342 },
+                  texts: ["ae-a8n: close me"],
+                  buttons: [
+                    {
+                      title: "OK",
+                      description: "",
+                      value: "",
+                      x: 660,
+                      y: 195,
+                      width: 80,
+                      height: 32,
+                    },
+                  ],
+                },
+              ],
+            }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
         if (program === HELPER_BIN) {
           return {
             status: 0,
