@@ -56,6 +56,13 @@ export class AfterEffectsError extends Error {
    */
   readonly hostCondition?: HostCondition;
   /**
+   * The taxonomy class of the blocking window behind a `modal` timeout
+   * (#523) — e.g. `after-effects-second-script`. Present only when
+   * supervision classified the window; callers branch on the named class,
+   * never on the bare condition.
+   */
+  readonly blockingDialogClass?: string;
+  /**
    * Machine-readable next actions for this failure (#341): the same
    * `kind`/`allowed`/`code`/`reason.code` contract the CLI envelope and
    * the supervision report use. Present on errors `contextualise`
@@ -70,6 +77,7 @@ export class AfterEffectsError extends Error {
       cause?: unknown;
       code?: string;
       hostCondition?: HostCondition;
+      blockingDialogClass?: string;
       nextActions?: readonly NextAction[];
     },
   ) {
@@ -81,6 +89,9 @@ export class AfterEffectsError extends Error {
     }
     if (options?.hostCondition !== undefined) {
       this.hostCondition = options.hostCondition;
+    }
+    if (options?.blockingDialogClass !== undefined) {
+      this.blockingDialogClass = options.blockingDialogClass;
     }
     if (options?.nextActions !== undefined) {
       this.nextActions = options.nextActions;
@@ -261,9 +272,43 @@ export { HostError };
 export type { AttachFailureReason };
 
 /** Next actions for a timed-out call, keyed on the classified host state (#341). */
-function timeoutNextActions(hostCondition: HostCondition | undefined): readonly NextAction[] {
+function timeoutNextActions(
+  hostCondition: HostCondition | undefined,
+  blockingDialogClass?: string,
+): readonly NextAction[] {
   switch (hostCondition) {
     case "modal":
+      // Multi-script contention (#523): AE reported that a second script was
+      // not run while another was still running. Whether the timed-out
+      // request was the rejected script or is still queued behind the first
+      // is unproven — the outcome stays unknown and the request is never
+      // resent blindly. The recovery tail is the same authorized path every
+      // modal timeout names; only the diagnosis differs.
+      if (blockingDialogClass === "after-effects-second-script") {
+        return [
+          waitAction(
+            "runtime.timeout.contention",
+            "AE reported a second script was rejected while another script was still running. Wait for the blocking phase to clear, then re-check `ae.supervisionState()` — the script engine may still be finishing prior work.",
+          ),
+          inspectAction(
+            "runtime.timeout.contention",
+            "The blocking window is the measured `after-effects-second-script` class (#523): AE explicitly did not run a second script. Whether the timed-out request was that script is unproven — reconcile against the session trace before any resend.",
+          ),
+          nextAction({
+            kind: "automatic",
+            allowed: false,
+            code: "session.rebuild",
+            reason: "requires-permission",
+            action:
+              "On an owned session the designed recovery is authorized relaunch, not a dialog click: `AfterEffects.terminate({ sessionRoot, permit: \"terminate-owned-host\" })` when the host still lives, then `AfterEffects.rebuild({ sessionRoot })`. Withheld from automation: it signals a live process, so it needs the explicit permit grant first.",
+          }),
+          humanAction(
+            "runtime.timeout.contention",
+            "requires-human",
+            "A human resolves the dialog only when the blocking class is a consent or data decision, the session cannot prove ownership, or the authorized relaunch already ran and the same class persists. Do not resend the timed-out request — its outcome is unproven.",
+          ),
+        ];
+      }
       // A blocking window may still be recovered by supervision; the
       // durable report is the authority on whether automation may act.
       // PoC-D (#498): an After Effects modal effectively kills the
@@ -465,7 +510,10 @@ export function contextualise(op: string, error: unknown): never {
     throw new AfterEffectsError(error.message, op, {
       cause: error,
       ...(error.hostCondition !== undefined ? { hostCondition: error.hostCondition } : {}),
-      nextActions: timeoutNextActions(error.hostCondition),
+      ...(error.blockingDialogClass !== undefined
+        ? { blockingDialogClass: error.blockingDialogClass }
+        : {}),
+      nextActions: timeoutNextActions(error.hostCondition, error.blockingDialogClass),
     });
   }
   if (error instanceof ScriptInvocationError) {

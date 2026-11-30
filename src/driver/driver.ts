@@ -141,6 +141,13 @@ export class TimeoutError extends Error {
   /** What the host looked like at the deadline, when the driver could classify it. */
   readonly hostCondition?: HostCondition;
   /**
+   * The taxonomy class of the blocking window behind a `modal` condition
+   * (#523), when supervision classified one — e.g.
+   * `after-effects-second-script`. Absent when no classified window was
+   * observed; the condition alone never implies a class.
+   */
+  readonly blockingDialogClass?: string;
+  /**
    * Wall-clock milliseconds the call took until this error was built —
    * the operation budget *plus* whatever the post-timeout checks (recovery
    * wait, host-state census) added (#324). Reported so the message never
@@ -153,6 +160,7 @@ export class TimeoutError extends Error {
     timeoutMs: number,
     hostCondition?: HostCondition,
     elapsedMs?: number,
+    blockingDialogClass?: string,
   ) {
     super(
       `After Effects did not answer ${method} within ${timeoutMs}ms` +
@@ -167,6 +175,9 @@ export class TimeoutError extends Error {
     }
     if (elapsedMs !== undefined) {
       this.elapsedMs = elapsedMs;
+    }
+    if (blockingDialogClass !== undefined) {
+      this.blockingDialogClass = blockingDialogClass;
     }
   }
 }
@@ -1844,12 +1855,17 @@ export class AeDriver {
         }
         // A timeout is not a diagnosis. Before reporting it, ask what the
         // host looked like: a dead process, a live-but-blocked one, a modal
-        // window the recovery saw, or honestly unknown.
+        // window the recovery saw, or honestly unknown. When the block is a
+        // classified window the class travels with the error (#523).
+        const hostCondition = this.#timeoutHostCondition(sawWindow);
+        const blockingDialogClass =
+          hostCondition === "modal" ? this.#blockingDialogClass() : undefined;
         failure = new TimeoutError(
           error.method,
           error.timeoutMs,
-          this.#timeoutHostCondition(sawWindow),
+          hostCondition,
           Date.now() - began,
+          blockingDialogClass,
         );
       }
       const status: TraceStatus = failure instanceof TimeoutError ? "timeout" : "error";
@@ -1871,6 +1887,11 @@ export class AeDriver {
             ...(failure instanceof TimeoutError && failure.hostCondition !== undefined
               ? {
                   hostCondition: failure.hostCondition,
+                  // The taxonomy class behind a modal block (#523), when
+                  // supervision classified the window.
+                  ...(failure.blockingDialogClass === undefined
+                    ? {}
+                    : { blockingDialogClass: failure.blockingDialogClass }),
                   // The anomaly the unresolved recovery classified (#342):
                   // expected-modal / human-required / unknown-modal etc.,
                   // so the report names the same kind the recovery saw.
@@ -1930,6 +1951,27 @@ export class AeDriver {
       return "unresponsive";
     }
     return "unknown";
+  }
+
+  /**
+   * The taxonomy class of the blocking window supervision currently
+   * reports, when one is classified (#523). Read at timeout time so the
+   * error can name the measured class — e.g. the multi-script contention
+   * dialog — instead of leaving "a modal window" generic. Returns
+   * undefined when no supervision report exists or no blocking window
+   * carries a class; it never guesses.
+   */
+  #blockingDialogClass(): string | undefined {
+    const report = this.#supervision?.report() ?? null;
+    if (report?.status !== "observed") {
+      return undefined;
+    }
+    for (const window of report.doc.blocking?.windows ?? []) {
+      if (window.blocking && window.dialogClass !== null) {
+        return window.dialogClass;
+      }
+    }
+    return undefined;
   }
 
   /**
