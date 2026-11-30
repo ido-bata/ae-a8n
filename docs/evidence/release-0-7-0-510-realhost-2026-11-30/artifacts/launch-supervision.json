@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "running",
+  "observationHealth": "degraded",
+  "blocking": null,
+  "pendingRequests": [],
+  "enteredAt": "2026-11-30T12:34:41.323Z",
+  "deadline": null,
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 2 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 2 window(s) for this pid while AX listed none attributable to it; AX listing included 2 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 7 window(s) for this pid while AX listed none attributable to it; AX listing included 1 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign; AX listing included 1 window(s) no census window accounts for — excluded as unattributed; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 56851,
+    "pidStart": null,
+    "acquiredAt": "2026-11-30T12:34:41.323Z",
+    "heartbeatAt": "2026-11-30T12:34:48.739Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-30T12:34:41.323Z",
+      "reason": "supervision started"
+    }
+  ],
+  "updatedAt": "2026-11-30T12:34:49.298Z",
+  "epoch": "bfd809ed-5ea3-420a-9f4e-196e7a74b603",
+  "revision": 5,
+  "fencingToken": "fence-f3e13ad1-c811-4425-896c-c6704e340a2d",
+  "axes": {
+    "process-identity": {
+      "state": "ok",
+      "detail": null
+    },
+    "ownership": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "isolation": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "authorization": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "readiness-transport": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "observation": {
+      "state": "degraded",
+      "detail": "probe reported degraded evidence"
+    },
+    "hygiene": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "requests-outcomes": {
+      "state": "ok",
+      "detail": null
+    }
+  },
+  "observationCapabilities": {
+    "census": {
+      "state": "ok",
+      "at": "2026-11-30T12:34:49.298Z"
+    },
+    "accessibility": {
+      "state": "degraded",
+      "at": "2026-11-30T12:34:49.298Z"
+    },
+    "process": {
+      "state": "ok",
+      "at": "2026-11-30T12:34:49.298Z"
+    }
+  }
+}
