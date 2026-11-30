@@ -1002,3 +1002,14 @@ export type {
 } from "./supervision/types.js";
 
 export { A8N_VERSION } from "./version.js";
+
+export {
+  READINESS_STAGES,
+  TRANSPORT_PATH_PROFILES,
+  stageBudgetMs,
+  transportPathProfile,
+  type ReadinessStage,
+  type ReadinessStageRecord,
+  type ReadinessStageStatus,
+  type TransportPathProfile,
+} from "./operations/readiness.js";

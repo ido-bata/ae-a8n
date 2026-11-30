@@ -62,6 +62,30 @@ describe("driver against the fake host", () => {
     expect(launch?.result).toMatchObject({ version: "26.0.0" });
   });
 
+  it("decomposes launch readiness into stages; GUI observation is never a gate (#508)", async () => {
+    const driver = makeDriver();
+    await driver.start();
+
+    const launch = events.find((event) => event.op === "session.launch");
+    const result = launch?.result as {
+      readinessPath?: string | null;
+      readinessStages?: Array<{ stage: string; status: string }>;
+    };
+    const stages = new Map(
+      (result.readinessStages ?? []).map((s) => [s.stage, s.status]),
+    );
+    // The fake transport delivers in-process: no plugin-image condition,
+    // no dispatcher heartbeat — both record not-required, and the
+    // transport-handshake stage is what proved readiness.
+    expect(stages.get("gui-observation")).toBe("not-required");
+    expect(stages.get("bootstrap-injection")).toBe("not-required");
+    expect(stages.get("workload-prerequisite")).toBe("not-required");
+    expect(stages.get("process-identity")).toBe("reached");
+    expect(stages.get("transport-handshake")).toBe("reached");
+    // An unmapped transport kind resolves to no path — never a guess.
+    expect(result.readinessPath).toBeNull();
+  });
+
   it("opens a project and lists its compositions", async () => {
     const driver = makeDriver();
     await driver.start();
