@@ -114,6 +114,18 @@ export type GuiWindowInfo = {
    * unproven, which the press path refuses on — see `pressButtonIn`.
    */
   readonly censusAttribution?: AxWindowAttribution;
+  /**
+   * True only for windows listed through `window-ops state` — the
+   * `AXUIElementCreateApplication(pid)` enumeration, which can never
+   * return another process's windows (#330). Such a window's AX element
+   * is itself the pid proof, so a census frame match shared with a
+   * same-bundle-id twin's identical-layout window is coincidence, not
+   * counter-evidence: attribution may rest on the owned census match
+   * alone. Absent/false on the AppleScript listing, where the confused
+   * `windows of process` enumeration is exactly what the census
+   * cross-check exists to catch.
+   */
+  readonly axPidScoped?: boolean;
 };
 
 /**
@@ -334,6 +346,14 @@ function attributeAxWindow(
     ws.bounds !== null && framesMatch(frame, ws.bounds);
   const ownedMatch = census.windows.some((ws) => ws.pid === pid && matches(ws));
   const foreignMatch = census.windows.some((ws) => ws.pid !== pid && matches(ws));
+  // A pid-scoped AX element is itself the ownership proof (#330): when
+  // the census also places a window of this pid at the frame, the
+  // foreign match is a same-bundle-id twin's identical-layout window —
+  // coincidence, not ambiguity. The confused-listing rule below still
+  // governs every AppleScript-sourced window.
+  if (window.axPidScoped === true && ownedMatch) {
+    return "owned";
+  }
   // `"owned"` requires the frame to single out this pid: a match shared
   // with another pid's census window is ambiguous, and ambiguous is
   // unproven — the same refusal `"unmatched"` already carries (#332).
@@ -1380,7 +1400,16 @@ export class MacGuiRecovery {
     if (result.status !== 0) {
       return null;
     }
-    return parseWindowOpsState(result.stdout, this.#pid);
+    const parsed = parseWindowOpsState(result.stdout, this.#pid);
+    if (parsed === null) {
+      return null;
+    }
+    // Every window in this listing came through the pid-scoped AX
+    // element — mark it so attribution can rest on that proof (#330).
+    return {
+      frontmost: parsed.frontmost,
+      windows: parsed.windows.map((window) => ({ ...window, axPidScoped: true })),
+    };
   }
 
   /** The windows that keep the application from taking a script. */

@@ -162,6 +162,9 @@ function toGuiWindow(info: WindowOpsWindowInfo): GuiWindowInfo {
     subrole: info.subrole,
     buttons: [],
     texts: [],
+    // `WindowOpsWindowInfo` only ever comes from the pid-scoped
+    // `window-ops state` listing (#330).
+    axPidScoped: true,
     ...(info.frame === null
       ? {}
       : {

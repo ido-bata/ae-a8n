@@ -316,6 +316,9 @@ function macPanelOps(
         subrole: w.subrole,
         buttons: [],
         texts: [],
+        // `observeWindows()` only ever reads the pid-scoped
+        // `window-ops state` listing (#330).
+        axPidScoped: true,
         ...(w.frame === null
           ? {}
           : {

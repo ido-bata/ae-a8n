@@ -79,6 +79,13 @@ export function attributePanelWindow(
     return { attribution: "unproven", censusWindow: null };
   }
   const { owned, foreign } = censusMatch(frame, pid, census);
+  // A pid-scoped AX element is itself the ownership proof (#330): when
+  // the census also places a window of this pid at the frame, a foreign
+  // match is a same-bundle-id twin's identical-layout window —
+  // coincidence, not ambiguity.
+  if (window.axPidScoped === true && owned.length > 0) {
+    return { attribution: "owned", censusWindow: owned[0] ?? null };
+  }
   if (owned.length > 0 && foreign.length === 0) {
     return { attribution: "owned", censusWindow: owned[0] ?? null };
   }
