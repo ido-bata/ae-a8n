@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CLICK_AT_SCRIPT,
+  assessGuiObservation,
   GuiMutationError,
   LIST_WINDOWS_SCRIPT,
   MacGuiRecovery,
@@ -255,6 +256,52 @@ describe("the window-ops state receipt (#330)", () => {
     expect(parseWindowOpsState("not json", 4242)).toBeNull();
     expect(parseWindowOpsState("{}", 4242)).toBeNull();
     expect(parseWindowOpsState('{"windows":[]}', 4242)).toBeNull();
+  });
+});
+
+describe("pid-scoped AX attribution (#330)", () => {
+  const frame = { x: 698, y: 720, width: 324, height: 708 };
+  const census = {
+    available: true as const,
+    windows: [
+      // The same-bundle-id twin's identical-layout window at the same
+      // frame — measured on real host: both AEs keep a floating panel
+      // at exactly these coordinates.
+      { pid: 9999, owner: "After Effects", layer: 3, onScreen: true, name: "", windowNumber: 1, bounds: frame },
+      { pid: 4242, owner: "After Effects", layer: 0, onScreen: true, name: "", windowNumber: 2, bounds: frame },
+    ],
+  };
+  const base = {
+    title: "",
+    role: "AXLayoutArea",
+    subrole: "AXFloatingWindow",
+    buttons: [],
+    texts: [],
+    frame,
+  };
+
+  it("a confused listing still reads the shared frame as unmatched", () => {
+    const state = assessGuiObservation(4242, false, [base], census);
+    expect(state.windows[0]?.censusAttribution).toBe("unmatched");
+  });
+
+  it("a pid-scoped AX element rests on the owned census match alone", () => {
+    const state = assessGuiObservation(4242, false, [{ ...base, axPidScoped: true }], census);
+    expect(state.windows[0]?.censusAttribution).toBe("owned");
+  });
+
+  it("pid scope never invents ownership the census does not place", () => {
+    const foreignOnly = {
+      available: true as const,
+      windows: [census.windows[0]!],
+    };
+    const state = assessGuiObservation(
+      4242,
+      false,
+      [{ ...base, axPidScoped: true }],
+      foreignOnly,
+    );
+    expect(state.windows[0]?.censusAttribution).toBe("foreign");
   });
 });
 

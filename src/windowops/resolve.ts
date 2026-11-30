@@ -64,6 +64,10 @@ export function windowOpsGuiState(
     subrole: w.subrole,
     buttons: [],
     texts: [],
+    // This listing only ever comes from `window-ops state` — the
+    // pid-scoped AX enumeration — so every window carries the proof
+    // (#330).
+    axPidScoped: true,
     ...(w.frame === null
       ? {}
       : {
@@ -185,6 +189,9 @@ function resolveFocusedWindowTarget(input: {
     buttons: [],
     texts: [],
     frame: focused.frame,
+    // AXFocusedWindow resolves through the same pid-scoped
+    // AXUIElementCreateApplication(pid) binding (#330/#406).
+    axPidScoped: true,
   };
   const censusRows = census.available ? census.windows : [];
   const { attribution, censusWindow } = attributePanelWindow(
