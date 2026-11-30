@@ -75,6 +75,15 @@ export function monitorLeasePath(sessionDir: string): string {
   return join(sessionDir, MONITOR_LEASE_FILE);
 }
 
+/**
+ * The lease record currently on disk, or null when absent/unreadable.
+ * Read-only: callers use it to prove "the lease I hold is still the lease
+ * on disk" before a fenced write (#507) — never to take over.
+ */
+export function monitorLeaseHolder(sessionDir: string): MonitorLeaseRecord | null {
+  return readLeaseFile(monitorLeasePath(sessionDir));
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

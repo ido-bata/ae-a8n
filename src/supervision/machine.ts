@@ -386,6 +386,10 @@ export function applySupervisionEvent(
 export function initialSupervisionDoc(options: {
   readonly sessionId?: string | null;
   readonly monitor?: MonitorRecord | null;
+  /** Session epoch of the driver generation that owns this observation (#507). */
+  readonly epoch?: string | null;
+  /** Fencing token of the writer that will publish (#507). */
+  readonly fencingToken?: string | null;
   readonly now: Date;
 }): SupervisionStateDoc {
   const at = options.now.toISOString();
@@ -401,6 +405,8 @@ export function initialSupervisionDoc(options: {
     evidence: [],
     monitor: options.monitor ?? null,
     history: [{ from: "init", to: "running", at, reason: "supervision started" }],
+    ...(options.epoch === undefined ? {} : { epoch: options.epoch }),
+    ...(options.fencingToken === undefined ? {} : { fencingToken: options.fencingToken }),
     updatedAt: at,
   };
 }

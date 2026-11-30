@@ -29,7 +29,9 @@ export {
   removeSupervisionState,
   supervisionReport,
   supervisionStatePath,
+  observationWriteVerdict,
   writeSupervisionState,
+  type ObservationWriteVerdict,
   type ReadStateResult,
 } from "./state.js";
 export {
@@ -39,6 +41,7 @@ export {
   acquireMonitorLease,
   decodeMonitorLease,
   inspectMonitorLease,
+  monitorLeaseHolder,
   monitorLeasePath,
   type AcquireMonitorLeaseResult,
   type MonitorLease,
@@ -50,6 +53,7 @@ export {
   defaultMonitorPidStartedAt,
 } from "./lease.js";
 export { waitForSupervisionPhase, type WaitForPhaseOptions, type WaitOutcome } from "./wait.js";
+export { deriveSupervisionAxes } from "./axes.js";
 export {
   mergeHostState,
   snapshotToBlocking,

@@ -20,6 +20,7 @@ import {
   initialSupervisionDoc,
   inspectMonitorLease,
   monitorLeasePath,
+  observationWriteVerdict,
   readSupervisionState,
   supervisionReport,
   supervisionStatePath,
@@ -515,6 +516,74 @@ describe("monitor lease", () => {
     expect(decodeMonitorLease(JSON.parse(readFileSync(monitorLeasePath(dir), "utf-8")))?.ownerId).toBe(
       "monitor-b",
     );
+  });
+});
+
+describe("fencing verdict (#507)", () => {
+  const docWithToken = (token: string | null): SupervisionStateDoc => ({
+    ...initialSupervisionDoc({ now: T0 }),
+    fencingToken: token,
+  });
+
+  it("allows writes with no recorded token or the same token", () => {
+    expect(observationWriteVerdict(null, "fence-a", false)).toBe("allow");
+    expect(observationWriteVerdict(docWithToken(null), "fence-a", false)).toBe("allow");
+    expect(observationWriteVerdict(docWithToken(undefined as never), "fence-a", false)).toBe("allow");
+    expect(observationWriteVerdict(docWithToken("fence-a"), "fence-a", false)).toBe("allow");
+    expect(observationWriteVerdict(docWithToken("fence-a"), "fence-a", true)).toBe("allow");
+  });
+
+  it("takes over a different token only while the lease is held", () => {
+    const disk = docWithToken("fence-old");
+    expect(observationWriteVerdict(disk, "fence-new", true)).toBe("takeover");
+    expect(observationWriteVerdict(disk, "fence-new", false)).toBe("refuse");
+  });
+});
+
+describe("revision/epoch/fencing/axes schema (#507)", () => {
+  it("round-trips the new fields and rejects malformed ones", () => {
+    const dir = makeDir();
+    const doc: SupervisionStateDoc = {
+      ...initialSupervisionDoc({ now: T0, epoch: "epoch-1", fencingToken: "fence-1" }),
+      revision: 7,
+      axes: {
+        "process-identity": { state: "ok", detail: null },
+        ownership: { state: "unknown", detail: "unwired" },
+        isolation: { state: "unknown", detail: "unwired" },
+        authorization: { state: "unknown", detail: "unwired" },
+        "readiness-transport": { state: "unknown", detail: "unwired" },
+        observation: { state: "ok", detail: null },
+        hygiene: { state: "unknown", detail: "unwired" },
+        "requests-outcomes": { state: "ok", detail: null },
+      },
+    };
+    writeSupervisionState(dir, doc);
+    const read = readSupervisionState(dir);
+    expect(read.kind).toBe("state");
+    if (read.kind === "state") {
+      expect(read.doc.revision).toBe(7);
+      expect(read.doc.epoch).toBe("epoch-1");
+      expect(read.doc.fencingToken).toBe("fence-1");
+      expect(read.doc.axes?.observation.state).toBe("ok");
+    }
+
+    // A partial axes record is corrupt, not "mostly healthy".
+    const partial = JSON.parse(readFileSync(supervisionStatePath(dir), "utf-8")) as {
+      axes: Record<string, unknown>;
+    };
+    delete partial.axes.hygiene;
+    writeFileSync(supervisionStatePath(dir), JSON.stringify(partial), { mode: 0o600 });
+    expect(readSupervisionState(dir).kind).toBe("corrupt");
+
+    // Negative revision is corrupt too.
+    const bad = JSON.parse(readFileSync(supervisionStatePath(dir), "utf-8")) as {
+      axes: unknown;
+      revision: number;
+    };
+    bad.axes = doc.axes;
+    bad.revision = -1;
+    writeFileSync(supervisionStatePath(dir), JSON.stringify(bad), { mode: 0o600 });
+    expect(readSupervisionState(dir).kind).toBe("corrupt");
   });
 });
 

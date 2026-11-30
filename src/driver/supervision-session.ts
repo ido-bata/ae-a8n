@@ -90,6 +90,14 @@ export type SessionSupervisionOptions = {
   readonly intervalMs?: number;
   readonly ownerId?: string;
   /**
+   * Session epoch stamped on every published supervision document (#507):
+   * the driver generation's identity, so observation and execution stores
+   * correlate and stale writers fence out. Omit only when no session
+   * generation exists (e.g. the detached supervisor observing a pid it
+   * did not launch).
+   */
+  readonly epoch?: string | null;
+  /**
    * Session trace the monitor's publishes and read-side health evaluations
    * are recorded into (#287). Optional: without it supervision still
    * publishes durable state, it just leaves no trace rows.
@@ -248,6 +256,7 @@ export class SessionSupervision {
       ownerId: options.ownerId ?? "ae-a8n-session",
       pid: process.pid,
       ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
+      ...(options.epoch === undefined ? {} : { epoch: options.epoch }),
       ...(options.pendingRequests === undefined
         ? {}
         : { pendingRequests: options.pendingRequests }),

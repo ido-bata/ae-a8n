@@ -140,6 +140,44 @@ export type MonitorRecord = {
   readonly heartbeatAt: string;
 };
 
+/**
+ * Independent capability axes (specs/resilient-operation-control §3.1,
+ * decisions.md §2.1, #507). The single `phase` enum must never be read as
+ * the truth of every capability: each axis reports its own fact, and an
+ * axis nobody owns yet reports `unknown` — never a guessed `ok`.
+ */
+export const SUPERVISION_AXIS_NAMES = [
+  "process-identity",
+  "ownership",
+  "isolation",
+  "authorization",
+  "readiness-transport",
+  "observation",
+  "hygiene",
+  "requests-outcomes",
+] as const;
+
+export type SupervisionAxisName = (typeof SUPERVISION_AXIS_NAMES)[number];
+
+export type SupervisionAxisState =
+  /** The axis is proven healthy by fresh evidence. */
+  | "ok"
+  /** The axis is impaired but still reporting something usable. */
+  | "degraded"
+  /** The axis is blocked by a known condition. */
+  | "blocked"
+  /** No owner has wired this axis yet; the honest answer. */
+  | "unknown"
+  /** The axis cannot answer at all right now. */
+  | "unavailable";
+
+export type SupervisionAxis = {
+  readonly state: SupervisionAxisState;
+  readonly detail: string | null;
+};
+
+export type SupervisionAxes = Record<SupervisionAxisName, SupervisionAxis>;
+
 /** One recorded phase transition, kept bounded for audit. */
 export type SupervisionTransition = {
   readonly from: SupervisionPhase | "init";
@@ -172,6 +210,28 @@ export type SupervisionStateDoc = {
   readonly monitor: MonitorRecord | null;
   /** Bounded transition history (newest last, capped). */
   readonly history: readonly SupervisionTransition[];
+  /**
+   * Monotonic publish counter (#507). Optional so documents written before
+   * the revision contract still decode; readers treat absence as "no
+   * ordering proof", never as revision 0 of a live writer.
+   */
+  readonly revision?: number;
+  /**
+   * Session epoch (#507): the identity of the driver/session generation
+   * that owns this observation. Rebuilds and relaunches mint a new epoch
+   * so consumers can fence stale writers and correlate requests across
+   * the two stores. Null when no session generation is known.
+   */
+  readonly epoch?: string | null;
+  /**
+   * Fencing token of the writer that published this document (#507).
+   * Issued per monitor instance; a publish whose token does not match a
+   * live document's token is refused unless the recorded writer's
+   * heartbeat is provably stale (takeover).
+   */
+  readonly fencingToken?: string | null;
+  /** Independent capability axes; absent on pre-#507 documents. */
+  readonly axes?: SupervisionAxes;
   /** ISO-8601; when this document was last written. */
   readonly updatedAt: string;
 };
