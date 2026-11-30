@@ -18,6 +18,7 @@ import { classifyOperationRetry } from "./operation-policy.js";
 import {
   operationContract,
   unknownContinuationFor,
+  type EffectScope,
   type OperationContract,
 } from "../operations/contract.js";
 import {
@@ -1398,6 +1399,19 @@ export class AeDriver {
     if (contract.effectClass === "read-only") {
       return null;
     }
+    return this.unknownHoldForScope(contract.effectScope);
+  }
+
+  /**
+   * The UNKNOWN records holding a mutation of `scope`, or null when the
+   * operation may proceed (#510, #511). Public so non-bridge lanes —
+   * the GUI telemetry surface — can ask the same question the dispatch
+   * gate asks; the coverage rule is identical and lives in exactly one
+   * place. Never holds reads: callers pass a mutation scope only.
+   */
+  unknownHoldForScope(
+    scope: EffectScope,
+  ): { readonly scopes: readonly string[]; readonly requestIds: readonly string[] } | null {
     const held = this.#execution
       .unresolvedRequests()
       .filter((request) => request.state === "unknown");
@@ -1410,7 +1424,7 @@ export class AeDriver {
       const covers =
         request.effectScope === "session" ||
         request.effectScope === "target" ||
-        request.effectScope === contract.effectScope;
+        request.effectScope === scope;
       if (covers) {
         scopes.add(request.effectScope);
         requestIds.push(request.id);

@@ -170,3 +170,60 @@ describe("UNKNOWN-hold gate (#510)", () => {
     ).toThrow(TypeError);
   });
 });
+
+describe("GUI-lane UNKNOWN hold (#511)", () => {
+  it("holds registry-declared GUI mutations through session telemetry", async () => {
+    seedUnknown("u-gui", "layer.applyEffect", "session");
+    const driver = makeDriver();
+    await driver.start();
+    const { Session } = await import("../src/api/session.js");
+    const session = new Session(
+      driver,
+      new TraceRecorder({ file: join(sessionRoot, "trace-session.jsonl") }),
+    );
+
+    let ran = false;
+    await expect(
+      session.telemetry.run("windowOps.resize", () => {
+        ran = true;
+      }),
+    ).rejects.toBeInstanceOf(UnknownScopeHoldError);
+    expect(ran).toBe(false);
+
+    // Dynamic input ops resolve through INPUT_OPERATION_GATES: a
+    // mutate-gui kind is held, an observe kind is not.
+    await expect(
+      session.telemetry.run("input.mouse-click", () => {}),
+    ).rejects.toBeInstanceOf(UnknownScopeHoldError);
+    await expect(
+      session.telemetry.run("input.clipboard-read", () => "ok"),
+    ).resolves.toBe("ok");
+
+    // Observe-class GUI ops continue while the hold stands — reconcile
+    // reads must stay possible.
+    await expect(
+      session.telemetry.run("windowOps.state", () => "state"),
+    ).resolves.toBe("state");
+
+    // Acknowledging the UNKNOWN releases the GUI lane too.
+    expect(driver.acknowledgeUnknown("u-gui", "discarded")).toBe(true);
+    await expect(
+      session.telemetry.run("windowOps.resize", () => "done"),
+    ).resolves.toBe("done");
+  });
+
+  it("does not hold GUI mutations under a shared-resource UNKNOWN", async () => {
+    seedUnknown("u-shared", "app.render", "shared-resource");
+    const driver = makeDriver();
+    await driver.start();
+    const { Session } = await import("../src/api/session.js");
+    const session = new Session(
+      driver,
+      new TraceRecorder({ file: join(sessionRoot, "trace-session2.jsonl") }),
+    );
+
+    await expect(
+      session.telemetry.run("menuBar.invoke", () => "invoked"),
+    ).resolves.toBe("invoked");
+  });
+});
