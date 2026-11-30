@@ -18,6 +18,7 @@
 
 import { join } from "node:path";
 
+import { captureStats } from "../evidence/png-stats.js";
 import { DIALOG_TAXONOMY, dialogClassByName } from "../platform/dialog-taxonomy.js";
 import type { DialogWindow } from "../platform/recovery-policy.js";
 import {
@@ -137,6 +138,20 @@ export type CensusWindowCapture = {
 
 export interface HostRecovery {
   attempt(context: RecoveryContext): Promise<RecoveryOutcome>;
+}
+
+/**
+ * Pixel-level quality note for a written capture (#509): a non-empty
+ * file is not evidence — a black frame or a flat card is a capture that
+ * succeeded and still proves nothing. `real` returns undefined so the
+ * common path stays silent; every other verdict is recorded on the
+ * outcome, never allowed to fail the recovery itself.
+ */
+function captureQualityNote(path: string): string | undefined {
+  const stats = captureStats(path);
+  return stats.verdict === "real"
+    ? undefined
+    : `screen capture ${stats.verdict}: ${stats.reason}`;
 }
 
 /**
@@ -759,6 +774,7 @@ export class MacHostRecovery implements HostRecovery {
         try {
           gui.capture(screenshotPath);
           shot = screenshotPath;
+          shotNote = captureQualityNote(screenshotPath);
         } catch (error) {
           shotNote = `screen capture failed: ${errorMessage(error)}`;
         }
@@ -788,6 +804,7 @@ export class MacHostRecovery implements HostRecovery {
     try {
       gui.capture(screenshotPath);
       shot = screenshotPath;
+      shotNote = captureQualityNote(screenshotPath);
     } catch (error) {
       // A screenshot that cannot be taken does not stop the recovery; the
       // accessibility report is the primary evidence. The failure is
@@ -923,7 +940,13 @@ export class MacHostRecovery implements HostRecovery {
     );
     try {
       gui.captureWindowById(path, windowNumber);
-      return { window, windowNumber, path };
+      const quality = captureQualityNote(path);
+      return {
+        window,
+        windowNumber,
+        path,
+        ...(quality === undefined ? {} : { note: quality }),
+      };
     } catch (error) {
       return {
         window,
@@ -1022,7 +1045,11 @@ export class MacHostRecovery implements HostRecovery {
     const captureAfter = (): { path?: string; note?: string } => {
       try {
         gui.capture(afterShot);
-        return { path: afterShot };
+        const quality = captureQualityNote(afterShot);
+        return {
+          path: afterShot,
+          ...(quality === undefined ? {} : { note: quality }),
+        };
       } catch (error) {
         return { note: `post-press capture failed: ${errorMessage(error)}` };
       }

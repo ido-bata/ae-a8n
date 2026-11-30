@@ -33,6 +33,7 @@ import {
   type WindowCensus,
   type WindowServerWindow,
 } from "../platform/darwin/window-census.js";
+import { captureStats } from "../evidence/png-stats.js";
 import { errorMessage } from "../errors.js";
 import {
   acquireGuiLease,
@@ -1946,14 +1947,24 @@ export function boundedObservationRunSession(
     });
 }
 
-/** Whether a screenshot file was written and is not empty. Mainly a test seam. */
+/**
+ * Whether a screenshot file is a real capture (#509): it must decode as a
+ * supported PNG AND its pixels must not be a black frame or a single
+ * flat colour. A non-empty file alone proved nothing — an occluded or
+ * dead capture wrote bytes too. `unreadable` (unsupported PNG variant)
+ * is not "real": the honest answer is false, and callers that need the
+ * detail use `captureStats`.
+ */
 export function screenshotLooksReal(path: string): boolean {
   try {
     const stat = execFileSync("stat", ["-f", "%z", path], { encoding: "utf-8" });
-    return Number(stat.trim()) > 0;
+    if (Number(stat.trim()) <= 0) {
+      return false;
+    }
   } catch {
     return false;
   }
+  return captureStats(path).verdict === "real";
 }
 
 export { MacSessionError };
