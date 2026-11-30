@@ -125,6 +125,8 @@ Session-stream input has no address — it goes to the focused element of the fo
 
 If the target cannot be made foreground/focused (e.g., another app holds it and focus-stealing is not authorized), the op refuses *before posting* — typing into whatever happens to be focused is the failure mode this contract exists to prevent. Frontmost-app state is restored afterwards where we changed it.
 
+- **Confirmed delta (#509, resilient-operation-control §3.4 Foreign Focus Yield).** A mid-sequence focus move is typed by *who took focus*: `blocked-foreign-focus` when the readback names a pid other than the target's (another application stole focus — the FFY case), `focus-lost` when focus moved within the target pid or became unreadable. Both abort before the next post, run the §5.5 cleanup (pressed-key reverse release, modifier/clipboard/IME restore, focus restore where changed), and never re-foreground on their own — recovery is the caller's decision through the supervision/lease path.
+
 ### 5.4 Global-input authorization
 
 Session-stream posting and shared-state mutation are **global in effect** even when aimed at our target: on a shared console session they can land in a foreign app if focus proof is wrong, and on any session they disturb the user's real input. Rules:

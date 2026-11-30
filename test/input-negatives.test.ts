@@ -335,7 +335,7 @@ describe("wrong-focus abort", () => {
     };
     const record = await runInputPlan(keyPlan(4), deps({ poster, focus }));
     expect(record.verdict).toBe("indeterminate");
-    expect(record.refusal?.code).toBe("focus-lost");
+    expect(record.refusal?.code).toBe("blocked-foreign-focus");
     expect(record.focus.changedMidSequence).toBe(true);
     expect(record.focus.after?.pid).toBe(31337);
     // Step 0 posted (down+up of k0); the guard before step 1 saw the
@@ -344,6 +344,33 @@ describe("wrong-focus abort", () => {
       "down:k0",
     ]);
     expect(record.steps).toHaveLength(1);
+    expect(record.cleanup.allRestored).toBe(true);
+  });
+
+  it("FFY abort releases only our own held keys — never finishes into the foreign focus", async () => {
+    const poster = new FakePoster();
+    const focus = fakeFocus(holder(PID));
+    // Focus escapes to a foreign pid while our key is still held down.
+    const origDown = poster.keyDown.bind(poster);
+    poster.keyDown = (key: string, modifiers?: readonly string[]) => {
+      origDown(key, modifiers);
+      focus.set(holder(31337, null));
+    };
+    const plan: InputPlan = {
+      operation: "type-sequential",
+      steps: [
+        { kind: "key-down", key: "a", modifiers: [] },
+        { kind: "key-press", key: "b" },
+      ],
+    };
+    const record = await runInputPlan(plan, deps({ poster, focus }));
+    expect(record.verdict).toBe("indeterminate");
+    expect(record.refusal?.code).toBe("blocked-foreign-focus");
+    expect(record.focus.changedMidSequence).toBe(true);
+    // The held 'a' was released by cleanup (reverse-order residue
+    // sweep); 'b' never posted into the foreign focus.
+    expect(poster.calls).toContain("up:a");
+    expect(poster.calls.some((c) => c.includes("down:b"))).toBe(false);
     expect(record.cleanup.allRestored).toBe(true);
   });
 
