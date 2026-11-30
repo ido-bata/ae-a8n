@@ -594,6 +594,15 @@ export const LIST_WINDOWS_SCRIPT = [
   "        set wsize to ((item 1 of (get size of w)) as string) & \",\" & ((item 2 of (get size of w)) as string)",
   "      end try",
   "      if wpos is not \"\" and wsize is not \"\" then set report to report & \"G|\" & wpos & \"|\" & wsize & linefeed",
+  // The children walk is the listing's entire cost (#528): `static texts`
+  // and `buttons` of a full-size main window take seconds of AX round-trips,
+  // and every consumer reads them only for windows `isBlockingWindow` could
+  // flag — role or subrole naming a dialog, sheet or alert. Gate the walk on
+  // exactly that shape, the same predicate the UI-elements loop below
+  // already applies; a non-candidate window reports empty texts/buttons,
+  // which no classifier can distinguish from "had none" because it is
+  // never blocking evidence either way.
+  "      if wrole contains \"Dialog\" or wrole contains \"Sheet\" or wrole contains \"Alert\" or wsub contains \"Dialog\" or wsub contains \"Sheet\" or wsub contains \"Alert\" then",
   "      set wtexts to {}",
   "      try",
   "        set wtexts to static texts of w",
@@ -636,6 +645,7 @@ export const LIST_WINDOWS_SCRIPT = [
   "        end try",
   "        set report to report & \"B|\" & my a8nClean(btitle) & \"|\" & my a8nClean(bdesc) & \"|\" & bpos & \"|\" & bsize & linefeed",
   "      end repeat",
+  "      end if",
   "    end repeat",
   // After Effects does not vend its windows through the `windows` class or
   // the AXWindows attribute — measured on AE 2026 (2026-11-23, issue #304):
