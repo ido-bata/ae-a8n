@@ -340,10 +340,15 @@ describe("the app main window is not a blocker (RC attempt-11)", () => {
     expect(isBlockingWindow(state.windows[0]!)).toBe(true);
   });
 
-  it("keeps every candidate blocking when a second dialog-shaped window exists", () => {
+  it("suppresses the main surface even when a real dialog is also up (#556)", () => {
+    // Real-host shape: the project window (AXLayoutArea/AXDialog, layer 0)
+    // sits beside the ui.alert dialog (AXWindow/AXDialog, modal layer).
+    // The sole-window gate used to leave BOTH blocking, so the unmeasured
+    // project window quarantined the run instead of the alert being pressed.
     const modal = {
       ...mainWindow,
-      title: "missing value",
+      role: "AXWindow",
+      title: "通知",
       frame: modalFrame,
     };
     const census = {
@@ -354,7 +359,22 @@ describe("the app main window is not a blocker (RC attempt-11)", () => {
       ],
     };
     const state = assessGuiObservation(4242, false, [mainWindow, modal], census);
-    expect(state.windows.map((w) => isBlockingWindow(w))).toEqual([true, true]);
+    expect(state.windows.map((w) => isBlockingWindow(w))).toEqual([false, true]);
+  });
+
+  it("keeps an AXLayoutArea dialog at a modal layer blocking", () => {
+    // Role alone is not the verdict: an AXLayoutArea-shaped window the
+    // census places above layer 0 keeps its blocking answer.
+    const modal = { ...mainWindow, frame: modalFrame };
+    const census = {
+      available: true as const,
+      windows: [
+        { pid: 4242, owner: "After Effects", layer: 0, onScreen: true, name: "", windowNumber: 1, bounds: mainFrame },
+        { pid: 4242, owner: "After Effects", layer: 8, onScreen: true, name: "", windowNumber: 2, bounds: modalFrame },
+      ],
+    };
+    const state = assessGuiObservation(4242, false, [mainWindow, modal], census);
+    expect(state.windows.map((w) => isBlockingWindow(w))).toEqual([false, true]);
   });
 
   it("never suppresses without census proof", () => {
