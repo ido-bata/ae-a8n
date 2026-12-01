@@ -8,6 +8,7 @@
 //   ./input-drag press   --x 640 --y 480 [--tap hid|session]
 //   ./input-drag move    --x 640 --y 480 [--tap hid|session]
 //   ./input-drag release --x 640 --y 480 [--tap hid|session]
+//   ./input-drag to-pid PID press|move|release --x N --y N
 //   ./input-drag filedrag --file /tmp/fixture.png --from 100,100 --to 400,300 \
 //       [--steps 24] [--step-delay-ms 16] [--dwell-ms N] [--vend fileurl|legacy]
 //
@@ -43,10 +44,18 @@ usage:
   input-drag release --x N --y N [--tap hid|session]
   input-drag filedrag --file PATH --from X,Y --to X,Y
       [--steps N] [--step-delay-ms N] [--dwell-ms N] [--vend fileurl|legacy]
+  input-drag to-pid PID press|move|release --x N --y N [--window CGWindowID]
 
 --x/--y are global display points (top-left origin). --steps defaults
 to 24, --step-delay-ms to 16, --dwell-ms to 0. `filedrag` shows a small
 borderless helper window at --from for the duration of the drag.
+`to-pid` posts press/move/release with CGEventPostToPid — they land in
+the target process's event queue without moving the cursor or
+activating the app (ADR-0010 channel, same as input-mouse to-pid).
+`--window` stamps kCGMouseEventWindowUnderMousePointer{,ThatCanHandleThisEvent}
+with the target's CGWindowID: real events carry these fields because the
+window server sets them during routing, and PostToPid bypasses that
+routing — without them AppKit may not associate the event with a window.
 """
 
 func failUsage(_ message: String) -> Never {
@@ -82,6 +91,8 @@ struct Parsed {
     var dwellMs = 0
     var vend = "fileurl"
     var tap = TapKind.session
+    var targetPid: pid_t? = nil
+    var windowId: Int64? = nil
 }
 
 func parsePoint(_ value: String, _ flag: String) -> Point {
@@ -144,6 +155,10 @@ func parse(_ args: [String]) -> Parsed {
                 failUsage("--tap expects hid or session")
             }
             p.tap = tap
+        case "--window":
+            let v = takeValue()
+            guard let n = Int64(v) else { failUsage("--window expects a CGWindowID integer") }
+            p.windowId = n
         default:
             if arg.hasPrefix("--") { failUsage("unknown option \(arg)") }
             failUsage("unexpected argument \(arg)")
@@ -211,13 +226,29 @@ func runSegment(_ p: Parsed, action: String) {
         events = [up]
     }
 
+    // Stamp the window-routing fields when --window was given. The real
+    // event stream gets these from the window server; PostToPid bypasses
+    // it, so AppKit may otherwise fail to associate the event with a
+    // window and drop it before hit-testing.
+    if let wid = p.windowId {
+        for event in events {
+            event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: wid)
+            event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: wid)
+        }
+    }
+
     // Small inter-event delays match the proven #411 pacing.
     for (index, event) in events.enumerated() {
         if index > 0 { usleep(20_000) }
-        event.post(tap: p.tap.location)
+        if let pid = p.targetPid {
+            event.postToPid(pid)
+        } else {
+            event.post(tap: p.tap.location)
+        }
     }
     if action == "press" { usleep(20_000) }
-    print("{\"ok\":true,\"action\":\"\(action)\",\"verdict\":\"performed\",\"x\":\(x),\"y\":\(y),\"channel\":\"\(p.tap.name)\"}")
+    let channel = p.targetPid.map { "pid:\($0)" } ?? p.tap.name
+    print("{\"ok\":true,\"action\":\"\(action)\",\"verdict\":\"performed\",\"x\":\(x),\"y\":\(y),\"channel\":\"\(channel)\"}")
 }
 
 // MARK: - filedrag (NSDraggingSession source)
@@ -453,8 +484,17 @@ func runFileDrag(_ p: Parsed, file: String, from: Point, to: Point) {
 // MARK: - main
 
 guard CommandLine.arguments.count >= 2 else { failUsage("missing subcommand") }
-let args = Array(CommandLine.arguments.dropFirst())
-let p = parse(args)
+var args = Array(CommandLine.arguments.dropFirst())
+var targetPid: pid_t? = nil
+if args.first == "to-pid" {
+    guard args.count >= 2, let pid = pid_t(args[1]) else {
+        failUsage("to-pid expects a pid")
+    }
+    targetPid = pid
+    args.removeFirst(2)
+}
+var p = parse(args)
+p.targetPid = targetPid
 switch p.mode {
 case "press": runSegment(p, action: "press")
 case "move": runSegment(p, action: "move")

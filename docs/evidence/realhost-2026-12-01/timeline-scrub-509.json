@@ -1,0 +1,1883 @@
+{
+  "schema": "a8n.poc-timeline-scrub/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T15:11:02.864Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T15:11:02.889Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-01T15:11:02.890Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "post-helper",
+      "at": "2026-12-01T15:11:02.890Z",
+      "path": "/tmp/ae-a8n-poc-input-post"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T15:12:39.214Z",
+      "pid": 74938,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "open-project",
+      "at": "2026-12-01T15:12:45.493Z",
+      "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep"
+    },
+    {
+      "name": "poc-scrub-mx4u6433",
+      "at": "2026-12-01T15:12:45.736Z"
+    },
+    {
+      "name": "poc-scrub-mx4u6433",
+      "at": "2026-12-01T15:12:45.849Z",
+      "width": 320,
+      "height": 240,
+      "duration": 10,
+      "frameRate": 30,
+      "layerCount": 0
+    },
+    {
+      "name": "poc-scrub-mx4u6433",
+      "at": "2026-12-01T15:12:45.978Z"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T15:12:49.175Z",
+      "title": "fixture.aep *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-01T15:12:49.531Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      }
+    },
+    {
+      "name": "main-window-number",
+      "at": "2026-12-01T15:12:49.568Z",
+      "windowNumber": 12303
+    },
+    {
+      "name": "timeline-pane-unresolved",
+      "at": "2026-12-01T15:12:50.041Z",
+      "error": "the docked-pane walk of pid 74938 reported \"no-root\": no window-shaped AX element matches the parent frame",
+      "note": "System Events UI-elements walk cannot see AE's window tree (#406-class); probe falls back to census geometry"
+    },
+    {
+      "name": "probe-region",
+      "at": "2026-12-01T15:12:50.041Z",
+      "paneFrame": null,
+      "probeRegion": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      }
+    },
+    {
+      "name": "window-capture",
+      "at": "2026-12-01T15:12:50.151Z",
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/timeline-scrub-window.png"
+    },
+    {
+      "name": "comp-time-before",
+      "at": "2026-12-01T15:12:50.335Z",
+      "seconds": 0,
+      "frame": 0
+    },
+    {
+      "name": "probe-zone",
+      "at": "2026-12-01T15:12:50.335Z",
+      "probeRegion": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "probeZone": {
+        "x": 80,
+        "y": 459.28,
+        "width": 1026,
+        "height": 244.72
+      }
+    },
+    {
+      "name": "region-census",
+      "at": "2026-12-01T15:12:51.984Z",
+      "count": 33,
+      "windows": [
+        {
+          "pid": 74938,
+          "owner": "After Effects",
+          "name": "",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 12298,
+          "bounds": {
+            "x": 0,
+            "y": 612,
+            "width": 500,
+            "height": 500
+          }
+        },
+        {
+          "pid": 17038,
+          "owner": "ターミナル",
+          "name": "rebui — -zsh — 120×30",
+          "layer": 0,
+          "onScreen": true,
+          "windowNumber": 12014,
+          "bounds": {
+            "x": 43,
+            "y": 39,
+            "width": 860,
+            "height": 499
+          }
+        },
+        {
+          "pid": 842,
+          "owner": "CursorUIViewService",
+          "name": "",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 11754,
+          "bounds": {
+            "x": 605,
+            "y": 119,
+            "width": 64,
+            "height": 64
+          }
+        },
+        {
+          "pid": 681,
+          "owner": "コントロールセンター",
+          "name": "コントロールセンター",
+          "layer": 101,
+          "onScreen": false,
+          "windowNumber": 7206,
+          "bounds": {
+            "x": 1036,
+            "y": 38,
+            "width": 522,
+            "height": 1045
+          }
+        },
+        {
+          "pid": 17365,
+          "owner": "Tarn",
+          "name": "",
+          "layer": 103,
+          "onScreen": false,
+          "windowNumber": 4890,
+          "bounds": {
+            "x": 756,
+            "y": 554,
+            "width": 152,
+            "height": 20
+          }
+        },
+        {
+          "pid": 427,
+          "owner": "loginwindow",
+          "name": "アプリケーションの強制終了",
+          "layer": 996,
+          "onScreen": false,
+          "windowNumber": 4014,
+          "bounds": {
+            "x": 122,
+            "y": 372,
+            "width": 370,
+            "height": 310
+          }
+        },
+        {
+          "pid": 17365,
+          "owner": "Tarn",
+          "name": "",
+          "layer": 3,
+          "onScreen": false,
+          "windowNumber": 148,
+          "bounds": {
+            "x": 605,
+            "y": 106,
+            "width": 84,
+            "height": 77
+          }
+        },
+        {
+          "pid": 640,
+          "owner": "WindowManager",
+          "name": "Fullscreen Backdrop",
+          "layer": -2147483622,
+          "onScreen": false,
+          "windowNumber": 143,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 423,
+          "owner": "Window Server",
+          "name": "underbelly",
+          "layer": -2147483602,
+          "onScreen": false,
+          "windowNumber": 146,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 94
+          }
+        },
+        {
+          "pid": 640,
+          "owner": "WindowManager",
+          "name": "Wallpaper",
+          "layer": -2147483624,
+          "onScreen": false,
+          "windowNumber": 142,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 17365,
+          "owner": "Tarn",
+          "name": "",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 141,
+          "bounds": {
+            "x": 0,
+            "y": 38,
+            "width": 1710,
+            "height": 32
+          }
+        },
+        {
+          "pid": 664,
+          "owner": "壁紙",
+          "name": "Offscreen Wallpaper Window",
+          "layer": -2147483625,
+          "onScreen": true,
+          "windowNumber": 93,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 74938,
+          "owner": "After Effects",
+          "name": "",
+          "layer": 3,
+          "onScreen": true,
+          "windowNumber": 12306,
+          "bounds": {
+            "x": 1101,
+            "y": 241,
+            "width": 640,
+            "height": 504
+          }
+        },
+        {
+          "pid": 423,
+          "owner": "Window Server",
+          "name": "underbelly",
+          "layer": -2147483602,
+          "onScreen": false,
+          "windowNumber": 92,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 94
+          }
+        },
+        {
+          "pid": 74938,
+          "owner": "After Effects",
+          "name": "fixture.aep *",
+          "layer": 0,
+          "onScreen": true,
+          "windowNumber": 12303,
+          "bounds": {
+            "x": 80,
+            "y": 60,
+            "width": 1026,
+            "height": 644
+          }
+        },
+        {
+          "pid": 640,
+          "owner": "WindowManager",
+          "name": "Fullscreen Backdrop",
+          "layer": -2147483622,
+          "onScreen": false,
+          "windowNumber": 89,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 640,
+          "owner": "WindowManager",
+          "name": "Wallpaper",
+          "layer": -2147483624,
+          "onScreen": false,
+          "windowNumber": 88,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 4485,
+          "owner": "Ghostty",
+          "name": "",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 87,
+          "bounds": {
+            "x": 0,
+            "y": 38,
+            "width": 1710,
+            "height": 32
+          }
+        },
+        {
+          "pid": 4485,
+          "owner": "Ghostty",
+          "name": "🔔 mac: video-editor-concept",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 81,
+          "bounds": {
+            "x": 0,
+            "y": 38,
+            "width": 1710,
+            "height": 1074
+          }
+        },
+        {
+          "pid": 997,
+          "owner": "UniClipboard",
+          "name": "UniClipboard History",
+          "layer": 101,
+          "onScreen": false,
+          "windowNumber": 62,
+          "bounds": {
+            "x": 665,
+            "y": 393,
+            "width": 380,
+            "height": 366
+          }
+        },
+        {
+          "pid": 17365,
+          "owner": "Tarn",
+          "name": "Tarn",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 137,
+          "bounds": {
+            "x": 0,
+            "y": 38,
+            "width": 1710,
+            "height": 1074
+          }
+        },
+        {
+          "pid": 427,
+          "owner": "loginwindow",
+          "name": "",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 3980,
+          "bounds": {
+            "x": 0,
+            "y": 612,
+            "width": 500,
+            "height": 500
+          }
+        },
+        {
+          "pid": 683,
+          "owner": "Finder",
+          "name": "",
+          "layer": -2147483603,
+          "onScreen": true,
+          "windowNumber": 36,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 678,
+          "owner": "Dock",
+          "name": "Dock",
+          "layer": 20,
+          "onScreen": false,
+          "windowNumber": 19,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 640,
+          "owner": "WindowManager",
+          "name": "Wallpaper",
+          "layer": -2147483624,
+          "onScreen": true,
+          "windowNumber": 14,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 799,
+          "owner": "通知センター",
+          "name": "Notification Center",
+          "layer": 23,
+          "onScreen": false,
+          "windowNumber": 31,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 423,
+          "owner": "Window Server",
+          "name": "underbelly",
+          "layer": -2147483602,
+          "onScreen": false,
+          "windowNumber": 7,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 94
+          }
+        },
+        {
+          "pid": 17038,
+          "owner": "ターミナル",
+          "name": "",
+          "layer": 0,
+          "onScreen": false,
+          "windowNumber": 12022,
+          "bounds": {
+            "x": 0,
+            "y": 612,
+            "width": 500,
+            "height": 500
+          }
+        },
+        {
+          "pid": 52856,
+          "owner": "日本語入力プログラム ",
+          "name": "",
+          "layer": 20,
+          "onScreen": false,
+          "windowNumber": 10052,
+          "bounds": {
+            "x": 358,
+            "y": 301,
+            "width": 163,
+            "height": 140
+          }
+        },
+        {
+          "pid": 716,
+          "owner": "Siri",
+          "name": "",
+          "layer": 23,
+          "onScreen": false,
+          "windowNumber": 26,
+          "bounds": {
+            "x": 433,
+            "y": 253,
+            "width": 844,
+            "height": 617
+          }
+        },
+        {
+          "pid": 423,
+          "owner": "Window Server",
+          "name": "Display 1 Backstop",
+          "layer": -2147483626,
+          "onScreen": true,
+          "windowNumber": 3,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 1112
+          }
+        },
+        {
+          "pid": 17038,
+          "owner": "ターミナル",
+          "name": "rebui — mac: repo — herdr session attach rc298v — 120×30",
+          "layer": 0,
+          "onScreen": true,
+          "windowNumber": 12019,
+          "bounds": {
+            "x": 72,
+            "y": 68,
+            "width": 860,
+            "height": 499
+          }
+        },
+        {
+          "pid": 423,
+          "owner": "Window Server",
+          "name": "Cursor",
+          "layer": 2147483630,
+          "onScreen": true,
+          "windowNumber": 2,
+          "bounds": {
+            "x": 501,
+            "y": 659,
+            "width": 28,
+            "height": 40
+          }
+        }
+      ]
+    },
+    {
+      "name": "probe-band3",
+      "at": "2026-12-01T15:13:02.823Z",
+      "y": 545,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-band4",
+      "at": "2026-12-01T15:13:07.157Z",
+      "y": 569,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-band5",
+      "at": "2026-12-01T15:13:11.488Z",
+      "y": 594,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-band6",
+      "at": "2026-12-01T15:13:15.747Z",
+      "y": 618,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-band7",
+      "at": "2026-12-01T15:13:20.091Z",
+      "y": 643,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-band8",
+      "at": "2026-12-01T15:13:24.636Z",
+      "y": 667,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-band9",
+      "at": "2026-12-01T15:13:28.939Z",
+      "y": 692,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      }
+    },
+    {
+      "name": "probe-summary",
+      "at": "2026-12-01T15:13:28.940Z",
+      "workingCount": 0,
+      "workingBands": [],
+      "workingY": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "clickWorkingY": []
+    },
+    {
+      "name": "key-probe",
+      "at": "2026-12-01T15:13:32.250Z",
+      "rulerPoint": {
+        "x": 644.3000000000001,
+        "y": 568.76
+      },
+      "clickReceipts": 3,
+      "before": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "afterRight": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaRightFrames": 0,
+      "afterLeft": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaNetFrames": 0,
+      "receipts": 8
+    },
+    {
+      "name": "reactivation-probe",
+      "at": "2026-12-01T15:13:36.865Z",
+      "point": {
+        "x": 644.3000000000001,
+        "y": 568.76
+      },
+      "before": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "afterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "afterDrag": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "dragDeltaFrames": 0,
+      "pixels": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-reactivation.png",
+        "changed": false
+      },
+      "receipts": 13
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T15:13:37.910Z"
+    }
+  ],
+  "probes": [
+    {
+      "band": 0,
+      "y": 471.51599999999996,
+      "runs": [
+        {
+          "x0": 912,
+          "x1": 1104
+        }
+      ],
+      "skipped": "no owned topmost x-run >= 200pt at this y"
+    },
+    {
+      "band": 1,
+      "y": 495.98799999999994,
+      "runs": [
+        {
+          "x0": 912,
+          "x1": 1104
+        }
+      ],
+      "skipped": "no owned topmost x-run >= 200pt at this y"
+    },
+    {
+      "band": 2,
+      "y": 520.4599999999999,
+      "runs": [
+        {
+          "x0": 912,
+          "x1": 1104
+        }
+      ],
+      "skipped": "no owned topmost x-run >= 200pt at this y"
+    },
+    {
+      "band": 3,
+      "y": 544.932,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 544.932
+      },
+      "to": {
+        "x": 1092,
+        "y": 544.932
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 545,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band3-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 545,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 545,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band3-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "band": 4,
+      "y": 569.404,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 569.404
+      },
+      "to": {
+        "x": 1092,
+        "y": 569.404
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 569,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band4-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 569,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 569,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band4-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "band": 5,
+      "y": 593.876,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 593.876
+      },
+      "to": {
+        "x": 1092,
+        "y": 593.876
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 594,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band5-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 594,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 594,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band5-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "band": 6,
+      "y": 618.348,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 618.348
+      },
+      "to": {
+        "x": 1092,
+        "y": 618.348
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 618,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band6-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 618,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 618,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band6-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "band": 7,
+      "y": 642.8199999999999,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 642.8199999999999
+      },
+      "to": {
+        "x": 1092,
+        "y": 642.8199999999999
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 643,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band7-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 643,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 643,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band7-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "band": 8,
+      "y": 667.2919999999999,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 667.2919999999999
+      },
+      "to": {
+        "x": 1092,
+        "y": 667.2919999999999
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 667,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band8-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 667,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 667,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band8-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "band": 9,
+      "y": 691.764,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1104
+        }
+      ],
+      "from": {
+        "x": 489.6,
+        "y": 691.764
+      },
+      "to": {
+        "x": 1092,
+        "y": 691.764
+      },
+      "topFrom": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 74938,
+        "windowNumber": 12303,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": true,
+      "clickReceipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 791,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 791,
+          "y": 692,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band9-click.png",
+        "changed": false
+      },
+      "receipts": [
+        {
+          "ok": true,
+          "action": "press",
+          "verdict": "performed",
+          "x": 490,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 565,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 640,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 716,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 791,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 866,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 941,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1017,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "move",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 692,
+          "channel": "pid:74938"
+        },
+        {
+          "ok": true,
+          "action": "release",
+          "verdict": "performed",
+          "x": 1092,
+          "y": 692,
+          "channel": "pid:74938"
+        }
+      ],
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-band9-drag.png",
+        "changed": false
+      }
+    }
+  ],
+  "keyProbe": {
+    "deltaRightFrames": 0,
+    "deltaNetFrames": 0,
+    "pixelsAfterKeys": {
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/probe-keys.png",
+      "changed": false
+    }
+  },
+  "scrub": null,
+  "outcome": "mechanism-absent",
+  "reason": "no probed strip moved comp.time and no posted event changed a single window pixel — on this host none of session-tap, HID-tap or PostToPid mouse/keyboard reaches AE's main-window content (PostToPid Return DOES dismiss app-modal alerts, verified separately); the blocker is input delivery, not timeline geometry",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}
