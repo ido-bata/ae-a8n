@@ -41,7 +41,8 @@
     "skills",
     "examples/*.ts",
     "CHANGELOG.md",
-    "vendor/darwin-window-ops"
+    "vendor/darwin-window-ops",
+    "vendor/darwin-input-helpers"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
