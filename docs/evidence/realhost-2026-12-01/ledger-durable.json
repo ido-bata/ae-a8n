@@ -1,0 +1,79 @@
+{
+  "schema": "a8n.poc-ledger-durable/v1",
+  "issue": 510,
+  "recordedAt": "2026-12-01T11:31:59.884Z",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T11:31:59.918Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "seed",
+      "at": "2026-12-01T11:31:59.946Z",
+      "sessionRoot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-durable-BFGrxM",
+      "record": "req-poc-durable-1"
+    },
+    {
+      "name": "launch-1",
+      "at": "2026-12-01T11:32:13.732Z",
+      "pid": 77248
+    },
+    {
+      "name": "close-1",
+      "at": "2026-12-01T11:32:16.547Z",
+      "closed": true
+    },
+    {
+      "name": "launch-2",
+      "at": "2026-12-01T11:32:24.723Z",
+      "pid": 81940
+    },
+    {
+      "name": "close-2",
+      "at": "2026-12-01T11:32:26.409Z",
+      "closed": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T11:32:26.439Z",
+      "remaining": []
+    },
+    {
+      "name": "results",
+      "at": "2026-12-01T11:32:26.470Z",
+      "generation1": {
+        "moved": false,
+        "name": "UnknownScopeHoldError",
+        "code": "A8N-UNK-001",
+        "message": "windowOps.move was not sent: 1 earlier request(s) left an UNKNOWN outcome in scope session, and this operation's effect scope is covered by that hold. Reads may continue; reconcile or acknowledge the UNKNOWN request(s), or rebuild the session, before mutating again."
+      },
+      "generation2": {
+        "moved": false,
+        "name": "UnknownScopeHoldError",
+        "code": "A8N-UNK-001",
+        "message": "windowOps.move was not sent: 1 earlier request(s) left an UNKNOWN outcome in scope session, and this operation's effect scope is covered by that hold. Reads may continue; reconcile or acknowledge the UNKNOWN request(s), or rebuild the session, before mutating again."
+      },
+      "diskRecord": {
+        "id": "req-poc-durable-1",
+        "method": "comp.setEnabled",
+        "transport": "extendscript",
+        "effectClass": "mutating",
+        "effectScope": "session",
+        "state": "unknown",
+        "since": "2026-12-01T11:31:59.945Z",
+        "settledAt": null,
+        "outcome": null
+      },
+      "ack": {
+        "transitioned": true
+      },
+      "afterAck": {
+        "moved": true
+      }
+    }
+  ],
+  "outcome": "pass",
+  "remainingInstances": []
+}
