@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.rc-run-manifest/v1",
+  "spec": "specs/release-acceptance/spec.md",
+  "createdAt": "2026-12-01",
+  "attempt": "attempt-14 — full-matrix re-verification on the post-#560 freeze. Prior run: rc-r13 (candidate 9c55f3e, tarball 1f6eb660…) was a targeted re-verification of the #550 escalation fix; the full matrix last completed at rc-r12 (6af4767). This freeze adds: #552 ADR-0010 pixel-press + default-key recovery channel (PRs #554/#555/#559/#560) — CGEventPostToPid keyboard measured to dismiss AE modals where pid-directed mouse clicks do not; frontmost-census gate before any key press. Harness inherited from rc-r13 with paths/candidate/labels adapted r13→r14.",
+  "candidate": {
+    "commit": "5996f8fc8570d39f71c0d29ac8ffbdbb65dca919",
+    "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+    "tarballSha256": "92f7c24e7c27277f157352e705e08a5c52f403c297b51ade010c0f2fe27bb410",
+    "package": "@ido-bata/ae-a8n",
+    "version": "0.6.0",
+    "frozenFrom": "origin/release-0-7-0 HEAD at attempt-14 start (5996f8f = merge of PR #560). npm pack at 5996f8f; prepack rebuilt dist and vendor/darwin-{window-ops,input-helpers} via swiftc; repack reproduced identical sha256."
+  },
+  "platform": {
+    "lane": "macos",
+    "os": "macOS 27.2.1 (darwin 27, arm64)",
+    "aeInstall": "verify clone ~/.ae-a8n-verify/Adobe After Effects 2027 (original Adobe signature, ditto copy of /Applications install — user AE prefs/instances untouched)",
+    "aeVersion": "27.0x78 build 78",
+    "foreignInstances": "user AE 2026/2027 may be running (/Applications installs — observe-only, non-interference is part of the test)",
+    "session": "console session uid 501 (isolated-session scenarios remain structurally refused by design)"
+  },
+  "fixture": {
+    "id": "fixture.aep",
+    "path": "docs/evidence/release-0-7-0-rc-r14/fixtures/fixture.aep",
+    "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+    "contents": "byte-identical carry-over from attempt-8..13 (sha256 verified)"
+  },
+  "consumer": {
+    "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API",
+    "installDir": "/tmp/rc-r14-consumer (npm install of packed tarball sha256 92f7c24e…; not committed; vendor/darwin-{window-ops,input-helpers} present in install — #542/#555 verified at packaging level)",
+    "harness": "harness/ inherited from rc-r13, paths adapted rc-r13→rc-r14; CANDIDATE updated to 5996f8f/92f7c24e; ext/rc436-host.jsx regenerated via `ae-a8n extension build` from this tarball (es3Validated)",
+    "sessionRoots": "/tmp/rc-r14-sessions"
+  },
+  "budgets": {
+    "readinessProbeMs": 180000,
+    "opBudgets": {
+      "note": "Fixed from docs/evidence/release-0-7-0-g7-baseline-2026-12-01 proposed budgets, pre-registered before this run per spec §6 (unchanged from attempt-9..13)",
+      "lightweightInternalOp_p95_ms": 1500,
+      "lightweightInternalOp_tailAllowance_ms": 15000
+    }
+  },
+  "notes": [
+    "BirthPrefs crash-repair modal hygiene: repeated kill -9 of the verify clone during #552 measurement armed the crash-repair dialog on subsequent launches (AppStates dead records + CrashOccurred/ForceQuitOccured in com.Adobe.After Effects.27.0). Cleared by removing dead-pid AppStates records; live user sessions untouched. If the dialog reappears mid-run it is a human-required class and must be recorded honestly, not bypassed.",
+    "The #552 pixel/key press channel is armed in this candidate (pixelPress:true wired in launch path). S6 (AX-invisible detection) and modal scenarios exercise the surrounding contract; a dedicated auto-safe AX-dead dismissal scenario is tracked under #552 residual evidence."
+  ]
+}
