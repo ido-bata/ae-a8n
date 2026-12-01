@@ -2089,6 +2089,37 @@ export class AeDriver {
           this.#supervision.dispatch({ kind: "quarantine", reason: outcome.evidence });
         } else if (outcome.dialogTier === "human-required") {
           this.#supervision.dispatch({ kind: "needs-human", reason: outcome.evidence });
+        } else if (outcome.expectedModal === undefined) {
+          // The recovery was refused before it could classify the window —
+          // the console-session guard, an unserviceable AX tree, a lease it
+          // never reached. The monitor's own observation still classified
+          // what is up, so the durable blocking tiers decide the terminal
+          // phase here: an unmeasured blocking window quarantines and a
+          // human-required one parks at needs-human, instead of leaving the
+          // session in `blocked` until the deadline with nobody told why.
+          // Expected-modal refusals are excluded: that window has a
+          // registered owner and "blocked" is its honest state.
+          const report = this.#supervision.report();
+          if (report?.status === "observed") {
+            const tiers = (report.doc.blocking?.windows ?? [])
+              .filter((window) => window.blocking)
+              .map((window) => window.tier);
+            if (tiers.includes("unknown")) {
+              this.#supervision.dispatch({
+                kind: "quarantine",
+                reason:
+                  `recovery refused (${outcome.evidence}) and supervision classifies a ` +
+                  "blocking window as unmeasured; nothing may be pressed",
+              });
+            } else if (tiers.includes("human-required")) {
+              this.#supervision.dispatch({
+                kind: "needs-human",
+                reason:
+                  `recovery refused (${outcome.evidence}) and supervision classifies a ` +
+                  "blocking window as human-required",
+              });
+            }
+          }
         }
       }
       if (outcome.code !== undefined) {
