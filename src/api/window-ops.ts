@@ -106,17 +106,21 @@ export type WindowOpsCapabilities = {
 /** The verification level every window-ops claim carries until real-host proof. */
 const VERIFICATION: WindowOpsCapability["verification"] = "automated test";
 
-const GATE_REASON =
-  "mutate-gui class gated off by windowOpsMutationGate() per the " +
-  "A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the " +
-  "workspace spec §13; the code path exists, is contract-tested and is " +
-  "real-host verified on owned AE (#357) but refuses until the audit " +
-  "clears the class";
-
 const REAL_HOST_NOTE =
   "the helper's direct AXUIElementSetAttributeValue vehicle resized, " +
   "moved and restored a real ScriptUI palette on owned AE 2027 " +
   "(docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)";
+
+const E2E_NOTE =
+  "production-path e2e on owned AE 2027 " +
+  "(docs/evidence/realhost-2026-12-01/windowops-e2e-563.json)";
+
+const CLEARED_REASON =
+  "mutate-gui class cleared by the #563 A-SAFETY decision " +
+  "(docs/gui-supervision-safety-gates.md): the direct-AX window-ops " +
+  "vehicle is the only permitted path, still behind owned " +
+  "attribution, the GUI lease+audit and in-session identity " +
+  "re-verification";
 
 /**
  * What this build supports for window ops on `platform`. Windows is
@@ -146,10 +150,22 @@ export function windowOpsCapabilities(
       focus: unsupported,
     };
   }
+  const cleared = (
+    op: string,
+    verification: WindowOpsCapability["verification"],
+  ): WindowOpsCapability => ({
+    support: "implemented",
+    verification,
+    reason: `${CLEARED_REASON} — window ${op}: ${REAL_HOST_NOTE}; ${E2E_NOTE}`,
+  });
   const gated = (op: string): WindowOpsCapability => ({
     support: "unavailable",
     verification: VERIFICATION,
-    reason: `${GATE_REASON} — window ${op}: ${REAL_HOST_NOTE}`,
+    reason:
+      `window ${op} activates the app (foreground operation) and stays ` +
+      "gated off by windowOpsMutationGate() pending its own " +
+      "foreground-authorization decision per the #563 A-SAFETY record " +
+      `(docs/gui-supervision-safety-gates.md) — ${REAL_HOST_NOTE}`,
   });
   return {
     platform: "darwin",
@@ -177,11 +193,16 @@ export function windowOpsCapabilities(
         "host: resolved the focused ScriptUI palette to census " +
         "windowNumber 2790 (docs/evidence/realhost-2026-11-27/)",
     },
-    move: gated("move"),
-    resize: gated("resize"),
-    minimize: gated("minimize"),
-    restore: gated("restore"),
-    maximize: gated("maximize"),
+    move: cleared("move", "verified on real host"),
+    resize: cleared("resize", "verified on real host"),
+    // AE's only titled owned surface is the AXDialog main window, which
+    // does not vend AXMiniaturized — the vehicle's set is rejected with
+    // AX error -25205 and honestly reports `indeterminate`. Untitled
+    // floating palettes are not unambiguously locatable. Keep the op
+    // implemented but do not claim real-host proof.
+    minimize: cleared("minimize", "automated test"),
+    restore: cleared("restore", "automated test"),
+    maximize: cleared("maximize", "verified on real host"),
     focus: gated("focus"),
   };
 }

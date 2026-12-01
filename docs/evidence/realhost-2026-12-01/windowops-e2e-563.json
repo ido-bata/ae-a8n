@@ -1,0 +1,186 @@
+{
+  "schema": "a8n.poc-windowops-e2e/v1",
+  "issue": 563,
+  "recordedAt": "2026-12-01T10:21:37.318Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T10:21:37.343Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T10:22:07.297Z",
+      "pid": 23481,
+      "info": {
+        "version": "27.0x78",
+        "build": "78"
+      }
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-01T10:22:07.394Z",
+      "pid": 23481
+    },
+    {
+      "name": "ax-baseline",
+      "at": "2026-12-01T10:22:07.555Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=true"
+    },
+    {
+      "name": "state-before",
+      "at": "2026-12-01T10:22:07.774Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 99,
+        "width": 1026,
+        "height": 644
+      },
+      "attribution": "owned",
+      "resolution": "ax-windows",
+      "miniaturized": null
+    },
+    {
+      "name": "op-move",
+      "at": "2026-12-01T10:22:08.188Z",
+      "verdict": "performed",
+      "error": null,
+      "requested": {
+        "x": 160,
+        "y": 159
+      },
+      "frame": {
+        "x": 160,
+        "y": 159,
+        "width": 1026,
+        "height": 644
+      }
+    },
+    {
+      "name": "op-resize",
+      "at": "2026-12-01T10:22:08.617Z",
+      "verdict": "performed",
+      "error": null,
+      "requested": {
+        "width": 616,
+        "height": 386
+      },
+      "frame": {
+        "x": 160,
+        "y": 159,
+        "width": 616,
+        "height": 386
+      }
+    },
+    {
+      "name": "op-minimize",
+      "at": "2026-12-01T10:22:08.896Z",
+      "verdict": null,
+      "error": {
+        "code": "indeterminate",
+        "message": "the minimize act was attempted but the vehicle reported failure (AX error -25205 applying minimize); the outcome is unknown — re-observe before any retry, never resend"
+      },
+      "miniaturized": null
+    },
+    {
+      "name": "op-restore",
+      "at": "2026-12-01T10:22:09.173Z",
+      "verdict": null,
+      "error": {
+        "code": "indeterminate",
+        "message": "the restore act was attempted but the vehicle reported failure (AX error -25205 applying restore); the outcome is unknown — re-observe before any retry, never resend"
+      },
+      "miniaturized": null,
+      "frame": {
+        "x": 160,
+        "y": 159,
+        "width": 616,
+        "height": 386
+      }
+    },
+    {
+      "name": "op-maximize",
+      "at": "2026-12-01T10:22:10.068Z",
+      "verdict": "performed",
+      "error": null,
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 1112
+      }
+    },
+    {
+      "name": "op-reset",
+      "at": "2026-12-01T10:22:11.273Z",
+      "frame": {
+        "x": 80,
+        "y": 99,
+        "width": 1026,
+        "height": 644
+      },
+      "matchesOriginal": true
+    },
+    {
+      "name": "op-focus",
+      "at": "2026-12-01T10:22:11.273Z",
+      "refused": true,
+      "code": "refused",
+      "message": "window focus refused by the mutation gate: window focus is outside the mutate-gui class the #563 A-SAFETY decision cleared (docs/gui-supervision-safety-gates.md): only move/resize/minimize/restore/maximize through the direct-AX window-ops vehicle are permitted; focus activates the app and remains ga"
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T10:22:12.259Z",
+      "closed": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T10:22:12.289Z",
+      "remaining": []
+    }
+  ],
+  "outcome": "pass",
+  "focusRefused": true,
+  "opResults": {
+    "move": {
+      "verdict": "performed",
+      "detail": null
+    },
+    "resize": {
+      "verdict": "performed",
+      "detail": null
+    },
+    "minimize": {
+      "verdict": null,
+      "error": {
+        "code": "indeterminate",
+        "message": "the minimize act was attempted but the vehicle reported failure (AX error -25205 applying minimize); the outcome is unknown — re-observe before any retry, never resend"
+      }
+    },
+    "restore": {
+      "verdict": null,
+      "error": {
+        "code": "indeterminate",
+        "message": "the restore act was attempted but the vehicle reported failure (AX error -25205 applying restore); the outcome is unknown — re-observe before any retry, never resend"
+      }
+    },
+    "maximize": {
+      "verdict": "performed",
+      "detail": null
+    },
+    "reset-move": {
+      "verdict": "performed",
+      "detail": null
+    },
+    "reset-resize": {
+      "verdict": "performed",
+      "detail": null
+    }
+  },
+  "resetMatchesOriginal": true,
+  "remainingInstances": []
+}

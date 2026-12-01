@@ -3491,11 +3491,11 @@
       "refuseConditions": [
         "mutation-gate-refused"
       ],
-      "reason": "mutate-gui class gated off by windowOpsMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists, is contract-tested and is real-host verified on owned AE (#357) but refuses until the audit clears the class — window focus: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
+      "reason": "window focus activates the app (foreground operation) and stays gated off by windowOpsMutationGate() pending its own foreground-authorization decision per the #563 A-SAFETY record (docs/gui-supervision-safety-gates.md) — the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "window focus is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "reason": "window focus is outside the mutate-gui class the #563 A-SAFETY decision cleared (docs/gui-supervision-safety-gates.md): only move/resize/minimize/restore/maximize through the direct-AX window-ops vehicle are permitted; focus activates the app and remains gated pending its own foreground-authorization decision — observe the audit document before expecting this to change"
       }
     },
     {
@@ -3517,7 +3517,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "window focus is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "reason": "window focus is outside the mutate-gui class the #563 A-SAFETY decision cleared (docs/gui-supervision-safety-gates.md): only move/resize/minimize/restore/maximize through the direct-AX window-ops vehicle are permitted; focus activates the app and remains gated pending its own foreground-authorization decision — observe the audit document before expecting this to change"
       }
     },
     {
@@ -3558,19 +3558,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "support": "supported",
+      "supportRaw": "implemented",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "windowOpsMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by windowOpsMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists, is contract-tested and is real-host verified on owned AE (#357) but refuses until the audit clears the class — window maximize: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
+      "refuseConditions": [],
+      "reason": "mutate-gui class cleared by the #563 A-SAFETY decision (docs/gui-supervision-safety-gates.md): the direct-AX window-ops vehicle is the only permitted path, still behind owned attribution, the GUI lease+audit and in-session identity re-verification — window maximize: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json); production-path e2e on owned AE 2027 (docs/evidence/realhost-2026-12-01/windowops-e2e-563.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window maximize is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3585,14 +3582,12 @@
       "verificationRaw": "implemented",
       "gate": "windowOpsMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "window ops are implemented for macOS only in this slice; the Windows window-management vehicle is a separate ticket",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window maximize is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3601,19 +3596,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
+      "support": "supported",
+      "supportRaw": "implemented",
       "verificationLevel": "automated test",
       "verificationRaw": "automated test",
       "gate": "windowOpsMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by windowOpsMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists, is contract-tested and is real-host verified on owned AE (#357) but refuses until the audit clears the class — window minimize: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
+      "refuseConditions": [],
+      "reason": "mutate-gui class cleared by the #563 A-SAFETY decision (docs/gui-supervision-safety-gates.md): the direct-AX window-ops vehicle is the only permitted path, still behind owned attribution, the GUI lease+audit and in-session identity re-verification — window minimize: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json); production-path e2e on owned AE 2027 (docs/evidence/realhost-2026-12-01/windowops-e2e-563.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window minimize is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3628,14 +3620,12 @@
       "verificationRaw": "implemented",
       "gate": "windowOpsMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "window ops are implemented for macOS only in this slice; the Windows window-management vehicle is a separate ticket",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window minimize is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3644,19 +3634,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "support": "supported",
+      "supportRaw": "implemented",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "windowOpsMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by windowOpsMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists, is contract-tested and is real-host verified on owned AE (#357) but refuses until the audit clears the class — window move: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
+      "refuseConditions": [],
+      "reason": "mutate-gui class cleared by the #563 A-SAFETY decision (docs/gui-supervision-safety-gates.md): the direct-AX window-ops vehicle is the only permitted path, still behind owned attribution, the GUI lease+audit and in-session identity re-verification — window move: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json); production-path e2e on owned AE 2027 (docs/evidence/realhost-2026-12-01/windowops-e2e-563.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window move is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3671,14 +3658,12 @@
       "verificationRaw": "implemented",
       "gate": "windowOpsMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "window ops are implemented for macOS only in this slice; the Windows window-management vehicle is a separate ticket",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window move is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3719,19 +3704,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "support": "supported",
+      "supportRaw": "implemented",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "windowOpsMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by windowOpsMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists, is contract-tested and is real-host verified on owned AE (#357) but refuses until the audit clears the class — window resize: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
+      "refuseConditions": [],
+      "reason": "mutate-gui class cleared by the #563 A-SAFETY decision (docs/gui-supervision-safety-gates.md): the direct-AX window-ops vehicle is the only permitted path, still behind owned attribution, the GUI lease+audit and in-session identity re-verification — window resize: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json); production-path e2e on owned AE 2027 (docs/evidence/realhost-2026-12-01/windowops-e2e-563.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window resize is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3746,14 +3728,12 @@
       "verificationRaw": "implemented",
       "gate": "windowOpsMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "window ops are implemented for macOS only in this slice; the Windows window-management vehicle is a separate ticket",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window resize is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3762,19 +3742,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
+      "support": "supported",
+      "supportRaw": "implemented",
       "verificationLevel": "automated test",
       "verificationRaw": "automated test",
       "gate": "windowOpsMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by windowOpsMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists, is contract-tested and is real-host verified on owned AE (#357) but refuses until the audit clears the class — window restore: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json)",
+      "refuseConditions": [],
+      "reason": "mutate-gui class cleared by the #563 A-SAFETY decision (docs/gui-supervision-safety-gates.md): the direct-AX window-ops vehicle is the only permitted path, still behind owned attribution, the GUI lease+audit and in-session identity re-verification — window restore: the helper's direct AXUIElementSetAttributeValue vehicle resized, moved and restored a real ScriptUI palette on owned AE 2027 (docs/evidence/realhost-2026-11-27/panel-ax-vehicle-poc.json); production-path e2e on owned AE 2027 (docs/evidence/realhost-2026-12-01/windowops-e2e-563.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window restore is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
@@ -3789,14 +3766,12 @@
       "verificationRaw": "implemented",
       "gate": "windowOpsMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "window ops are implemented for macOS only in this slice; the Windows window-management vehicle is a separate ticket",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "window restore is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; the helper's AX set vehicle is real-host verified on owned AE (#357) — what is missing is the audit's class decision, not vehicle proof — observe (`state`) remains available"
+        "allowed": true
       }
     },
     {
