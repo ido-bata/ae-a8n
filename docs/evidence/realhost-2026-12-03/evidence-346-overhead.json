@@ -1,0 +1,274 @@
+{
+  "schema": "a8n.poc-evidence-346-overhead/v1",
+  "issues": [
+    346
+  ],
+  "specSection": "specs/gui-evidence/spec.md §11",
+  "recordedAt": "2026-12-01T23:30:57.026Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "samplesPerPhase": 12,
+  "checks": {
+    "segment-delivered": {
+      "ok": true,
+      "detail": {
+        "playable": true,
+        "file": "recordings/seg-001.mov"
+      }
+    },
+    "capture-stats-collected": {
+      "ok": true,
+      "detail": {
+        "requestedFps": 30,
+        "achievedFps": 29.6386348553798,
+        "droppedFrames": null,
+        "encodeCpu": 0.028760544217687076
+      }
+    },
+    "overhead-measured": {
+      "ok": true,
+      "detail": {
+        "measureOverheadMs": -14.236042000000452,
+        "moveOverheadMs": 3.598395499999242,
+        "measureFailures": {
+          "baseline": 0,
+          "recorded": 0
+        }
+      }
+    },
+    "no-recorder-residue": {
+      "ok": true,
+      "detail": {
+        "recorderResidue": "none"
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T23:30:57.054Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T23:31:07.632Z",
+      "pid": 63039
+    },
+    {
+      "name": "ax-baseline",
+      "at": "2026-12-01T23:31:07.809Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T23:31:07.988Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 700,
+        "height": 500
+      }
+    },
+    {
+      "name": "panel-identify",
+      "at": "2026-12-01T23:31:08.166Z",
+      "ok": true,
+      "attribution": "owned"
+    },
+    {
+      "name": "grant",
+      "at": "2026-12-01T23:31:08.166Z",
+      "scopes": [
+        "window",
+        "display"
+      ],
+      "sessionKinds": [
+        "console"
+      ],
+      "grantedBy": "poc-evidence-346-overhead"
+    },
+    {
+      "name": "phase-a-start",
+      "at": "2026-12-01T23:31:08.166Z",
+      "op": "panel.measure",
+      "n": 12
+    },
+    {
+      "name": "phase-a-done",
+      "at": "2026-12-01T23:31:13.030Z",
+      "measure": {
+        "n": 12,
+        "ok": 12,
+        "failed": 0,
+        "failures": [],
+        "minMs": 120.7067500000012,
+        "medianMs": 137.37093749999985,
+        "maxMs": 481.86516699999993,
+        "meanMs": 199.6707048333336,
+        "samplesMs": [
+          120.7067500000012,
+          122.6724579999991,
+          123.17733300000145,
+          124.69000000000051,
+          126.38295900000048,
+          161.6205829999999,
+          481.86516699999993,
+          383.3435410000002,
+          271.2302500000005,
+          205.61754199999996,
+          137.50691600000027,
+          137.23495899999944
+        ]
+      },
+      "move": {
+        "n": 4,
+        "ok": 4,
+        "failed": 0,
+        "failures": [],
+        "minMs": 608.5142919999998,
+        "medianMs": 613.0038960000002,
+        "maxMs": 632.90625,
+        "meanMs": 616.8570835,
+        "samplesMs": [
+          611.7260000000006,
+          608.5142919999998,
+          614.2817919999998,
+          632.90625
+        ]
+      }
+    },
+    {
+      "name": "segment-started",
+      "at": "2026-12-01T23:31:13.667Z",
+      "id": "seg-001",
+      "scope": "window"
+    },
+    {
+      "name": "phase-b-start",
+      "at": "2026-12-01T23:31:13.667Z",
+      "op": "panel.measure",
+      "n": 12
+    },
+    {
+      "name": "phase-b-done",
+      "at": "2026-12-01T23:31:17.673Z",
+      "measure": {
+        "n": 12,
+        "ok": 12,
+        "failed": 0,
+        "failures": [],
+        "minMs": 113.1851659999993,
+        "medianMs": 123.1348954999994,
+        "maxMs": 176.16100000000006,
+        "meanMs": 128.3895935833334,
+        "samplesMs": [
+          176.16100000000006,
+          139.0067909999998,
+          139.47699999999895,
+          132.88666699999885,
+          124.3304160000007,
+          125.73795900000187,
+          120.89937500000087,
+          115.73895800000173,
+          117.7902499999982,
+          113.52216600000247,
+          121.93937499999811,
+          113.1851659999993
+        ]
+      },
+      "move": {
+        "n": 4,
+        "ok": 4,
+        "failed": 0,
+        "failures": [],
+        "minMs": 609.8498330000002,
+        "medianMs": 616.6022914999994,
+        "maxMs": 621.1779999999999,
+        "meanMs": 616.0581039999997,
+        "samplesMs": [
+          619.637666999999,
+          621.1779999999999,
+          609.8498330000002,
+          613.5669159999998
+        ]
+      }
+    },
+    {
+      "name": "segment-stopped",
+      "at": "2026-12-01T23:31:17.926Z",
+      "playable": true,
+      "durationMs": 4006
+    },
+    {
+      "name": "capture-stats",
+      "at": "2026-12-01T23:31:18.428Z",
+      "requestedFps": 30,
+      "achievedFps": 29.6386348553798,
+      "droppedFrames": null,
+      "encodeCpu": 0.028760544217687076
+    },
+    {
+      "name": "segment",
+      "at": "2026-12-01T23:31:18.428Z",
+      "id": "seg-001",
+      "playable": true,
+      "coversOperations": true,
+      "recorderResidue": "none"
+    },
+    {
+      "name": "overhead",
+      "at": "2026-12-01T23:31:18.428Z",
+      "methodology": "median latency of N consecutive production-surface calls, unrecorded (phase A) vs inside a covering window-scope segment (phase B); move samples move the owned main window +30/+20 and restore, timed as one unit",
+      "panelMeasure": {
+        "baselineMedianMs": 137.37093749999985,
+        "recordedMedianMs": 123.1348954999994,
+        "measuredOverheadMs": -14.236042000000452
+      },
+      "windowOpsMove": {
+        "baselineMedianMs": 613.0038960000002,
+        "recordedMedianMs": 616.6022914999994,
+        "measuredOverheadMs": 3.598395499999242
+      }
+    },
+    {
+      "name": "budget",
+      "at": "2026-12-01T23:31:18.428Z",
+      "requestedFps": 30,
+      "achievedFps": 29.6386348553798,
+      "fpsRatio": 0.9879544951793267,
+      "droppedFrames": null,
+      "encodeCpuFraction": 0.028760544217687076,
+      "frameDropBudget": "indeterminate (droppedFrames unreported); fpsRatio is the proxy",
+      "opLatency": "reported as measuredOverheadMs; negative = faster under recording (noise)"
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T23:31:19.243Z"
+    }
+  ],
+  "outcome": "pass",
+  "overhead": {
+    "methodology": "median latency of N consecutive production-surface calls, unrecorded (phase A) vs inside a covering window-scope segment (phase B); move samples move the owned main window +30/+20 and restore, timed as one unit",
+    "panelMeasure": {
+      "baselineMedianMs": 137.37093749999985,
+      "recordedMedianMs": 123.1348954999994,
+      "measuredOverheadMs": -14.236042000000452
+    },
+    "windowOpsMove": {
+      "baselineMedianMs": 613.0038960000002,
+      "recordedMedianMs": 616.6022914999994,
+      "measuredOverheadMs": 3.598395499999242
+    }
+  },
+  "budget": {
+    "requestedFps": 30,
+    "achievedFps": 29.6386348553798,
+    "fpsRatio": 0.9879544951793267,
+    "droppedFrames": null,
+    "encodeCpuFraction": 0.028760544217687076,
+    "frameDropBudget": "indeterminate (droppedFrames unreported); fpsRatio is the proxy",
+    "opLatency": "reported as measuredOverheadMs; negative = faster under recording (noise)"
+  }
+}

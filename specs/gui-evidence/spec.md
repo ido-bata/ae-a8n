@@ -344,6 +344,8 @@ Recording must not silently perturb the operations it evidences. The PoC measure
 
 If overhead exceeds a declared budget (proposal: <5% frame-drop at 30 fps target, no measurable op-latency regression beyond noise), the capability reports `degraded` with numbers — the honest answer, not a hidden quality loss.
 
+**Measured on real host (macOS 27.2.1 / owned AE 2027, `window` scope @30fps, 4s segment — `docs/evidence/realhost-2026-12-03/evidence-346-overhead.json`):** achievedFps 29.64/30 (ratio 0.988), encodeCpu ≈2.9% of wall time, `droppedFrames` honestly unreported by the SCStream receipt. Concurrent-op latency: `panel.measure` median 137.4ms unrecorded vs 123.1ms recorded (**−14.2ms, i.e. within noise**); `windowOps.move` round-trip 613.0ms vs 616.6ms (**+3.6ms, ~0.6%**). No measurable op-latency regression; frame-drop budget judged on the fps ratio since `droppedFrames` is unreported. Windows numbers remain unmeasured (#500).
+
 ## 12. Vertical slices
 
 | Slice | Content | Depends on |

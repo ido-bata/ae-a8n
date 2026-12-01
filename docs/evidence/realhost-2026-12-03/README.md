@@ -54,3 +54,20 @@ Verification level: `verified on real host` for the macOS recording
 lane (console session). Still `unverified`: `screencapture -V` fallback
 tier, TCC prompting inside an *isolated* session, multi-display/Retina
 fps and point→pixel scaling, and the entire Windows lane (#500).
+
+## evidence-346-overhead.json — §11 overhead measurement (#346 AC)
+
+`scripts/poc-evidence-overhead.mjs` measures recording's effect on the
+operations it evidences, per spec §11:
+
+- `window`-scope segment @30fps, 4s, owned AE main window: achievedFps
+  **29.64** (ratio 0.988 vs requested 30), encodeCpu ≈**2.9%** of wall
+  time, `droppedFrames` honestly `null` (SCStream receipt reports frame
+  statuses as informational only).
+- Concurrent-op latency, median of 12 samples each phase:
+  `panel.measure` 137.4ms unrecorded vs 123.1ms recorded
+  (**−14.2ms — noise**); `windowOps.move` round-trip 613.0ms vs
+  616.6ms (**+3.6ms ≈ 0.6%**).
+- Verdict: no measurable op-latency regression; frame-drop budget
+  judged on fps ratio since `droppedFrames` is unreported. Segment
+  playable, `coversOperations: true`, `recorderResidue: "none"`.
