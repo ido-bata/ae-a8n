@@ -17,9 +17,10 @@
  * bundle-confused shape measured on RC attempt-10, and `clickAtPid`
  * reporting helpers-unavailable on #552).
  *
- * Output: `vendor/darwin-window-ops/{window-ops,input-focus}` and
+ * Output: `vendor/darwin-window-ops/{window-ops,input-focus}`,
  * `vendor/darwin-input-helpers/{input-post,input-clipboard,input-source,
- * input-focus,input-mouse,input-drag}` — universal arm64+x86_64
+ * input-focus,input-mouse,input-drag}`, and
+ * `vendor/darwin-menu-helpers/menu-ax` (#580) — universal arm64+x86_64
  * binaries compiled from the same sources the compile caches use,
  * `lipo`-merged, mode 0755. `vendor/` is gitignored build output;
  * `prepack` regenerates it so `npm pack`/`npm publish` always ships
@@ -60,6 +61,12 @@ const GROUPS = [
     // Same names `DARWIN_HELPER_NAMES` hashes for the input compile cache.
     dir: "darwin-input-helpers",
     sources: INPUT_HELPER_NAMES,
+  },
+  {
+    // #580: the compiled menu-bar vehicle — the osascript System Events
+    // walk is minutes-scale on AE's ~1200-item tree.
+    dir: "darwin-menu-helpers",
+    sources: ["menu-ax"],
   },
 ];
 

@@ -65,6 +65,7 @@ export function parseMenuBarListing(
   text: string,
   pid: number,
   observedAt: string,
+  channel: MenuBarSnapshot["channel"] = "system-events",
 ): MenuBarSnapshot {
   const barItems: {
     index: number;
@@ -149,7 +150,7 @@ export function parseMenuBarListing(
 
   return {
     pid,
-    channel: "system-events",
+    channel,
     observedAt,
     available: true,
     reason: null,

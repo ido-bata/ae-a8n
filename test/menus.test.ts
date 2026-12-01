@@ -470,6 +470,56 @@ describe("MacMenuSurface transport", () => {
     expect(lease.events).toContain("audit:mutate:invokeMenuItem:not-performed");
   });
 
+  it("uses the compiled menu-ax vehicle when menuAxPath resolves", () => {
+    let seenProgram = "";
+    let seenArgs: readonly string[] = [];
+    const surface = new MacMenuSurface({
+      session: SESSION,
+      pid: PID,
+      lease: fakeLease(),
+      allowConsoleSession: true,
+      consoleUid: () => -1,
+      readTargetSession: () => SESSION,
+      menuAxPath: "/opt/ae-a8n/menu-ax",
+      runSession: (_s, program, args): SessionCommandResult => {
+        seenProgram = program;
+        seenArgs = args;
+        return { status: 0, stdout: `${SCRIPTED_LISTING}\n`, stderr: "", timedOut: false };
+      },
+    });
+    const snap = surface.listMenuBar();
+    expect(seenProgram).toBe("/opt/ae-a8n/menu-ax");
+    expect(seenArgs).toEqual(["list", String(PID)]);
+    expect(snap.channel).toBe("menu-ax");
+    expect(snap.available).toBe(true);
+  });
+
+  it("routes invoke through menu-ax press with the same argv contract", () => {
+    let seenArgs: readonly string[] = [];
+    const surface = new MacMenuSurface({
+      session: SESSION,
+      pid: PID,
+      lease: fakeLease(),
+      allowConsoleSession: true,
+      consoleUid: () => -1,
+      readTargetSession: () => SESSION,
+      menuAxPath: "/opt/ae-a8n/menu-ax",
+      runSession: (_s, _program, args): SessionCommandResult => {
+        seenArgs = args;
+        return { status: 0, stdout: "CLICKED\n", stderr: "", timedOut: false };
+      },
+    });
+    expect(
+      surface.invokeMenuItem({ path: [3, 2, 2], titles: ["Window", "Workspace", "Motion"] }),
+    ).toBe("clicked");
+    expect(seenArgs).toEqual([
+      "press",
+      String(PID),
+      "3,2,2",
+      "Window|Workspace|Motion",
+    ]);
+  });
+
   it("maps FAILED to GuiMutationError — the outcome is unknown", () => {
     const { surface } = surfaceWith("FAILED\n");
     expect(() =>
