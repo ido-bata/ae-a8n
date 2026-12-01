@@ -19,6 +19,7 @@ import { FakeAfterEffectsTransport } from "../src/testing/fake-transport.js";
 import {
   applySupervisionEvent,
   initialSupervisionDoc,
+  type SupervisionEvent,
 } from "../src/supervision/machine.js";
 import { supervisionNextActions } from "../src/supervision/guidance.js";
 import type {
@@ -122,12 +123,14 @@ let sessionRoot: string;
 let transport: SlowTransport;
 let attempts: RecoveryContext[];
 let report: SupervisionReport | null;
+let dispatched: SupervisionEvent[];
 
 beforeEach(() => {
   sessionRoot = mkdtempSync(join(tmpdir(), "a8n-supdrv-"));
   transport = new SlowTransport();
   attempts = [];
   report = null;
+  dispatched = [];
 });
 
 afterEach(() => {
@@ -144,7 +147,13 @@ function makeDriver(
     transport: active,
     sessionRoot,
     trace,
-    supervision: { report: () => report },
+    supervision: {
+      report: () => report,
+      dispatch: (event) => {
+        dispatched.push(event);
+        return true;
+      },
+    },
     ...(recovery === undefined ? {} : { recovery }),
     defaultTimeoutMs: options.timeoutMs ?? 5_000,
     recoveryGraceMs: 300,
@@ -195,6 +204,66 @@ describe("supervision-aware result waits (#285)", () => {
       .then(() => null, (e: unknown) => e);
     expect(error).toBeInstanceOf(HostQuarantinedError);
     expect(attempts).toHaveLength(0);
+  });
+
+  it("publishes a quarantine event when recovery ends quarantined (#544)", async () => {
+    const quarantined: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "quarantined" as const,
+          code: "A8N-SEC-001" as const,
+          evidence: "unmeasured blocking window; nothing was pressed",
+        }),
+    };
+    const driver = makeDriver(quarantined);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(blockedDoc());
+
+    await driver
+      .call("app.info", {}, { timeoutMs: 5_000 })
+      .then(() => null, (e: unknown) => e);
+    expect(dispatched.filter((e) => e.kind === "quarantine")).toHaveLength(1);
+  });
+
+  it("publishes needs-human when recovery refuses a human-required window (#544)", async () => {
+    const humanOnly: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "licence window; a human must sign in",
+          dialogTier: "human-required" as const,
+        }),
+    };
+    const driver = makeDriver(humanOnly);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(blockedDoc());
+
+    const info = await driver.call<{ version: string }>("app.info", {}, { timeoutMs: 5_000 });
+    expect(info.version).toBe("26.0.0");
+    expect(dispatched.filter((e) => e.kind === "needs-human")).toHaveLength(1);
+    expect(dispatched.some((e) => e.kind === "quarantine")).toBe(false);
+  });
+
+  it("publishes no terminal event for a recovered or unresolved outcome (#544)", async () => {
+    const unresolved: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "window vanished before classification",
+        }),
+    };
+    const driver = makeDriver(unresolved);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(blockedDoc());
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.some((e) => e.kind === "quarantine" || e.kind === "needs-human")).toBe(false);
   });
 
   it("does not consult supervision when no monitor report exists", async () => {
