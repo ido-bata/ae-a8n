@@ -9,12 +9,13 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { constants } from "node:fs";
+import { accessSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DARWIN_HELPER_NAMES = [
+export const DARWIN_HELPER_NAMES = [
   "input-post",
   "input-clipboard",
   "input-source",
@@ -48,6 +49,44 @@ function findDarwinHelperSources(): string | null {
   return null;
 }
 
+/** The vendored helper directory `scripts/build-darwin-window-ops.mjs` emits. */
+export const DARWIN_INPUT_VENDOR_DIR = "vendor/darwin-input-helpers";
+
+/**
+ * Walk up from `startDir` looking for the prebuilt helpers
+ * `vendor/darwin-input-helpers/<name>` that `npm pack` ships (#552).
+ * The packaged tarball carries no `scripts/` sources and a consumer
+ * cannot be assumed to have `swiftc`, so the compiled binaries are the
+ * only vehicle that reaches them — including `input-mouse to-pid`, the
+ * ADR-0010 pixel press. Every entry must exist and be executable — a
+ * partial or non-executable vendor tree is treated as absent, never
+ * half-trusted.
+ */
+export function findPackagedDarwinInputHelpersDir(
+  startDir: string = dirname(fileURLToPath(import.meta.url)),
+): string | null {
+  let dir = startDir;
+  for (let i = 0; i < 8; i += 1) {
+    const candidate = join(dir, DARWIN_INPUT_VENDOR_DIR);
+    const usable = DARWIN_HELPER_NAMES.every((name) => {
+      const binary = join(candidate, name);
+      try {
+        accessSync(binary, constants.X_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (usable) {
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
 /**
  * Compile the darwin input helpers into a content-keyed cache under the
  * OS temp dir and return the binary directory — or null when the sources
@@ -59,7 +98,9 @@ function findDarwinHelperSources(): string | null {
 export function ensureDarwinInputHelpers(): string | null {
   const srcDir = findDarwinHelperSources();
   if (srcDir === null) {
-    return null;
+    // No sources to compile — the packaged tarball case (#552): the
+    // prebuilt helpers `npm pack` vendors are the only vehicle left.
+    return findPackagedDarwinInputHelpersDir();
   }
   try {
     const hash = createHash("sha256");
