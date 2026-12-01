@@ -126,6 +126,16 @@ export type GuiWindowInfo = {
    * cross-check exists to catch.
    */
   readonly axPidScoped?: boolean;
+  /**
+   * The WindowServer `kCGWindowLayer` of the census window this AX
+   * window's frame matched, present only when the census ran AND the
+   * attribution is `"owned"`. Normal application surfaces sit at layer
+   * 0; modal panels run at higher window levels (measured: the AE 2027
+   * BirthPrefs modal at layer 8). It is how the observation tells the
+   * app's own main window — which vends the same `AXLayoutArea`/`AXDialog`
+   * role words a real modal dialog uses — apart from an actual blocker.
+   */
+  readonly censusLayer?: number;
 };
 
 /**
@@ -364,6 +374,26 @@ function attributeAxWindow(
 }
 
 /**
+ * The WindowServer layer of the census window this pid owns at the AX
+ * window's frame, or undefined when no owned census window matches.
+ * Called only for windows already attributed `"owned"`, so the first
+ * pid-scoped frame match is the window the census placed there.
+ */
+function ownedCensusLayer(
+  window: GuiWindowInfo,
+  pid: number,
+  census: WindowCensus,
+): number | undefined {
+  if (!census.available || window.frame == null) {
+    return undefined;
+  }
+  const match = census.windows.find(
+    (ws) => ws.pid === pid && ws.bounds !== null && framesMatch(window.frame!, ws.bounds),
+  );
+  return match?.layer;
+}
+
+/**
  * Combine the AX listing with the WindowServer census into an honest
  * observation. Pure — the census gathering lives in `window-census.ts`.
  */
@@ -386,17 +416,42 @@ export function assessGuiObservation(
   // the census's verdict on whose window it really is.
   const observed = windows.map((window) => {
     const attribution = attributeAxWindow(window, pid, census);
-    return attribution === undefined
-      ? window
-      : { ...window, censusAttribution: attribution };
+    if (attribution === undefined) {
+      return window;
+    }
+    const layer =
+      attribution === "owned" ? ownedCensusLayer(window, pid, census) : undefined;
+    return {
+      ...window,
+      censusAttribution: attribution,
+      ...(layer === undefined ? {} : { censusLayer: layer }),
+    };
   });
+  // AE's document window vends AXLayoutArea/AXDialog — the same role
+  // words a real modal dialog uses — so the shape heuristic alone reads
+  // the main window as a blocker (measured on a real host: RC attempt-11,
+  // and earlier misreads in docs/evidence/481-quit-modal). When the pid's
+  // ONLY dialog-shaped window is the one the census places at layer 0 —
+  // where normal application surfaces live, never a modal panel — it is
+  // the app surface, not blocking evidence. Any second dialog-shaped
+  // window (a real modal alongside the main window) leaves every
+  // candidate untouched: blocked is then the honest answer anyway.
+  const dialogBlocking = observed.filter(
+    (window) => isBlockingWindow(window) && isPidAttributedWindow(window),
+  );
+  const assessed =
+    dialogBlocking.length === 1 && dialogBlocking[0]!.censusLayer === 0
+      ? observed.map((window) =>
+          window === dialogBlocking[0] ? { ...window, blocking: false } : window,
+        )
+      : observed;
   const axSuspect =
     mine.windowCount > 0 &&
-    observed.every((window) => window.censusAttribution !== "owned");
+    assessed.every((window) => window.censusAttribution !== "owned");
   return {
     pid,
     frontmost,
-    windows: observed,
+    windows: assessed,
     windowServer: {
       available: census.available,
       reason: census.available ? null : census.reason,
