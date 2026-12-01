@@ -682,7 +682,11 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
       );
   }
 
-  function pixelGui(clicks: { x: number; y: number }[], states: GuiAppState[]) {
+  function pixelGui(
+    clicks: { x: number; y: number }[],
+    keys: string[],
+    states: GuiAppState[],
+  ) {
     let calls = 0;
     const gui: GuiRecoverySurface = {
       listWindows: () => states[Math.min(calls++, states.length - 1)]!,
@@ -693,6 +697,10 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
         clicks.push({ x: point.x, y: point.y });
         return true;
       },
+      pressKeyToPid: (key) => {
+        keys.push(key);
+        return true;
+      },
     };
     return gui;
   }
@@ -700,13 +708,14 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
   const census = () =>
     censusWindow({ windowNumber: 9001, onScreen: true, bounds: FRAME });
 
-  it("pixel-presses the single allowed candidate and verifies dismissal", async () => {
+  it("presses the class's default key and verifies dismissal", async () => {
     root = mkdtempSync(join(tmpdir(), "a8n-pixel-press-"));
     const clicks: { x: number; y: number }[] = [];
-    const gui = pixelGui(clicks, [
+    const keys: string[] = [];
+    const gui = pixelGui(clicks, keys, [
       blindState([census()]), // #attempt
-      blindState([census()]), // pre-click re-verify
-      blindState([]), // post-click: surface gone
+      blindState([census()]), // pre-press re-verify
+      blindState([]), // post-press: surface gone
     ]);
     const recovery = new MacHostRecovery({
       session: SESSION,
@@ -723,13 +732,19 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
     });
     expect(outcome.outcome).toBe("dismissed");
     expect(outcome.recovered).toBe(true);
-    expect(clicks).toEqual([{ x: 265, y: 105 }]);
+    // ui.alert declares defaultKey "return" — the keyboard channel is
+    // preferred over the pixel click (PostToPid mouse does not activate
+    // AppKit buttons on real host).
+    expect(keys).toEqual(["return"]);
+    expect(clicks).toEqual([]);
+    expect(outcome.evidence).toContain('pressing "return"');
   });
 
-  it("never clicks when pixelPress is off — readings stay evidence-only", async () => {
+  it("never presses when pixelPress is off — readings stay evidence-only", async () => {
     root = mkdtempSync(join(tmpdir(), "a8n-pixel-off-"));
     const clicks: { x: number; y: number }[] = [];
-    const gui = pixelGui(clicks, [blindState([census()])]);
+    const keys: string[] = [];
+    const gui = pixelGui(clicks, keys, [blindState([census()])]);
     const recovery = new MacHostRecovery({
       session: SESSION,
       pid: () => TARGET.pid,
@@ -744,13 +759,15 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
     });
     expect(outcome.outcome).toBe("refused");
     expect(clicks).toEqual([]);
+    expect(keys).toEqual([]);
   });
 
   it("refuses a surface whose text does not match an auto-safe pixel class", async () => {
     root = mkdtempSync(join(tmpdir(), "a8n-pixel-nomatch-"));
     const clicks: { x: number; y: number }[] = [];
+    const keys: string[] = [];
     const tsv = TSV.replaceAll("ae-a8n:", "some app");
-    const gui = pixelGui(clicks, [blindState([census()])]);
+    const gui = pixelGui(clicks, keys, [blindState([census()])]);
     const recovery = new MacHostRecovery({
       session: SESSION,
       pid: () => TARGET.pid,
@@ -766,19 +783,21 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
     });
     expect(outcome.outcome).toBe("refused");
     expect(clicks).toEqual([]);
+    expect(keys).toEqual([]);
   });
 
-  it("refuses when the census window moved between capture and click", async () => {
+  it("refuses when the census window moved between capture and press", async () => {
     root = mkdtempSync(join(tmpdir(), "a8n-pixel-moved-"));
     const clicks: { x: number; y: number }[] = [];
+    const keys: string[] = [];
     const moved = censusWindow({
       windowNumber: 9001,
       onScreen: true,
       bounds: { ...FRAME, x: FRAME.x + 50 },
     });
-    const gui = pixelGui(clicks, [
+    const gui = pixelGui(clicks, keys, [
       blindState([census()]),
-      blindState([moved]), // pre-click: frame identity broken
+      blindState([moved]), // pre-press: frame identity broken
     ]);
     const recovery = new MacHostRecovery({
       session: SESSION,
@@ -795,5 +814,52 @@ describe("MacHostRecovery pixelPress (ADR-0010)", () => {
     });
     expect(outcome.outcome).toBe("refused");
     expect(clicks).toEqual([]);
+    expect(keys).toEqual([]);
+  });
+
+  it("refuses when another on-screen window sits in front of the surface", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-stacked-"));
+    const clicks: { x: number; y: number }[] = [];
+    const keys: string[] = [];
+    // Census order is front-to-back: the foreign dialog (wid 9002) is
+    // listed first, so the verified alert is NOT the frontmost surface —
+    // a key press would reach the wrong (possibly human-required) window.
+    const stacked = [
+      censusWindow({ windowNumber: 9002, onScreen: true, bounds: { ...FRAME, y: FRAME.y + 100 } }),
+      census(),
+    ];
+    // The front window reads as an unrelated dialog; only the alert
+    // surface (wid 9001) carries the ae-a8n marker.
+    const stackedOcr: OcrExec = (_file, args) =>
+      Promise.resolve(
+        args[0] === "--list-langs"
+          ? { stdout: "List:\neng\n", stderr: "" }
+          : {
+              stdout: args.some((a) => String(a).includes("9002"))
+                ? TSV.replaceAll("ae-a8n:", "some app")
+                : TSV,
+              stderr: "",
+            },
+      );
+    const gui = pixelGui(clicks, keys, [
+      blindState(stacked), // #attempt
+      blindState(stacked), // pre-press re-verify
+    ]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: stackedOcr, languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-stacked",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
+    expect(keys).toEqual([]);
   });
 });
