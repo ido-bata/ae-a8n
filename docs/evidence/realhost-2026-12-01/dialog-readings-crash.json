@@ -1,0 +1,1846 @@
+{
+  "schema": "a8n.poc-dialog-readings/v1",
+  "issue": 462,
+  "recordedAt": "2026-12-01T10:43:30.624Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T10:43:30.648Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T10:43:37.538Z",
+      "pid": 45925
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-01T10:43:37.595Z",
+      "pid": 45925
+    },
+    {
+      "name": "guiState-readings-normal",
+      "at": "2026-12-01T10:43:39.139Z",
+      "durationMs": 1544,
+      "status": "observed",
+      "reason": null,
+      "axSuspect": false,
+      "windowCount": 7,
+      "unaccountedCensusCount": 5,
+      "readingCount": 12,
+      "readings": [
+        {
+          "pid": 45925,
+          "surfaceId": "ax:1",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "ax:2",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "ax:3",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "ax:4",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "ax:5",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "ax:6",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "ax:7",
+          "source": "ax",
+          "title": "名称未設定プロジェクト",
+          "bodyText": "コンポジション\nエフェクトコントロール\n%\nショートカット\n埋め込み :\n範囲\n再生開始の時間\nフレーム\nスキップ\n解像度\n(スペースバー での) 停止時 :\nNo selection\nSelect a text layer to see the motions on it\nEasing\nCurrent: —\nSelect a text layer with an animation, or select keyframes in the timeline",
+          "buttons": [
+            {
+              "label": null,
+              "bounds": {
+                "x": 86,
+                "y": 177,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 251,
+                "y": 177,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 103,
+                "y": 177,
+                "width": 18,
+                "height": 14
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 404,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 628,
+                "y": 540,
+                "width": 70,
+                "height": 19
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 542,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 566,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 590,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 442,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 380,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 332,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 466,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 356,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 308,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 529,
+                "y": 251,
+                "width": 215,
+                "height": 230
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 250,
+                "y": 251,
+                "width": 215,
+                "height": 230
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 86,
+                "y": 569,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 145,
+                "y": 569,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 994,
+                "y": 177,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 959,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 983,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1007,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1031,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1055,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1096,
+                "y": 249,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1018,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1042,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1066,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1096,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1065,
+                "y": 233,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 995,
+                "y": 480,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 926,
+                "y": 528,
+                "width": 192,
+                "height": 21
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1122,
+                "y": 528,
+                "width": 24,
+                "height": 21
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1150,
+                "y": 528,
+                "width": 24,
+                "height": 21
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 92,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 117,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 142,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 174,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 199,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 224,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 256,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 281,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 313,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 338,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 363,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 388,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 420,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 445,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 470,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 502,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 534,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 940,
+                "y": 143,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 839,
+                "y": 132,
+                "width": 21,
+                "height": 39
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1018,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 603,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 629,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 655,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 773,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 799,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            }
+          ],
+          "modality": "non-modal",
+          "confidence": "high"
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "census:8645",
+          "source": "pixels",
+          "bodyText": "監 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション WR ウィンドウ           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8645.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 165,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "census:8644",
+          "source": "pixels",
+          "bodyText": "るMr lt 777 GR コマポジシny イフョント ソニパーシnッYR ツインドの            ルプ",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8644.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 220,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "census:8643",
+          "source": "pixels",
+          "bodyText": "監 。 AfterEffects =ファイル 編集 コンポジション レイヤー エフェクト アニメーション WR ウィンドウ           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8643.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 160,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "census:8642",
+          "source": "pixels",
+          "bodyText": "AU ファイルSR コンポンPny イトフィョント Fok—vay RE インドの            ルプ",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8642.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 223,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 45925,
+          "surfaceId": "census:8634",
+          "source": "pixels",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "unreadable",
+          "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8634.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 128,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        }
+      ],
+      "windows": [
+        {
+          "index": 1,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 2,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 3,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 4,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 5,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 6,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 7,
+          "title": "名称未設定プロジェクト",
+          "role": "AXLayoutArea",
+          "subrole": "AXDialog",
+          "censusAttribution": "owned",
+          "blocking": false
+        }
+      ],
+      "unaccountedCensus": [
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8645,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8644,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8643,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8642,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8634,
+          "bounds": {
+            "x": 0,
+            "y": 612,
+            "width": 500,
+            "height": 500
+          }
+        }
+      ]
+    },
+    {
+      "name": "sigkill",
+      "at": "2026-12-01T10:43:39.139Z",
+      "pid": 45925
+    },
+    {
+      "name": "relaunch",
+      "at": "2026-12-01T10:43:48.843Z",
+      "pid": 52045
+    },
+    {
+      "name": "guiState-readings-after-crash",
+      "at": "2026-12-01T10:43:50.272Z",
+      "durationMs": 1429,
+      "status": "observed",
+      "reason": null,
+      "axSuspect": false,
+      "windowCount": 7,
+      "unaccountedCensusCount": 5,
+      "readingCount": 12,
+      "readings": [
+        {
+          "pid": 52045,
+          "surfaceId": "ax:1",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "ax:2",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "ax:3",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "ax:4",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "ax:5",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "ax:6",
+          "source": "ax",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial",
+          "unreadableReason": "the AX tree listed the window but carried no text or buttons"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "ax:7",
+          "source": "ax",
+          "title": "名称未設定プロジェクト",
+          "bodyText": "コンポジション\nエフェクトコントロール\n%\nショートカット\n埋め込み :\n範囲\n再生開始の時間\nフレーム\nスキップ\n解像度\n(スペースバー での) 停止時 :\nNo selection\nSelect a text layer to see the motions on it\nEasing\nCurrent: —\nSelect a text layer with an animation, or select keyframes in the timeline",
+          "buttons": [
+            {
+              "label": null,
+              "bounds": {
+                "x": 86,
+                "y": 177,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 251,
+                "y": 177,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 103,
+                "y": 177,
+                "width": 18,
+                "height": 14
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 404,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 628,
+                "y": 540,
+                "width": 70,
+                "height": 19
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 542,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 566,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 590,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 442,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 380,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 332,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 466,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 356,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 308,
+                "y": 539,
+                "width": 20,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 529,
+                "y": 251,
+                "width": 215,
+                "height": 230
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 250,
+                "y": 251,
+                "width": 215,
+                "height": 230
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 86,
+                "y": 569,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 145,
+                "y": 569,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 994,
+                "y": 177,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 959,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 983,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1007,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1031,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1055,
+                "y": 201,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1096,
+                "y": 249,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1018,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1042,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1066,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1096,
+                "y": 273,
+                "width": 22,
+                "height": 20
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1065,
+                "y": 233,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 995,
+                "y": 480,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 926,
+                "y": 528,
+                "width": 192,
+                "height": 21
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1122,
+                "y": 528,
+                "width": 24,
+                "height": 21
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1150,
+                "y": 528,
+                "width": 24,
+                "height": 21
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 92,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 117,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 142,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 174,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 199,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 224,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 256,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 281,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 313,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 338,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 363,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 388,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 420,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 445,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 470,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 502,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 534,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 940,
+                "y": 143,
+                "width": 18,
+                "height": 18
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 839,
+                "y": 132,
+                "width": 21,
+                "height": 39
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 1018,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 603,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 629,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 655,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 773,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            },
+            {
+              "label": null,
+              "bounds": {
+                "x": 799,
+                "y": 139,
+                "width": 24,
+                "height": 24
+              },
+              "axRef": null
+            }
+          ],
+          "modality": "non-modal",
+          "confidence": "high"
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "census:8655",
+          "source": "pixels",
+          "bodyText": "監 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション WR ウィンドウ           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8655.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 211,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "census:8654",
+          "source": "pixels",
+          "bodyText": "るMr lt 777 GR コマポジシny イフョント ソニパーシnッYR ツインドの            ルプ",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8654.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 523,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "census:8653",
+          "source": "pixels",
+          "bodyText": "監 。 AfterEffects =ファイル 編集 コンポジション レイヤー エフェクト アニメーション WR ウィンドウ           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8653.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 201,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "census:8652",
+          "source": "pixels",
+          "bodyText": "AU ファイルSR コンポンPny イトフィョント Fok—vay RE インドの            ルプ",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8652.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 522,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        },
+        {
+          "pid": 52045,
+          "surfaceId": "census:8651",
+          "source": "pixels",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "unreadable",
+          "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
+          "evidence": {
+            "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_8651.png",
+            "ocr": {
+              "engine": "tesseract",
+              "languages": [
+                "jpn",
+                "eng"
+              ],
+              "durationMs": 141,
+              "timedOut": false,
+              "ok": true
+            }
+          }
+        }
+      ],
+      "windows": [
+        {
+          "index": 1,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 2,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 3,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 4,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 5,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 6,
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "censusAttribution": "owned",
+          "blocking": false
+        },
+        {
+          "index": 7,
+          "title": "名称未設定プロジェクト",
+          "role": "AXLayoutArea",
+          "subrole": "AXDialog",
+          "censusAttribution": "owned",
+          "blocking": false
+        }
+      ],
+      "unaccountedCensus": [
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8655,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8654,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8653,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8652,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "layer": 0,
+          "onScreen": false,
+          "name": "",
+          "windowNumber": 8651,
+          "bounds": {
+            "x": 0,
+            "y": 612,
+            "width": 500,
+            "height": 500
+          }
+        }
+      ]
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T10:43:51.095Z",
+      "closed": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T10:43:51.126Z",
+      "remaining": []
+    }
+  ],
+  "outcome": "pass",
+  "summary": {
+    "reports": 2,
+    "totalReadings": 24
+  },
+  "remainingInstances": []
+}
