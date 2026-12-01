@@ -118,7 +118,9 @@ describe("package exports", () => {
     for (const script of ["preinstall", "install", "postinstall", "prepare"]) {
       expect(manifest.scripts[script]).toBeUndefined();
     }
-    expect(manifest.scripts["prepack"]).toBe("npm run build");
+    expect(manifest.scripts["prepack"]).toBe(
+      "npm run build && node scripts/build-darwin-window-ops.mjs",
+    );
   });
 
   it("ships the host scripts, which the runtime needs and the build does not produce", () => {

@@ -2,8 +2,10 @@
  * Packaged consumer paths must not carry developer-machine values.
  *
  * The npm tarball ships `dist` (compiled from `src`), `host`, `skills`,
- * `examples/*.ts` and `CHANGELOG.md`. A general user installing the package
- * must never inherit the maintainer's home path, uid, session identifiers,
+ * `examples/*.ts`, `CHANGELOG.md` and `vendor/darwin-window-ops` (built by
+ * `scripts/build-darwin-window-ops.mjs` at `prepack`). A general user
+ * installing the package must never inherit the maintainer's home path,
+ * uid, session identifiers,
  * terminal name or local checkout path — those are environment facts, not
  * product behaviour, and they leak into diagnostics and docs when pasted in
  * as "examples".
@@ -34,6 +36,12 @@ function packagedSources(): { shipped: string; scanned: string }[] {
   for (const entry of manifest.files) {
     if (entry === "dist") {
       sources.push({ shipped: entry, scanned: "src" });
+    } else if (entry === "vendor/darwin-window-ops") {
+      // Prebuilt Mach-O binaries; the producing script is the auditable text.
+      sources.push({
+        shipped: entry,
+        scanned: "scripts/build-darwin-window-ops.mjs",
+      });
     } else if (entry.endsWith("/*.ts")) {
       sources.push({ shipped: entry, scanned: entry.slice(0, -"/*.ts".length) });
     } else {

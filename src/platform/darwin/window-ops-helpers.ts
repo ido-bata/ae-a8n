@@ -17,7 +17,8 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { constants } from "node:fs";
+import { accessSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,21 +30,60 @@ export const DARWIN_WINDOW_OPS_SOURCES = [
 ] as const;
 
 /**
- * Walk up from this module looking for the repo's
+ * Walk up from `startDir` looking for the repo's
  * `scripts/isolated-session/window-ops.swift` + `input-focus.swift`
  * sources. Works from both `src/` (vitest) and `dist/` (compiled)
  * layouts. Returns null when the sources are not shipped — the
  * installed npm package does not carry `scripts/`, so a packaged
  * consumer gets `unavailable`, never a guessed path.
  */
-export function findDarwinWindowOpsSources(): string | null {
-  let dir = dirname(fileURLToPath(import.meta.url));
+export function findDarwinWindowOpsSources(
+  startDir: string = dirname(fileURLToPath(import.meta.url)),
+): string | null {
+  let dir = startDir;
   for (let i = 0; i < 8; i += 1) {
     const candidate = join(dir, "scripts", "isolated-session");
     if (
       existsSync(join(candidate, "window-ops.swift")) &&
       existsSync(join(candidate, "input-focus.swift"))
     ) {
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+/** The vendored helper directory `scripts/build-darwin-window-ops.mjs` emits. */
+export const DARWIN_WINDOW_OPS_VENDOR_DIR = "vendor/darwin-window-ops";
+
+/**
+ * Walk up from `startDir` looking for the prebuilt helpers
+ * `vendor/darwin-window-ops/{window-ops,input-focus}` that `npm pack`
+ * ships (#542). The packaged tarball carries no `scripts/` sources and
+ * a consumer cannot be assumed to have `swiftc`, so the compiled
+ * binaries are the only vehicle that reaches them. Both entries must
+ * exist and be executable — a partial or non-executable vendor tree is
+ * treated as absent, never half-trusted.
+ */
+export function findPackagedDarwinWindowOpsHelpersDir(
+  startDir: string = dirname(fileURLToPath(import.meta.url)),
+): string | null {
+  let dir = startDir;
+  for (let i = 0; i < 8; i += 1) {
+    const candidate = join(dir, DARWIN_WINDOW_OPS_VENDOR_DIR);
+    const usable = DARWIN_WINDOW_OPS_SOURCES.every((name) => {
+      const binary = join(candidate, name);
+      try {
+        accessSync(binary, constants.X_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (usable) {
       return candidate;
     }
     const parent = dirname(dir);
@@ -65,7 +105,9 @@ export function findDarwinWindowOpsSources(): string | null {
 export function ensureDarwinWindowOpsHelpersDir(): string | null {
   const srcDir = findDarwinWindowOpsSources();
   if (srcDir === null) {
-    return null;
+    // No sources to compile — the packaged tarball case (#542): the
+    // prebuilt helpers `npm pack` vendors are the only vehicle left.
+    return findPackagedDarwinWindowOpsHelpersDir();
   }
   try {
     const hash = createHash("sha256");
