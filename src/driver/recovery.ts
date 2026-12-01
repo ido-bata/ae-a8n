@@ -562,6 +562,12 @@ export type GuiRecoverySurface = Pick<
    * classify but never pixel-presses.
    */
   readonly clickAtPid?: MacGuiRecovery["clickAtPid"];
+  /**
+   * ADR-0010 keyboard channel (#552): one `CGEventPostToPid` key press —
+   * the measured-working dismissal for classes whose safe button is the
+   * dialog default. Optional like `clickAtPid`.
+   */
+  readonly pressKeyToPid?: MacGuiRecovery["pressKeyToPid"];
 };
 
 /**
@@ -691,7 +697,10 @@ export class MacHostRecovery implements HostRecovery {
       return outcome;
     }
     const gui = this.#buildGui(pid);
-    if (gui instanceof Error || gui.clickAtPid === undefined) {
+    if (
+      gui instanceof Error ||
+      (gui.clickAtPid === undefined && gui.pressKeyToPid === undefined)
+    ) {
       return outcome;
     }
     const allowed = new Set<string>(this.#buttons);
@@ -766,11 +775,40 @@ export class MacHostRecovery implements HostRecovery {
       ) {
         continue;
       }
+      // The press must land on the verified surface itself. A key press
+      // reaches the app's key window and a coordinate click lands on
+      // whatever is topmost at the point — with a second dialog stacked
+      // on top (measured on real host: the script-contention notice sat
+      // in front of the alert and swallowed both channels), either verb
+      // would activate the WRONG window, possibly a human-required one.
+      // CGWindowList order is front-to-back, so the surface must be the
+      // first on-screen census row or the press refuses.
+      const frontmost = state.axUnaccountedCensusWindows.find(
+        (window) => window.onScreen,
+      );
+      if (frontmost?.windowNumber !== capture.windowNumber) {
+        continue;
+      }
       try {
-        gui.clickAtPid({
-          x: bounds.x + bounds.width / 2,
-          y: bounds.y + bounds.height / 2,
-        });
+        // Keyboard channel first when the class declares a default-key
+        // dismissal: real-host measurement showed PostToPid mouse clicks
+        // do not activate AppKit buttons while key events reach the key
+        // window (ADR-0010 amendment, #552). The pixel click remains the
+        // channel for classes without a measured default.
+        if (spec.defaultKey !== undefined) {
+          if (gui.pressKeyToPid === undefined) {
+            continue;
+          }
+          gui.pressKeyToPid(spec.defaultKey);
+        } else {
+          if (gui.clickAtPid === undefined) {
+            continue;
+          }
+          gui.clickAtPid({
+            x: bounds.x + bounds.width / 2,
+            y: bounds.y + bounds.height / 2,
+          });
+        }
       } catch (error) {
         if (error instanceof GuiMutationError) {
           return {
@@ -815,8 +853,8 @@ export class MacHostRecovery implements HostRecovery {
           outcome: "dismissed",
           evidence:
             `After Effects ${pid}: closed the AX-invisible "${spec.name}" ` +
-            `surface by pixel-pressing "${target.label}" (window ` +
-            `${capture.windowNumber}) in ${this.#session.username}'s ` +
+            `surface by ${spec.defaultKey !== undefined ? `pressing "${spec.defaultKey}"` : `pixel-pressing "${target.label}"`} ` +
+            `(window ${capture.windowNumber}) in ${this.#session.username}'s ` +
             `session for ${context.method} (${context.requestId})`,
         };
       }
@@ -824,9 +862,9 @@ export class MacHostRecovery implements HostRecovery {
         ...outcome,
         evidence:
           outcome.evidence +
-          ` A pixel press was delivered to the "${spec.name}" surface ` +
+          ` A ${spec.defaultKey !== undefined ? `key press ("${spec.defaultKey}")` : "pixel press"} was delivered to the "${spec.name}" surface ` +
           `(window ${capture.windowNumber}) but it is still listed — ` +
-          "the click did not dismiss it; nothing was retried.",
+          "the press did not dismiss it; nothing was retried.",
       };
     }
     return outcome;

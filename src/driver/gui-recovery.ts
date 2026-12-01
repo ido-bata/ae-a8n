@@ -2005,6 +2005,57 @@ export class MacGuiRecovery {
     });
   }
 
+  /**
+   * ADR-0010 keyboard channel: one key press delivered into this pid's
+   * own event queue via `CGEventPostToPid` (`input-post to-pid … key
+   * press`). Real-host measurement (2026-12-01) showed PostToPid mouse
+   * clicks do not activate AppKit buttons, while key events reach the
+   * app's key window — a modal-blocked app still dispatches them from
+   * its nested runloop. No cursor motion, no focus change, no
+   * session/HID tap; the press activates whatever the dialog made
+   * default, so callers must only send it for a class whose default
+   * button is the measured safe ending.
+   *
+   * Same mutation contract as `clickAtPid`: lease, audit, pid-identity
+   * re-check and session re-proof inside `#mutate`; a non-zero helper
+   * exit throws `GuiMutationError` — the press may have partially
+   * landed, so the outcome is unknown and must be re-observed.
+   */
+  pressKeyToPid(key: string): boolean {
+    return this.#mutate("pressKeyToPid", () => {
+      const helpersDir = this.#inputMouseHelpers();
+      if (helpersDir === null) {
+        throw new GuiRecoveryError(
+          "the keyboard press needs the compiled input helpers " +
+            "(scripts/isolated-session/input-post); none are available " +
+            "for this recovery — nothing was pressed",
+        );
+      }
+      this.#assertSameProcess();
+      this.#assertSessionProof();
+      const result = this.#runSession(
+        this.#session,
+        join(helpersDir, "input-post"),
+        [
+          "to-pid",
+          String(this.#pid),
+          "key",
+          "press",
+          "--key",
+          key,
+        ],
+        { timeoutMs: 30_000 },
+      );
+      if (result.status !== 0) {
+        throw new GuiMutationError(
+          `the key press helper failed in ${this.#session.username}'s session ` +
+            `(exit ${result.status}): ${result.stderr.trim()} — the press may have partially landed`,
+        );
+      }
+      return true;
+    });
+  }
+
   #pressButton(
     windowIndex: number,
     title: string,

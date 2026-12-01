@@ -126,6 +126,19 @@ export type DialogClassSpec = {
    */
   readonly pixelMatches?: (window: DialogWindow) => boolean;
   /**
+   * ADR-0010 keyboard channel: the key whose press activates this class's
+   * safe button as the dialog's *default* (Return for an OK-default
+   * alert). Real-host measurement showed `CGEventPostToPid` mouse clicks
+   * do not activate AppKit buttons, while key events reach the key window
+   * — so a class may declare the default-key dismissal instead of, or in
+   * addition to, the pixel click. Only meaningful on `auto-safe` classes
+   * with `real-host` evidence — enforced at module load. The press gate
+   * still requires exactly one allowed-button candidate: the key presses
+   * whatever is default, so the candidate check is what keeps a
+   * multi-button dialog honest.
+   */
+  readonly defaultKey?: string;
+  /**
    * True when the measured window's only button exposes no accessible
    * title on macOS AX — the System Events listing stringifies the missing
    * name as the literal "missing value". The macOS recovery may then press
@@ -246,6 +259,11 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
     // clicked.
     pixelMatches: (window) =>
       window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
+    // The alert's OK is the default button: Return activates it. Verified
+    // on real host 2026-12-01 — a CGEventPostToPid Return dismissed the
+    // AX-invisible AE 2027 ui.alert while PostToPid mouse clicks at the
+    // OCR-located OK did not (docs/evidence/552-*).
+    defaultKey: "return",
   },
   {
     name: "after-effects-project-conversion-notice",
@@ -284,6 +302,9 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
     pixelMatches: (window) =>
       /変換する必要があります/u.test(windowText(window)) &&
       /元のファイルは変更されません|original file will not be modified/iu.test(windowText(window)),
+    // Single OK button, default — Return dismisses. Same channel as
+    // ui.alert; pixel click is retained as the fallback.
+    defaultKey: "return",
   },
   {
     name: "after-effects-scripting-component-missing",
@@ -587,7 +608,7 @@ for (const spec of DIALOG_TAXONOMY) {
       );
     }
   }
-  if (spec.pixelMatches !== undefined) {
+  if (spec.pixelMatches !== undefined || spec.defaultKey !== undefined) {
     if (spec.tier !== "auto-safe" || spec.evidence.level !== "real-host") {
       throw new Error(
         `dialog class ${spec.name} grants a pixel-channel press without auto-safe real-host evidence`,
