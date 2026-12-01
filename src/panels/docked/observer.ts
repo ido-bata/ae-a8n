@@ -220,6 +220,7 @@ export class DockedPaneObserver {
       tree: bounded.root,
       walk,
       locator,
+      census: census.available ? census.windows : [],
       now: this.#now,
     });
     return { ...resolution, bounded };

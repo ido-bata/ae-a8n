@@ -20,6 +20,7 @@ import {
 } from "../src/driver/gui-recovery.js";
 import {
   censusForPid,
+  censusWindowOcclusion,
   parseWindowCensus,
   windowServerCensus,
   WINDOW_CENSUS_PYTHON,
@@ -396,5 +397,81 @@ describe("framesMatch", () => {
     expect(framesMatch({ x: 0, y: 39, width: 1710, height: 1073 }, ws)).toBe(true);
     expect(framesMatch({ x: 650, y: 185, width: 410, height: 342 }, ws)).toBe(false);
     expect(framesMatch({ x: 5, y: 38, width: 1710, height: 1074 }, ws)).toBe(false);
+  });
+});
+
+describe("censusWindowOcclusion (#509)", () => {
+  const target = win({
+    windowNumber: 100,
+    onScreen: true,
+    bounds: { x: 100, y: 100, width: 400, height: 300 },
+  });
+
+  it("reports none when no on-screen row above intersects", () => {
+    const rows = [
+      win({ windowNumber: 1, onScreen: true, bounds: { x: 0, y: 0, width: 50, height: 50 } }),
+      target,
+    ];
+    expect(censusWindowOcclusion(rows, target)).toBe("none");
+  });
+
+  it("reports full when one on-screen row above covers the target", () => {
+    const cover = win({
+      windowNumber: 1,
+      pid: 999,
+      owner: "Other",
+      onScreen: true,
+      bounds: { x: 90, y: 90, width: 420, height: 320 },
+    });
+    expect(censusWindowOcclusion([cover, target], target)).toBe("full");
+  });
+
+  it("reports partial for a smaller intersecting occluder", () => {
+    const partial = win({
+      windowNumber: 1,
+      pid: 999,
+      owner: "Other",
+      onScreen: true,
+      bounds: { x: 100, y: 100, width: 100, height: 100 },
+    });
+    expect(censusWindowOcclusion([partial, target], target)).toBe("partial");
+  });
+
+  it("ignores parked occluders and rows stacked behind the target", () => {
+    const parked = win({
+      windowNumber: 1,
+      onScreen: false,
+      bounds: { x: 0, y: 0, width: 1710, height: 1112 },
+    });
+    const behind = win({
+      windowNumber: 2,
+      onScreen: true,
+      bounds: { x: 0, y: 0, width: 1710, height: 1112 },
+    });
+    // parked is above but off-screen; behind intersects but is below.
+    expect(censusWindowOcclusion([parked, target, behind], target)).toBe("none");
+  });
+
+  it("measures a narrowed region (docked pane) instead of the whole row", () => {
+    const paneRegion = { x: 200, y: 200, width: 100, height: 100 };
+    // Covers only the pane region — 100% of the region, ~8% of the
+    // parent window's bounds.
+    const paneOccluder = win({
+      windowNumber: 1,
+      pid: 999,
+      owner: "Other",
+      onScreen: true,
+      bounds: { x: 200, y: 200, width: 100, height: 100 },
+    });
+    expect(censusWindowOcclusion([paneOccluder, target], target, paneRegion)).toBe("full");
+    expect(censusWindowOcclusion([paneOccluder, target], target)).toBe("partial");
+  });
+
+  it("reports unknown when the target cannot be placed honestly", () => {
+    const rows = [target];
+    expect(censusWindowOcclusion(rows, win({ bounds: null, onScreen: true }))).toBe("unknown");
+    expect(censusWindowOcclusion(rows, win({ onScreen: false, bounds: { x: 0, y: 0, width: 10, height: 10 } }))).toBe("unknown");
+    // A foreign row object not in the census cannot anchor.
+    expect(censusWindowOcclusion(rows, win({ windowNumber: 777, onScreen: true, bounds: { x: 0, y: 0, width: 10, height: 10 } }))).toBe("unknown");
   });
 });

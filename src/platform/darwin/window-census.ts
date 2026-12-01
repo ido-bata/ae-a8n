@@ -181,6 +181,89 @@ export function censusForPid(census: WindowCensus, pid: number): {
   };
 }
 
+/**
+ * Bounds-overlap occlusion estimate for one census row (#509).
+ *
+ * `CGWindowListCopyWindowInfo` returns windows front-to-back, so every
+ * row before `target`'s position is stacked above it. A row that is
+ * `onScreen` and whose bounds intersect the target's bounds is a
+ * *candidate* occluder:
+ *
+ *   - `"full"`    — one on-screen row above covers ~all of the target
+ *                   bounds (≥95% intersection over target area). Only a
+ *                   single occluder is required; union coverage across
+ *                   several partial occluders is NOT computed, so this
+ *                   can under-report, never over-report.
+ *   - `"partial"` — at least one on-screen row above intersects, but
+ *                   none covers ~all.
+ *   - `"none"`    — no on-screen row above intersects the bounds.
+ *   - `"unknown"` — the census cannot place the target (row absent,
+ *                   bounds unreadable, or the target itself is not
+ *                   on-screen — a parked window has no visible occlusion
+ *                   to report).
+ *
+ * This is a geometry estimate, not pixel proof: transparent regions,
+ * rounded window shapes and same-bounds siblings are not modelled. It
+ * answers "could something be covering this surface" for capture and
+ * resolver honesty — it never claims the pixels were checked.
+ */
+export type CensusOcclusion = "none" | "partial" | "full" | "unknown";
+
+type CensusBounds = NonNullable<WindowServerWindow["bounds"]>;
+
+function intersectionArea(a: CensusBounds, b: CensusBounds): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/** Fraction of `target` area a single covering row must reach for "full". */
+const OCCLUSION_FULL_COVERAGE = 0.95;
+
+/**
+ * Estimate what covers `target` in the census z-order. `region` may
+ * narrow the measured area (a docked pane inside its parent window);
+ * it defaults to the target row's own bounds. `anchorIndex` overrides
+ * the row lookup when the caller already knows the target's census
+ * position (e.g. a `windowNumber` match that is not the same object).
+ */
+export function censusWindowOcclusion(
+  rows: readonly WindowServerWindow[],
+  target: WindowServerWindow,
+  region?: CensusBounds,
+  anchorIndex?: number,
+): CensusOcclusion {
+  const bounds = region ?? target.bounds;
+  if (bounds === null || !(bounds.width > 0) || !(bounds.height > 0)) {
+    return "unknown";
+  }
+  if (target.onScreen !== true) {
+    return "unknown";
+  }
+  let index = anchorIndex ?? rows.indexOf(target);
+  if (index < 0 && target.windowNumber != null) {
+    index = rows.findIndex((row) => row.windowNumber === target.windowNumber);
+  }
+  if (index < 0) {
+    return "unknown";
+  }
+  const area = bounds.width * bounds.height;
+  let intersects = false;
+  for (let i = 0; i < index; i += 1) {
+    const above = rows[i];
+    if (above === undefined || !above.onScreen || above.bounds === null) {
+      continue;
+    }
+    const covered = intersectionArea(above.bounds, bounds);
+    if (covered <= 0) continue;
+    intersects = true;
+    if (covered / area >= OCCLUSION_FULL_COVERAGE) {
+      return "full";
+    }
+  }
+  return intersects ? "partial" : "none";
+}
+
 export type CensusRunner = (program: string, args: readonly string[]) => string;
 
 /**

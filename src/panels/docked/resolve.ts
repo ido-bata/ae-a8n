@@ -28,7 +28,10 @@ import {
   type GuiAppState,
   type GuiWindowInfo,
 } from "../../driver/gui-recovery.js";
-import type { WindowServerWindow } from "../../platform/darwin/window-census.js";
+import {
+  censusWindowOcclusion,
+  type WindowServerWindow,
+} from "../../platform/darwin/window-census.js";
 import { attributePanelWindow } from "../resolve.js";
 import {
   PanelError,
@@ -285,9 +288,16 @@ export function resolveDockedPane(input: {
   readonly tree: DockedAxNode;
   readonly walk: DockedPaneWalkInfo;
   readonly locator: DockedPaneLocator;
+  /**
+   * Full WindowServer census rows (all pids, z-ordered) — supplies the
+   * occlusion estimate for the resolved pane (#509). Absent or empty
+   * keeps `occluded: "unknown"`.
+   */
+  readonly census?: readonly WindowServerWindow[];
   readonly now?: () => Date;
 }): DockedPaneResolution {
   const { pid, parent, tree, walk, locator } = input;
+  const censusRows = input.census ?? [];
   const now = input.now ?? (() => new Date());
   const parentFrame = parent.window.frame;
 
@@ -390,7 +400,12 @@ export function resolveDockedPane(input: {
     frame: pane.frame,
     state: {
       onScreen: parent.censusWindow?.onScreen ?? null,
-      occluded: "unknown",
+      // The pane inherits its parent window's z-position; measure the
+      // pane's own frame against rows stacked above the parent (#509).
+      occluded:
+        parent.censusWindow === null || censusRows.length === 0
+          ? "unknown"
+          : censusWindowOcclusion(censusRows, parent.censusWindow, pane.frame),
     },
     attribution: parent.attribution,
   };

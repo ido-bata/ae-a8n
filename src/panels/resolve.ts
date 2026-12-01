@@ -15,7 +15,10 @@ import {
   type GuiFrame,
   type GuiWindowInfo,
 } from "../driver/gui-recovery.js";
-import type { WindowServerWindow } from "../platform/darwin/window-census.js";
+import {
+  censusWindowOcclusion,
+  type WindowServerWindow,
+} from "../platform/darwin/window-census.js";
 import {
   PanelError,
   type PanelAttribution,
@@ -268,7 +271,13 @@ function buildTarget(
     frame: toPanelFrame(frame),
     state: {
       onScreen: censusWindow?.onScreen ?? null,
-      occluded: "unknown",
+      // Bounds∩z-order estimate over the full census (#509): "none" is
+      // provable, "full"/"partial" are candidate-occluder evidence —
+      // never a pixel claim. Absent census row stays "unknown".
+      occluded:
+        censusWindow === null
+          ? "unknown"
+          : censusWindowOcclusion(census, censusWindow),
     },
     attribution: resolvedAttribution,
   };

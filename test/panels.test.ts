@@ -529,13 +529,15 @@ describe("PanelController slice", () => {
     );
   });
 
-  it("keeps occlusion honestly unknown and leakage scoped to the region", () => {
+  it("reports the census occlusion estimate and leakage scoped to the region", () => {
     const { ops } = fakeOps();
     const ctl = controller(ops);
     const capture = ctl.capture();
-    // Neither CGWindowList nor the AX frame proves what covers the
-    // surface — guessing would make the artifact claim more than it shows.
-    expect(capture.geometry.occlusion).toBe("unknown");
+    // The fake census holds only the target window — nothing stacked
+    // above intersects its bounds, so the #509 estimate is provably
+    // "none". "unknown" remains the answer when no census row places
+    // the surface (covered by the resolve-level tests).
+    expect(capture.geometry.occlusion).toBe("none");
     expect(capture.geometry.leakage).toBe("region");
     expect(capture.geometry.coordinateSpace).toBe("points-top-left");
   });
