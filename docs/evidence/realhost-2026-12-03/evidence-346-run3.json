@@ -1,0 +1,636 @@
+{
+  "schema": "a8n.poc-evidence-346/v1",
+  "issues": [
+    346,
+    381,
+    382,
+    383,
+    385
+  ],
+  "recordedAt": "2026-12-01T23:07:54.841Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "authorization-refusal": {
+      "ok": true,
+      "detail": {
+        "name": "RecordingError",
+        "code": "unauthorized",
+        "message": "record.start refused: recording display scope on a \"console\" session requires an explicit authorization grant (spec §5.7); pass options.authorization naming the scope kind and session kind"
+      }
+    },
+    "segment-file-playable": {
+      "ok": true,
+      "detail": {
+        "file": "recordings/seg-001.mov",
+        "playable": true
+      }
+    },
+    "segment-coverage": {
+      "ok": false,
+      "detail": {
+        "coversOperations": false,
+        "operationIds": [
+          "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+        ],
+        "renderRequestId": "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+      }
+    },
+    "segment-no-residue": {
+      "ok": true,
+      "detail": {
+        "recorderResidue": "none"
+      }
+    },
+    "exclusion-honest": {
+      "ok": true,
+      "detail": {
+        "exclude": [
+          {
+            "kind": "window",
+            "predicate": "pid:99999"
+          }
+        ],
+        "unhonoredExclusions": [
+          "window exclusion (pid:99999) cannot be honored by this recorder tier"
+        ]
+      }
+    },
+    "exclusion-honored-or-reported": {
+      "ok": true,
+      "detail": {
+        "unhonoredExclusions": [
+          "window exclusion (pid:99999) cannot be honored by this recorder tier"
+        ],
+        "note": "empty unhonoredExclusions = honored; populated = honest gap report"
+      }
+    },
+    "display-scope-honest": {
+      "ok": true,
+      "detail": {
+        "playable": true,
+        "actualScope": {
+          "kind": "display"
+        },
+        "artifactLeakage": [
+          "full-display"
+        ]
+      }
+    },
+    "render-evidence-join": {
+      "ok": false,
+      "detail": {
+        "requestId": "936fbc73-643b-45b8-8fdd-8ba4ef2867f0",
+        "operation": null,
+        "renderArtifacts": [],
+        "screenArtifacts": [
+          {
+            "id": "seg-001",
+            "kind": "screen-recording",
+            "role": "original",
+            "path": "recordings/seg-001.mov",
+            "sha256": "b50423ebee78ba7d842fa61f6f2ce5fccea43f458fb5363852abd9b07a9af3c3",
+            "bytes": 427840,
+            "session": {
+              "pid": 41170,
+              "processStartIdentity": "pid-start:1796166475000",
+              "sessionId": "100022",
+              "sessionKind": "console"
+            },
+            "scope": {
+              "kind": "display"
+            },
+            "actualScope": {
+              "kind": "display"
+            },
+            "leakage": "full-display",
+            "time": {
+              "capturedAt": "2026-12-01T23:08:33.062Z",
+              "t0EpochMs": 1796166511174,
+              "t0MonoMs": 36389.739833,
+              "durationMs": 1888,
+              "endEpochMs": 1796166513062
+            },
+            "provenance": {
+              "producer": "os-capture",
+              "tool": "screen-record.swift",
+              "toolVersion": "1"
+            },
+            "operationIds": [
+              "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+            ]
+          }
+        ],
+        "segments": [
+          {
+            "id": "seg-001",
+            "scope": {
+              "kind": "display"
+            },
+            "actualScope": {
+              "kind": "display"
+            },
+            "t0EpochMs": 1796166511174,
+            "t0MonoMs": 36389.739833,
+            "endEpochMs": 1796166513062,
+            "durationMs": 1888,
+            "file": "recordings/seg-001.mov",
+            "playable": true,
+            "coversOperations": false,
+            "operationIds": [
+              "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+            ],
+            "recorderResidue": "none",
+            "authorization": {
+              "scopes": [
+                "display"
+              ],
+              "sessionKinds": [
+                "console"
+              ],
+              "grantedBy": "poc-evidence-346"
+            }
+          }
+        ],
+        "coverage": null,
+        "sameRun": {
+          "verified": false,
+          "checks": [
+            {
+              "name": "operation-row",
+              "ok": false,
+              "detail": "no operations[] row for requestId 936fbc73-643b-45b8-8fdd-8ba4ef2867f0 — the operation ran unrecorded or the index predates it"
+            },
+            {
+              "name": "render-channel",
+              "ok": false,
+              "detail": "no render-frame/render-sequence artifact is bound to this requestId — Channel R is unproven"
+            },
+            {
+              "name": "screen-channel",
+              "ok": true,
+              "detail": "1 screen artifact(s), 1 closed covering segment(s)"
+            },
+            {
+              "name": "session-identity",
+              "ok": true,
+              "detail": "all 1 bound artifact(s) agree with the index session identity"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T23:07:54.868Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T23:08:14.570Z",
+      "pid": 41170,
+      "info": {
+        "version": "27.0x78",
+        "build": "78"
+      }
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-01T23:08:14.617Z",
+      "pid": 41170
+    },
+    {
+      "name": "ax-baseline",
+      "at": "2026-12-01T23:08:14.726Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "ax-activate-0",
+      "at": "2026-12-01T23:08:14.948Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-probe-0",
+      "at": "2026-12-01T23:08:16.626Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "ax-activate-1",
+      "at": "2026-12-01T23:08:16.804Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-probe-1",
+      "at": "2026-12-01T23:08:18.759Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "ax-activate-2",
+      "at": "2026-12-01T23:08:18.938Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-probe-2",
+      "at": "2026-12-01T23:08:20.609Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=true"
+    },
+    {
+      "name": "ax-activate-3",
+      "at": "2026-12-01T23:08:20.803Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-probe-3",
+      "at": "2026-12-01T23:08:26.076Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "ax-activate-4",
+      "at": "2026-12-01T23:08:26.255Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-probe-4",
+      "at": "2026-12-01T23:08:27.926Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=true"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T23:08:28.047Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 700,
+        "height": 500
+      },
+      "attribution": "unmatched"
+    },
+    {
+      "name": "Evidence346",
+      "at": "2026-12-01T23:08:28.365Z"
+    },
+    {
+      "name": "panel-identify",
+      "at": "2026-12-01T23:08:28.531Z",
+      "ok": false,
+      "error": "no attributed window of pid 41170 matched the locator {\"role\":\"AXLayoutArea\",\"subrole\":\"AXDialog\"} (0 window(s) observed) — note: this pid's AX tree is suspect (the AX window listing is empty while the WindowServer census lists 7 window(s) for pid 41170 — the app may not vend AX windows at all (Afte"
+    },
+    {
+      "name": "panel-identify",
+      "at": "2026-12-01T23:08:28.531Z",
+      "ok": false,
+      "attribution": null,
+      "windowNumber": null
+    },
+    {
+      "name": "RecordingError",
+      "at": "2026-12-01T23:08:28.581Z",
+      "code": "unauthorized",
+      "message": "record.start refused: recording display scope on a \"console\" session requires an explicit authorization grant (spec §5.7); pass options.authorization naming the scope kind and session kind"
+    },
+    {
+      "name": "session-kind",
+      "at": "2026-12-01T23:08:28.581Z",
+      "sessionKind": "console"
+    },
+    {
+      "name": "grant",
+      "at": "2026-12-01T23:08:28.581Z",
+      "scopes": [
+        "display"
+      ],
+      "sessionKinds": [
+        "console"
+      ],
+      "grantedBy": "poc-evidence-346"
+    },
+    {
+      "name": "cover-scope",
+      "at": "2026-12-01T23:08:31.175Z",
+      "kind": "display"
+    },
+    {
+      "name": "segment-started",
+      "at": "2026-12-01T23:08:31.175Z",
+      "id": "seg-001"
+    },
+    {
+      "name": "render-frame",
+      "at": "2026-12-01T23:08:31.402Z",
+      "path": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-mbX6pu/artifacts/Evidence346.00000.png",
+      "frame": 0
+    },
+    {
+      "name": "gui-op-move",
+      "at": "2026-12-01T23:08:31.479Z",
+      "ok": false,
+      "error": "no attributed window of pid 41170 matched the locator {\"role\":\"AXLayoutArea\",\"subrole\":\"AXDialog\"} (0 window(s) observed) — note: the AX window listing is empty while the WindowServer census lists win"
+    },
+    {
+      "name": "segment-stopped",
+      "at": "2026-12-01T23:08:33.294Z",
+      "segment": {
+        "id": "seg-001",
+        "scope": {
+          "kind": "display"
+        },
+        "actualScope": {
+          "kind": "display"
+        },
+        "t0EpochMs": 1796166511174,
+        "t0MonoMs": 36389.739833,
+        "endEpochMs": 1796166513062,
+        "durationMs": 1888,
+        "file": "recordings/seg-001.mov",
+        "playable": true,
+        "coversOperations": false,
+        "operationIds": [
+          "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+        ],
+        "recorderResidue": "none",
+        "authorization": {
+          "scopes": [
+            "display"
+          ],
+          "sessionKinds": [
+            "console"
+          ],
+          "grantedBy": "poc-evidence-346"
+        }
+      },
+      "evidenceId": "seg-001"
+    },
+    {
+      "name": "segment-persisted",
+      "at": "2026-12-01T23:08:33.294Z",
+      "id": "seg-001",
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "file": "recordings/seg-001.mov",
+      "playable": true,
+      "durationMs": 1888,
+      "coversOperations": false,
+      "operationIds": [
+        "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+      ],
+      "recorderResidue": "none",
+      "exclude": null,
+      "unhonoredExclusions": null,
+      "incomplete": null,
+      "authorization": {
+        "scopes": [
+          "display"
+        ],
+        "sessionKinds": [
+          "console"
+        ],
+        "grantedBy": "poc-evidence-346"
+      }
+    },
+    {
+      "name": "render-request-id",
+      "at": "2026-12-01T23:08:33.294Z",
+      "requestId": "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+    },
+    {
+      "name": "segment-tool",
+      "at": "2026-12-01T23:08:33.294Z",
+      "actualScope": {
+        "kind": "display"
+      },
+      "unhonoredExclusions": null
+    },
+    {
+      "name": "exclusion-segment",
+      "at": "2026-12-01T23:08:33.551Z",
+      "ok": true,
+      "id": "seg-002"
+    },
+    {
+      "name": "exclusion-persisted",
+      "at": "2026-12-01T23:08:36.228Z",
+      "id": "seg-002",
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "file": "recordings/seg-002.mov",
+      "playable": true,
+      "durationMs": 2502,
+      "coversOperations": true,
+      "operationIds": [],
+      "recorderResidue": "none",
+      "exclude": [
+        {
+          "kind": "window",
+          "predicate": "pid:99999"
+        }
+      ],
+      "unhonoredExclusions": [
+        "window exclusion (pid:99999) cannot be honored by this recorder tier"
+      ],
+      "incomplete": null,
+      "authorization": {
+        "scopes": [
+          "display"
+        ],
+        "sessionKinds": [
+          "console"
+        ],
+        "grantedBy": "poc-evidence-346"
+      }
+    },
+    {
+      "name": "display-segment",
+      "at": "2026-12-01T23:08:36.494Z",
+      "ok": true,
+      "id": "seg-003"
+    },
+    {
+      "name": "display-persisted",
+      "at": "2026-12-01T23:08:38.774Z",
+      "id": "seg-003",
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "file": "recordings/seg-003.mov",
+      "playable": true,
+      "durationMs": 2002,
+      "coversOperations": true,
+      "operationIds": [],
+      "recorderResidue": "none",
+      "exclude": null,
+      "unhonoredExclusions": null,
+      "incomplete": null,
+      "authorization": {
+        "scopes": [
+          "display"
+        ],
+        "sessionKinds": [
+          "console"
+        ],
+        "grantedBy": "poc-evidence-346"
+      }
+    },
+    {
+      "0": {
+        "id": "seg-003",
+        "kind": "screen-recording",
+        "leakage": "full-display"
+      },
+      "name": "display-artifacts",
+      "at": "2026-12-01T23:08:38.774Z"
+    },
+    {
+      "name": "discover-render-outputs",
+      "at": "2026-12-01T23:08:38.827Z",
+      "added": [
+        "render-Evidence346.00000.png"
+      ]
+    },
+    {
+      "name": "join-operation",
+      "at": "2026-12-01T23:08:38.828Z",
+      "requestId": "936fbc73-643b-45b8-8fdd-8ba4ef2867f0",
+      "operation": null,
+      "renderArtifacts": [],
+      "screenArtifacts": [
+        {
+          "id": "seg-001",
+          "kind": "screen-recording",
+          "role": "original",
+          "path": "recordings/seg-001.mov",
+          "sha256": "b50423ebee78ba7d842fa61f6f2ce5fccea43f458fb5363852abd9b07a9af3c3",
+          "bytes": 427840,
+          "session": {
+            "pid": 41170,
+            "processStartIdentity": "pid-start:1796166475000",
+            "sessionId": "100022",
+            "sessionKind": "console"
+          },
+          "scope": {
+            "kind": "display"
+          },
+          "actualScope": {
+            "kind": "display"
+          },
+          "leakage": "full-display",
+          "time": {
+            "capturedAt": "2026-12-01T23:08:33.062Z",
+            "t0EpochMs": 1796166511174,
+            "t0MonoMs": 36389.739833,
+            "durationMs": 1888,
+            "endEpochMs": 1796166513062
+          },
+          "provenance": {
+            "producer": "os-capture",
+            "tool": "screen-record.swift",
+            "toolVersion": "1"
+          },
+          "operationIds": [
+            "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+          ]
+        }
+      ],
+      "segments": [
+        {
+          "id": "seg-001",
+          "scope": {
+            "kind": "display"
+          },
+          "actualScope": {
+            "kind": "display"
+          },
+          "t0EpochMs": 1796166511174,
+          "t0MonoMs": 36389.739833,
+          "endEpochMs": 1796166513062,
+          "durationMs": 1888,
+          "file": "recordings/seg-001.mov",
+          "playable": true,
+          "coversOperations": false,
+          "operationIds": [
+            "936fbc73-643b-45b8-8fdd-8ba4ef2867f0"
+          ],
+          "recorderResidue": "none",
+          "authorization": {
+            "scopes": [
+              "display"
+            ],
+            "sessionKinds": [
+              "console"
+            ],
+            "grantedBy": "poc-evidence-346"
+          }
+        }
+      ],
+      "coverage": null,
+      "sameRun": {
+        "verified": false,
+        "checks": [
+          {
+            "name": "operation-row",
+            "ok": false,
+            "detail": "no operations[] row for requestId 936fbc73-643b-45b8-8fdd-8ba4ef2867f0 — the operation ran unrecorded or the index predates it"
+          },
+          {
+            "name": "render-channel",
+            "ok": false,
+            "detail": "no render-frame/render-sequence artifact is bound to this requestId — Channel R is unproven"
+          },
+          {
+            "name": "screen-channel",
+            "ok": true,
+            "detail": "1 screen artifact(s), 1 closed covering segment(s)"
+          },
+          {
+            "name": "session-identity",
+            "ok": true,
+            "detail": "all 1 bound artifact(s) agree with the index session identity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T23:08:39.989Z",
+      "ok": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T23:08:40.013Z",
+      "remaining": []
+    }
+  ],
+  "outcome": "partial",
+  "summary": {
+    "checks": 8,
+    "passed": 6,
+    "failed": 2
+  },
+  "postflight": {
+    "remainingInScope": []
+  }
+}

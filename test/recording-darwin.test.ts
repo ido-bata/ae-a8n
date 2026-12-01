@@ -291,11 +291,15 @@ describe("darwinScreenRecorder SCStream tier", () => {
     framesReceived: 0,
   };
 
-  it("maps a window scope to --scope window --window-id", async () => {
+  it("maps a window scope to a region crop of the surface frame", async () => {
+    // `desktopIndependentWindow` aborts with CGS_REQUIRE_INIT on
+    // macOS 27 (real-host verified, #346) — the backend never asks the
+    // helper for `--scope window`; the window's frame becomes the
+    // region rect and `actualScope` reports the honest delivery.
     const helper = fakeHelper();
     const { spawn, calls } = fakeSpawn(() => ({
       proc: fakeProc({ pid: 4321 }),
-      receipt: recordingReceipt,
+      receipt: { ...recordingReceipt, delivered: "region" },
     }));
     const recorder = darwinScreenRecorder(
       sckitOptions(spawn, { helperPath: helper }),
@@ -306,36 +310,32 @@ describe("darwinScreenRecorder SCStream tier", () => {
     expect(calls).toHaveLength(1);
     const args = calls[0]!.args;
     expect(calls[0]!.command).toBe(helper);
-    expect(args).toContain("--scope");
-    expect(args[args.indexOf("--scope") + 1]).toBe("window");
-    expect(args[args.indexOf("--window-id") + 1]).toBe("77");
+    expect(args).not.toContain("--window-id");
+    expect(args[args.indexOf("--scope") + 1]).toBe("region");
+    expect(args[args.indexOf("--rect") + 1]).toBe("10,20,300,200");
     expect(args).toContain("--out");
     expect(args[args.indexOf("--out") + 1]).toBe(req.filePath);
     expect(args[args.indexOf("--receipt") + 1]).toBe(`${req.filePath}.receipt.json`);
     expect(args[args.indexOf("--max-duration-ms") + 1]).toBe("5000");
     expect(args[args.indexOf("--fps") + 1]).toBe("30");
     expect(result.handle).toEqual({ pid: 4321, filePath: req.filePath });
-    expect(result.actualScope?.kind).toBe("window");
+    expect(result.actualScope?.kind).toBe("region");
     expect(recorder.tool).toBe("screen-record.swift");
   });
 
-  it("degrades a window scope without a window number to a region capture", async () => {
-    const noNumber: PanelTarget = {
+  it("refuses a window scope with no readable surface frame", async () => {
+    const noFrame: PanelTarget = {
       ...PANEL,
-      surface: { ...PANEL.surface, windowNumber: null },
+      surface: { ...PANEL.surface, frame: undefined as never },
     };
     const { spawn, calls } = fakeSpawn(() => ({
       receipt: { ...recordingReceipt, delivered: "region" },
     }));
     const recorder = darwinScreenRecorder(sckitOptions(spawn));
-    const result = await recorder.start(
-      request({ kind: "window", window: noNumber }),
-    );
-    const args = calls[0]!.args;
-    expect(args[args.indexOf("--scope") + 1]).toBe("region");
-    expect(args[args.indexOf("--rect") + 1]).toBe("10,20,300,200");
-    // The delivered scope is reported, not assumed: window ask → region delivery.
-    expect(result.actualScope?.kind).toBe("region");
+    await expect(
+      recorder.start(request({ kind: "window", window: noFrame })),
+    ).rejects.toThrow(/no readable surface frame/);
+    expect(calls).toHaveLength(0);
   });
 
   it("maps a region scope to --scope region --rect", async () => {

@@ -261,6 +261,35 @@ describe("GuiEvidenceIndex merge", () => {
     expect(reloaded.artifacts.filter((a) => a.kind === "screen-still")).toHaveLength(2);
     expect(reloaded.operations).toHaveLength(2);
   });
+
+  it("adoptDiskMerge unions foreign rows under the live writer's state", () => {
+    // #346 real-host finding: a long-lived writer (RecordingController)
+    // holding a stale in-memory index must not clobber rows another
+    // writer persisted mid-session — its own rows win, foreign rows
+    // union in.
+    const live = GuiEvidenceIndex.create(session());
+    live.addSegment(segment({ id: "seg-001", endEpochMs: null }));
+    live.save(artifactsDir);
+
+    // A second writer loads fresh, adds a render binding, saves.
+    const other = GuiEvidenceIndex.load(artifactsDir)!;
+    other.addArtifact(stillArtifact({ id: "art-render-1", kind: "render-frame" }));
+    other.recordOperation(
+      operation({ requestId: "req-render", coverage: "render", evidenceRefs: ["art-render-1"] }),
+    );
+    other.save(artifactsDir);
+
+    // The live writer finalizes its segment and saves — without the
+    // disk merge this would drop the render rows.
+    live.addSegment(segment({ id: "seg-001" }));
+    live.adoptDiskMerge(artifactsDir);
+    live.save(artifactsDir);
+
+    const doc = GuiEvidenceIndex.load(artifactsDir)!.document;
+    expect(doc.artifacts.map((a) => a.id)).toContain("art-render-1");
+    expect(doc.operations.map((o) => o.requestId)).toContain("req-render");
+    expect(doc.segments.find((s) => s.id === "seg-001")?.endEpochMs).not.toBeNull();
+  });
 });
 
 describe("gap accounting", () => {

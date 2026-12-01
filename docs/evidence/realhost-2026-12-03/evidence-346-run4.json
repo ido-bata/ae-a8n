@@ -1,0 +1,1105 @@
+{
+  "schema": "a8n.poc-evidence-346/v1",
+  "issues": [
+    346,
+    381,
+    382,
+    383,
+    385
+  ],
+  "recordedAt": "2026-12-01T23:12:43.880Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "authorization-refusal": {
+      "ok": true,
+      "detail": {
+        "name": "RecordingError",
+        "code": "unauthorized",
+        "message": "record.start refused: recording display scope on a \"console\" session requires an explicit authorization grant (spec §5.7); pass options.authorization naming the scope kind and session kind"
+      }
+    },
+    "segment-file-playable": {
+      "ok": true,
+      "detail": {
+        "file": "recordings/seg-001.mov",
+        "playable": true
+      }
+    },
+    "segment-coverage": {
+      "ok": true,
+      "detail": {
+        "coversOperations": true,
+        "operationIds": [
+          "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+          "a239ca75-5f44-46fc-a3f9-210e86869f98",
+          "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+          "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+        ],
+        "renderRequestId": "a239ca75-5f44-46fc-a3f9-210e86869f98"
+      }
+    },
+    "segment-no-residue": {
+      "ok": true,
+      "detail": {
+        "recorderResidue": "none"
+      }
+    },
+    "exclusion-honest": {
+      "ok": true,
+      "detail": {
+        "exclude": [
+          {
+            "kind": "window",
+            "predicate": "pid:99999"
+          }
+        ],
+        "unhonoredExclusions": [
+          "window exclusion (pid:99999) cannot be honored by this recorder tier"
+        ]
+      }
+    },
+    "exclusion-honored-or-reported": {
+      "ok": true,
+      "detail": {
+        "unhonoredExclusions": [
+          "window exclusion (pid:99999) cannot be honored by this recorder tier"
+        ],
+        "note": "empty unhonoredExclusions = honored; populated = honest gap report"
+      }
+    },
+    "display-scope-honest": {
+      "ok": true,
+      "detail": {
+        "playable": true,
+        "actualScope": {
+          "kind": "display"
+        },
+        "artifactLeakage": [
+          "full-display"
+        ]
+      }
+    },
+    "render-evidence-join": {
+      "ok": true,
+      "detail": {
+        "requestId": "a239ca75-5f44-46fc-a3f9-210e86869f98",
+        "operation": {
+          "requestId": "a239ca75-5f44-46fc-a3f9-210e86869f98",
+          "op": "comp.renderFrame",
+          "evidenceRefs": [
+            "render-a239ca75-5f44-46fc-a3f9-210e86869f98-0",
+            "seg-001"
+          ],
+          "coverage": "both",
+          "traceSeq": 14
+        },
+        "renderArtifacts": [
+          {
+            "id": "render-a239ca75-5f44-46fc-a3f9-210e86869f98-0",
+            "kind": "render-frame",
+            "role": "original",
+            "path": "Evidence346.00000.png",
+            "sha256": "ce445f332a250f095d828e0aa659a5706c61db68164f68cf3a051d2355e6966b",
+            "bytes": 304,
+            "session": {
+              "pid": 85991,
+              "processStartIdentity": "pid-start:1796166764000",
+              "sessionId": "100022",
+              "sessionKind": "console"
+            },
+            "time": {
+              "capturedAt": "2026-12-01T23:13:07.611Z",
+              "t0EpochMs": 1796166787611,
+              "t0MonoMs": 23779.976167,
+              "durationMs": null,
+              "endEpochMs": null
+            },
+            "geometry": {
+              "widthPx": 320,
+              "heightPx": 180,
+              "coordinateSpace": "pixels-top-left"
+            },
+            "provenance": {
+              "producer": "ae-render",
+              "tool": "a8n-host comp.renderFrame"
+            },
+            "operationIds": [
+              "a239ca75-5f44-46fc-a3f9-210e86869f98"
+            ]
+          }
+        ],
+        "screenArtifacts": [
+          {
+            "id": "seg-001",
+            "kind": "screen-recording",
+            "role": "original",
+            "path": "recordings/seg-001.mov",
+            "sha256": "80c4883162097350a4deae44a349b50795721f03260e3cd57fb9d2b928bad8a2",
+            "bytes": 61707,
+            "session": {
+              "pid": 85991,
+              "processStartIdentity": "pid-start:1796166764000",
+              "sessionId": "100022",
+              "sessionKind": "console"
+            },
+            "scope": {
+              "kind": "window",
+              "window": {
+                "pid": 85991,
+                "surface": {
+                  "kind": "window",
+                  "windowIndex": 2,
+                  "windowNumber": 15584,
+                  "locator": {
+                    "role": "AXLayoutArea",
+                    "subrole": "AXDialog"
+                  },
+                  "frame": {
+                    "x": 80,
+                    "y": 60,
+                    "width": 700,
+                    "height": 500
+                  },
+                  "state": {
+                    "onScreen": false,
+                    "occluded": "unknown"
+                  },
+                  "attribution": "owned"
+                },
+                "resolvedAt": "2026-12-01T23:13:06.733Z"
+              }
+            },
+            "actualScope": {
+              "kind": "region",
+              "frame": {
+                "x": 80,
+                "y": 60,
+                "width": 700,
+                "height": 500
+              },
+              "parent": {
+                "pid": 85991,
+                "surface": {
+                  "kind": "window",
+                  "windowIndex": 2,
+                  "windowNumber": 15584,
+                  "locator": {
+                    "role": "AXLayoutArea",
+                    "subrole": "AXDialog"
+                  },
+                  "frame": {
+                    "x": 80,
+                    "y": 60,
+                    "width": 700,
+                    "height": 500
+                  },
+                  "state": {
+                    "onScreen": false,
+                    "occluded": "unknown"
+                  },
+                  "attribution": "owned"
+                },
+                "resolvedAt": "2026-12-01T23:13:06.733Z"
+              }
+            },
+            "leakage": "region",
+            "time": {
+              "capturedAt": "2026-12-01T23:13:09.265Z",
+              "t0EpochMs": 1796166787128,
+              "t0MonoMs": 23295.640042,
+              "durationMs": 2137,
+              "endEpochMs": 1796166789265
+            },
+            "provenance": {
+              "producer": "os-capture",
+              "tool": "screen-record.swift",
+              "toolVersion": "1"
+            },
+            "operationIds": [
+              "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+              "a239ca75-5f44-46fc-a3f9-210e86869f98",
+              "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+              "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+            ]
+          }
+        ],
+        "segments": [
+          {
+            "id": "seg-001",
+            "scope": {
+              "kind": "window",
+              "window": {
+                "pid": 85991,
+                "surface": {
+                  "kind": "window",
+                  "windowIndex": 2,
+                  "windowNumber": 15584,
+                  "locator": {
+                    "role": "AXLayoutArea",
+                    "subrole": "AXDialog"
+                  },
+                  "frame": {
+                    "x": 80,
+                    "y": 60,
+                    "width": 700,
+                    "height": 500
+                  },
+                  "state": {
+                    "onScreen": false,
+                    "occluded": "unknown"
+                  },
+                  "attribution": "owned"
+                },
+                "resolvedAt": "2026-12-01T23:13:06.733Z"
+              }
+            },
+            "actualScope": {
+              "kind": "region",
+              "frame": {
+                "x": 80,
+                "y": 60,
+                "width": 700,
+                "height": 500
+              },
+              "parent": {
+                "pid": 85991,
+                "surface": {
+                  "kind": "window",
+                  "windowIndex": 2,
+                  "windowNumber": 15584,
+                  "locator": {
+                    "role": "AXLayoutArea",
+                    "subrole": "AXDialog"
+                  },
+                  "frame": {
+                    "x": 80,
+                    "y": 60,
+                    "width": 700,
+                    "height": 500
+                  },
+                  "state": {
+                    "onScreen": false,
+                    "occluded": "unknown"
+                  },
+                  "attribution": "owned"
+                },
+                "resolvedAt": "2026-12-01T23:13:06.733Z"
+              }
+            },
+            "t0EpochMs": 1796166787128,
+            "t0MonoMs": 23295.640042,
+            "endEpochMs": 1796166789265,
+            "durationMs": 2137,
+            "file": "recordings/seg-001.mov",
+            "playable": true,
+            "coversOperations": true,
+            "operationIds": [
+              "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+              "a239ca75-5f44-46fc-a3f9-210e86869f98",
+              "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+              "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+            ],
+            "recorderResidue": "none",
+            "authorization": {
+              "scopes": [
+                "window",
+                "display"
+              ],
+              "sessionKinds": [
+                "console"
+              ],
+              "grantedBy": "poc-evidence-346"
+            }
+          }
+        ],
+        "coverage": "both",
+        "sameRun": {
+          "verified": true,
+          "checks": [
+            {
+              "name": "operation-row",
+              "ok": true,
+              "detail": "operations[] row found (op=comp.renderFrame, coverage=both)"
+            },
+            {
+              "name": "render-channel",
+              "ok": true,
+              "detail": "1 render artifact(s) bound: render-a239ca75-5f44-46fc-a3f9-210e86869f98-0"
+            },
+            {
+              "name": "screen-channel",
+              "ok": true,
+              "detail": "1 screen artifact(s), 1 closed covering segment(s)"
+            },
+            {
+              "name": "session-identity",
+              "ok": true,
+              "detail": "all 2 bound artifact(s) agree with the index session identity"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T23:12:43.906Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T23:13:03.981Z",
+      "pid": 85991,
+      "info": {
+        "version": "27.0x78",
+        "build": "78"
+      }
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-01T23:13:04.048Z",
+      "pid": 85991
+    },
+    {
+      "name": "ax-baseline",
+      "at": "2026-12-01T23:13:04.177Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "ax-activate-0",
+      "at": "2026-12-01T23:13:04.437Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-probe-0",
+      "at": "2026-12-01T23:13:06.109Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=true"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T23:13:06.232Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 700,
+        "height": 500
+      },
+      "attribution": "unmatched"
+    },
+    {
+      "name": "Evidence346",
+      "at": "2026-12-01T23:13:06.493Z"
+    },
+    {
+      "name": "panel-identify",
+      "at": "2026-12-01T23:13:06.733Z",
+      "ok": true,
+      "attribution": "owned",
+      "windowNumber": 15584
+    },
+    {
+      "name": "RecordingError",
+      "at": "2026-12-01T23:13:06.801Z",
+      "code": "unauthorized",
+      "message": "record.start refused: recording display scope on a \"console\" session requires an explicit authorization grant (spec §5.7); pass options.authorization naming the scope kind and session kind"
+    },
+    {
+      "name": "session-kind",
+      "at": "2026-12-01T23:13:06.801Z",
+      "sessionKind": "console"
+    },
+    {
+      "name": "grant",
+      "at": "2026-12-01T23:13:06.801Z",
+      "scopes": [
+        "window",
+        "display"
+      ],
+      "sessionKinds": [
+        "console"
+      ],
+      "grantedBy": "poc-evidence-346"
+    },
+    {
+      "name": "cover-scope",
+      "at": "2026-12-01T23:13:07.129Z",
+      "kind": "window"
+    },
+    {
+      "name": "segment-started",
+      "at": "2026-12-01T23:13:07.129Z",
+      "id": "seg-001"
+    },
+    {
+      "name": "render-frame",
+      "at": "2026-12-01T23:13:07.613Z",
+      "path": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-sxb1lf/artifacts/Evidence346.00000.png",
+      "frame": 0
+    },
+    {
+      "name": "gui-op-move",
+      "at": "2026-12-01T23:13:07.693Z",
+      "ok": false,
+      "error": "no attributed window of pid 85991 matched the locator {\"role\":\"AXLayoutArea\",\"subrole\":\"AXDialog\"} (0 window(s) observed) — note: the AX window listing is empty while the WindowServer census lists win"
+    },
+    {
+      "name": "segment-stopped",
+      "at": "2026-12-01T23:13:09.408Z",
+      "segment": {
+        "id": "seg-001",
+        "scope": {
+          "kind": "window",
+          "window": {
+            "pid": 85991,
+            "surface": {
+              "kind": "window",
+              "windowIndex": 2,
+              "windowNumber": 15584,
+              "locator": {
+                "role": "AXLayoutArea",
+                "subrole": "AXDialog"
+              },
+              "frame": {
+                "x": 80,
+                "y": 60,
+                "width": 700,
+                "height": 500
+              },
+              "state": {
+                "onScreen": false,
+                "occluded": "unknown"
+              },
+              "attribution": "owned"
+            },
+            "resolvedAt": "2026-12-01T23:13:06.733Z"
+          }
+        },
+        "actualScope": {
+          "kind": "region",
+          "frame": {
+            "x": 80,
+            "y": 60,
+            "width": 700,
+            "height": 500
+          },
+          "parent": {
+            "pid": 85991,
+            "surface": {
+              "kind": "window",
+              "windowIndex": 2,
+              "windowNumber": 15584,
+              "locator": {
+                "role": "AXLayoutArea",
+                "subrole": "AXDialog"
+              },
+              "frame": {
+                "x": 80,
+                "y": 60,
+                "width": 700,
+                "height": 500
+              },
+              "state": {
+                "onScreen": false,
+                "occluded": "unknown"
+              },
+              "attribution": "owned"
+            },
+            "resolvedAt": "2026-12-01T23:13:06.733Z"
+          }
+        },
+        "t0EpochMs": 1796166787128,
+        "t0MonoMs": 23295.640042,
+        "endEpochMs": 1796166789265,
+        "durationMs": 2137,
+        "file": "recordings/seg-001.mov",
+        "playable": true,
+        "coversOperations": true,
+        "operationIds": [
+          "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+          "a239ca75-5f44-46fc-a3f9-210e86869f98",
+          "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+          "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+        ],
+        "recorderResidue": "none",
+        "authorization": {
+          "scopes": [
+            "window",
+            "display"
+          ],
+          "sessionKinds": [
+            "console"
+          ],
+          "grantedBy": "poc-evidence-346"
+        }
+      },
+      "evidenceId": "seg-001"
+    },
+    {
+      "name": "segment-persisted",
+      "at": "2026-12-01T23:13:09.409Z",
+      "id": "seg-001",
+      "scope": {
+        "kind": "window",
+        "window": {
+          "pid": 85991,
+          "surface": {
+            "kind": "window",
+            "windowIndex": 2,
+            "windowNumber": 15584,
+            "locator": {
+              "role": "AXLayoutArea",
+              "subrole": "AXDialog"
+            },
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "state": {
+              "onScreen": false,
+              "occluded": "unknown"
+            },
+            "attribution": "owned"
+          },
+          "resolvedAt": "2026-12-01T23:13:06.733Z"
+        }
+      },
+      "actualScope": {
+        "kind": "region",
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 700,
+          "height": 500
+        },
+        "parent": {
+          "pid": 85991,
+          "surface": {
+            "kind": "window",
+            "windowIndex": 2,
+            "windowNumber": 15584,
+            "locator": {
+              "role": "AXLayoutArea",
+              "subrole": "AXDialog"
+            },
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "state": {
+              "onScreen": false,
+              "occluded": "unknown"
+            },
+            "attribution": "owned"
+          },
+          "resolvedAt": "2026-12-01T23:13:06.733Z"
+        }
+      },
+      "file": "recordings/seg-001.mov",
+      "playable": true,
+      "durationMs": 2137,
+      "coversOperations": true,
+      "operationIds": [
+        "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+        "a239ca75-5f44-46fc-a3f9-210e86869f98",
+        "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+        "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+      ],
+      "recorderResidue": "none",
+      "exclude": null,
+      "unhonoredExclusions": null,
+      "incomplete": null,
+      "authorization": {
+        "scopes": [
+          "window",
+          "display"
+        ],
+        "sessionKinds": [
+          "console"
+        ],
+        "grantedBy": "poc-evidence-346"
+      }
+    },
+    {
+      "name": "render-request-id",
+      "at": "2026-12-01T23:13:09.409Z",
+      "requestId": "a239ca75-5f44-46fc-a3f9-210e86869f98"
+    },
+    {
+      "name": "segment-tool",
+      "at": "2026-12-01T23:13:09.409Z",
+      "actualScope": {
+        "kind": "region",
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 700,
+          "height": 500
+        },
+        "parent": {
+          "pid": 85991,
+          "surface": {
+            "kind": "window",
+            "windowIndex": 2,
+            "windowNumber": 15584,
+            "locator": {
+              "role": "AXLayoutArea",
+              "subrole": "AXDialog"
+            },
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "state": {
+              "onScreen": false,
+              "occluded": "unknown"
+            },
+            "attribution": "owned"
+          },
+          "resolvedAt": "2026-12-01T23:13:06.733Z"
+        }
+      },
+      "unhonoredExclusions": null
+    },
+    {
+      "name": "exclusion-segment",
+      "at": "2026-12-01T23:13:09.916Z",
+      "ok": true,
+      "id": "seg-002"
+    },
+    {
+      "name": "exclusion-persisted",
+      "at": "2026-12-01T23:13:12.555Z",
+      "id": "seg-002",
+      "scope": {
+        "kind": "window",
+        "window": {
+          "pid": 85991,
+          "surface": {
+            "kind": "window",
+            "windowIndex": 2,
+            "windowNumber": 15584,
+            "locator": {
+              "role": "AXLayoutArea",
+              "subrole": "AXDialog"
+            },
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "state": {
+              "onScreen": false,
+              "occluded": "unknown"
+            },
+            "attribution": "owned"
+          },
+          "resolvedAt": "2026-12-01T23:13:06.733Z"
+        }
+      },
+      "actualScope": {
+        "kind": "region",
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 700,
+          "height": 500
+        },
+        "parent": {
+          "pid": 85991,
+          "surface": {
+            "kind": "window",
+            "windowIndex": 2,
+            "windowNumber": 15584,
+            "locator": {
+              "role": "AXLayoutArea",
+              "subrole": "AXDialog"
+            },
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "state": {
+              "onScreen": false,
+              "occluded": "unknown"
+            },
+            "attribution": "owned"
+          },
+          "resolvedAt": "2026-12-01T23:13:06.733Z"
+        }
+      },
+      "file": "recordings/seg-002.mov",
+      "playable": true,
+      "durationMs": 2502,
+      "coversOperations": true,
+      "operationIds": [
+        "req-1353c8dd-237e-4a26-a161-10fcea867116"
+      ],
+      "recorderResidue": "none",
+      "exclude": [
+        {
+          "kind": "window",
+          "predicate": "pid:99999"
+        }
+      ],
+      "unhonoredExclusions": [
+        "window exclusion (pid:99999) cannot be honored by this recorder tier"
+      ],
+      "incomplete": null,
+      "authorization": {
+        "scopes": [
+          "window",
+          "display"
+        ],
+        "sessionKinds": [
+          "console"
+        ],
+        "grantedBy": "poc-evidence-346"
+      }
+    },
+    {
+      "name": "display-segment",
+      "at": "2026-12-01T23:13:12.814Z",
+      "ok": true,
+      "id": "seg-003"
+    },
+    {
+      "name": "display-persisted",
+      "at": "2026-12-01T23:13:15.122Z",
+      "id": "seg-003",
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "file": "recordings/seg-003.mov",
+      "playable": true,
+      "durationMs": 2001,
+      "coversOperations": true,
+      "operationIds": [
+        "req-f4cfabff-59c7-42ba-85a9-3af8d050d341"
+      ],
+      "recorderResidue": "none",
+      "exclude": null,
+      "unhonoredExclusions": null,
+      "incomplete": null,
+      "authorization": {
+        "scopes": [
+          "display"
+        ],
+        "sessionKinds": [
+          "console"
+        ],
+        "grantedBy": "poc-evidence-346"
+      }
+    },
+    {
+      "0": {
+        "id": "seg-003",
+        "kind": "screen-recording",
+        "leakage": "full-display"
+      },
+      "name": "display-artifacts",
+      "at": "2026-12-01T23:13:15.122Z"
+    },
+    {
+      "name": "discover-render-outputs",
+      "at": "2026-12-01T23:13:15.177Z",
+      "added": []
+    },
+    {
+      "name": "join-operation",
+      "at": "2026-12-01T23:13:15.178Z",
+      "requestId": "a239ca75-5f44-46fc-a3f9-210e86869f98",
+      "operation": {
+        "requestId": "a239ca75-5f44-46fc-a3f9-210e86869f98",
+        "op": "comp.renderFrame",
+        "evidenceRefs": [
+          "render-a239ca75-5f44-46fc-a3f9-210e86869f98-0",
+          "seg-001"
+        ],
+        "coverage": "both",
+        "traceSeq": 14
+      },
+      "renderArtifacts": [
+        {
+          "id": "render-a239ca75-5f44-46fc-a3f9-210e86869f98-0",
+          "kind": "render-frame",
+          "role": "original",
+          "path": "Evidence346.00000.png",
+          "sha256": "ce445f332a250f095d828e0aa659a5706c61db68164f68cf3a051d2355e6966b",
+          "bytes": 304,
+          "session": {
+            "pid": 85991,
+            "processStartIdentity": "pid-start:1796166764000",
+            "sessionId": "100022",
+            "sessionKind": "console"
+          },
+          "time": {
+            "capturedAt": "2026-12-01T23:13:07.611Z",
+            "t0EpochMs": 1796166787611,
+            "t0MonoMs": 23779.976167,
+            "durationMs": null,
+            "endEpochMs": null
+          },
+          "geometry": {
+            "widthPx": 320,
+            "heightPx": 180,
+            "coordinateSpace": "pixels-top-left"
+          },
+          "provenance": {
+            "producer": "ae-render",
+            "tool": "a8n-host comp.renderFrame"
+          },
+          "operationIds": [
+            "a239ca75-5f44-46fc-a3f9-210e86869f98"
+          ]
+        }
+      ],
+      "screenArtifacts": [
+        {
+          "id": "seg-001",
+          "kind": "screen-recording",
+          "role": "original",
+          "path": "recordings/seg-001.mov",
+          "sha256": "80c4883162097350a4deae44a349b50795721f03260e3cd57fb9d2b928bad8a2",
+          "bytes": 61707,
+          "session": {
+            "pid": 85991,
+            "processStartIdentity": "pid-start:1796166764000",
+            "sessionId": "100022",
+            "sessionKind": "console"
+          },
+          "scope": {
+            "kind": "window",
+            "window": {
+              "pid": 85991,
+              "surface": {
+                "kind": "window",
+                "windowIndex": 2,
+                "windowNumber": 15584,
+                "locator": {
+                  "role": "AXLayoutArea",
+                  "subrole": "AXDialog"
+                },
+                "frame": {
+                  "x": 80,
+                  "y": 60,
+                  "width": 700,
+                  "height": 500
+                },
+                "state": {
+                  "onScreen": false,
+                  "occluded": "unknown"
+                },
+                "attribution": "owned"
+              },
+              "resolvedAt": "2026-12-01T23:13:06.733Z"
+            }
+          },
+          "actualScope": {
+            "kind": "region",
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "parent": {
+              "pid": 85991,
+              "surface": {
+                "kind": "window",
+                "windowIndex": 2,
+                "windowNumber": 15584,
+                "locator": {
+                  "role": "AXLayoutArea",
+                  "subrole": "AXDialog"
+                },
+                "frame": {
+                  "x": 80,
+                  "y": 60,
+                  "width": 700,
+                  "height": 500
+                },
+                "state": {
+                  "onScreen": false,
+                  "occluded": "unknown"
+                },
+                "attribution": "owned"
+              },
+              "resolvedAt": "2026-12-01T23:13:06.733Z"
+            }
+          },
+          "leakage": "region",
+          "time": {
+            "capturedAt": "2026-12-01T23:13:09.265Z",
+            "t0EpochMs": 1796166787128,
+            "t0MonoMs": 23295.640042,
+            "durationMs": 2137,
+            "endEpochMs": 1796166789265
+          },
+          "provenance": {
+            "producer": "os-capture",
+            "tool": "screen-record.swift",
+            "toolVersion": "1"
+          },
+          "operationIds": [
+            "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+            "a239ca75-5f44-46fc-a3f9-210e86869f98",
+            "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+            "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+          ]
+        }
+      ],
+      "segments": [
+        {
+          "id": "seg-001",
+          "scope": {
+            "kind": "window",
+            "window": {
+              "pid": 85991,
+              "surface": {
+                "kind": "window",
+                "windowIndex": 2,
+                "windowNumber": 15584,
+                "locator": {
+                  "role": "AXLayoutArea",
+                  "subrole": "AXDialog"
+                },
+                "frame": {
+                  "x": 80,
+                  "y": 60,
+                  "width": 700,
+                  "height": 500
+                },
+                "state": {
+                  "onScreen": false,
+                  "occluded": "unknown"
+                },
+                "attribution": "owned"
+              },
+              "resolvedAt": "2026-12-01T23:13:06.733Z"
+            }
+          },
+          "actualScope": {
+            "kind": "region",
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "parent": {
+              "pid": 85991,
+              "surface": {
+                "kind": "window",
+                "windowIndex": 2,
+                "windowNumber": 15584,
+                "locator": {
+                  "role": "AXLayoutArea",
+                  "subrole": "AXDialog"
+                },
+                "frame": {
+                  "x": 80,
+                  "y": 60,
+                  "width": 700,
+                  "height": 500
+                },
+                "state": {
+                  "onScreen": false,
+                  "occluded": "unknown"
+                },
+                "attribution": "owned"
+              },
+              "resolvedAt": "2026-12-01T23:13:06.733Z"
+            }
+          },
+          "t0EpochMs": 1796166787128,
+          "t0MonoMs": 23295.640042,
+          "endEpochMs": 1796166789265,
+          "durationMs": 2137,
+          "file": "recordings/seg-001.mov",
+          "playable": true,
+          "coversOperations": true,
+          "operationIds": [
+            "req-ec356268-ad91-42f8-820d-f8b9d3a0d2a0",
+            "a239ca75-5f44-46fc-a3f9-210e86869f98",
+            "req-78d6ec73-b2f2-49bc-88b4-8cb8d60ae4fa",
+            "req-65e271f4-32fc-410c-97b0-d9c93393f04b"
+          ],
+          "recorderResidue": "none",
+          "authorization": {
+            "scopes": [
+              "window",
+              "display"
+            ],
+            "sessionKinds": [
+              "console"
+            ],
+            "grantedBy": "poc-evidence-346"
+          }
+        }
+      ],
+      "coverage": "both",
+      "sameRun": {
+        "verified": true,
+        "checks": [
+          {
+            "name": "operation-row",
+            "ok": true,
+            "detail": "operations[] row found (op=comp.renderFrame, coverage=both)"
+          },
+          {
+            "name": "render-channel",
+            "ok": true,
+            "detail": "1 render artifact(s) bound: render-a239ca75-5f44-46fc-a3f9-210e86869f98-0"
+          },
+          {
+            "name": "screen-channel",
+            "ok": true,
+            "detail": "1 screen artifact(s), 1 closed covering segment(s)"
+          },
+          {
+            "name": "session-identity",
+            "ok": true,
+            "detail": "all 2 bound artifact(s) agree with the index session identity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T23:13:16.361Z",
+      "ok": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T23:13:16.384Z",
+      "remaining": []
+    }
+  ],
+  "outcome": "pass",
+  "summary": {
+    "checks": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "postflight": {
+    "remainingInScope": []
+  }
+}
