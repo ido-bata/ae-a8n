@@ -393,6 +393,17 @@ export const DEFAULT_WORKSPACE_MENU_PATH: WorkspaceMenuPath = {
   submenuTitle: "Workspace",
 };
 
+/**
+ * The declared menu-path candidates for workspace resolution, probed in
+ * order. Each entry is an explicit locale — resolution is by
+ * AX-observed title (spec §6), never a coordinate fallback; a snapshot
+ * exposing none of them reports `unsupported-locale`.
+ */
+export const DEFAULT_WORKSPACE_MENU_PATHS: readonly WorkspaceMenuPath[] = [
+  DEFAULT_WORKSPACE_MENU_PATH,
+  { barTitle: "ウィンドウ", submenuTitle: "ワークスペース" },
+];
+
 /** Bounded postcondition polling for mutations (spec §10 wait-vs-resend). */
 export type WorkspacePollOptions = {
   /** Total wait budget after the act, ms. Default 10_000. */

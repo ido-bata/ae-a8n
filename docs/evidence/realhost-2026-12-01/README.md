@@ -229,3 +229,25 @@ dispatched the command outside the probe windows (delayed AXPress
 dispatch, an external actor, or a later activation). The invoke PoC's
 negative verdict should be re-run with a window-census dialog check and
 a post-activation wait before being treated as final.
+
+## Correction — AXPress DOES dispatch; the negative verdict was an oracle defect (#509, PR #584)
+
+The "both fail to dispatch" section above is superseded. `poc-menu-invoke.mjs`
+was upgraded (WindowServer census for pid-owned new windows + 20s
+bridge-stall poll + re-activate before press) after discovering the
+Save-As panel does not stall ExtendScript — the original oracle could
+not see the dialog. Re-run evidence:
+
+- `menu-invoke-reverify-509.json` — `clicked` (64ms) → `別名で保存`
+  dialog at +942ms (census new windowNumber).
+- `menu-invoke-inactive-509.json` — same dispatch at +815ms with the
+  target **non-frontmost** (Finder activated first): the vehicle needs
+  no cursor, focus, or activation.
+- `menu-invoke-gated-509.json` — production `ae.menuBar().invoke`
+  e2e: cleared scope `ウィンドウ>オーディオ` invoked; `ファイル>…`
+  refused by `menuInvokeGate()`.
+
+Scoped A-SAFETY clearance recorded in `docs/gui-supervision-safety-gates.md`
+§menu invoke: top-level menus コンポジション/レイヤー/エフェクト/
+アニメーション/表示/ウィンドウ (ja+en) permitted; File/Edit/app-menu/
+Help and unlisted titles refuse fail-closed.

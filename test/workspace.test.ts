@@ -83,12 +83,16 @@ function appState(windows: readonly GuiWindowInfo[]): GuiAppState {
  * `checked` name — the fake stands in for AE flipping the mark after a
  * real menu click.
  */
-function menuListing(checked: string | null): string {
+function menuListing(
+  checked: string | null,
+  barTitle = "Window",
+  submenuTitle = "Workspace",
+): string {
   const items = ["Standard", "Motion", "New Workspace…"];
   const lines = [
     "MB|1|AE-A8N|AXMenuBarItem|1",
-    "MB|2|Window|AXMenuBarItem|1",
-    "I|2,1|Workspace|AXMenuItem|1|-|||submenu",
+    `MB|2|${barTitle}|AXMenuBarItem|1`,
+    `I|2,1|${submenuTitle}|AXMenuItem|1|-|||submenu`,
     ...items.map((title, index) => {
       const isChecked = title === checked;
       return (
@@ -144,6 +148,8 @@ type FakeState = {
   drags: { from: GuiFrame; to: GuiFrame }[];
   dragVerdict: "performed" | "not-performed" | "failed";
   menuAvailable: boolean;
+  barTitle: string;
+  submenuTitle: string;
 };
 
 function fakeOps(state: FakeState, xmlDir: string): WorkspaceSurfaceOps {
@@ -160,7 +166,11 @@ function fakeOps(state: FakeState, xmlDir: string): WorkspaceSurfaceOps {
           truncated: false,
         };
       }
-      return parseMenuBarListing(menuListing(state.checked), PID, OBSERVED_AT);
+      return parseMenuBarListing(
+        menuListing(state.checked, state.barTitle, state.submenuTitle),
+        PID,
+        OBSERVED_AT,
+      );
     },
     invokeMenuItem: (target) => {
       state.invokes.push(target);
@@ -213,6 +223,8 @@ function fakeState(over: Partial<FakeState> = {}): FakeState {
     drags: [],
     dragVerdict: "performed",
     menuAvailable: true,
+    barTitle: "Window",
+    submenuTitle: "Workspace",
     ...over,
   };
 }
@@ -370,12 +382,63 @@ describe("workspace W1 contract", () => {
       expect(state.invokes).toHaveLength(0);
     });
 
-    it("uses the production gate which always refuses", async () => {
+    it("uses the production gate, which permits switch on the cleared menu-invoke class", async () => {
       const state = fakeState();
       const c = new WorkspaceController({
         pid: PID,
         ops: fakeOps(state, xmlDir),
         authorizeMutation: workspaceMutationGate(),
+        poll: FAST_POLL,
+        sleep: () => Promise.resolve(),
+      });
+      const result = await c.switchTo("Motion");
+      expect(result.checkConfirmed).toBe(true);
+      expect(state.invokes).toHaveLength(1);
+      expect(state.invokes[0]?.titles).toEqual(["Window", "Workspace", "Motion"]);
+    });
+
+    it("uses the production gate, which refuses arrange (no cleared drag class)", async () => {
+      const state = fakeState();
+      const c = new WorkspaceController({
+        pid: PID,
+        ops: fakeOps(state, xmlDir),
+        authorizeMutation: workspaceMutationGate(),
+        poll: FAST_POLL,
+        sleep: () => Promise.resolve(),
+      });
+      const error = await workspaceErrorOf(() =>
+        c.arrange({
+          panel: { title: "My Plugin Panel" },
+          destination: { kind: "float", frame: { ...MOVED_FRAME } },
+        }),
+      );
+      expect(error.code).toBe("refused");
+      expect(state.drags).toHaveLength(0);
+    });
+
+    it("resolves the Japanese menu path through the declared candidates", async () => {
+      const state = fakeState({
+        barTitle: "ウィンドウ",
+        submenuTitle: "ワークスペース",
+      });
+      const result = await controller(state).switchTo("Motion");
+      expect(result.checkConfirmed).toBe(true);
+      expect(state.invokes[0]?.titles).toEqual([
+        "ウィンドウ",
+        "ワークスペース",
+        "Motion",
+      ]);
+    });
+
+    it("refuses a switch whose resolved top menu is outside the cleared invoke scope", async () => {
+      const state = fakeState({ barTitle: "ファイル" });
+      const c = new WorkspaceController({
+        pid: PID,
+        ops: fakeOps(state, xmlDir),
+        // The mutation gate allows the class; the menu-invoke allowlist
+        // is the second gate and must still refuse File.
+        authorizeMutation: ALLOW_ALL,
+        menuPaths: [{ barTitle: "ファイル", submenuTitle: "Workspace" }],
         poll: FAST_POLL,
         sleep: () => Promise.resolve(),
       });
@@ -675,7 +738,7 @@ describe("workspace W1 contract", () => {
       const caps = workspaceCapabilities("darwin");
       expect(caps.observe.support).toBe("implemented");
       expect(caps.observe.verification).toBe("automated test");
-      expect(caps.switchWorkspace.support).toBe("unavailable");
+      expect(caps.switchWorkspace.support).toBe("implemented");
       expect(caps.arrange.support).toBe("unsupported"); // no drag vehicle yet
       expect(caps.verifyRestore.support).toBe("implemented");
       const win = workspaceCapabilities("win32");

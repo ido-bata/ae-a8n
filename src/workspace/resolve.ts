@@ -97,6 +97,59 @@ export function workspaceSubmenu(
   return { barItem, submenu, titles: [barItem.title, submenu.title] };
 }
 
+/** A submenu resolved through one of the declared menu-path candidates. */
+export type ResolvedWorkspaceMenu = {
+  /** The candidate that matched the observed titles. */
+  readonly path: WorkspaceMenuPath;
+  readonly barItem: MenuBarItemInfo;
+  readonly submenu: MenuItemNode;
+  readonly titles: readonly string[];
+};
+
+/**
+ * Probe `paths` in order and return the first that resolves against the
+ * observed titles. Only `unsupported-locale` failures advance to the next
+ * candidate — an absent expected title is how a non-matching locale
+ * declares itself. Every other refusal (`unavailable`,
+ * `ambiguous-target`, `not-found`) is a real structural problem and
+ * propagates immediately. When every candidate misses, the last
+ * `unsupported-locale` error is thrown: its message already names the
+ * observed titles, which is the honest report for an undeclared locale.
+ */
+export function resolveWorkspaceMenu(
+  snapshot: MenuBarSnapshot,
+  paths: readonly WorkspaceMenuPath[],
+): ResolvedWorkspaceMenu {
+  if (paths.length === 0) {
+    throw new WorkspaceError(
+      "not-found",
+      "no workspace menu path candidates were declared",
+    );
+  }
+  let localeFailure: WorkspaceError | undefined;
+  for (const path of paths) {
+    try {
+      return { path, ...workspaceSubmenu(snapshot, path) };
+    } catch (error) {
+      if (
+        error instanceof WorkspaceError &&
+        error.code === "unsupported-locale"
+      ) {
+        localeFailure = error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw (
+    localeFailure ??
+    new WorkspaceError(
+      "unsupported-locale",
+      "no declared workspace menu path resolved",
+    )
+  );
+}
+
 /**
  * name → xmlRef lookup across every inspected workspace file. First
  * match wins (files are sorted deterministically by the reader); a name
@@ -149,12 +202,13 @@ export function workspaceMenuEntries(
  */
 export function workspaceIdentity(
   snapshot: MenuBarSnapshot,
-  menuPath: WorkspaceMenuPath,
+  menuPaths: readonly WorkspaceMenuPath[],
   xml: WorkspaceStoreSnapshot | null,
   pid: number,
   now: () => Date,
 ): WorkspaceIdentity {
-  const { submenu } = workspaceSubmenu(snapshot, menuPath);
+  const resolved = resolveWorkspaceMenu(snapshot, menuPaths);
+  const { submenu } = resolved;
   const lookup = workspaceXmlLookup(xml);
   const entries = workspaceMenuEntries(submenu, lookup);
   const checked = entries.filter((entry) => entry.check === "checked");
@@ -165,7 +219,7 @@ export function workspaceIdentity(
       status: "unknown",
       reason:
         entries.length === 0
-          ? `the "${menuPath.submenuTitle}" submenu exposed no items on pid ${pid}`
+          ? `the "${resolved.path.submenuTitle}" submenu exposed no items on pid ${pid}`
           : anyUnknown
             ? "no item reported a readable checkmark (AXMenuItemMarkChar " +
               "unavailable or empty for every entry); the active workspace " +
