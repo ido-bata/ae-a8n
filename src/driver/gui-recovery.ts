@@ -34,6 +34,7 @@ import {
 } from "../platform/darwin/window-census.js";
 import { captureStats } from "../evidence/png-stats.js";
 import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
+import { ensureDarwinInputHelpers } from "../platform/darwin/input-helpers.js";
 import { errorMessage } from "../errors.js";
 import {
   acquireGuiLease,
@@ -1090,6 +1091,14 @@ export type GuiRecoveryOptions = {
    */
   readonly windowOpsHelpersDir?: string;
   /**
+   * Compiled input helpers — specifically `input-mouse`, the
+   * `CGEventPostToPid` click vehicle the ADR-0010 pixel press uses for
+   * dialogs AX cannot service. Absent means pixel press refuses before
+   * the lease is taken; the shared content-keyed compile cache is tried
+   * once per instance when `runSession` is the real runner.
+   */
+  readonly inputMouseHelpersDir?: string;
+  /**
    * Session-command seam — mainly a test seam. Production runs
    * `runInSession`; tests inject a stub so mutation error paths can be
    * exercised without a real GUI session.
@@ -1190,6 +1199,7 @@ export class MacGuiRecovery {
   readonly #runSession: typeof runInSession;
   readonly #runSessionSeamed: boolean;
   readonly #windowOpsHelpersDir: string | undefined;
+  readonly #inputMouseHelpersDir: string | undefined;
   readonly #verifyProcess: ((pid: number) => boolean) | undefined;
   readonly #readTargetSession: () => MacSession | null;
   readonly #consoleUid: () => number;
@@ -1236,6 +1246,7 @@ export class MacGuiRecovery {
     this.#runSession = options.runSession ?? runInSession;
     this.#runSessionSeamed = options.runSession !== undefined;
     this.#windowOpsHelpersDir = options.windowOpsHelpersDir;
+    this.#inputMouseHelpersDir = options.inputMouseHelpersDir;
     this.#verifyProcess = options.verifyProcess;
     this.#readTargetSession =
       options.readTargetSession ?? (() => readGuiSession(options.session.uid));
@@ -1927,6 +1938,75 @@ export class MacGuiRecovery {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * The compiled input helpers for the ADR-0010 pixel press, resolved
+   * lazily with the same rules as `#windowOpsHelpers`: an explicit
+   * `inputMouseHelpersDir` wins; otherwise the shared content-keyed
+   * compile cache is tried once per instance — but only when
+   * `runSession` is the real runner. `null` means no helpers — the
+   * pixel press refuses rather than guessing a path.
+   */
+  #resolvedInputMouseHelpersDir: string | null | undefined;
+  #inputMouseHelpers(): string | null {
+    if (this.#resolvedInputMouseHelpersDir === undefined) {
+      this.#resolvedInputMouseHelpersDir =
+        this.#inputMouseHelpersDir ??
+        (this.#runSessionSeamed || process.platform !== "darwin"
+          ? null
+          : ensureDarwinInputHelpers());
+    }
+    return this.#resolvedInputMouseHelpersDir;
+  }
+
+  /**
+   * ADR-0010 pixel press: one `CGEventPostToPid` left click at global
+   * display coordinates, delivered into this pid's own event queue — a
+   * modal-blocked app still dispatches mouse events from its nested
+   * runloop even while AX is unserviced. No cursor motion, no focus
+   * change, no session/HID tap.
+   *
+   * Same mutation contract as `pressButton`: the lease, the audit
+   * event, the pid-identity re-check and the session re-proof all run
+   * inside `#mutate`. A non-zero helper exit throws `GuiMutationError`:
+   * the click may have partially landed, so the outcome is unknown and
+   * must be re-observed — never retried blindly.
+   */
+  clickAtPid(point: { readonly x: number; readonly y: number }): boolean {
+    return this.#mutate("clickAtPid", () => {
+      const helpersDir = this.#inputMouseHelpers();
+      if (helpersDir === null) {
+        throw new GuiRecoveryError(
+          "the pixel press needs the compiled input helpers " +
+            "(scripts/isolated-session/input-mouse); none are available " +
+            "for this recovery — nothing was clicked",
+        );
+      }
+      this.#assertSameProcess();
+      this.#assertSessionProof();
+      const result = this.#runSession(
+        this.#session,
+        join(helpersDir, "input-mouse"),
+        [
+          "to-pid",
+          String(this.#pid),
+          "click",
+          "--x",
+          String(Math.round(point.x)),
+          "--y",
+          String(Math.round(point.y)),
+        ],
+        { timeoutMs: 30_000 },
+      );
+      if (result.status !== 0) {
+        throw new GuiMutationError(
+          `the pixel click helper failed in ${this.#session.username}'s session ` +
+            `(exit ${result.status}): ${result.stderr.trim()} — the click may have partially landed`,
+        );
+      }
+      return true;
+    });
   }
 
   #pressButton(
