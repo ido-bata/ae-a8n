@@ -49,7 +49,7 @@ export const LIST_MENU_BAR_SCRIPT = [
   "    on error",
   "      return \"NOMENUBAR\"",
   "    end try",
-  "    set lines to {}",
+  "    set recs to {}",
   "    set mbiIdx to 0",
   "    repeat with mbi in mbs",
   "      set mbiIdx to mbiIdx + 1",
@@ -65,7 +65,7 @@ export const LIST_MENU_BAR_SCRIPT = [
   "      try",
   "        set menabled to my a8nFlag(value of attribute \"AXEnabled\" of mbi)",
   "      end try",
-  "      set end of lines to \"MB|\" & mbiIdx & \"|\" & my a8nClean(mtitle) & \"|\" & mrole & \"|\" & menabled",
+  "      set end of recs to \"MB|\" & mbiIdx & \"|\" & my a8nClean(mtitle) & \"|\" & mrole & \"|\" & menabled",
   "      set mitems to {}",
   "      try",
   "        set mitems to menu items of menu 1 of mbi",
@@ -73,15 +73,15 @@ export const LIST_MENU_BAR_SCRIPT = [
   "        set mitems to {}",
   "      end try",
   "      set walked to my a8nWalkMenu(mitems, {mbiIdx}, 1, maxItems, maxDepth)",
-  "      set lines to lines & (item 1 of walked)",
-  "      if (item 2 of walked) is true then set end of lines to \"TRUNCATED|1\"",
+  "      set recs to recs & (item 1 of walked)",
+  "      if (item 2 of walked) is true then set end of recs to \"TRUNCATED|1\"",
   "    end repeat",
   "  end tell",
   "  set AppleScript's text item delimiters to linefeed",
-  "  return lines as string",
+  "  return recs as string",
   "end run",
   // Walks one menu's items, emitting `I|` records and recursing into
-  // submenus. Returns {lines, truncated}: AppleScript has no out
+  // submenus. Returns {outLines, truncated}: AppleScript has no out
   // parameters, so the accumulator travels in the return value.
   "on a8nWalkMenu(itemList, pathPrefix, depth, maxItems, maxDepth)",
   "  set outLines to {}",
