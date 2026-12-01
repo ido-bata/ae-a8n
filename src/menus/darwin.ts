@@ -331,7 +331,12 @@ export class MacMenuSurface {
       this.#session,
       "/usr/bin/osascript",
       [...script.flatMap((line) => ["-e", line]), ...args],
-      { timeoutMs: 60_000 },
+      // The listing walks every menu item with per-attribute AX reads
+      // through osascript→System Events — measured ~36 s for Finder's
+      // ~300-item tree on macOS 27, and AE's tree is larger. 60 s was
+      // unreachable on real hosts; 180 s covers the observed envelope.
+      // A compiled AX helper is the durable fix (tracked separately).
+      { timeoutMs: 180_000 },
     );
     if (result.status !== 0) {
       throw new GuiRecoveryError(
