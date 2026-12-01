@@ -32,6 +32,29 @@ import type { OcrSummary } from "../dialog-reading.js";
 export type OcrResult = OcrSummary & {
   /** Extracted text; may be empty — empty is data, not failure. */
   readonly text?: string;
+  /**
+   * Word-level boxes in the OCR input image's pixel space (ADR-0010).
+   * Present only when the runner was built with `includeBoxes` and the
+   * engine succeeded; `undefined` otherwise — absence is honest, never
+   * an empty-array guess.
+   */
+  readonly words?: readonly OcrWordBox[];
+  /** OCR input image size in pixels; present with `words`. */
+  readonly image?: { readonly width: number; readonly height: number };
+};
+
+/** One recognized word and where it sits in the OCR input image. */
+export type OcrWordBox = {
+  readonly text: string;
+  /** Tesseract confidence, -1..100; -1 means "no estimate". */
+  readonly confidence: number;
+  /** Pixel rect, top-left origin, in the image the engine read. */
+  readonly bounds: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
 };
 
 /** The engine seam: image path in, bounded result out. */
@@ -56,6 +79,14 @@ export type TesseractOcrOptions = {
   readonly tessdataPrefix?: string;
   /** Page segmentation mode; default 6 (uniform block — dialog text). */
   readonly psm?: number;
+  /**
+   * Emit word-level bounding boxes (`words`/`image` on the result)
+   * via tesseract's TSV output instead of plain text. The reconstructed
+   * `text` joins words per TSV line. Default false — the perception
+   * path pays only when a consumer needs geometry (ADR-0010 press
+   * localization).
+   */
+  readonly includeBoxes?: boolean;
   /**
    * Test seam replacing `execFile`. Production never sets it.
    */
@@ -104,6 +135,50 @@ export function parseTesseractLanguages(stdout: string): string[] {
   return langs;
 }
 
+/**
+ * Parse `tesseract ... tsv` stdout: a header row, then one row per
+ * structural level. Only level-5 rows carry words; the level-1 row's
+ * width/height is the image size in pixels. Malformed rows are skipped —
+ * a partially parsed TSV is still honest data, never a guessed box.
+ */
+export function parseTesseractTsv(stdout: string): {
+  readonly words: readonly OcrWordBox[];
+  readonly image?: { readonly width: number; readonly height: number };
+  readonly text: string;
+} {
+  const words: OcrWordBox[] = [];
+  const lines = new Map<string, string[]>();
+  let image: { width: number; height: number } | undefined;
+  for (const row of stdout.split("\n")) {
+    if (row.startsWith("level\t")) continue;
+    const cols = row.split("\t");
+    if (cols.length < 12) continue;
+    const level = Number(cols[0]);
+    const left = Number(cols[6]);
+    const top = Number(cols[7]);
+    const width = Number(cols[8]);
+    const height = Number(cols[9]);
+    const confidence = Number(cols[10]);
+    const text = cols.slice(11).join("\t").trim();
+    if (![left, top, width, height, confidence].every(Number.isFinite)) continue;
+    if (level === 1 && width > 0 && height > 0) {
+      image = { width, height };
+      continue;
+    }
+    if (level !== 5 || text === "") continue;
+    words.push({
+      text,
+      confidence,
+      bounds: { x: left, y: top, width, height },
+    });
+    const lineKey = cols.slice(1, 5).join("/");
+    const bucket = lines.get(lineKey) ?? [];
+    bucket.push(text);
+    lines.set(lineKey, bucket);
+  }
+  return { words, ...(image === undefined ? {} : { image }), text: [...lines.values()].map((w) => w.join(" ")).join("\n") };
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -142,6 +217,8 @@ export function createTesseractOcr(options: TesseractOcrOptions = {}): OcrRunner
     return languagesPromise;
   };
 
+  const includeBoxes = options.includeBoxes ?? false;
+
   return async (imagePath: string): Promise<OcrResult> => {
     const started = Date.now();
     const languages = await resolveLanguages();
@@ -158,12 +235,27 @@ export function createTesseractOcr(options: TesseractOcrOptions = {}): OcrRunner
       };
     }
     try {
-      const { stdout, stderr } = await exec(
-        tesseract,
-        [imagePath, "stdout", "-l", languages.join("+"), "--psm", String(psm)],
-        { timeout: timeoutMs, ...(env === undefined ? {} : { env }) },
-      );
+      const args = includeBoxes
+        ? [imagePath, "stdout", "-l", languages.join("+"), "--psm", String(psm), "tsv"]
+        : [imagePath, "stdout", "-l", languages.join("+"), "--psm", String(psm)];
+      const { stdout, stderr } = await exec(tesseract, args, {
+        timeout: timeoutMs,
+        ...(env === undefined ? {} : { env }),
+      });
       void stderr;
+      if (includeBoxes) {
+        const parsed = parseTesseractTsv(stdout);
+        return {
+          engine: "tesseract",
+          languages,
+          durationMs: Date.now() - started,
+          timedOut: false,
+          ok: true,
+          text: parsed.text,
+          words: parsed.words,
+          ...(parsed.image === undefined ? {} : { image: parsed.image }),
+        };
+      }
       return {
         engine: "tesseract",
         languages,
