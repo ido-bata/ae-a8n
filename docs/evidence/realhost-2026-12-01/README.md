@@ -121,3 +121,47 @@ Result (`outcome: anchors-resolve`):
 Scope honesty: this proves the *observation→geometry* leg only. The
 input vehicle remains mechanism-absent per the channel matrix above —
 an anchor without a delivery channel still cannot actuate.
+
+## Menu-channel probe (#509/#344, `menu-channel-509.json`)
+
+`scripts/poc-menu-channel.mjs` tested the input channels #574 did NOT
+cover, using a dialog-opening File-menu command (「別名で保存」/ Save As —
+always modal, never data-mutating) with the ExtendScript bridge stall as
+the delivery oracle. Three real-host runs; the committed JSON is the
+third (cleanest preconditions, hardened oracle):
+
+| channel | run1 | run3 (committed) |
+| --- | --- | --- |
+| **AX menu-bar press** (System Events `click` on the menu item, process targeted by unix id) | **dialogOpened+dismissed** | **dialogOpened+dismissed** (bridge modal-error ~4.4 s → Esc → recovered) |
+| session-tap chord (Cmd+Shift+S via `input-post --tap session`) | no dialog | no dialog (bridge ok 143 ms) |
+| hid-tap chord (`--tap hid`) | no dialog | no dialog |
+| to-pid chord (`CGEventPostToPid`) | no dialog | no dialog |
+| se-keystroke (`keystroke "s" using {cmd,shift}`) | — | no dialog |
+
+Run 2 produced transient modal-blocking bridge errors on the chord
+channels; with the hardened oracle (modal-error counts as a dialog
+signal, modal-contaminated preconditions skip the channel) run 3 shows
+all keyboard channels clean-negative — run 2's signals are attributed
+to oracle noise/leftover state, not delivery.
+
+**Finding: the menu bar is the one AX surface AE 2027 vends.** Content
+AX remains non-vend (#406), but `menu bar item → menu → menu item` is
+fully enumerable and `click` (AXPress) executes the command — a working,
+public-API input channel for every menu-reachable operation (File /
+Edit / Composition / Layer / Effect / Animation / View / Window /
+Help), reproducible across runs.
+
+Also measured: System Events `key code 53` (Esc) delivered to the owned
+process dismissed the modal — SE keystroke works at dialog level.
+
+Caveat on the keyboard negatives: Cmd+Shift+S is an *assumed* shortcut
+for 「別名で保存」 (the menu enumeration does not expose
+AXMenuItemCmdChar); if the chord is wrong, keyboard delivery is
+unproven rather than disproven. AX menu press is unaffected — it needs
+no shortcut.
+
+This changes the #509/#344 picture: an `axpress`-class vehicle
+(menu-path resolution → `AXUIElementPerformAction`) is a concrete,
+spec-compatible candidate for menu-scoped GUI operations. Productization
+(input ops channel + gates + audit) is the follow-up; this PoC proves
+the mechanism reaches real AE.

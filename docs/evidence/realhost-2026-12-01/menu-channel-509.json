@@ -1,0 +1,262 @@
+{
+  "schema": "a8n.poc-menu-channel/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T16:45:34.316Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T16:45:34.339Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "post-helper",
+      "at": "2026-12-01T16:45:34.339Z",
+      "path": "/tmp/ae-a8n-poc-input-post"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T16:45:41.135Z",
+      "pid": 5970,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "open-project",
+      "at": "2026-12-01T16:45:48.540Z",
+      "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep"
+    },
+    {
+      "name": "poc-menu-*",
+      "at": "2026-12-01T16:45:48.907Z"
+    },
+    {
+      "name": "bridge-baseline",
+      "at": "2026-12-01T16:45:50.587Z",
+      "result": "ok",
+      "elapsedMs": 178
+    },
+    {
+      "name": "windows-baseline",
+      "at": "2026-12-01T16:45:50.724Z",
+      "count": 0
+    },
+    {
+      "name": "ファイル",
+      "at": "2026-12-01T16:45:50.839Z"
+    },
+    {
+      "name": "menubar-items",
+      "at": "2026-12-01T16:45:50.955Z",
+      "ok": true,
+      "stdout": "Apple|After Effects|ファイル|編集|コンポジション|レイヤー|エフェクト|アニメーション|表示|ウィンドウ|ヘルプ|",
+      "stderr": ""
+    },
+    {
+      "name": "file-menu-items",
+      "at": "2026-12-01T16:45:51.771Z",
+      "stdout": "新規\nプロジェクトを開く...\nチームプロジェクトを開く...\n最近使用したファイルを開く\nBridge で参照...\nmissing value\n閉じる\nプロジェクトを閉じる\n保存\n別名で保存\n番号をつけて保存\n復帰\nmissing value\n読み込み\n最近のフッテージを読み込む\n書き出し\nmissing value\nAdobe からフォントを追加...\nmissing value\nAdobe Dynamic Link\nmissing value\n検索\nmissing value\nコンポジションにフッテージを追加\n選択範囲から新規コンポジション...\nmissing value\n依存関係\nフォルダーを監視...\nmissing value\nスクリプト\nmissing value\nプロキシ作成\nプロキシ設定\nフッテージを変換\nフッテージの置き換え\nフッテージを再読み込み\nライセンス...\nFinder で表示\nBridge で表示\nmissing value\nプロジェクト設定...",
+      "ok": true,
+      "stderr": ""
+    },
+    {
+      "name": "chosen-command",
+      "at": "2026-12-01T16:45:51.771Z",
+      "chosen": "別名で保存",
+      "available": [
+        "新規",
+        "プロジェクトを開く...",
+        "チームプロジェクトを開く...",
+        "最近使用したファイルを開く",
+        "Bridge で参照...",
+        "missing value",
+        "閉じる",
+        "プロジェクトを閉じる",
+        "保存",
+        "別名で保存",
+        "番号をつけて保存",
+        "復帰",
+        "missing value",
+        "読み込み",
+        "最近のフッテージを読み込む",
+        "書き出し",
+        "missing value",
+        "Adobe からフォントを追加...",
+        "missing value",
+        "Adobe Dynamic Link",
+        "missing value",
+        "検索",
+        "missing value",
+        "コンポジションにフッテージを追加",
+        "選択範囲から新規コンポジション...",
+        "missing value",
+        "依存関係",
+        "フォルダーを監視...",
+        "missing value",
+        "スクリプト",
+        "missing value",
+        "プロキシ作成",
+        "プロキシ設定",
+        "フッテージを変換",
+        "フッテージの置き換え",
+        "フッテージを再読み込み",
+        "ライセンス...",
+        "Finder で表示",
+        "Bridge で表示",
+        "missing value"
+      ]
+    },
+    {
+      "name": "channel-ax-menu-press",
+      "at": "2026-12-01T16:46:01.235Z",
+      "dialogOpened": true,
+      "dismissed": true,
+      "duringElapsedMs": 4433,
+      "duringResult": "err:After Effects did not answer comp.info within 300000ms; a modal window may be blocking After Effects; the call took "
+    },
+    {
+      "name": "channel-session-tap-chord",
+      "at": "2026-12-01T16:46:05.328Z",
+      "dialogOpened": false,
+      "dismissed": null,
+      "duringElapsedMs": 143,
+      "duringResult": "ok"
+    },
+    {
+      "name": "channel-hid-tap-chord",
+      "at": "2026-12-01T16:46:09.587Z",
+      "dialogOpened": false,
+      "dismissed": null,
+      "duringElapsedMs": 119,
+      "duringResult": "ok"
+    },
+    {
+      "name": "channel-to-pid-chord",
+      "at": "2026-12-01T16:46:12.423Z",
+      "dialogOpened": false,
+      "dismissed": null,
+      "duringElapsedMs": 163,
+      "duringResult": "ok"
+    },
+    {
+      "name": "channel-se-keystroke",
+      "at": "2026-12-01T16:46:16.676Z",
+      "dialogOpened": false,
+      "dismissed": null,
+      "duringElapsedMs": 177,
+      "duringResult": "ok"
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T16:46:17.702Z"
+    }
+  ],
+  "channels": [
+    {
+      "id": "ax-menu-press",
+      "preProbe": "ok",
+      "delivered": null,
+      "dialogOpened": true,
+      "dismissed": true,
+      "notes": [
+        "dialog signal is AE's modal-blocking bridge error, not a hard timeout — treated as opened"
+      ],
+      "deliverReceipt": {
+        "ok": true,
+        "stdout": "clicked",
+        "stderr": ""
+      },
+      "duringProbe": {
+        "result": "err:After Effects did not answer comp.info within 300000ms; a modal window may be blocking After Effects; the call took 4433",
+        "elapsedMs": 4433
+      },
+      "dismissReceipt": {
+        "ok": true,
+        "stdout": "",
+        "stderr": ""
+      },
+      "postProbe": {
+        "result": "ok",
+        "elapsedMs": 118
+      }
+    },
+    {
+      "id": "session-tap-chord",
+      "preProbe": "ok",
+      "delivered": null,
+      "dialogOpened": false,
+      "dismissed": null,
+      "notes": [],
+      "deliverReceipt": {
+        "ok": true,
+        "summary": "key press s [cmd,shift]",
+        "events": 2,
+        "channel": "session"
+      },
+      "duringProbe": {
+        "result": "ok",
+        "elapsedMs": 143
+      }
+    },
+    {
+      "id": "hid-tap-chord",
+      "preProbe": "ok",
+      "delivered": null,
+      "dialogOpened": false,
+      "dismissed": null,
+      "notes": [],
+      "deliverReceipt": {
+        "ok": true,
+        "summary": "key press s [cmd,shift]",
+        "events": 2,
+        "channel": "hid"
+      },
+      "duringProbe": {
+        "result": "ok",
+        "elapsedMs": 119
+      }
+    },
+    {
+      "id": "to-pid-chord",
+      "preProbe": "ok",
+      "delivered": null,
+      "dialogOpened": false,
+      "dismissed": null,
+      "notes": [],
+      "deliverReceipt": {
+        "ok": true,
+        "summary": "key press s [cmd,shift]",
+        "events": 2,
+        "channel": "pid",
+        "pid": 5970,
+        "imePassThrough": "unverified"
+      },
+      "duringProbe": {
+        "result": "ok",
+        "elapsedMs": 163
+      }
+    },
+    {
+      "id": "se-keystroke",
+      "preProbe": "ok",
+      "delivered": null,
+      "dialogOpened": false,
+      "dismissed": null,
+      "notes": [],
+      "deliverReceipt": {
+        "ok": true,
+        "stdout": "",
+        "stderr": ""
+      },
+      "duringProbe": {
+        "result": "ok",
+        "elapsedMs": 177
+      }
+    }
+  ],
+  "outcome": "channel-found",
+  "reason": "dialog-opening command \"別名で保存\"; channels delivering: ax-menu-press; AX menu press reached the menu bar",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}
