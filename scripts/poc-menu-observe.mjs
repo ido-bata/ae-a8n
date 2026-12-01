@@ -212,9 +212,11 @@ async function main() {
     step("file-menu-title", { title: fileMenuTitle });
     if (fileMenuTitle !== null) {
       try {
+        // 「別名で保存」 is a submenu parent in AE 2027 (Save-As variants
+        // live under it); the invocable leaf is 「別名で保存...」.
         const found = await bar.find({
-          menuPath: [fileMenuTitle],
-          itemTitle: "別名で保存",
+          menuPath: [fileMenuTitle, "別名で保存"],
+          itemTitle: "別名で保存...",
         });
         step("find-save-as", {
           resolved: true,

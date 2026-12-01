@@ -78,8 +78,10 @@ export type MenuBarItemInfo = {
  */
 export type MenuBarSnapshot = {
   readonly pid: number;
-  /** The transport that produced this listing ("system-events" on macOS). */
-  readonly channel: "system-events";
+  /** The transport that produced this listing on macOS: the osascript
+   * System Events walk, or the compiled `menu-ax` AXUIElement helper
+   * (#580) — same protocol, ~100× faster on real menu trees. */
+  readonly channel: "system-events" | "menu-ax";
   readonly observedAt: string;
   readonly available: boolean;
   readonly reason: string | null;

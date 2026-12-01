@@ -58,6 +58,13 @@ export type MacMenuSurfaceOptions = {
   /** Session-command seam — mainly a test seam. */
   readonly runSession?: typeof runInSession;
   /**
+   * Path to the compiled `menu-ax` helper (#580). When set, list/invoke
+   * run it instead of the osascript System Events walk — the same
+   * protocol at ~100× the speed on real menu trees. Resolved by the
+   * caller (`ensureDarwinMenuHelper`); absent means osascript.
+   */
+  readonly menuAxPath?: string;
+  /**
    * Re-checks, immediately before each session command, that `pid` still
    * names the process this surface was built for. Same contract as
    * `GuiRecoveryOptions.verifyProcess`.
@@ -83,6 +90,7 @@ export class MacMenuSurface {
   readonly #readTargetSession: () => MacSession | null;
   readonly #consoleUid: () => number;
   readonly #allowConsoleSession: boolean;
+  readonly #menuAxPath: string | null;
 
   constructor(options: MacMenuSurfaceOptions) {
     if (options.session.kind !== "Aqua") {
@@ -125,6 +133,10 @@ export class MacMenuSurface {
       options.readTargetSession ?? (() => readGuiSession(options.session.uid));
     this.#consoleUid = options.consoleUid ?? consoleSessionUid;
     this.#allowConsoleSession = options.allowConsoleSession === true;
+    this.#menuAxPath =
+      options.menuAxPath === undefined || options.menuAxPath === ""
+        ? null
+        : options.menuAxPath;
   }
 
   get session(): MacSession {
@@ -247,12 +259,15 @@ export class MacMenuSurface {
    */
   listMenuBar(): MenuBarSnapshot {
     this.#observe("listMenuBar");
-    const result = this.#osascript(LIST_MENU_BAR_SCRIPT, [String(this.#pid)]);
+    const result =
+      this.#menuAxPath !== null
+        ? this.#menuAx(["list", String(this.#pid)])
+        : this.#osascript(LIST_MENU_BAR_SCRIPT, [String(this.#pid)]);
     const trimmed = result.stdout.trim();
     if (trimmed === "MISSING" || trimmed === "NOMENUBAR") {
       return {
         pid: this.#pid,
-        channel: "system-events",
+        channel: this.#channel,
         observedAt: new Date().toISOString(),
         available: false,
         reason:
@@ -264,7 +279,12 @@ export class MacMenuSurface {
         truncated: false,
       };
     }
-    return parseMenuBarListing(trimmed, this.#pid, new Date().toISOString());
+    return parseMenuBarListing(
+      trimmed,
+      this.#pid,
+      new Date().toISOString(),
+      this.#channel,
+    );
   }
 
   /**
@@ -282,11 +302,19 @@ export class MacMenuSurface {
     readonly titles: readonly string[];
   }): MenuInvokeVerdict {
     return this.#mutate("invokeMenuItem", () => {
-      const result = this.#osascript(INVOKE_MENU_ITEM_SCRIPT, [
-        String(this.#pid),
-        target.path.join(","),
-        target.titles.join("|"),
-      ]);
+      const result =
+        this.#menuAxPath !== null
+          ? this.#menuAx([
+              "press",
+              String(this.#pid),
+              target.path.join(","),
+              target.titles.join("|"),
+            ])
+          : this.#osascript(INVOKE_MENU_ITEM_SCRIPT, [
+              String(this.#pid),
+              target.path.join(","),
+              target.titles.join("|"),
+            ]);
       const verdict = result.stdout.trim();
       switch (verdict) {
         case "CLICKED":
@@ -345,6 +373,37 @@ export class MacMenuSurface {
       );
     }
     return result;
+  }
+
+  /**
+   * The compiled `menu-ax` vehicle (#580): same session scoping,
+   * pid/session re-checks, and error boundary as `#osascript`, but the
+   * AX reads happen in-process — seconds, not minutes, on AE's
+   * ~1200-item menu tree. Only reachable when `menuAxPath` resolved.
+   */
+  #menuAx(helperArgs: readonly string[]): SessionCommandResult {
+    this.#assertSameProcess();
+    this.#assertSessionProof();
+    const result = this.#runSession(
+      this.#session,
+      this.#menuAxPath as string,
+      helperArgs,
+      // Direct AX reads measured ~0.4 s for Finder's tree; 30 s is
+      // generous headroom for AE-scale trees on a slow host.
+      { timeoutMs: 30_000 },
+    );
+    if (result.status !== 0) {
+      throw new GuiRecoveryError(
+        `the menu-bar accessibility query in ${this.#session.username}'s session failed: ` +
+          result.stderr.trim(),
+      );
+    }
+    return result;
+  }
+
+  /** The transport label snapshots report — honest about which vehicle ran. */
+  get #channel(): MenuBarSnapshot["channel"] {
+    return this.#menuAxPath !== null ? "menu-ax" : "system-events";
   }
 
   /**

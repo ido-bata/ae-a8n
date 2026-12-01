@@ -24,6 +24,7 @@
 import { MenuController, type MenuMutationGate } from "../menus/controller.js";
 import { MacMenuSurface, type MacMenuSurfaceOptions } from "../menus/darwin.js";
 import { menuInvokeGate } from "../menus/gate.js";
+import { ensureDarwinMenuHelper } from "../platform/darwin/menu-helpers.js";
 import {
   MenuError,
   type MenuBarSnapshot,
@@ -108,7 +109,26 @@ export type MenuSeams = GuiObservationSeams & {
   readonly ownerId?: string;
   /** Pid-identity re-check, forwarded to `MacMenuSurface`. */
   readonly verifyProcess?: GuiRecoveryOptions["verifyProcess"];
+  /**
+   * `menu-ax` helper override forwarded to `MacMenuSurface`: a path
+   * forces the compiled vehicle, `null` forces osascript, and absent
+   * auto-resolves via `ensureDarwinMenuHelper` (memoized — the compile
+   * cache makes repeat calls cheap).
+   */
+  readonly menuAxPath?: string | null;
 };
+
+let cachedMenuAxPath: string | null | undefined;
+
+function resolveMenuAxPath(seams: MenuSeams): string | null {
+  if (seams.menuAxPath !== undefined) {
+    return seams.menuAxPath;
+  }
+  if (cachedMenuAxPath === undefined) {
+    cachedMenuAxPath = ensureDarwinMenuHelper();
+  }
+  return cachedMenuAxPath;
+}
 
 function surfaceOptions(
   target: GuiObservationTarget,
@@ -130,6 +150,9 @@ function surfaceOptions(
       ? {}
       : { readTargetSession: seams.readTargetSession }),
     ...(seams.consoleUid === undefined ? {} : { consoleUid: seams.consoleUid }),
+    ...(resolveMenuAxPath(seams) === null
+      ? {}
+      : { menuAxPath: resolveMenuAxPath(seams) as string }),
   };
 }
 
