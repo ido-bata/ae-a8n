@@ -434,21 +434,23 @@ export function assessGuiObservation(
   // AE's document window vends AXLayoutArea/AXDialog — the same role
   // words a real modal dialog uses — so the shape heuristic alone reads
   // the main window as a blocker (measured on a real host: RC attempt-11,
-  // and earlier misreads in docs/evidence/481-quit-modal). When the pid's
-  // ONLY dialog-shaped window is the one the census places at layer 0 —
-  // where normal application surfaces live, never a modal panel — it is
-  // the app surface, not blocking evidence. Any second dialog-shaped
-  // window (a real modal alongside the main window) leaves every
-  // candidate untouched: blocked is then the honest answer anyway.
-  const dialogBlocking = observed.filter(
-    (window) => isBlockingWindow(window) && isPidAttributedWindow(window),
+  // and earlier misreads in docs/evidence/481-quit-modal). The document
+  // surface is identified by role + census layer, not by being alone:
+  // an owned AXLayoutArea window the census places at layer 0 — where
+  // normal application surfaces live, never a modal panel — is the app
+  // surface, not blocking evidence, whether or not a real dialog is also
+  // up (#556 follow-up: gating on "sole dialog-shaped window" let a real
+  // modal re-arm the false positive — the project window then counted
+  // as a second blocker and quarantined the run). Real dialogs vend
+  // AXWindow/AXSheet roles, so they keep their verdict at any layer.
+  const assessed = observed.map((window) =>
+    isBlockingWindow(window) &&
+    isPidAttributedWindow(window) &&
+    window.role.toLowerCase() === "axlayoutarea" &&
+    window.censusLayer === 0
+      ? { ...window, blocking: false }
+      : window,
   );
-  const assessed =
-    dialogBlocking.length === 1 && dialogBlocking[0]!.censusLayer === 0
-      ? observed.map((window) =>
-          window === dialogBlocking[0] ? { ...window, blocking: false } : window,
-        )
-      : observed;
   const axSuspect =
     mine.windowCount > 0 &&
     assessed.every((window) => window.censusAttribution !== "owned");
