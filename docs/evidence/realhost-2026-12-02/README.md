@@ -31,3 +31,11 @@ tree. All runs launch their own instance and close it with
 Verification level: `verified on real host` for `switchWorkspace`
 (single switch direction proven; arrange remains `unsupported`,
 restore fidelity unproven).
+
+## ae-test-consumer-rc/ — consumer real-host verification (#511 / G5)
+
+ae-test `release/1.3.0` built from source with its ae-a8n dep swapped
+to the RC tarball (`release-0-7-0` @ `428920e`, sha256 `31619f55…`)
+ran its own `real-host/smoke.spec.mjs` against the owned AE 2027
+verify clone: **pass ×2** (snapshot record 18.2 s, compare 9.2 s),
+clean teardown. See `ae-test-consumer-rc/README.md`.
