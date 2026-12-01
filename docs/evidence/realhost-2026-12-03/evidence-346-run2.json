@@ -1,0 +1,110 @@
+{
+  "schema": "a8n.poc-evidence-346/v1",
+  "issues": [
+    346,
+    381,
+    382,
+    383,
+    385
+  ],
+  "recordedAt": "2026-12-01T22:57:39.785Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "authorization-refusal": {
+      "ok": true,
+      "detail": {
+        "name": "RecordingError",
+        "code": "unauthorized",
+        "message": "record.start refused: recording display scope on a \"console\" session requires an explicit authorization grant (spec §5.7); pass options.authorization naming the scope kind and session kind"
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T22:57:39.806Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T22:57:55.109Z",
+      "pid": 46706,
+      "info": {
+        "version": "27.0x78",
+        "build": "78"
+      }
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-01T22:57:55.164Z",
+      "pid": 46706
+    },
+    {
+      "name": "ax-baseline",
+      "at": "2026-12-01T22:57:56.783Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T22:57:57.017Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 700,
+        "height": 500
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "Evidence346",
+      "at": "2026-12-01T22:57:57.314Z"
+    },
+    {
+      "name": "panel-identify",
+      "at": "2026-12-01T22:57:57.466Z",
+      "ok": true,
+      "attribution": "owned",
+      "windowNumber": 15370
+    },
+    {
+      "name": "RecordingError",
+      "at": "2026-12-01T22:57:57.514Z",
+      "code": "unauthorized",
+      "message": "record.start refused: recording display scope on a \"console\" session requires an explicit authorization grant (spec §5.7); pass options.authorization naming the scope kind and session kind"
+    },
+    {
+      "name": "session-kind",
+      "at": "2026-12-01T22:57:57.514Z",
+      "sessionKind": "console"
+    },
+    {
+      "name": "grant",
+      "at": "2026-12-01T22:57:57.514Z",
+      "scopes": [
+        "window",
+        "display"
+      ],
+      "sessionKinds": [
+        "console"
+      ],
+      "grantedBy": "poc-evidence-346"
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T22:57:58.700Z",
+      "ok": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T22:57:58.722Z",
+      "remaining": []
+    }
+  ],
+  "outcome": "fail",
+  "postflight": {
+    "remainingInScope": []
+  }
+}

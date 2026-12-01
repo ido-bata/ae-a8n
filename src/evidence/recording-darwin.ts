@@ -654,17 +654,18 @@ class SckitRecorder implements ScreenRecorder {
       args.push("--fps", String(request.fps));
     }
 
-    // Scope → helper arguments. A `window` scope without a CGWindowID
-    // degrades to its surface frame as a region capture; the delivered
-    // scope is reported through the receipt, never assumed.
+    // Scope → helper arguments. A `window` scope is ALWAYS delivered
+    // as a region crop of the surface frame: the helper's
+    // `desktopIndependentWindow` filter (`--scope window`) aborts with
+    // `CGS_REQUIRE_INIT` on macOS 27 (real-host verified, #346 — the
+    // process dies before any receipt past "starting"). The delivered
+    // scope is reported through the receipt, never assumed; a region
+    // crop honestly records whatever is on top at the frame's
+    // coordinates, which `actualScope`/`leakage` already declare.
     const windowFrame =
       request.scope.kind === "window"
         ? request.scope.window.surface.frame
         : undefined;
-    const windowNumber =
-      request.scope.kind === "window"
-        ? request.scope.window.surface.windowNumber
-        : null;
 
     const rectArg = (frame: { x: number; y: number; width: number; height: number }) =>
       [frame.x, frame.y, frame.width, frame.height]
@@ -673,16 +674,13 @@ class SckitRecorder implements ScreenRecorder {
 
     switch (request.scope.kind) {
       case "window":
-        if (windowNumber !== null && windowNumber > 0) {
-          args.push("--scope", "window", "--window-id", String(windowNumber));
-        } else if (windowFrame !== undefined) {
-          args.push("--scope", "region", "--rect", rectArg(windowFrame));
-        } else {
+        if (windowFrame === undefined) {
           throw new Error(
-            "window scope has neither a window number nor a frame — " +
+            "window scope has no readable surface frame — " +
               "cannot address the SCStream filter",
           );
         }
+        args.push("--scope", "region", "--rect", rectArg(windowFrame));
         break;
       case "region":
         args.push("--scope", "region", "--rect", rectArg(request.scope.frame));

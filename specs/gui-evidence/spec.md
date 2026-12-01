@@ -261,7 +261,7 @@ Candidates evaluated:
 | `CGDisplayStream`/`CGDisplayCreateStream` | display | raw frames → needs own encoder | same | **rejected** — deprecated API path, pushes encoding onto us (custom codec territory, non-goal) |
 | `ffmpeg`/`avfoundation` | display | any | none beyond TCC | **rejected as primary** — external tool dependency for what SCStream does natively; may return later as `needs-external-tool` tier if SCStream fails on a real host |
 
-Decision: **ScreenCaptureKit is the contract target; `screencapture -V` is the documented fallback tier.** Both are `unverified` until a real-host PoC (T001): SCStream's behavior under `launchctl asuser` session exec, TCC grant prompting inside an isolated session, achievable fps on Retina multi-display, and `.mov` finalize-on-SIGTERM semantics are all open questions. Audio is off in every configuration (`capturesAudio = false` equivalent) — no audio contract exists.
+Decision: **ScreenCaptureKit is the contract target; `screencapture -V` is the documented fallback tier.** SCStream's real-host behavior is now verified on macOS 27.2.1 (#346): it delivers under session exec with honest receipts, but its `desktopIndependentWindow` filter aborts with `CGS_REQUIRE_INIT` on this OS — so `window` scope is delivered as a region crop of the surface frame and `actualScope` reports `region` (requested ≠ delivered stays explicit). `screencapture -V` fallback, TCC prompt behavior on first use inside an isolated session, and achievable fps on Retina multi-display remain `unverified`. Audio is off in every configuration (`capturesAudio = false` equivalent) — no audio contract exists.
 
 ### 6.2 Windows
 
@@ -277,7 +277,7 @@ Decision: **WGC is the contract target, ffmpeg the declared-external fallback, e
 
 - **T0 — contract + fakes**: schemas, index read/write/merge, gap accounting, lifecycle state machine, capability matrix — all `automated test` against fakes; no OS calls.
 - **T1 — stills binding**: existing/reused still paths emit `EvidenceArtifact` records into the index (depends on 343's capture impl landing or re-implementing the same `screencapture` invocations — contract-level only here).
-- **T2 — macOS recording PoC**: `screen-record.swift` SCStream helper at `implemented`, exercised `automated test` for arg validation; real-host verification deferred to an owned-AE lane (same blocker class as #339).
+- **T2 — macOS recording PoC**: `screen-record.swift` SCStream helper `verified on real host` on macOS 27.2.1 / owned AE 2027 (#346): `runInSession` delivery, `.mov` finalize-on-signal, fps stats, exclusion honesty and the §5.7 grant all exercised end-to-end (`docs/evidence/realhost-2026-12-03/`). `screencapture -V` fallback tier and isolated-session TCC prompting remain `unverified`.
 - **T3 — Windows recording PoC**: WGC helper `implemented`; `unverified` until a Windows host runs it.
 - **T4 — derived media**: frame extraction / trim / re-encode as `derived` artifacts via OS tools (`sips`, `afconvert`-family/AVFoundation) — labelled `transform`, original always retained; lowest priority, explicitly deferrable.
 
@@ -324,10 +324,10 @@ Decision: **WGC is the contract target, ffmpeg the declared-external fallback, e
 
 **Requires real host (owned AE launch; blocked same class as #339):**
 
-- SCStream actually delivering frames under `runInSession`; TCC prompt/failure modes in isolated sessions; achievable fps and dropped-frame counters on Retina hardware.
+- ~~SCStream actually delivering frames under `runInSession`~~ — **done on macOS 27.2.1 / owned AE 2027 (#346)**: `.mov` delivered, playable, fps stats reported (`docs/evidence/realhost-2026-12-03/`). Still open: TCC prompt/failure modes inside an *isolated* session (this run was console-session), achievable fps and dropped-frame counters on Retina multi-display, and the `desktopIndependentWindow` path which aborts on macOS 27 (window scope delivers as region crop instead).
 - `screencapture -V` bounded-recording semantics (file finalize on duration end vs signal).
-- Whether `-R`-equivalent region cropping inside SCStream matches census point→pixel scaling (`backingScale` from panel spec §6.3 applies unchanged).
-- Recording during real B-PANEL/B-IME/B-WORKSPACE ops — the T003 "same run" check needs the whole vertical.
+- Whether region cropping inside SCStream matches census point→pixel scaling on multi-display/Retina hardware (`backingScale` from panel spec §6.3 applies unchanged) — single-display point→pixel verified; multi-display remains open.
+- Recording during real B-PANEL/B-IME/B-WORKSPACE ops — partially done (#346 covered renderFrame + a GUI window op in one segment); the full vertical remains open.
 - Windows: everything — WGC on AE/CEF windows, protected-content denials, UIPI, ffmpeg fallback presence.
 - Overhead measurement (§11) — only meaningful on real hardware under real load.
 
@@ -386,6 +386,6 @@ Ordering rationale: E1 is pure contract and unblocks everything; E2/E3 are per-O
 | No video recording path exists on either OS; stills exist only as cited | `implemented`-verified by source search (§4) |
 | Session layout, trace schema, requestId/audit id families, #342 manifest pattern, ae-test artifact expectations | `implemented` (read from source); #342/#343 contract parts are **unmerged drafts — concepts only** |
 | `comp.renderFrame` produces PNG frames via `saveFrameToPng` | `implemented` in `host/`; real-render behavior per existing docs |
-| macOS SCStream / `screencapture -V` feasibility under `runInSession`, TCC prompts, fps | `unverified` — T001 real-host PoC |
+| macOS SCStream / `screencapture -V` feasibility under `runInSession`, TCC prompts, fps | `verified on real host` on macOS 27.2.1 / owned AE 2027 (#346, `docs/evidence/realhost-2026-12-03/`): SCStream delivers `.mov` under session exec, container probe playable, fps stats reported, exclusions honestly `unhonored`, §5.7 grant enforced. Caveat: `desktopIndependentWindow` aborts (`CGS_REQUIRE_INIT`) on macOS 27 — `window` scope delivers as a region crop with honest `actualScope`; `screencapture -V` fallback tier remains `unverified` |
 | Windows WGC feasibility on AE windows; ffmpeg fallback | `unverified` — no Windows lane |
 | Contract, schemas, lifecycle, correlation, gates, privacy rules | this document only; `automated test` arrives with E1 |

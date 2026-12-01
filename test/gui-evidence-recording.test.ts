@@ -625,3 +625,26 @@ describe("gates (spec §5.6)", () => {
     });
   });
 });
+
+describe("traceRowRequestId", () => {
+  it("reads the driver requestId from args.requestId", async () => {
+    const { traceRowRequestId } = await import("../src/api/record.js");
+    expect(
+      traceRowRequestId({
+        args: { requestId: "req-driver" },
+      }),
+    ).toBe("req-driver");
+  });
+
+  it("falls back to the top-level requestId GUI ops carry", async () => {
+    // #346 real-host finding: GUI ops (windowOps.*, mutate-gui) put the
+    // telemetry-assigned id on the trace event itself, not in args —
+    // reading only args left them unbound and forced
+    // coversOperations:false on every segment containing GUI work.
+    const { traceRowRequestId } = await import("../src/api/record.js");
+    expect(
+      traceRowRequestId({ requestId: "req-gui-op", args: {} }),
+    ).toBe("req-gui-op");
+    expect(traceRowRequestId({ args: {} })).toBeUndefined();
+  });
+});

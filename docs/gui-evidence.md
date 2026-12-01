@@ -84,4 +84,7 @@ ae-test の contract は `Artifact { name, path, bytes, kind: "render"|"trace"|"
 ## 8. verification level
 
 - index schema / artifact 記録 / join / mapping: **`automated test`**（`test/render-evidence.test.ts` 他、fake host + fixture PNG で green）。
-- fake After Effects 上の `comp.renderFrame` → index 配線: **`fake/mock only`**。real AE での render + 録画 same-run 実証は **`unverified`** — freeze 後の包括実機受入（#346 T003 の実機側）に委ねる。
+- fake After Effects 上の `comp.renderFrame` → index 配線: **`fake/mock only`**。
+- **real AE での render + 録画 same-run join: `verified on real host`**（owned AE 2027 / macOS 27.2.1、`docs/evidence/realhost-2026-12-03/evidence-346-run4.json`、outcome `pass`）。`comp.renderFrame` の `render-frame` artifact と covering `screen-recording` segment が `joinOperation(requestId)` で `sameRun.verified` / `coverage:"both"` に到達。SCStream（`screen-record.swift`）の `runInSession` 配信・`.mov` finalize・fps 計測・exclusion honesty・§5.7 authorization refusal も同 run で実機確認。
+- **macOS 27 の既知欠陥**: `SCContentFilter(desktopIndependentWindow:)`（helper の `--scope window`）は `CGS_REQUIRE_INIT` で SIGABRT する（real-host 再現済み）。そのため `window` scope は常に surface frame の region crop として配信され、`actualScope` が `region` を正直に報告する（`docs/evidence/realhost-2026-12-03/` の run1–3 が crash→修正の履歴）。
+- Windows lane（WGC / ffmpeg fallback）は引き続き **`unverified`** — Windows host が必要（#500）。

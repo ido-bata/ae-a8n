@@ -152,10 +152,18 @@ export function evidenceSessionKindFor(
 
 /** The requestId a trace row carries, when the driver recorded one. */
 export function traceRowRequestId(event: {
+  readonly requestId?: string;
   readonly args?: Readonly<Record<string, unknown>>;
 }): string | undefined {
-  const value = event.args?.requestId;
-  return typeof value === "string" ? value : undefined;
+  // Driver calls carry the bridge request id in `args.requestId`; GUI
+  // ops carry the telemetry-assigned id at the top level (#346
+  // real-host finding: reading only `args` left every GUI op inside a
+  // segment unbound, forcing `coversOperations: false`).
+  const argsValue = event.args?.requestId;
+  if (typeof argsValue === "string") {
+    return argsValue;
+  }
+  return typeof event.requestId === "string" ? event.requestId : undefined;
 }
 
 function sessionIdentity(session: Session): EvidenceIndexSession {

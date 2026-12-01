@@ -486,6 +486,48 @@ export class GuiEvidenceIndex {
     return this;
   }
 
+  /**
+   * Unions the on-disk document's rows UNDER this instance's state and
+   * adopts the result (#346). For a long-lived writer sharing the index
+   * file with load-modify-save writers (render-frame binding, stills,
+   * consumer discovery): rows this instance wrote win on conflict — it
+   * is the live authority for its segments — while artifacts,
+   * operations and gap notes another writer persisted since this
+   * instance loaded are merged in instead of being clobbered by the
+   * next `save()`.
+   *
+   * Call immediately before `save()`; a missing index file is a no-op
+   * and an unreadable one throws, same as `load`.
+   */
+  adoptDiskMerge(artifactsDir: string): void {
+    const disk = GuiEvidenceIndex.load(artifactsDir);
+    if (disk === null) {
+      return;
+    }
+    const merged = mergeEvidenceIndexDocuments(disk.document, this.document);
+    this.#doc.session = merged.session;
+    if (merged.consumerRefs === undefined) {
+      delete this.#doc.consumerRefs;
+    } else {
+      this.#doc.consumerRefs = merged.consumerRefs;
+    }
+    this.#doc.segments = [...merged.segments];
+    this.#doc.artifacts = [...merged.artifacts];
+    this.#doc.operations = [...merged.operations];
+    this.#doc.gaps = {
+      uncapturable: [...merged.gaps.uncapturable],
+      unrecorded: [...merged.gaps.unrecorded],
+      orphaned: [...merged.gaps.orphaned],
+    };
+    if (merged.captureStats === undefined) {
+      delete this.#doc.captureStats;
+    } else {
+      this.#doc.captureStats = merged.captureStats;
+    }
+    this.#doc.clock = merged.clock;
+    this.#doc.updatedAt = merged.updatedAt;
+  }
+
   /** A deep copy of the current document. */
   get document(): GuiEvidenceIndexDocument {
     return structuredClone(this.#doc);

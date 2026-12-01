@@ -40,6 +40,13 @@
 //     honored, e.g. region spanning displays or an unavailable
 //     window id falls back is NOT done silently: unknown window id is
 //     a hard failure, not a display substitution).
+//   - macOS 27 defect (real-host verified, ae-a8n #346): the
+//     `desktopIndependentWindow` filter path (`--scope window`)
+//     aborts with `CGS_REQUIRE_INIT` (SIGABRT) inside
+//     SCContentFilter/SCStream setup. ae-a8n's backend therefore never
+//     requests `--scope window`; window scopes are delivered as region
+//     crops of the surface frame. The mode remains for callers on
+//     older macOS but is UNVERIFIED there.
 //   - captureStats inputs (spec §11): the receipt reports
 //     framesReceived, per-status frame counts (complete/idle/blank/
 //     suspended/started/stopped), wall duration and process CPU

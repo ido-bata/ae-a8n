@@ -1085,6 +1085,12 @@ export class RecordingController {
   }
 
   #saveIndex(): void {
+    // This controller's index instance is long-lived while render-frame
+    // binding, stills and consumer discovery share the same file with
+    // load-modify-save writers (#346 real-host finding): without the
+    // disk merge, a stale save clobbers rows another writer persisted
+    // mid-segment. Self rows win; foreign rows union in.
+    this.#index.adoptDiskMerge(this.#options.artifactsDir);
     this.#index.save(this.#options.artifactsDir);
   }
 
