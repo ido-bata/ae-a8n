@@ -12,8 +12,10 @@
  * The candidate is proven three ways before the gate runs:
  *
  * - `v<version>` resolves to `--commit` in this repository;
- * - the version's manifest on npm carries `gitHead` equal to `--commit`,
- *   so the promoted bits are the candidate's, not a lookalike;
+ * - the version's manifest on npm carries `gitHead` equal to `--commit`
+ *   when npm recorded one (staged tarball publishes never carry it, so
+ *   absence is a note, not a denial — the published-tarball hash binding
+ *   below is what proves the promoted bits are the candidate's);
  * - the tarball hashed for the gate is the one npm actually serves for
  *   that version (`npm pack <pkg>@<version>`), not a locally rebuilt one.
  *
@@ -73,7 +75,11 @@ export function evaluatePromotion({ version, commit, tagCommit, gitHead, tarball
     reasons.push(`tag-mismatch:v${version}`);
   }
   if (gitHead === null) {
-    reasons.push(`githead-missing:${version}`);
+    // Staged publishes (`npm stage publish` with tarballs) never carry
+    // gitHead — npm only sets it on directory publishes. The artifact
+    // binding is the tarball sha256 the gate compares against the
+    // evidence records, so absence is recorded, not denied (#334).
+    notes.push(`githead-absent:${version} (staged publish; tarball binding is the proof)`);
   } else if (gitHead !== commit) {
     reasons.push(`githead-mismatch:${version}`);
   }

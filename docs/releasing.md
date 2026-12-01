@@ -258,9 +258,12 @@ node scripts/promote-dist-tag.js --version <version> --commit <full sha> --dry-r
 node scripts/promote-dist-tag.js --version <version> --commit <full sha>
 ```
 
-Before the gate runs, the script re-proves the candidate three ways:
-`v<version>` resolves to `--commit`, the version's npm manifest carries
-`gitHead` equal to `--commit`, and the hashed tarball is the one
+Before the gate runs, the script re-proves the candidate: `v<version>`
+resolves to `--commit`, the version's npm manifest `gitHead` — when npm
+recorded one — equals `--commit` (staged tarball publishes never carry
+`gitHead`, so its absence is noted rather than denied: the hashed
+registry tarball bound to the evidence records is the substantive
+proof), and the hashed tarball is the one
 `npm pack <pkg>@<version>` downloads from the registry — not a locally
 rebuilt file. Only on `allow` does it run
 `npm dist-tag add <pkg>@<version> latest` (your npm credentials, your

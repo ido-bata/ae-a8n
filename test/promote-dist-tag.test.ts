@@ -2,7 +2,8 @@
  * The managed `latest` promotion path (#75).
  *
  * `scripts/promote-dist-tag.js` is the only documented way to move `latest`:
- * it re-proves the candidate (tag, npm gitHead, published tarball hash) and
+ * it re-proves the candidate (tag, npm gitHead when present, published
+ * tarball hash) and
  * then runs the same evidence gate, and a deny must never reach the
  * `npm dist-tag` call. These tests pin that contract without npm or git.
  */
@@ -76,9 +77,17 @@ describe("evaluatePromotion", () => {
     expect(evaluate({ tagCommit: OTHER }).reasons).toContain(`tag-mismatch:v${VERSION}`);
   });
 
-  it("denies when npm's gitHead is absent or names another commit", () => {
-    expect(evaluate({ gitHead: null }).reasons).toContain(`githead-missing:${VERSION}`);
+  it("denies when npm's gitHead names another commit", () => {
     expect(evaluate({ gitHead: OTHER }).reasons).toContain(`githead-mismatch:${VERSION}`);
+  });
+
+  it("notes but allows when gitHead is absent — staged publishes never carry it (#334)", () => {
+    const verdict = evaluate({ gitHead: null });
+    expect(verdict.action).toBe("allow");
+    expect(verdict.reasons).not.toContain(`githead-missing:${VERSION}`);
+    expect(verdict.notes).toContain(
+      `githead-absent:${VERSION} (staged publish; tarball binding is the proof)`,
+    );
   });
 
   it("denies malformed versions and commits before consulting the gate", () => {
