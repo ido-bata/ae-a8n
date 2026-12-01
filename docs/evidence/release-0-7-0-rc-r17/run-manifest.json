@@ -1,0 +1,38 @@
+{
+ "schemaVersion": 1,
+ "kind": "ae-a8n.rc-run-manifest/v1",
+ "spec": "specs/release-acceptance/spec.md",
+ "createdAt": "2026-12-02",
+ "attempt": "attempt-17 \u2014 delta smoke on the post-#574/#575 freeze. Prior run: rc-r16 (candidate 8367ab9) ran the full matrix green after the #571 fix. This freeze adds only scripts+evidence (#574 timeline-scrub PoC, #575 visual-anchor PoC) plus one additive `to-pid` mode in the vendored input-drag helper that no product path invokes. Scope: RC-S1 streak only \u2014 pack integrity, vendored helpers, launch, bridge, clean close. Harness inherited from rc-r16 with paths/candidate/labels adapted r16\u2192r17.",
+ "candidate": {
+  "commit": "5d9d0ef38017fe0b629d81e4ddd1f8a7e3d4df64",
+  "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+  "tarballSha256": "fb00c22a738f6fca3d8c63dd66f24660ab5798f4660a158861b6ae68d398775f",
+  "package": "@ido-bata/ae-a8n",
+  "version": "0.6.0",
+  "frozenFrom": "origin/release-0-7-0 HEAD at attempt-17 start (5d9d0ef = merge of PR #575). npm pack at 5d9d0ef; prepack rebuilt dist and vendor/darwin-{window-ops,input-helpers} via swiftc."
+ },
+ "platform": {
+  "lane": "macos",
+  "os": "macOS 27.2.1 (darwin 27, arm64)",
+  "aeInstall": "verify clone ~/.ae-a8n-verify/Adobe After Effects 2027",
+  "aeVersion": "27.0x78 build 78",
+  "session": "console session uid 501"
+ },
+ "fixture": {
+  "id": "fixture.aep",
+  "path": "docs/evidence/release-0-7-0-rc-r17/fixtures/fixture.aep",
+  "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+  "contents": "byte-identical carry-over from attempt-8..16"
+ },
+ "consumer": {
+  "surface": "packed-tarball consumer install /tmp/rc-r17-consumer + AfterEffects.launch + ae.* API",
+  "install": "npm install /Users/rebui/work/ae-a8n/ido-bata-ae-a8n-0.6.0.tgz"
+ },
+ "scenarios": [
+  "RC-S1"
+ ],
+ "result": "S1 streak 10 consecutive passes in 18 attempts; 2 transient 60s bridge timeouts (project.open / project.info) under rapid cycling, both cleanup=clean with empty post-sweep census \u2014 recorded in report.md",
+ "ledger": "scenario-ledger.jsonl",
+ "report": "report.md"
+}
