@@ -2294,6 +2294,34 @@ export class AeDriver {
     let supervisionRecoveryTried = false;
 
     for (;;) {
+      // The deadline is checked before the result probe, not after: the
+      // event loop can stall past the budget (synchronous supervision
+      // observation, #571), and a result that lands after the deadline
+      // must not be silently adopted as a plain `ok` — the timeout has
+      // to surface so recovery/grace can reconcile it explicitly.
+      if (Date.now() >= deadline) {
+        // A file that never became readable is a publication problem, not a
+        // slow host. Saying "timed out" here would send the reader looking in
+        // the wrong place entirely.
+        const cause =
+          lastUnreadable === undefined
+            ? null
+            : new ProtocolError(
+                `result file for ${method} (${id}) was never parseable: ${lastUnreadable}` +
+                  (lastUnreadableBytes === 0 ? EMPTY_RESULT_HINT : ""),
+              );
+        return {
+          status: "error",
+          error: cause ?? new TimeoutError(method, timeoutMs),
+          detail: {
+            args: { method, ...params, timeoutMs, requestId: id },
+            error:
+              cause === null
+                ? { name: "TimeoutError", message: `${method} timed out after ${timeoutMs}ms` }
+                : { name: "ProtocolError", message: cause.message },
+          },
+        };
+      }
       const probe = probeResult(this.#paths, id);
 
       if (probe.state === "unreadable") {
@@ -2350,29 +2378,6 @@ export class AeDriver {
           // still finish inside the same deadline, and the timeout path
           // remains the fallback if it does not.
         }
-      }
-      if (Date.now() >= deadline) {
-        // A file that never became readable is a publication problem, not a
-        // slow host. Saying "timed out" here would send the reader looking in
-        // the wrong place entirely.
-        const cause =
-          lastUnreadable === undefined
-            ? null
-            : new ProtocolError(
-                `result file for ${method} (${id}) was never parseable: ${lastUnreadable}` +
-                  (lastUnreadableBytes === 0 ? EMPTY_RESULT_HINT : ""),
-              );
-        return {
-          status: "error",
-          error: cause ?? new TimeoutError(method, timeoutMs),
-          detail: {
-            args: { method, ...params, timeoutMs, requestId: id },
-            error:
-              cause === null
-                ? { name: "TimeoutError", message: `${method} timed out after ${timeoutMs}ms` }
-                : { name: "ProtocolError", message: cause.message },
-          },
-        };
       }
       await sleep(interval);
       interval = Math.min(interval * 1.5, REQUEST_POLL_MAX_INTERVAL_MS);

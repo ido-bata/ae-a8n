@@ -109,6 +109,33 @@ class BlockedTransport implements HostTransport {
   }
 }
 
+/**
+ * A host whose invoke stalls the event loop past the call budget and then
+ * writes the result before returning — the shape a synchronous supervision
+ * observation produces on a busy AE (#571). The deadline timer cannot fire
+ * while the loop is blocked, so the result wait is entered with the budget
+ * already spent.
+ */
+class StallingTransport extends BlockedTransport {
+  override invoke(_entryScriptPath: string, _options?: InvokeOptions): Promise<void> {
+    this.invocations += 1;
+    const inbox = join(root, "inbox");
+    const file = readdirSync(inbox).find((name) => name.endsWith(".request.json"));
+    this.pendingId = file === undefined ? null : file.replace(".request.json", "");
+    // Block the loop well past the driver's 200ms default timeout. The
+    // deadline timer is due mid-wait but cannot run until this returns.
+    const until = Date.now() + 500;
+    while (Date.now() < until) {
+      /* spin */
+    }
+    // The request finishes while the loop was stalled: its result is
+    // genuine, but it landed after the budget — it must not be adopted
+    // as a plain `ok`.
+    this.finish({ version: "26.5x89" });
+    return Promise.resolve();
+  }
+}
+
 function startDriver(transport: HostTransport, recovery?: HostRecovery): AeDriver {
   const trace = new TraceRecorder({ file: join(root, "trace.jsonl") });
   const driver = new AeDriver({
@@ -271,6 +298,17 @@ describe("a timeout followed by a recovery", () => {
     const ops = readOps("app.info");
     // One record, and it is the timeout — not a spurious "error" first.
     expect(ops.map((event) => event.status)).toEqual(["timeout"]);
+  });
+
+  it("does not adopt a genuine result that landed after the deadline (#571)", async () => {
+    // The event loop was stalled past the budget, so the deadline check
+    // only runs once the result file already exists. The timeout must
+    // still surface — the late result is reconciled through recovery,
+    // never silently adopted as a plain `ok`.
+    const transport = new StallingTransport();
+    const driver = startDriver(transport);
+    await expect(driver.call("app.info", {})).rejects.toBeInstanceOf(TimeoutError);
+    expect(transport.invocations).toBe(1);
   });
 
   it("records the operation exactly once when the host is quarantined (#20)", async () => {
