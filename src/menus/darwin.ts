@@ -44,11 +44,14 @@ export type MacMenuSurfaceOptions = {
   /** The pid of the After Effects instance. */
   readonly pid: number;
   /**
-   * Allow the surface to act in the console session. Off by default for
-   * the same reason recovery refuses it: the console session is the
-   * screen the human is looking at. Production wires the observer with
-   * this on (read-only, like `ae.guiState()`) and leaves the mutator on
-   * the default refusal.
+   * Allow the surface to act in the console session. Off by default —
+   * the safe posture for any surface whose channels are not proven
+   * non-disruptive. Production wires both the observer and the mutator
+   * with this on: every channel here is a target-scoped AX read or
+   * `AXPress` (menu-ax / osascript `press`), which moves neither the
+   * cursor nor focus — proven dispatching on real host with the target
+   * inactive (#509, ADR-0010 posture). A future cursor-moving channel
+   * must not inherit this opt-in.
    */
   readonly allowConsoleSession?: boolean;
   readonly stateRoot?: string;

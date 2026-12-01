@@ -65,6 +65,7 @@ export type MenuInvokeVerdict =
 
 export type MenuMutationGate = (
   op: "invoke",
+  ctx?: { readonly titles?: readonly string[] },
 ) => { readonly allowed: true } | { readonly allowed: false; readonly reason: string };
 
 export type MenuControllerOptions = {
@@ -152,8 +153,8 @@ export class MenuController {
     };
   }
 
-  #requireMutationAllowed(): void {
-    const gate = this.#authorizeMutation?.("invoke") ?? {
+  #requireMutationAllowed(titles: readonly string[]): void {
+    const gate = this.#authorizeMutation?.("invoke", { titles }) ?? {
       allowed: false as const,
       reason:
         "no mutation gate is configured for menu operations; menu invoke is a " +
@@ -175,10 +176,12 @@ export class MenuController {
    * `indeterminate` outcome requires a fresh caller-initiated attempt.
    */
   async invoke(locator: MenuItemLocator): Promise<MenuInvokeResult> {
-    this.#requireMutationAllowed();
     // Re-resolution immediately before the act (spec §6): the locator
-    // is proven against a fresh observation, not a cached one.
+    // is proven against a fresh observation, not a cached one — and the
+    // gate sees the resolved titles so a scoped clearance can judge the
+    // menu path, not just the op name.
     const resolved = this.findMenuItem(locator);
+    this.#requireMutationAllowed(resolved.titles);
     let verdict: MenuInvokeVerdict;
     try {
       verdict = await this.#ops.invokeMenuItem({

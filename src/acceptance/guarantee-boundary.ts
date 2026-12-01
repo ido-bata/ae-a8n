@@ -244,6 +244,21 @@ const ELEMENT_TARGETS: readonly DragDropElementTarget[] = [
   "other",
 ];
 
+/**
+ * Representative top-menu titles for the menu-invoke per-scope matrix
+ * rows: one cleared title per locale family plus the refused scopes the
+ * #509 decision kept gated (File filesystem mutation, Edit clipboard
+ * shared-state, app menu containing Quit).
+ */
+const MENU_INVOKE_PROBE_TITLES: readonly string[] = [
+  "Window",
+  "ウィンドウ",
+  "File",
+  "ファイル",
+  "Edit",
+  "After Effects",
+];
+
 function elementDragRequest(element: DragDropElementTarget): DragDropRequest {
   // The gate reads only `kind`/`element`; the locator fields are never
   // consulted at gate time, so a minimal well-formed request suffices.
@@ -665,6 +680,42 @@ export function buildGuaranteeBoundaryMatrix(): GuaranteeBoundaryMatrix {
                 note: decision.allowed
                   ? "permitted element class (#427 A-SAFETY decision)"
                   : "refused element class — stays gated per the A-SAFETY audit",
+              });
+            }
+          }
+
+          // Per-scope granularity for menu invoke: the #509 gate clears
+          // named top-level menus and refuses the rest, so the aggregate
+          // row's context-free probe (always refused) would hide the
+          // cleared scopes. Emit one row per probed top-menu title.
+          if (surface.capability === "menuBar" && key === "invoke") {
+            const gateFn = menuInvokeGate();
+            for (const top of MENU_INVOKE_PROBE_TITLES) {
+              let decision: GateProbe;
+              try {
+                const result = gateFn("invoke", { titles: [top, "Item"] });
+                decision = result.allowed
+                  ? { allowed: true }
+                  : { allowed: false, reason: result.reason };
+              } catch {
+                decision = { allowed: false, reason: "gate probe threw" };
+              }
+              rows.push({
+                ...base,
+                op: "invoke",
+                opClass: top,
+                support: decision.allowed
+                  ? base.support
+                  : base.support === "unsupported"
+                    ? "unsupported"
+                    : "partial",
+                gateProbe: decision,
+                refuseConditions: decision.allowed
+                  ? base.refuseConditions.filter((c) => c !== "mutation-gate-refused")
+                  : [...new Set([...base.refuseConditions, "mutation-gate-refused"])].sort(),
+                note: decision.allowed
+                  ? "permitted top-level menu (#509 A-SAFETY decision)"
+                  : "refused top-level menu — stays gated per the A-SAFETY audit",
               });
             }
           }

@@ -2652,11 +2652,11 @@
       ],
       "support": "supported",
       "supportRaw": "implemented",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "none",
       "refuseConditions": [],
-      "reason": "AXMenuItemMarkChar readback is contracted; whether AE exposes checkmarks through it is unverified on a real host — \"unknown\" is a real answer, not a guessed unchecked",
+      "reason": "AXMenuItemMarkChar readback verified on real host where AE exposes marks; \"unknown\" is a real answer (closed-menu mark caching means a missing flip is not proof of no dispatch)",
       "evidenceRef": "specs/workspace-editing/spec.md"
     },
     {
@@ -2684,11 +2684,11 @@
       ],
       "support": "supported",
       "supportRaw": "implemented",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "none",
       "refuseConditions": [],
-      "reason": "System Events menu-bar walk is wired but AE's menu AX fidelity (subroles, checkmark exposure) is unverified on a real host",
+      "reason": "menu-ax AXUIElement listing verified on owned AE 2027 (11 bar items / 1212 items, full field fidelity — docs/evidence/realhost-2026-12-01/menu-observe-509.json); osascript remains the fallback channel",
       "evidenceRef": "specs/workspace-editing/spec.md"
     },
     {
@@ -2715,18 +2715,18 @@
         "macos"
       ],
       "support": "partial",
-      "supportRaw": "unavailable",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "menuInvokeGate",
       "refuseConditions": [
         "mutation-gate-refused"
       ],
-      "reason": "mutate-gui class gated off by menuInvokeGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists and is contract-tested but refuses until the audit clears it",
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "menu invoke is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven After Effects menu AX fidelity either — enumeration and checkmark readback remain available"
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: unresolved); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
       }
     },
     {
@@ -2748,8 +2748,280 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "menu invoke is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven After Effects menu AX fidelity either — enumeration and checkmark readback remain available"
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: unresolved); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
       }
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused"
+      ],
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"After Effects\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "After Effects",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused",
+        "unsupported:windows"
+      ],
+      "reason": "the menu-bar surface is implemented for macOS only in this slice; the Windows UIA MenuBar/MenuItem path is a separate ticket",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"After Effects\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "After Effects",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused"
+      ],
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"Edit\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "Edit",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused",
+        "unsupported:windows"
+      ],
+      "reason": "the menu-bar surface is implemented for macOS only in this slice; the Windows UIA MenuBar/MenuItem path is a separate ticket",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"Edit\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "Edit",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused"
+      ],
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"File\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "File",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused",
+        "unsupported:windows"
+      ],
+      "reason": "the menu-bar surface is implemented for macOS only in this slice; the Windows UIA MenuBar/MenuItem path is a separate ticket",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"File\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "File",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [],
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": true
+      },
+      "opClass": "Window",
+      "note": "permitted top-level menu (#509 A-SAFETY decision)"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "unsupported:windows"
+      ],
+      "reason": "the menu-bar surface is implemented for macOS only in this slice; the Windows UIA MenuBar/MenuItem path is a separate ticket",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": true
+      },
+      "opClass": "Window",
+      "note": "permitted top-level menu (#509 A-SAFETY decision)"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [],
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": true
+      },
+      "opClass": "ウィンドウ",
+      "note": "permitted top-level menu (#509 A-SAFETY decision)"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "unsupported:windows"
+      ],
+      "reason": "the menu-bar surface is implemented for macOS only in this slice; the Windows UIA MenuBar/MenuItem path is a separate ticket",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": true
+      },
+      "opClass": "ウィンドウ",
+      "note": "permitted top-level menu (#509 A-SAFETY decision)"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "partial",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused"
+      ],
+      "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"ファイル\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "ファイル",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
+    },
+    {
+      "capability": "menuBar",
+      "op": "invoke",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "menuInvokeGate",
+      "refuseConditions": [
+        "mutation-gate-refused",
+        "unsupported:windows"
+      ],
+      "reason": "the menu-bar surface is implemented for macOS only in this slice; the Windows UIA MenuBar/MenuItem path is a separate ticket",
+      "evidenceRef": "specs/workspace-editing/spec.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"ファイル\"); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
+      },
+      "opClass": "ファイル",
+      "note": "refused top-level menu — stays gated per the A-SAFETY audit"
     },
     {
       "capability": "nextActions",
@@ -3234,7 +3506,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "menu invoke is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven After Effects menu AX fidelity either — enumeration and checkmark readback remain available"
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: unresolved); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
       }
     },
     {
@@ -3256,7 +3528,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "menu invoke is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven After Effects menu AX fidelity either — enumeration and checkmark readback remain available"
+        "reason": "menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: unresolved); File/Edit/app-menu/Help and unlisted locales stay gated pending their own class decision"
       }
     },
     {

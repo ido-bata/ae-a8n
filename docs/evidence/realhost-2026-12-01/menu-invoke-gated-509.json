@@ -1,0 +1,80 @@
+{
+  "schema": "a8n.poc-menu-invoke-gated/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T19:12:09.416Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T19:12:09.439Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T19:12:34.077Z",
+      "pid": 24632
+    },
+    {
+      "name": "menu-capabilities",
+      "at": "2026-12-01T19:12:41.239Z",
+      "platform": "darwin",
+      "enumerate": {
+        "support": "implemented",
+        "verification": "verified on real host",
+        "reason": "menu-ax AXUIElement listing verified on owned AE 2027 (11 bar items / 1212 items, full field fidelity — docs/evidence/realhost-2026-12-01/menu-observe-509.json); osascript remains the fallback channel"
+      },
+      "checkState": {
+        "support": "implemented",
+        "verification": "verified on real host",
+        "reason": "AXMenuItemMarkChar readback verified on real host where AE exposes marks; \"unknown\" is a real answer (closed-menu mark caching means a missing flip is not proof of no dispatch)"
+      },
+      "invoke": {
+        "support": "partial",
+        "verification": "verified on real host",
+        "reason": "mutate-gui class scoped by menuInvokeGate() per the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md): only the cleared top-level menus (Composition/Layer/Effect/Animation/View/Window, ja+en) may be invoked — File/Edit/app-menu/Help and unlisted titles refuse. Vehicle verified on real host: AXPress dispatches commands on owned AE 2027 even with the target inactive (menu-invoke-reverify/-inactive JSON)"
+      }
+    },
+    {
+      "name": "audio-resolved",
+      "at": "2026-12-01T19:12:41.522Z",
+      "titles": [
+        "ウィンドウ",
+        "オーディオ"
+      ],
+      "path": [
+        10,
+        15
+      ]
+    },
+    {
+      "name": "invoke-allowed",
+      "at": "2026-12-01T19:12:42.330Z",
+      "ms": 282,
+      "result": "invoked",
+      "error": null
+    },
+    {
+      "name": "allowed-effect",
+      "at": "2026-12-01T19:12:53.504Z",
+      "newWindowNumbers": null
+    },
+    {
+      "name": "invoke-refused",
+      "at": "2026-12-01T19:12:53.899Z",
+      "error": "MenuError: menu invoke refused by the mutation gate: menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"ファイル\")"
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T19:12:54.679Z"
+    }
+  ],
+  "result": {
+    "allowedInvoked": true,
+    "allowedError": null,
+    "panelWindowAppeared": false,
+    "refusedError": "MenuError: menu invoke refused by the mutation gate: menu invoke outside the cleared scopes: the #509 A-SAFETY decision (docs/gui-supervision-safety-gates.md §menu invoke) permits only コンポジション/レイヤー/エフェクト/アニメーション/表示/ウィンドウ/Composition/Layer/Effect/Animation/View/Window top-level menus (resolved top menu: \"ファイル\")",
+    "refusedIsGate": true
+  },
+  "outcome": "pass"
+}

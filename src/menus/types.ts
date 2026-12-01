@@ -19,8 +19,9 @@
  *     `unsupported-locale` — it never falls back to a coordinate click.
  *   - `invoke` is `mutate-gui`: it runs under the GUI lease + audit with
  *     the same fail-closed posture as every other GUI mutation, and in
- *     production it additionally refuses until the A-SAFETY gate clears
- *     a menu-invoke class (`src/menus/gate.ts`).
+ *     production it is scoped by the A-SAFETY gate — only the top-level
+ *     menus cleared by the #509 decision may be invoked
+ *     (`src/menus/gate.ts`).
  */
 
 /** What the checkmark attribute proved about one menu item. */
