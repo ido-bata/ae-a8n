@@ -1,0 +1,53 @@
+# ADR 0010 — Console-session dialog recovery: bounded pixel press for AX-invisible surfaces
+
+- Status: accepted
+- Date: 2026-12-01
+- Issue: [#337](https://github.com/ido-bata/ae-a8n/issues/337) (program), implementation tracked separately
+- Spec: [`specs/dialog-perception/spec.md`](../../specs/dialog-perception/spec.md), [`specs/resilient-operation-control/spec.md`](../../specs/resilient-operation-control/spec.md)
+- Relates to: [ADR-0009](0009-dialog-perception.md), [#451](https://github.com/ido-bata/ae-a8n/issues/451), [#462](https://github.com/ido-bata/ae-a8n/issues/462), [#330](https://github.com/ido-bata/ae-a8n/issues/330)
+
+## Context
+
+Two changes converged:
+
+1. **Goal revision (2026-12-01).** The isolated-session acceptance path — a second GUI user, offstage, fast user switching, Screen Sharing — is withdrawn as a requirement. Recovery must be proven inside the normal user GUI session, with non-interference preserved. Data-level isolation (separate working copies, session roots) is unaffected.
+2. **Measured gap.** AE 2027's modal dialogs can be completely AX-invisible: the WindowServer census lists them, AX enumerates nothing (#321, #451). ADR-0009 gave these surfaces *content* via bounded capture+OCR, but press authority stayed AX-only — so the recovery can see the dialog and still cannot dismiss it. Separately, `CGEvent` Return was measured ineffective on an AE modal (resilient-operation-control spec §確定差分), leaving coordinate-level mouse delivery as the remaining input channel.
+
+Before designing, the existing Computer Use implementations were surveyed at source level:
+
+- **trycua/cua — Cua Driver** (MIT): MCP-over-stdio driver that operates native apps without focus steal. On macOS it posts through SkyLight SPI; on Windows it combines window pixels + UIA/MSAA tree + an action layer with a synthetic cursor kept separate from the user's pointer.
+- **openclaw/Peekaboo**: macOS CLI/MCP; AX inspection + ScreenCapture observation; background element/coordinate clicks ride Accessibility, background keyboard and foreground pointer need a separate Event Synthesizing grant. Observation is explicitly read-only with respect to focus.
+- **microsoft/winappCli**: `winapp ui` drives apps through UIA *patterns* (headless/locked-session friendly); only the input-injecting verbs (`click`, `send-keys`, etc.) require an interactive desktop and fail fast otherwise.
+
+The transferable techniques are: per-application input delivery that does not move the user's cursor or activate the target, observation that separates "what the screen shows" from "what the accessibility tree exposes", and pattern-level verbs preferred over raw input. SkyLight post is private SPI and was rejected as a dependency; Cua Driver and Peekaboo are reference implementations, not adopted components — ae-a8n keeps its own fail-closed session/identity/lease proofs.
+
+## Decision
+
+1. **A-SAFETY ruling: pixel-located press is eligible, under the same gate as AX press — nothing wider.** A census-only (AX-invisible) dialog surface may receive a bounded coordinate click only when all of the following hold inside one recovery attempt:
+   - the surface is classified into a **measured `auto-safe` dialog class** by the existing taxonomy (the same classes `KNOWN_DIALOG_CLASSES` admits — currently the native `ui.alert` and the project conversion notice);
+   - the OCR reading of that surface yields a button candidate whose text matches the class's allowed press titles (`RECOVERY_BUTTONS` plus the class's measured `extraPressTitles`), with exactly one unambiguous candidate — zero or multiple candidates refuse;
+   - the surface's census row is **pid-attributed `owned`** with a window number and frame, re-verified inside the mutation lease immediately before delivery (#330/#332 contract unchanged);
+   - delivery is a **single** `CGEventPostToPid` mouse click at the candidate's global-coordinate center — no focus activation, no cursor move, no keystroke, no session/HID tap;
+   - a post-click re-observation is recorded as mutation evidence, exactly like the existing AX press path.
+   Everything else — human-only classes, unpressable classes, unclassified windows, foreign/unproven attribution, ambiguous OCR — keeps today's behaviour: report, classify, quarantine. `DialogReading` still never feeds `chooseAction`/`chooseRecoveryWindow` directly; the press consumes a verified reading produced inside the attempt.
+
+2. **Button localization comes from the pixel channel, honestly.** The OCR path gains word/box output (tesseract TSV) so a `DialogButtonReading` can carry `bounds` for census-only surfaces. Capture pixels → OCR boxes → scale through the capture/image ratio and the census frame → global display points. Language honesty from ADR-0009 is preserved: the languages actually used are recorded, and a reading in the wrong language set cannot produce a press candidate.
+
+3. **Delivery vehicle: `CGEventPostToPid`, public API only.** The existing `input-post.swift` already proves `to-pid` posting for keyboard; the mouse helper gains the same `to-pid` verb. A modal-blocked app still runs a nested event loop that dispatches mouse events, so a pid-directed click reaches the dialog even while AX is unserviced — this is the mechanism the AX press cannot use. Session-tap and HID-tap clicks move the user's cursor and are **not** used by this path.
+
+4. **Console session is the standard path; isolation is a data property, not a session property.** Nothing in this ADR requires, creates, or waits for a second GUI session. Where a stronger boundary is genuinely needed it is expressed as working-copy/session-root isolation plus the existing ownership proofs — never as a login-session precondition.
+
+## Why these choices
+
+- **Same gate, new channel.** The danger of pixel press is not the pixel — it is pressing the wrong thing. Keeping eligibility identical to the AX path means the new channel inherits every existing refusal (human-only, unclassified, foreign attribution, lease, identity re-check) instead of inventing a parallel policy.
+- **`CGEventPostToPid` over SkyLight/session-tap.** Public SPI, already half-built (`input-post to-pid`), delivers to the target's event queue without cursor motion or focus change — the non-interference contract G6 requires. SkyLight post would be faster but is private and unverifiable across macOS revs.
+- **OCR boxes over template matching.** Tesseract TSV is already the chosen engine (ADR-0009); adding box output is a bounded extension, whereas template matching would add a new unmeasured oracle.
+- **No new runtime dependency.** Cua Driver/Peekaboo solve the general computer-use problem; AE needs one bounded verb inside an already-proven pipeline. Adopting a daemon would import its session model and TCC surface for no measured gain.
+
+## Consequences
+
+- `specs/dialog-perception/spec.md` §"Visual-class press … out of scope" is superseded: pixel press is in scope **only** through this ADR's gate. Readings remain evidence; the press path re-derives and re-verifies everything inside the lease.
+- A new failure mode exists and is named honestly: OCR may localize the wrong button or none. Both refuse — a missed dismissal degrades to today's quarantine, never to a blind click.
+- `input-mouse.swift`'s session-tap click remains for the context-menu contract (#368) where a real cursor move is already authorized; this ADR does not widen its use.
+- The Windows lane maps the same decision onto UIA patterns first (`winapp ui` survey): pattern-invocable controls are pressed by pattern, raw input only where patterns cannot reach — to be specified in the Windows spec, not assumed here.
+- Real-host proof is still required: this ADR authorizes the mechanism; G2/G3 acceptance requires the recorded run (AX-invisible modal dismissed and work continued) before the goal can claim it.

@@ -77,7 +77,7 @@ This substrate is **evidence and reading only**:
 
 - It performs no press, no keystroke, no mutation, and takes no GUI lease. `enumerateDialogSurfaces`/`readDialogSurfaces` are read-only by construction; the only writes are evidence PNGs under the caller's evidence directory.
 - An AX-invisible surface therefore gains *content* but **no new press authority**. Press eligibility remains exactly the existing contract: measured `auto-safe` class + pid-attributed AX window + in-lease identity re-check. A `DialogReading` — however confident — is never an input to `chooseAction`/`chooseRecoveryWindow`.
-- Visual-class press on AX-invisible dialogs is explicitly **out of scope** and requires a separate A-SAFETY decision (per #462 and ADR-0009). Until that decision exists, an OCR-read dialog is reported, classified by humans/policy, and never clicked.
+- This substrate still performs no press itself. Press eligibility for AX-invisible dialogs was opened by [ADR-0010](../../docs/adr/0010-console-session-pixel-press.md) (2026-12-01): a census-only surface may receive a single `CGEventPostToPid` click only inside the same gate as the AX press — measured `auto-safe` class, one unambiguous OCR-matched button candidate, `owned` pid attribution re-verified in-lease, post-click re-observation. Until a recovery attempt produces that verified reading, an OCR-read dialog is reported and classified, and nothing is clicked.
 - OCR text is *untrusted content*: it is evidence for classification, not an instruction channel. Nothing in this substrate parses OCR output into actions.
 
 ### 5. Wiring

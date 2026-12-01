@@ -5,6 +5,7 @@
 - 技術選定の初期計画: [plan.md](plan.md) / [#492](https://github.com/ido-bata/ae-a8n/issues/492)
 - 包括受入: [release-acceptance](../release-acceptance/spec.md) / [#436](https://github.com/ido-bata/ae-a8n/issues/436)
 - 状態: 実行目標。製品の達成・リリース承認は未成立。
+- 改訂（2026-12-01、#337）: 別GUIユーザー・offstage・fast user switching・Screen Sharingによる隔離セッションを標準経路・受入の必須条件とする方針を撤回する。達成判定は通常のユーザーGUIセッション内で行い、隔離はデータ（作業コピー・session root）レベルの性質として扱う。観測・入力方式の選定は [ADR-0010](../../docs/adr/0010-console-session-pixel-press.md) を正本とする。
 
 ## 1. 達成する製品状態
 
