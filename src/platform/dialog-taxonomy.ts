@@ -216,22 +216,27 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
     code: null,
     button: "OK",
     pressPolicy:
-      "the only measured pressable class: an AXDialog with an empty title and the run's own " +
+      "the only measured pressable class: an AXDialog carrying the run's own " +
       "`ae-a8n:` text; pressing OK closed it and the original call completed",
     evidence: {
       level: "real-host",
       platform: "macOS",
-      aeVersion: "26.5x89",
-      observedAt: "2026-11-03",
-      source: "docs/offstage-macos.md §10.14",
+      aeVersion: "26.5x89 / 27.0x78",
+      observedAt: "2026-11-03 / 2026-12-01",
+      source: "docs/offstage-macos.md §10.14; issue #556",
       detail:
-        "AXWindow/AXDialog with an empty title, an `ae-a8n:` static text, and an OK button; " +
-        "pressing OK closed it and the original call completed. Re-verified once after the " +
-        "review fixes on the same host.",
+        "AXWindow/AXDialog with an `ae-a8n:` static text and an OK button; pressing OK " +
+        "closed it and the original call completed. Measured empty-title on AE 26.5x89; " +
+        "AE 27.0x78 (ja_JP) titles the same dialog 「通知」 — the title is a localized " +
+        "shell label, not part of the class identity, so it is not matched (#556).",
     },
+    // The class identity is the `ae-a8n:` marker: only this host's `ui.alert`
+    // writes it, and only into a dialog-shaped window. The window title is a
+    // localized shell label — empty on AE 26.5, 「通知」 on AE 2027 ja_JP —
+    // so requiring it made the one auto-safe class unreachable on AE 2027
+    // (#556). Subrole + marker is the honest discriminator.
     matches: (window) =>
       (window.subrole ?? "").toLowerCase() === "axdialog" &&
-      window.title.trim() === "" &&
       window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
     // ADR-0010: on the pixel channel the `axdialog` subrole and the AX
     // title are honestly unobservable, so they are not claimed. The

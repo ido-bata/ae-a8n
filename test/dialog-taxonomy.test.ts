@@ -43,6 +43,9 @@ function win(overrides: Partial<DialogWindow> = {}): DialogWindow {
 }
 
 const ALERT = win({ texts: ["ae-a8n: close me"] });
+// AE 2027 titles the same ui.alert dialog with the localized shell label
+// (「通知」 on ja_JP) — the title is not part of the class identity (#556).
+const ALERT_TITLED = win({ title: "通知", texts: ["ae-a8n: close me"] });
 const SECOND_SCRIPT = win({
   title: "After Effects warning",
   texts: [
@@ -118,6 +121,7 @@ describe("registry invariants", () => {
 describe("classification", () => {
   it.each([
     ["ae-a8n ui.alert", "auto-safe", ALERT],
+    ["ae-a8n ui.alert", "auto-safe", ALERT_TITLED],
     ["after-effects-second-script", "human-required", SECOND_SCRIPT],
     ["after-effects-second-script", "human-required", SECOND_SCRIPT_JA],
     ["after-effects-script-error", "human-required", SCRIPT_ERROR],
