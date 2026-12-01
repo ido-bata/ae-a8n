@@ -1,0 +1,123 @@
+{
+  "schema": "a8n.poc-menu-pointer/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T18:27:32.960Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T18:27:32.984Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T18:27:43.215Z",
+      "pid": 99277,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "bridge-baseline",
+      "at": "2026-12-01T18:27:52.334Z",
+      "result": "ok",
+      "elapsedMs": 127
+    },
+    {
+      "name": "helpers",
+      "at": "2026-12-01T18:27:59.135Z",
+      "frameHelper": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-menu-frame",
+      "mouseHelper": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-input-helpers-30d704b487758dff/input-mouse"
+    },
+    {
+      "name": "menu-bar-frames",
+      "at": "2026-12-01T18:27:59.419Z",
+      "count": 11,
+      "sample": [
+        {
+          "name": "Apple",
+          "role": "AXMenuBarItem",
+          "x": 10,
+          "y": 0,
+          "w": 34,
+          "h": 38
+        },
+        {
+          "name": "After Effects",
+          "role": "AXMenuBarItem",
+          "x": 43,
+          "y": 0,
+          "w": 103,
+          "h": 38
+        },
+        {
+          "name": "ファイル",
+          "role": "AXMenuBarItem",
+          "x": 139,
+          "y": 0,
+          "w": 69,
+          "h": 38
+        },
+        {
+          "name": "編集",
+          "role": "AXMenuBarItem",
+          "x": 201,
+          "y": 0,
+          "w": 45,
+          "h": 38
+        }
+      ]
+    },
+    {
+      "name": "click-menubar",
+      "at": "2026-12-01T18:27:59.702Z",
+      "point": {
+        "x": 173.5,
+        "y": 19
+      },
+      "receipt": {
+        "status": 0,
+        "stdout": "{\"ok\":true,\"action\":\"click\",\"button\":\"left\",\"x\":174,\"y\":19,\"channel\":\"pid:99277\"}\n",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "file-menu-items",
+      "at": "2026-12-01T18:28:00.441Z",
+      "count": 41,
+      "saveAsParent": {
+        "name": "ファイル>別名で保存",
+        "role": "AXMenuItem",
+        "x": 0,
+        "y": 1112,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "name": "bridge-during",
+      "at": "2026-12-01T18:28:01.783Z",
+      "result": "ok",
+      "elapsedMs": 141
+    },
+    {
+      "name": "bridge-post",
+      "at": "2026-12-01T18:28:02.043Z",
+      "result": "ok",
+      "elapsedMs": 260
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T18:28:03.126Z"
+    }
+  ],
+  "fileMenuOpen": false,
+  "result": {
+    "fileMenuOpen": false,
+    "leafClicked": false,
+    "dialogOpened": false,
+    "dismissed": null,
+    "bridgeRecovered": true,
+    "duringResult": "ok"
+  },
+  "outcome": "partial"
+}

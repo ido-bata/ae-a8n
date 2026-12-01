@@ -193,3 +193,39 @@ structurally too slow at AE's menu-tree scale — the durable fix is a
 compiled AXUIElement helper emitting the same `MB|`/`I|` protocol
 (tracked as #580). Until then `list()` works once per ~3 min budget
 and per-item lookups are impractical.
+
+## menu-ax compiled helper — observe at usable latency (#580)
+
+`scripts/isolated-session/menu-ax.swift` reads the same menu tree via
+AXUIElement directly and emits the identical `MB|`/`I|` protocol, plus a
+verify-then-`AXPress` `press` subcommand. Wired through
+`ensureDarwinMenuHelper()` (content-hashed compile cache + vendored
+`vendor/darwin-menu-helpers/menu-ax`) with osascript as fallback;
+`MenuSeams.menuAxPath` selects the channel (`"menu-ax"` reported
+honestly). Real host: 11 items / 1212 items in seconds, `find` resolves
+`ファイル>別名で保存>別名で保存...` with shortcut `S:1`.
+
+## Menu dispatch probes — AXPress and pointer both fail to dispatch (#509)
+
+`poc-menu-invoke.mjs` (evidence `menu-invoke-509.json`): AXPress via
+menu-ax, System Events `click`, and a chain-click variant all return
+success verdicts in ~40–60 ms, but the Save-As command never opens a
+dialog and toggle checkmarks never flip — **AE 2027 does not dispatch
+menu commands from AXPress** (menus likely require real tracking mode).
+This qualifies the earlier "AX menu press reaches AE" reading from
+PR #577: the press is *accepted*, not necessarily *effective*.
+
+`poc-menu-pointer.mjs` (evidence `menu-pointer-509.json`, this probe):
+`input-mouse to-pid` posts CGEvents into the target pid's queue at the
+live AX frame coordinates of the menu bar item and submenu items.
+Result `partial` — the menubar click was delivered (`ok`) but the File
+menu never entered tracking mode (all item frames stayed `w:0`), so no
+submenu or leaf click was possible and no dialog opened. PostToPid
+pointer events do not drive menu tracking either.
+
+Anomaly worth re-verifying: during cleanup a leftover AE instance was
+found with a `別名で保存` (Save As) dialog actually open — something
+dispatched the command outside the probe windows (delayed AXPress
+dispatch, an external actor, or a later activation). The invoke PoC's
+negative verdict should be re-run with a window-census dialog check and
+a post-activation wait before being treated as final.
