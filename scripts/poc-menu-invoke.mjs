@@ -37,7 +37,7 @@ const distMenuDarwin = resolve(root, "dist", "menus", "darwin.js");
 const distMenuHelpers = resolve(root, "dist", "platform", "darwin", "menu-helpers.js");
 
 const api = await import(distIndex);
-const { AfterEffects } = api;
+const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
 const { psProcesses } = await import(distHostProcesses);
 const { resolveInstall } = await import(distInstallPath);
 const { MacMenuSurface } = await import(distMenuDarwin);
@@ -461,16 +461,69 @@ async function main() {
       });
       const preDialog = await bridgeProbe(5_000);
       step("bridge-pre-dialog", preDialog);
+
+      // Census baseline: the Save As panel is a WindowServer window owned
+      // by the AE pid. The bridge stall alone can miss a dialog that
+      // opens late or does not block ExtendScript — a leftover instance
+      // was once found with the dialog genuinely open after probes had
+      // reported clean, so watch BOTH signals for a bounded window.
+      const censusRunner = execFileCensusRunner();
+      const censusForTarget = () => {
+        const c = windowServerCensus(censusRunner);
+        if (!c.available) return [];
+        return c.windows.filter((w) => w.pid === target.pid && w.onScreen);
+      };
+      const baselineWindows = new Set(censusForTarget().map((w) => w.windowNumber));
+      step("census-baseline", { windows: censusForTarget().length });
+
+      // Re-activate immediately before the press: the ~60 s of menu
+      // listing between launch-activate and here may have let the app
+      // resign active, and menu dispatch could depend on it.
+      activateApp();
+      await sleep(500);
+
       const dialogT = Date.now();
       const dialogVerdict = surface.invokeMenuItem({
         path: foundSaveAs.node.path,
         titles: foundSaveAs.titles,
       });
       step("invoke-saveas", { verdict: dialogVerdict, ms: Date.now() - dialogT });
-      await sleep(1200);
-      const duringDialog = await bridgeProbe(9_000);
+
+      // Poll both oracles for up to 20 s: a new on-screen window owned by
+      // the pid (dialog/panel) and the bridge stall.
+      let dialogOpened = false;
+      let detectedBy = null;
+      let detectedAtMs = null;
+      let newWindows = [];
+      const pollDeadline = Date.now() + 20_000;
+      while (Date.now() < pollDeadline && !dialogOpened) {
+        await sleep(700);
+        const nowWindows = censusForTarget();
+        newWindows = nowWindows.filter((w) => !baselineWindows.has(w.windowNumber));
+        if (newWindows.length > 0) {
+          dialogOpened = true;
+          detectedBy = "census";
+          detectedAtMs = Date.now() - dialogT;
+          break;
+        }
+        const probe = await bridgeProbe(2_500);
+        if (probe.result !== "ok") {
+          dialogOpened = true;
+          detectedBy = "bridge";
+          detectedAtMs = Date.now() - dialogT;
+          break;
+        }
+      }
+      step("dialog-watch", {
+        opened: dialogOpened,
+        detectedBy,
+        detectedAtMs,
+        newWindows: newWindows.map((w) => ({ name: w.name, layer: w.layer, bounds: w.bounds })),
+      });
+      const duringDialog = dialogOpened
+        ? { result: detectedBy === "bridge" ? "stalled" : "census-window" }
+        : await bridgeProbe(3_000);
       step("bridge-during-dialog", duringDialog);
-      const dialogOpened = duringDialog.result !== "ok";
       // Dismiss with the proven SE Esc keystroke, then verify recovery.
       let dismissed = null;
       if (dialogOpened) {
@@ -497,6 +550,9 @@ async function main() {
       evidence.commandPress = {
         verdict: dialogVerdict,
         dialogOpened,
+        detectedBy,
+        detectedAtMs,
+        newWindows: newWindows.map((w) => ({ name: w.name, layer: w.layer })),
         dismissed,
         bridgeRecovered: postDialog.result === "ok",
         duringResult: duringDialog.result,
@@ -519,7 +575,7 @@ async function main() {
   } finally {
     if (ae !== null) {
       try {
-        await ae.close({ timeoutMs: 30_000 });
+        await ae.close({ timeoutMs: 30_000, unsavedChanges: "discard" });
         step("closed", {});
       } catch (closeError) {
         step("close-error", { message: String(closeError?.message ?? closeError).slice(0, 300) });
