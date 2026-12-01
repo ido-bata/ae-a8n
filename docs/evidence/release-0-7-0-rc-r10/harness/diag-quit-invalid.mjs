@@ -8,7 +8,8 @@ import { AfterEffects, TERMINATE_PERMIT } from "@ido-bata/ae-a8n";
 import { execFileSync } from "node:child_process";
 
 const sessionRoot = "/tmp/rc440-sessions/diag-quit";
-const FIXTURE = "/Users/rebui/work/ae-a8n.436-r8/docs/evidence/release-0-7-0-rc-r8/fixtures/fixture.aep";
+import { FIXTURE as FIX } from "./lib.mjs";
+const FIXTURE = FIX.path;
 
 const ae = await AfterEffects.launch({
   sessionRoot,

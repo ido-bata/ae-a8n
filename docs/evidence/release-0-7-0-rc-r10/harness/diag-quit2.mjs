@@ -1,6 +1,7 @@
 import { AfterEffects, TERMINATE_PERMIT } from "@ido-bata/ae-a8n";
 const sessionRoot = "/tmp/rc440-sessions/diag-quit2";
-const FIXTURE = "/Users/rebui/work/ae-a8n.436-r8/docs/evidence/release-0-7-0-rc-r8/fixtures/fixture.aep";
+import { FIXTURE as FIX } from "./lib.mjs";
+const FIXTURE = FIX.path;
 const ae = await AfterEffects.launch({
   sessionRoot, installDir: "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
   hostScript: "/tmp/rc440-consumer/ext/rc436-diag.jsx",

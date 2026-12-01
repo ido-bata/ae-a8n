@@ -6,7 +6,8 @@
 import { AfterEffects } from "@ido-bata/ae-a8n";
 import { execFileSync } from "node:child_process";
 
-const FIXTURE = "/Users/rebui/work/ae-a8n.436-r8/docs/evidence/release-0-7-0-rc-r8/fixtures/fixture.aep";
+import { FIXTURE as FIX } from "./lib.mjs";
+const FIXTURE = FIX.path;
 const sessionRoot = "/tmp/rc440-sessions/fixture-verify";
 const HOST_SCRIPT = "/tmp/rc440-consumer/ext/rc436-host.jsx";
 

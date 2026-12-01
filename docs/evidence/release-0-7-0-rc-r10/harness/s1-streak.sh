@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RC-S1 consecutive-success runner (run 6).
+# RC-S1 consecutive-success runner (attempt-10).
 # Runs s1-happy.mjs attempts until PASS_STREAK consecutive `pass` verdicts
 # or MAX_ATTEMPTS total attempts, whichever first. After EVERY attempt,
 # recover-leftover.mjs sweeps for modal-blocked/spawned leftovers through
@@ -7,8 +7,8 @@
 # Each invocation is a NEW ledgered attempt (spec §5.2 retry rule).
 set -uo pipefail
 
-CONSUMER=/tmp/rc436r8-consumer
-RC_DIR=/Users/rebui/work/ae-a8n.436-r8/docs/evidence/release-0-7-0-rc-r8
+CONSUMER=/tmp/rc440-consumer
+RC_DIR=/Users/rebui/work/ae-a8n/docs/evidence/release-0-7-0-rc-r10
 export RC_DIR
 PASS_STREAK=10
 MAX_ATTEMPTS=${MAX_ATTEMPTS:-25}
@@ -18,7 +18,7 @@ streak=0
 attempt=$((START_AT-1))
 while [ "$attempt" -lt "$MAX_ATTEMPTS" ] && [ "$streak" -lt "$PASS_STREAK" ]; do
   attempt=$((attempt+1))
-  label=$(printf "r8-s1-%02d" "$attempt")
+  label=$(printf "r10-s1-%02d" "$attempt")
   echo "=== $label (streak=$streak) $(date '+%H:%M:%S') ==="
   (cd "$CONSUMER" && node harness/s1-happy.mjs "$label")
   rc=$?
