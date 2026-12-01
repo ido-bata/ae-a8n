@@ -20,6 +20,7 @@ import { join } from "node:path";
 
 import { captureStats } from "../evidence/png-stats.js";
 import { DIALOG_TAXONOMY, dialogClassByName, matchDialogClassPixel } from "../platform/dialog-taxonomy.js";
+import type { DialogClassSpec } from "../platform/dialog-taxonomy.js";
 import type { DialogWindow } from "../platform/recovery-policy.js";
 import {
   toExpectedModalWindow,
@@ -27,7 +28,7 @@ import {
   type ExpectedModalRegistry,
 } from "./expected-modals.js";
 import type { WindowServerWindow } from "../platform/darwin/window-census.js";
-import type { DialogReading, DialogRect } from "../platform/dialog-reading.js";
+import type { DialogButtonReading, DialogReading, DialogRect } from "../platform/dialog-reading.js";
 import { pixelButtonCandidates } from "../platform/darwin/dialog-perception.js";
 import {
   createTesseractOcr,
@@ -694,7 +695,17 @@ export class MacHostRecovery implements HostRecovery {
       return outcome;
     }
     const allowed = new Set<string>(this.#buttons);
-    for (const capture of captures.slice(0, 4)) {
+    // Classify before budgeting: only surfaces that match an auto-safe
+    // pixel class AND yield exactly one allowed-button candidate may
+    // consume a press slot — irrelevant windows (palettes, other dialogs)
+    // must not push the real target past the cap (#552 real-host: 15
+    // census windows, the dialog sat 14th in census order).
+    const eligible: {
+      capture: CensusWindowCapture;
+      spec: DialogClassSpec;
+      target: DialogButtonReading;
+    }[] = [];
+    for (const capture of captures) {
       const reading = capture.reading;
       if (reading === undefined || capture.windowNumber === null) {
         continue;
@@ -726,7 +737,9 @@ export class MacHostRecovery implements HostRecovery {
       if (candidates.length !== 1) {
         continue;
       }
-      const target = candidates[0]!;
+      eligible.push({ capture, spec, target: candidates[0]! });
+    }
+    for (const { capture, spec, target } of eligible.slice(0, 4)) {
       const bounds = target.bounds!;
       // Re-verify the surface inside the attempt: the census row must
       // still exist, be on-screen, and sit where the capture put it —
