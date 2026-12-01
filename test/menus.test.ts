@@ -274,7 +274,7 @@ describe("MenuController", () => {
     expect(error.code).toBe("refused");
   });
 
-  it("the production gate refuses every invoke today", async () => {
+  it("the production gate refuses scopes outside the #509 clearance", async () => {
     const controller = new MenuController({
       pid: PID,
       ops: opsWith(listing()),
@@ -285,6 +285,36 @@ describe("MenuController", () => {
     );
     expect(error.code).toBe("refused");
     expect(error.message).toContain("A-SAFETY");
+  });
+
+  it("the production gate permits cleared top-level menus (#509)", async () => {
+    const seen: { path: readonly number[]; titles: readonly string[] }[] = [];
+    const controller = new MenuController({
+      pid: PID,
+      ops: opsWith(listing(), (target) => {
+        seen.push(target);
+        return "clicked";
+      }),
+      authorizeMutation: menuInvokeGate(),
+    });
+    const result = await controller.invoke({
+      menuPath: ["Window", "Workspace"],
+      itemTitle: "Motion",
+    });
+    expect(result.resolved.node.path).toEqual([3, 2, 2]);
+    expect(seen).toEqual([{ path: [3, 2, 2], titles: ["Window", "Workspace", "Motion"] }]);
+  });
+
+  it("the production gate refuses app-menu and unresolved-title invokes", () => {
+    const gate = menuInvokeGate();
+    expect(gate("invoke", { titles: ["After Effects", "Quit After Effects"] }).allowed).toBe(false);
+    expect(gate("invoke", { titles: ["Edit", "Clear"] }).allowed).toBe(false);
+    expect(gate("invoke", { titles: ["ファイル", "保存"] }).allowed).toBe(false);
+    expect(gate("invoke").allowed).toBe(false);
+    expect(gate("invoke", { titles: ["UnlistedLocale", "X"] }).allowed).toBe(false);
+    for (const top of ["Window", "Composition", "Layer", "ウィンドウ", "表示"]) {
+      expect(gate("invoke", { titles: [top, "Item"] }).allowed).toBe(true);
+    }
   });
 
   it("invoke re-resolves immediately before acting and passes path + observed titles", async () => {
@@ -565,11 +595,12 @@ describe("api surface", () => {
     expect(caps.invoke.support).toBe("unsupported");
   });
 
-  it("menuCapabilities reports invoke as gate-pending on macOS", () => {
+  it("menuCapabilities reports invoke as scope-cleared on macOS", () => {
     const caps = menuCapabilities("darwin");
     expect(caps.enumerate.support).toBe("implemented");
     expect(caps.checkState.support).toBe("implemented");
-    expect(caps.invoke.support).toBe("unavailable");
+    expect(caps.invoke.support).toBe("partial");
+    expect(caps.invoke.verification).toBe("verified on real host");
     expect(caps.invoke.reason).toContain("A-SAFETY");
   });
 

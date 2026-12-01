@@ -14,11 +14,11 @@
  *   - macOS only in this slice. Windows reports `unsupported` — the
  *     UIA MenuBar/MenuItem path is a separate ticket.
  *   - `enumerate`/`readCheckState` are observe-class. `invoke` is
- *     mutate-gui and stays gated: the production gate refuses it until
- *     the A-SAFETY review clears a menu-invoke class — see
+ *     mutate-gui and scoped by the A-SAFETY gate: production permits
+ *     only the top-level menus cleared by the #509 decision — see
  *     `menuCapabilities()` for the current answer.
- *   - AE's menu-bar AX fidelity (subroles, checkmark exposure) is
- *     unverified on a real host; every capability reports its level.
+ *   - AE's menu-bar AX fidelity is verified on real host for the
+ *     menu-ax channel (#509); every capability reports its level.
  */
 
 import { MenuController, type MenuMutationGate } from "../menus/controller.js";
@@ -54,8 +54,8 @@ export type {
 } from "../menus/types.js";
 export { MenuError } from "../menus/types.js";
 
-/** The verification level every menu claim carries until real-host proof. */
-const VERIFICATION: MenuCapability["verification"] = "automated test";
+/** The verification level every menu claim carries — real-host PoCs landed (#509). */
+const VERIFICATION: MenuCapability["verification"] = "verified on real host";
 
 /**
  * What this build supports for the menu-bar surface on `platform`.
@@ -79,32 +79,37 @@ export function menuCapabilities(platform: NodeJS.Platform): MenuCapabilities {
       support: "implemented",
       verification: VERIFICATION,
       reason:
-        "System Events menu-bar walk is wired but AE's menu AX fidelity " +
-        "(subroles, checkmark exposure) is unverified on a real host",
+        "menu-ax AXUIElement listing verified on owned AE 2027 " +
+        "(11 bar items / 1212 items, full field fidelity — " +
+        "docs/evidence/realhost-2026-12-01/menu-observe-509.json); " +
+        "osascript remains the fallback channel",
     },
     checkState: {
       support: "implemented",
       verification: VERIFICATION,
       reason:
-        "AXMenuItemMarkChar readback is contracted; whether AE exposes " +
-        "checkmarks through it is unverified on a real host — \"unknown\" " +
-        "is a real answer, not a guessed unchecked",
+        "AXMenuItemMarkChar readback verified on real host where AE " +
+        "exposes marks; \"unknown\" is a real answer (closed-menu mark " +
+        "caching means a missing flip is not proof of no dispatch)",
     },
     invoke: {
-      support: "unavailable",
+      support: "partial",
       verification: VERIFICATION,
       reason:
-        "mutate-gui class gated off by menuInvokeGate() per the A-SAFETY " +
-        "audit (docs/gui-supervision-safety-gates.md) and the workspace " +
-        "spec §13; the code path exists and is contract-tested but " +
-        "refuses until the audit clears it",
+        "mutate-gui class scoped by menuInvokeGate() per the #509 " +
+        "A-SAFETY decision (docs/gui-supervision-safety-gates.md): only " +
+        "the cleared top-level menus (Composition/Layer/Effect/" +
+        "Animation/View/Window, ja+en) may be invoked — File/Edit/" +
+        "app-menu/Help and unlisted titles refuse. Vehicle verified on " +
+        "real host: AXPress dispatches commands on owned AE 2027 even " +
+        "with the target inactive (menu-invoke-reverify/-inactive JSON)",
     },
   };
 }
 
 /** Seams the production adapter needs; mirrors `PanelSeams`. */
 export type MenuSeams = GuiObservationSeams & {
-  /** Mutation gate override — production falls back to the A-SAFETY gate, which refuses. */
+  /** Mutation gate override — production falls back to the scoped A-SAFETY gate (#509). */
   readonly authorizeMutation?: MenuMutationGate;
   readonly ownerId?: string;
   /** Pid-identity re-check, forwarded to `MacMenuSurface`. */
@@ -197,10 +202,11 @@ export class MenuBar {
   }
 
   /**
-   * Invoke the menu item. Mutate-gui: gated — currently refused in
-   * production until the A-SAFETY review clears a menu-invoke class.
-   * Re-resolves immediately before the act; the platform vehicle
-   * re-verifies every title inside the session.
+   * Invoke the menu item. Mutate-gui: gated — production permits only
+   * the top-level menus cleared by the #509 A-SAFETY decision
+   * (`src/menus/gate.ts`); File/Edit/app-menu/Help and unlisted titles
+   * refuse. Re-resolves immediately before the act; the platform
+   * vehicle re-verifies every title inside the session.
    */
   invoke(locator: MenuItemLocator): Promise<MenuInvokeResult> {
     return observeOp(this.#telemetry, "menuBar.invoke", { locator }, () =>
@@ -234,19 +240,23 @@ export function menuBarForTarget(
         `platform is ${process.platform}`,
     );
   }
-  // Two surface views share the target, like macPanelOps: the observer
-  // may run in the console session (read-only, same rule as guiState);
-  // the mutator keeps the default console refusal — a menu press is a
-  // real GUI mutation on the screen the user may be watching.
+  // ADR-0010 / goal revision (2026-12-01) + #509 evidence: the console
+  // session is the standard path. The mutator's only vehicle is the
+  // target-scoped AXPress (menu-ax helper or the osascript `press`
+  // fallback — both `AXUIElementPerformAction`, proven to dispatch with
+  // the target INACTIVE, moving neither cursor nor focus), so it runs
+  // in the console session like the observer. The surface constructor
+  // still refuses console by default; this wiring is the explicit,
+  // documented opt-in for a non-disruptive channel.
   let mutator: MacMenuSurface | null = null;
   const ops = {
     observeMenuBar: () =>
       new MacMenuSurface(surfaceOptions(target, seams, true)).listMenuBar(),
     invokeMenuItem: (invoke: { path: readonly number[]; titles: readonly string[] }) => {
       if (mutator === null) {
-        // Construction can refuse (console session, unreadable console
-        // owner) — that refusal is a provable non-mutation.
-        mutator = new MacMenuSurface(surfaceOptions(target, seams, false));
+        // Construction can refuse (unreadable console owner) — that
+        // refusal is a provable non-mutation.
+        mutator = new MacMenuSurface(surfaceOptions(target, seams, true));
       }
       return mutator.invokeMenuItem(invoke);
     },

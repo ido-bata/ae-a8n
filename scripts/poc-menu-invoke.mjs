@@ -37,7 +37,7 @@ const distMenuDarwin = resolve(root, "dist", "menus", "darwin.js");
 const distMenuHelpers = resolve(root, "dist", "platform", "darwin", "menu-helpers.js");
 
 const api = await import(distIndex);
-const { AfterEffects } = api;
+const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
 const { psProcesses } = await import(distHostProcesses);
 const { resolveInstall } = await import(distInstallPath);
 const { MacMenuSurface } = await import(distMenuDarwin);
@@ -57,6 +57,11 @@ function parseArgs(argv) {
     timeoutMs: 300_000,
     readinessTimeoutMs: 120_000,
     launchPollMs: 1_000,
+    // Which app is active at press time: "ae" re-activates the target,
+    // "finder" activates Finder so AE resigns active — the safety
+    // question for the A-SAFETY class ruling is whether AXPress
+    // dispatches without the target being frontmost.
+    pressActivate: "ae",
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -68,10 +73,14 @@ function parseArgs(argv) {
     else if (arg === "--timeout-ms") options.timeoutMs = Number(argv[++i]);
     else if (arg === "--readiness-timeout-ms") options.readinessTimeoutMs = Number(argv[++i]);
     else if (arg === "--launch-poll-ms") options.launchPollMs = Number(argv[++i]);
+    else if (arg === "--press-activate") options.pressActivate = argv[++i];
     else fail(`unknown argument ${JSON.stringify(arg)}`);
   }
   if (options.install === undefined) fail("--install <dir> is required");
   if (options.out === undefined) fail("--out <file.json> is required");
+  if (!["ae", "finder"].includes(options.pressActivate)) {
+    fail(`--press-activate must be ae|finder, got ${JSON.stringify(options.pressActivate)}`);
+  }
   return options;
 }
 
@@ -193,6 +202,7 @@ async function main() {
     issue: 509,
     recordedAt: new Date().toISOString(),
     install: options.install,
+    pressActivate: options.pressActivate,
     steps: [],
   };
   const step = (name, data) => {
@@ -222,6 +232,12 @@ async function main() {
   const activateApp = () => {
     try {
       execFileSync("/usr/bin/osascript", ["-e", `tell application "${appPath}" to activate`], { timeout: 15_000 });
+      return true;
+    } catch { return false; }
+  };
+  const activateOther = () => {
+    try {
+      execFileSync("/usr/bin/osascript", ["-e", 'tell application "Finder" to activate'], { timeout: 15_000 });
       return true;
     } catch { return false; }
   };
@@ -461,16 +477,74 @@ async function main() {
       });
       const preDialog = await bridgeProbe(5_000);
       step("bridge-pre-dialog", preDialog);
+
+      // Census baseline: the Save As panel is a WindowServer window owned
+      // by the AE pid. The bridge stall alone can miss a dialog that
+      // opens late or does not block ExtendScript — a leftover instance
+      // was once found with the dialog genuinely open after probes had
+      // reported clean, so watch BOTH signals for a bounded window.
+      const censusRunner = execFileCensusRunner();
+      const censusForTarget = () => {
+        const c = windowServerCensus(censusRunner);
+        if (!c.available) return [];
+        return c.windows.filter((w) => w.pid === target.pid && w.onScreen);
+      };
+      const baselineWindows = new Set(censusForTarget().map((w) => w.windowNumber));
+      step("census-baseline", { windows: censusForTarget().length });
+
+      // Re-activate immediately before the press: the ~60 s of menu
+      // listing between launch-activate and here may have let the app
+      // resign active, and menu dispatch could depend on it.
+      // --press-activate finder deliberately makes AE INACTIVE instead —
+      // the A-SAFETY question is whether AXPress needs the target
+      // frontmost at all.
+      const prePressActivate =
+        options.pressActivate === "finder" ? activateOther() : activateApp();
+      await sleep(800);
+      step("pre-press-activate", { mode: options.pressActivate, ok: prePressActivate });
+
       const dialogT = Date.now();
       const dialogVerdict = surface.invokeMenuItem({
         path: foundSaveAs.node.path,
         titles: foundSaveAs.titles,
       });
       step("invoke-saveas", { verdict: dialogVerdict, ms: Date.now() - dialogT });
-      await sleep(1200);
-      const duringDialog = await bridgeProbe(9_000);
+
+      // Poll both oracles for up to 20 s: a new on-screen window owned by
+      // the pid (dialog/panel) and the bridge stall.
+      let dialogOpened = false;
+      let detectedBy = null;
+      let detectedAtMs = null;
+      let newWindows = [];
+      const pollDeadline = Date.now() + 20_000;
+      while (Date.now() < pollDeadline && !dialogOpened) {
+        await sleep(700);
+        const nowWindows = censusForTarget();
+        newWindows = nowWindows.filter((w) => !baselineWindows.has(w.windowNumber));
+        if (newWindows.length > 0) {
+          dialogOpened = true;
+          detectedBy = "census";
+          detectedAtMs = Date.now() - dialogT;
+          break;
+        }
+        const probe = await bridgeProbe(2_500);
+        if (probe.result !== "ok") {
+          dialogOpened = true;
+          detectedBy = "bridge";
+          detectedAtMs = Date.now() - dialogT;
+          break;
+        }
+      }
+      step("dialog-watch", {
+        opened: dialogOpened,
+        detectedBy,
+        detectedAtMs,
+        newWindows: newWindows.map((w) => ({ name: w.name, layer: w.layer, bounds: w.bounds })),
+      });
+      const duringDialog = dialogOpened
+        ? { result: detectedBy === "bridge" ? "stalled" : "census-window" }
+        : await bridgeProbe(3_000);
       step("bridge-during-dialog", duringDialog);
-      const dialogOpened = duringDialog.result !== "ok";
       // Dismiss with the proven SE Esc keystroke, then verify recovery.
       let dismissed = null;
       if (dialogOpened) {
@@ -497,6 +571,9 @@ async function main() {
       evidence.commandPress = {
         verdict: dialogVerdict,
         dialogOpened,
+        detectedBy,
+        detectedAtMs,
+        newWindows: newWindows.map((w) => ({ name: w.name, layer: w.layer })),
         dismissed,
         bridgeRecovered: postDialog.result === "ok",
         duringResult: duringDialog.result,
@@ -519,7 +596,7 @@ async function main() {
   } finally {
     if (ae !== null) {
       try {
-        await ae.close({ timeoutMs: 30_000 });
+        await ae.close({ timeoutMs: 30_000, unsavedChanges: "discard" });
         step("closed", {});
       } catch (closeError) {
         step("close-error", { message: String(closeError?.message ?? closeError).slice(0, 300) });
