@@ -165,3 +165,31 @@ This changes the #509/#344 picture: an `axpress`-class vehicle
 spec-compatible candidate for menu-scoped GUI operations. Productization
 (input ops channel + gates + audit) is the follow-up; this PoC proves
 the mechanism reaches real AE.
+
+## Menu-bar observe surface — field fidelity and the osascript ceiling (#509, #578, #580)
+
+`scripts/poc-menu-observe.mjs` drives the product `ae.menuBar()`
+observe surface (list / find / checkState) against owned AE 2027.
+Evidence: `menu-observe-509.json`.
+
+Two product defects were found and fixed on the way (#578, PR #579):
+
+1. `LIST_MENU_BAR_SCRIPT` used `lines` as a variable — a suite term on
+   macOS 27 — so every listing died with `-10006` before emitting a
+   record. Renamed to `recs`.
+2. The osascript timeout (60 s) was unreachable: the walk does
+   per-attribute AX reads through osascript→System Events. Finder's
+   ~300-item tree took ~36 s; AE's took minutes. Raised to 180 s.
+
+Result on the fixed build: `list()` returned **11 menu bar items /
+1212 items, truncated:false** with high field fidelity — enabled,
+check, kind and shortcut populated 1212/1212; markChar populated only
+where an item actually carries one (19). So the menu bar vends rich,
+structured state — enough for W1 checkmark reads and shortcut display.
+
+But `find()`/`checkState()` re-run the same listing internally and the
+second call hit the 180 s kill (empty stderr). The osascript path is
+structurally too slow at AE's menu-tree scale — the durable fix is a
+compiled AXUIElement helper emitting the same `MB|`/`I|` protocol
+(tracked as #580). Until then `list()` works once per ~3 min budget
+and per-item lookups are impractical.
