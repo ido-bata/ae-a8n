@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.rc-run-manifest/v1",
+  "spec": "specs/release-acceptance/spec.md",
+  "createdAt": "2026-12-01",
+  "attempt": "attempt-16 — targeted re-verification on the post-#571 freeze. Prior run: rc-r15 (candidate 1634c04, tarball 24405af0…) ran the full matrix and surfaced the S7 event-loop-stall defect (#571). This freeze adds exactly one src change: #571 result-wait deadline check before probe (PR #572). Primary purpose: confirm RC-S7 returns to pass; secondary: no regression elsewhere. Harness inherited from rc-r15 with paths/candidate/labels adapted r15→r16.",
+  "candidate": {
+    "commit": "8367ab96f89331b452593431ebac05c1793d81ca",
+    "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+    "tarballSha256": "e5f89b5f50093f54211e3e2627ce962eec2bd9077aa70faabea658424232cdf4",
+    "package": "@ido-bata/ae-a8n",
+    "version": "0.6.0",
+    "frozenFrom": "origin/release-0-7-0 HEAD at attempt-16 start (8367ab9 = merge of PR #570). npm pack at 8367ab9; prepack rebuilt dist and vendor/darwin-{window-ops,input-helpers} via swiftc."
+  },
+  "platform": {
+    "lane": "macos",
+    "os": "macOS 27.2.1 (darwin 27, arm64)",
+    "aeInstall": "verify clone ~/.ae-a8n-verify/Adobe After Effects 2027 (original Adobe signature, ditto copy of /Applications install — user AE prefs/instances untouched)",
+    "aeVersion": "27.0x78 build 78",
+    "foreignInstances": "user AE 2026/2027 may be running (/Applications installs — observe-only, non-interference is part of the test)",
+    "session": "console session uid 501 (isolated-session scenarios remain structurally refused by design)"
+  },
+  "fixture": {
+    "id": "fixture.aep",
+    "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep",
+    "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+    "contents": "byte-identical carry-over from attempt-8..15 (sha256 verified)"
+  },
+  "consumer": {
+    "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API",
+    "installDir": "/tmp/rc-r16-consumer (npm install of packed tarball sha256 e5f89b5f…; not committed; vendor/darwin-{window-ops,input-helpers} present in install)",
+    "harness": "harness/ inherited from rc-r15, paths adapted rc-r15→rc-r16; CANDIDATE updated to 8367ab9/e5f89b5f; ext/rc436-host.jsx regenerated via `ae-a8n extension build` from this tarball (es3Validated)",
+    "sessionRoots": "/tmp/rc-r16-sessions"
+  },
+  "budgets": {
+    "readinessProbeMs": 180000,
+    "opBudgets": {
+      "note": "Fixed from docs/evidence/release-0-7-0-g7-baseline-2026-12-01 proposed budgets, pre-registered before this run per spec §6 (unchanged from attempt-9..15)",
+      "lightweightInternalOp_p95_ms": 1500,
+      "lightweightInternalOp_tailAllowance_ms": 15000
+    }
+  },
+  "notes": [
+    "Attempt-16 is a targeted re-verification: the only src delta vs r15 is the #571 deadline-ordering fix in #awaitResult. S7 is the scenario that exercises it; the rest of the matrix is re-run for regression coverage.",
+    "BirthPrefs crash-repair modal hygiene unchanged from r15 notes: dead-pid AppStates records for the verify clone's 27.0 lane are swept at launch; live user sessions untouched.",
+    "The #571 fix makes a post-deadline genuine result surface TimeoutError and reconcile via recovery/grace (explicit recovered outcome) rather than silent ok. S7 expects TimeoutError + timed-out record + zero resend — the pre-#571 r15 failure mode should no longer occur."
+  ]
+}
