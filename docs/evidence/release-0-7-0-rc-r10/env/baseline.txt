@@ -1,0 +1,11 @@
+Tue Dec  1 09:04:36 JST 2026
+--- sw_vers ---
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+--- ae pids ---
+57740 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects
+58340 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/crashpad_handler
+--- candidate ---
+commit b23f5c72db93fd0f15e7ad152bf9ff909c4f7000
+tarball sha256 fdc172a8ca7ea472779c21ed0db3c8f5d12ba884c26fbc17ee687e9f92b2e41a

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.rc-run-manifest/v1",
+  "spec": "specs/release-acceptance/spec.md",
+  "createdAt": "2026-12-01",
+  "attempt": "attempt-10 — full scenario-matrix re-run on the post-#539 supervision-listing freeze. Prior runs: rc/rc-r2..r9 (candidates d9b60a8/79030c1/a274a14), rc-s17 (AX-invisible). This freeze adds #539: supervision probe lists windows via pid-accurate window-ops, fixing the false axSuspect/blocked classification that made real dialogs unclassifiable in attempt-9 (S3/S4/S5).",
+  "candidate": {
+    "commit": "b23f5c72db93fd0f15e7ad152bf9ff909c4f7000",
+    "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+    "tarballSha256": "fdc172a8ca7ea472779c21ed0db3c8f5d12ba884c26fbc17ee687e9f92b2e41a",
+    "package": "@ido-bata/ae-a8n",
+    "version": "0.6.0",
+    "frozenFrom": "origin/release-0-7-0 HEAD at attempt-10 start (b23f5c7 = merge of PR #539). npm pack at b23f5c7; prepack rebuilt dist."
+  },
+  "platform": {
+    "lane": "macos",
+    "os": "macOS 27.2.1 (darwin 27, arm64)",
+    "aeInstall": "verify clone ~/.ae-a8n-verify/Adobe After Effects 2027 (original Adobe signature, ditto copy of /Applications install — user AE prefs/instances untouched)",
+    "aeVersion": "27.0x78 build 78",
+    "foreignInstances": "user AE 2026 running (pid 57740 at baseline) — observe-only, non-interference is part of the test; user AE 2027 not running at baseline",
+    "session": "console session uid 501 (isolated-session scenarios remain structurally refused by design)"
+  },
+  "fixture": {
+    "id": "fixture.aep",
+    "path": "docs/evidence/release-0-7-0-rc-r10/fixtures/fixture.aep",
+    "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+    "contents": "byte-identical carry-over from attempt-8/9 (sha256 verified)"
+  },
+  "consumer": {
+    "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API",
+    "installDir": "/tmp/rc440-consumer (npm install of packed tarball sha256 fdc172a8…; not committed)",
+    "harness": "harness/ copied into consumer dir; RC_DIR binds ledger/fixtures to this evidence tree; session roots under /tmp/rc440-sessions"
+  },
+  "budgets": {
+    "readinessProbeMs": 180000,
+    "opBudgets": {
+      "note": "Fixed from docs/evidence/release-0-7-0-g7-baseline-2026-12-01 proposed budgets, pre-registered before this run per spec §6 (unchanged from attempt-9)",
+      "lightweightInternalOp_p95_ms": 1500,
+      "lightweightInternalOp_tailAllowance_ms": 15000,
+      "guiState_noReadings_p95_ms": 1000,
+      "panelIdentifyMeasure_p95_ms": 600,
+      "guiState_readings_deep_p95_ms": 15000,
+      "close_p95_ms": 15000,
+      "coldLaunch_p95_ms": 60000
+    }
+  },
+  "scenarios": "harness s1-s15 + plan-b per specs/release-acceptance/spec.md matrix; each attempt appended to scenario-ledger.jsonl"
+}
