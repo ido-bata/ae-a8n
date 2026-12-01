@@ -27,11 +27,15 @@ import Foundation
 let USAGE = """
 usage:
   input-mouse click --x N --y N --button left|right|middle [--tap hid|session]
+  input-mouse to-pid PID click --x N --y N [--button left|right|middle]
 
 --x/--y are global display points (top-left origin). --button defaults
 to left. The tap defaults to session (kCGSessionEventTap); hid selects
-kCGHIDEventTap. Only `click` exists in this slice — drag/scroll/hover
-have no helper yet and callers must refuse them rather than post blind.
+kCGHIDEventTap. `to-pid` posts the same three events with
+CGEventPostToPid — they land in the target process's event queue without
+moving the cursor or activating the app (ADR-0010). Only `click` exists —
+drag/scroll/hover have no helper yet and callers must refuse them rather
+than post blind.
 """
 
 func failUsage(_ message: String) -> Never {
@@ -132,12 +136,20 @@ func parse(_ args: [String]) -> Parsed {
 
 // MARK: - main
 
-guard CommandLine.arguments.count >= 2,
-      CommandLine.arguments[1] == "click" else {
+var arguments = Array(CommandLine.arguments.dropFirst())
+var targetPid: pid_t? = nil
+if arguments.first == "to-pid" {
+    guard arguments.count >= 2, let pid = pid_t(arguments[1]) else {
+        failUsage("to-pid expects a pid")
+    }
+    targetPid = pid
+    arguments.removeFirst(2)
+}
+guard let verb = arguments.first, verb == "click" else {
     failUsage("missing or unknown subcommand (expected: click)")
 }
 
-let p = parse(Array(CommandLine.arguments.dropFirst(2)))
+let p = parse(Array(arguments.dropFirst()))
 guard let x = p.x, let y = p.y else {
     failUsage("click expects --x N --y N")
 }
@@ -161,13 +173,22 @@ guard let down = CGEvent(mouseEventSource: nil, mouseType: button.downType,
     exit(1)
 }
 
-moved.post(tap: p.tap.location)
-usleep(20_000)
-down.post(tap: p.tap.location)
-usleep(20_000)
-up.post(tap: p.tap.location)
+func post(_ event: CGEvent) {
+    if let pid = targetPid {
+        event.postToPid(pid)
+    } else {
+        event.post(tap: p.tap.location)
+    }
+}
 
-print("{\"ok\":true,\"action\":\"click\",\"button\":\"\(buttonName(button))\",\"x\":\(x),\"y\":\(y),\"channel\":\"\(p.tap.name)\"}")
+post(moved)
+usleep(20_000)
+post(down)
+usleep(20_000)
+post(up)
+
+let channel = targetPid.map { "pid:\($0)" } ?? p.tap.name
+print("{\"ok\":true,\"action\":\"click\",\"button\":\"\(buttonName(button))\",\"x\":\(x),\"y\":\(y),\"channel\":\"\(channel)\"}")
 
 func buttonName(_ b: MouseButton) -> String {
     switch b {

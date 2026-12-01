@@ -67,6 +67,13 @@ export type CreateHostRecoveryOptions = {
    */
   readonly dialogOcr?: DialogOcrOptions | undefined;
   /**
+   * ADR-0010 pixel press (#552), forwarded to `MacHostRecovery` only:
+   * census-only surfaces whose OCR reading classifies into an
+   * `auto-safe` spec may receive one `CGEventPostToPid` click. Requires
+   * `dialogOcr` — without readings there is nothing to classify.
+   */
+  readonly pixelPress?: boolean | undefined;
+  /**
    * Test seam forwarded to `MacHostRecovery` only: replaces the
    * `MacGuiRecovery` the attempt builds. Never set in production wiring.
    */
@@ -99,6 +106,7 @@ export function createHostRecovery(options: CreateHostRecoveryOptions): HostReco
       ...(options.buttons === undefined ? {} : { buttons: options.buttons }),
       ...(options.expectedModals === undefined ? {} : { expectedModals: options.expectedModals }),
       ...(options.dialogOcr === undefined ? {} : { dialogOcr: options.dialogOcr }),
+      ...(options.pixelPress === undefined ? {} : { pixelPress: options.pixelPress }),
       ...(options.macGui === undefined ? {} : { gui: options.macGui }),
     });
   }

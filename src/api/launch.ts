@@ -527,10 +527,12 @@ export async function openAfterEffects(
           expectedModals,
           // Dialog perception (#462): the AX-invisible census captures the
           // recovery already takes get a bounded OCR reading as evidence.
-          // Off the decision path — the recovery verdict is computed
-          // before OCR runs; an absent/slow engine degrades to
-          // `unreadable`, never a hang.
+          // ADR-0010 (#552): with pixelPress, a reading that classifies
+          // into an auto-safe spec may receive one CGEventPostToPid click —
+          // same lease/identity gate as the AX press, no cursor/focus
+          // change. Still off the synchronous decision path.
           dialogOcr: {},
+          pixelPress: true,
         });
         expectedModalsActive = true;
       }

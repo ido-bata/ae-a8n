@@ -19,7 +19,7 @@
 import { join } from "node:path";
 
 import { captureStats } from "../evidence/png-stats.js";
-import { DIALOG_TAXONOMY, dialogClassByName } from "../platform/dialog-taxonomy.js";
+import { DIALOG_TAXONOMY, dialogClassByName, matchDialogClassPixel } from "../platform/dialog-taxonomy.js";
 import type { DialogWindow } from "../platform/recovery-policy.js";
 import {
   toExpectedModalWindow,
@@ -27,7 +27,8 @@ import {
   type ExpectedModalRegistry,
 } from "./expected-modals.js";
 import type { WindowServerWindow } from "../platform/darwin/window-census.js";
-import type { DialogReading } from "../platform/dialog-reading.js";
+import type { DialogReading, DialogRect } from "../platform/dialog-reading.js";
+import { pixelButtonCandidates } from "../platform/darwin/dialog-perception.js";
 import {
   createTesseractOcr,
   type OcrRunner,
@@ -125,6 +126,12 @@ export type CensusWindowCapture = {
   readonly windowNumber: number | null;
   /** The captured image path, when the capture succeeded. */
   readonly path?: string;
+  /**
+   * The census row's global frame when known — the mapping surface the
+   * ADR-0010 pixel press needs to turn OCR-image coordinates into
+   * display points, and the identity the pre-click re-check compares.
+   */
+  readonly bounds?: DialogRect | null;
   /** Why no image exists, when it does not. */
   readonly note?: string;
   /**
@@ -517,6 +524,15 @@ export type MacHostRecoveryOptions = {
    */
   readonly dialogOcr?: DialogOcrOptions | undefined;
   /**
+   * ADR-0010 pixel press: after the evidence OCR pass, a census-only
+   * surface whose reading classifies into an `auto-safe` spec with a
+   * `pixelMatches` may receive one `CGEventPostToPid` click at the
+   * single allowed-button candidate — inside the same lease/identity
+   * contract as the AX press, with a post-click re-observation. Absent
+   * (the default) keeps readings evidence-only.
+   */
+  readonly pixelPress?: boolean | undefined;
+  /**
    * Test seam: replaces the `MacGuiRecovery` the attempt builds. The
    * surface is the three calls an attempt makes — list, capture, press —
    * so a fake can drive every classification and fault path without a
@@ -539,6 +555,12 @@ export type GuiRecoverySurface = Pick<
    * surface without it records each row as uncapturable — never guessed.
    */
   readonly captureWindowById?: MacGuiRecovery["captureWindowById"];
+  /**
+   * ADR-0010 pixel press vehicle (#552): one `CGEventPostToPid` click at
+   * global display points. Optional — a surface without it can read and
+   * classify but never pixel-presses.
+   */
+  readonly clickAtPid?: MacGuiRecovery["clickAtPid"];
 };
 
 /**
@@ -555,6 +577,7 @@ export class MacHostRecovery implements HostRecovery {
   readonly #buttons: readonly string[];
   readonly #expectedModals: ExpectedModalRegistry | undefined;
   readonly #dialogOcr: DialogOcrOptions | undefined;
+  readonly #pixelPress: boolean;
   readonly #gui: GuiRecoverySurface | undefined;
   #ocrRunner: OcrRunner | null = null;
 
@@ -566,6 +589,7 @@ export class MacHostRecovery implements HostRecovery {
     this.#buttons = options.buttons ?? RECOVERY_BUTTONS;
     this.#expectedModals = options.expectedModals;
     this.#dialogOcr = options.dialogOcr;
+    this.#pixelPress = options.pixelPress === true;
     this.#gui = options.gui;
   }
 
@@ -582,7 +606,8 @@ export class MacHostRecovery implements HostRecovery {
     // timers late while it runs.
     return Promise.resolve()
       .then(() => this.#attempt(context))
-      .then((outcome) => this.#annotateDialogReadings(outcome));
+      .then((outcome) => this.#annotateDialogReadings(outcome))
+      .then((outcome) => this.#attemptPixelPress(context, outcome));
   }
 
   /**
@@ -602,7 +627,11 @@ export class MacHostRecovery implements HostRecovery {
     if (pid === null) {
       return outcome;
     }
-    this.#ocrRunner ??= createTesseractOcr(this.#dialogOcr);
+    this.#ocrRunner ??= createTesseractOcr(
+      this.#pixelPress
+        ? { ...this.#dialogOcr, includeBoxes: true }
+        : this.#dialogOcr,
+    );
     const ocr = this.#ocrRunner;
     const maxReadings = this.#dialogOcr.maxReadings ?? 8;
     const annotated: CensusWindowCapture[] = [];
@@ -624,10 +653,170 @@ export class MacHostRecovery implements HostRecovery {
           capture.windowNumber ?? 0,
           capture.path,
           ocr,
+          capture.bounds ?? null,
         ),
       });
     }
     return { ...outcome, censusCaptures: annotated };
+  }
+
+  /**
+   * ADR-0010 pixel press (#552): the `kind: "none"` path already captured
+   * and OCR-read every census window AX cannot see. When `pixelPress` is
+   * enabled, a reading that classifies into an `auto-safe` spec with a
+   * `pixelMatches` AND yields exactly one allowed-button candidate may
+   * receive one `CGEventPostToPid` click — no cursor motion, no focus
+   * change. Every refusal keeps the original outcome; a delivered click
+   * is verified by re-listing before it is called a dismissal.
+   */
+  #attemptPixelPress(
+    context: RecoveryContext,
+    outcome: RecoveryOutcome,
+  ): RecoveryOutcome {
+    if (!this.#pixelPress || outcome.outcome !== "refused") {
+      return outcome;
+    }
+    const captures = (outcome.censusCaptures ?? []).filter(
+      (capture) =>
+        capture.reading !== undefined &&
+        capture.reading.buttons.length > 0 &&
+        (capture.reading.bodyText ?? "").trim().length > 0,
+    );
+    if (captures.length === 0) {
+      return outcome;
+    }
+    const pid = this.#pid();
+    if (pid === null) {
+      return outcome;
+    }
+    const gui = this.#buildGui(pid);
+    if (gui instanceof Error || gui.clickAtPid === undefined) {
+      return outcome;
+    }
+    const allowed = new Set<string>(this.#buttons);
+    for (const capture of captures.slice(0, 4)) {
+      const reading = capture.reading;
+      if (reading === undefined || capture.windowNumber === null) {
+        continue;
+      }
+      const texts = (reading.bodyText ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      const dialogWindow: DialogWindow = {
+        title: "",
+        role: "",
+        subrole: null,
+        texts,
+        buttons: reading.buttons
+          .map((button) => button.label ?? "")
+          .filter((label) => label.length > 0),
+        blocking: true,
+      };
+      const spec = matchDialogClassPixel(dialogWindow);
+      if (spec === null) {
+        continue;
+      }
+      const candidates = reading.buttons.filter(
+        (button) =>
+          button.label !== null &&
+          allowed.has(button.label) &&
+          button.bounds !== null,
+      );
+      if (candidates.length !== 1) {
+        continue;
+      }
+      const target = candidates[0]!;
+      const bounds = target.bounds!;
+      // Re-verify the surface inside the attempt: the census row must
+      // still exist, be on-screen, and sit where the capture put it —
+      // the same frame-identity contract the AX press re-checks.
+      let state: ReturnType<MacGuiRecovery["listWindows"]>;
+      try {
+        state = gui.listWindows();
+      } catch {
+        return outcome;
+      }
+      const ws = state.axUnaccountedCensusWindows.find(
+        (window) => window.windowNumber === capture.windowNumber,
+      );
+      if (
+        ws === undefined ||
+        !ws.onScreen ||
+        ws.bounds === null ||
+        (capture.bounds !== null &&
+          capture.bounds !== undefined &&
+          (Math.abs(ws.bounds.x - capture.bounds.x) > 4 ||
+            Math.abs(ws.bounds.y - capture.bounds.y) > 4 ||
+            Math.abs(ws.bounds.width - capture.bounds.width) > 4 ||
+            Math.abs(ws.bounds.height - capture.bounds.height) > 4))
+      ) {
+        continue;
+      }
+      try {
+        gui.clickAtPid({
+          x: bounds.x + bounds.width / 2,
+          y: bounds.y + bounds.height / 2,
+        });
+      } catch (error) {
+        if (error instanceof GuiMutationError) {
+          return {
+            recovered: false,
+            outcome: "quarantined",
+            code: "A8N-SEC-001",
+            evidence:
+              `After Effects ${pid}: the pixel press on the AX-invisible ` +
+              `"${spec.name}" surface ended with an unknown result: ` +
+              `${error.message}. Whether the click landed cannot be ` +
+              "determined from here — re-observe before retrying.",
+            ...(outcome.screenshotPath === undefined
+              ? {}
+              : { screenshotPath: outcome.screenshotPath }),
+            ...(outcome.censusCaptures === undefined
+              ? {}
+              : { censusCaptures: outcome.censusCaptures }),
+          };
+        }
+        // A pre-mutation refusal (lease, session, helpers) changes
+        // nothing — the original refused outcome stands.
+        return outcome;
+      }
+      // Post-click re-observation: the surface must be gone from the
+      // census (or AX must have come back) before this counts as a
+      // dismissal. A still-present surface is reported honestly, never
+      // retried.
+      let after: ReturnType<MacGuiRecovery["listWindows"]>;
+      try {
+        after = gui.listWindows();
+      } catch {
+        after = state;
+      }
+      const stillThere = after.axUnaccountedCensusWindows.some(
+        (window) => window.windowNumber === capture.windowNumber,
+      );
+      const axRecovered = after.windows.length > 0;
+      if (!stillThere || axRecovered) {
+        return {
+          ...outcome,
+          recovered: true,
+          outcome: "dismissed",
+          evidence:
+            `After Effects ${pid}: closed the AX-invisible "${spec.name}" ` +
+            `surface by pixel-pressing "${target.label}" (window ` +
+            `${capture.windowNumber}) in ${this.#session.username}'s ` +
+            `session for ${context.method} (${context.requestId})`,
+        };
+      }
+      return {
+        ...outcome,
+        evidence:
+          outcome.evidence +
+          ` A pixel press was delivered to the "${spec.name}" surface ` +
+          `(window ${capture.windowNumber}) but it is still listed — ` +
+          "the click did not dismiss it; nothing was retried.",
+      };
+    }
+    return outcome;
   }
 
   /**
@@ -640,6 +829,7 @@ export class MacHostRecovery implements HostRecovery {
     windowNumber: number,
     capturePath: string,
     ocr: OcrRunner,
+    bounds: DialogRect | null,
   ): Promise<DialogReading> {
     const surfaceId = `census:${windowNumber}`;
     const result = await ocr(capturePath);
@@ -682,8 +872,39 @@ export class MacHostRecovery implements HostRecovery {
       ...base,
       source: "pixels",
       bodyText: text.slice(0, 4_000),
+      // ADR-0010: when the runner emitted word boxes and the census row
+      // carried a frame, line-clustered candidates get global display
+      // bounds — the geometry the pixel press clicks. Absent either
+      // input the buttons stay empty, never guessed.
+      buttons:
+        result.words !== undefined && result.image !== undefined && bounds !== null
+          ? pixelButtonCandidates(result.words, result.image, bounds)
+          : [],
       confidence: "partial",
     };
+  }
+
+  /**
+   * The `GuiRecoverySurface` an attempt acts through: the injected seam
+   * when present, else a real `MacGuiRecovery` for this pid. A
+   * construction failure comes back as the error itself so callers can
+   * report it without a try/catch at every site.
+   */
+  #buildGui(pid: number): GuiRecoverySurface | GuiRecoveryError {
+    if (this.#gui !== undefined) {
+      return this.#gui;
+    }
+    try {
+      return new MacGuiRecovery({
+        session: this.#session,
+        pid,
+        ...(this.#verifyProcess === undefined ? {} : { verifyProcess: this.#verifyProcess }),
+      });
+    } catch (error) {
+      return error instanceof GuiRecoveryError
+        ? error
+        : new GuiRecoveryError(errorMessage(error));
+    }
   }
 
   #attempt(context: RecoveryContext): RecoveryOutcome {
@@ -696,24 +917,14 @@ export class MacHostRecovery implements HostRecovery {
         evidence: `no After Effects process this run started could be tied to it: ${context.method} (${context.requestId}) timed out and no host process was found`,
       };
     }
-    let gui: GuiRecoverySurface;
-    if (this.#gui !== undefined) {
-      gui = this.#gui;
-    } else {
-      try {
-        gui = new MacGuiRecovery({
-          session: this.#session,
-          pid,
-          ...(this.#verifyProcess === undefined ? {} : { verifyProcess: this.#verifyProcess }),
-        });
-      } catch (error) {
-        return {
-          recovered: false,
-          outcome: "refused",
-          ...(error instanceof GuiRecoveryError && error.code !== undefined ? { code: error.code } : {}),
-          evidence: `no GUI recovery is possible: ${errorMessage(error)}`,
-        };
-      }
+    const gui = this.#buildGui(pid);
+    if (gui instanceof Error) {
+      return {
+        recovered: false,
+        outcome: "refused",
+        ...(gui.code !== undefined ? { code: gui.code } : {}),
+        evidence: `no GUI recovery is possible: ${gui.message}`,
+      };
     }
     let state: ReturnType<MacGuiRecovery["listWindows"]>;
     try {
@@ -924,13 +1135,15 @@ export class MacHostRecovery implements HostRecovery {
   ): CensusWindowCapture {
     const window = describeCensusWindow(ws);
     const windowNumber = ws.windowNumber ?? null;
+    const bounds = ws.bounds;
     if (windowNumber === null) {
-      return { window, windowNumber: null, note: "the census row carries no window number" };
+      return { window, windowNumber: null, bounds, note: "the census row carries no window number" };
     }
     if (gui.captureWindowById === undefined) {
       return {
         window,
         windowNumber,
+        bounds,
         note: "this GUI surface cannot capture a single window",
       };
     }
@@ -944,6 +1157,7 @@ export class MacHostRecovery implements HostRecovery {
       return {
         window,
         windowNumber,
+        bounds,
         path,
         ...(quality === undefined ? {} : { note: quality }),
       };
@@ -951,6 +1165,7 @@ export class MacHostRecovery implements HostRecovery {
       return {
         window,
         windowNumber,
+        bounds,
         note: `window capture failed: ${errorMessage(error)}`,
       };
     }

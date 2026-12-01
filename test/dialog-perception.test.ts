@@ -19,11 +19,13 @@ import type { GuiAppState, GuiWindowInfo } from "../src/driver/gui-recovery.js";
 import type { WindowServerWindow } from "../src/platform/darwin/window-census.js";
 import {
   enumerateDialogSurfaces,
+  pixelButtonCandidates,
   readDialogSurfaces,
 } from "../src/platform/darwin/dialog-perception.js";
 import {
   createTesseractOcr,
   parseTesseractLanguages,
+  parseTesseractTsv,
   type OcrExec,
 } from "../src/platform/darwin/ocr.js";
 import { MacGuiProbe } from "../src/platform/darwin/gui-probe.js";
@@ -370,6 +372,121 @@ describe("createTesseractOcr", () => {
       parseTesseractLanguages("List of available languages in \"x\":\neng\nosd\njpn\n"),
     ).toEqual(["eng", "jpn"]);
   });
+
+  it("includeBoxes runs tesseract with the tsv config and returns word boxes", async () => {
+    const calls: string[][] = [];
+    const tsv = [
+      "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+      "1\t1\t0\t0\t0\t0\t0\t0\t200\t100\t-1\t",
+      "5\t1\t1\t1\t1\t1\t10\t20\t30\t10\t96.5\tOK",
+      "5\t1\t1\t1\t1\t2\t50\t20\t40\t10\t88.0\tCancel",
+      "5\t1\t1\t2\t1\t1\t10\t60\t60\t10\t91.0\t保存しない",
+    ].join("\n");
+    const exec: OcrExec = (_file, args) => {
+      calls.push([...args]);
+      return Promise.resolve(
+        args[0] === "--list-langs"
+          ? { stdout: "List:\neng\njpn\n", stderr: "" }
+          : { stdout: tsv, stderr: "" },
+      );
+    };
+    const ocr = createTesseractOcr({ exec, languages: ["eng"], includeBoxes: true });
+    const result = await ocr("/tmp/x.png");
+    expect(result.ok).toBe(true);
+    expect(calls[1]).toContain("tsv");
+    expect(result.image).toEqual({ width: 200, height: 100 });
+    expect(result.words).toHaveLength(3);
+    expect(result.words?.[0]).toMatchObject({
+      text: "OK",
+      confidence: 96.5,
+      bounds: { x: 10, y: 20, width: 30, height: 10 },
+    });
+    // text is reconstructed per TSV line, not the raw TSV dump.
+    expect(result.text).toContain("OK Cancel");
+    expect(result.text).toContain("保存しない");
+    expect(result.text).not.toContain("level\t");
+  });
+
+  it("default runner stays text-only: no words, no tsv arg", async () => {
+    const calls: string[][] = [];
+    const exec: OcrExec = (_file, args) => {
+      calls.push([...args]);
+      return Promise.resolve(
+        args[0] === "--list-langs"
+          ? { stdout: "List:\neng\n", stderr: "" }
+          : { stdout: "plain text", stderr: "" },
+      );
+    };
+    const ocr = createTesseractOcr({ exec, languages: ["eng"] });
+    const result = await ocr("/tmp/x.png");
+    expect(result.ok).toBe(true);
+    expect(result.words).toBeUndefined();
+    expect(result.image).toBeUndefined();
+    expect(calls[1]).not.toContain("tsv");
+  });
+});
+
+describe("parseTesseractTsv", () => {
+  it("keeps level-5 words, reads image size from level 1, skips malformed rows", () => {
+    const parsed = parseTesseractTsv(
+      [
+        "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+        "1\t1\t0\t0\t0\t0\t0\t0\t640\t480\t-1\t",
+        "2\t1\t1\t0\t0\t0\t0\t0\t640\t480\t-1\t",
+        "5\t1\t1\t1\t1\t1\t5\t5\t20\t10\t90\tHi",
+        "garbage row",
+        "5\t1\t1\t1\t1\t2\tnotanumber\t5\t20\t10\t80\tSkipped",
+        "5\t1\t1\t1\t2\t1\t5\t30\t20\t10\t70\tthere",
+      ].join("\n"),
+    );
+    expect(parsed.image).toEqual({ width: 640, height: 480 });
+    expect(parsed.words.map((w) => w.text)).toEqual(["Hi", "there"]);
+    expect(parsed.text).toBe("Hi\nthere");
+  });
+});
+
+describe("pixelButtonCandidates (ADR-0010)", () => {
+  const image = { width: 200, height: 100 };
+  const frame = { x: 500, y: 300, width: 400, height: 200 };
+
+  it("clusters words into lines and maps bounds into global display points", () => {
+    const buttons = pixelButtonCandidates(
+      [
+        { text: "Do", confidence: 90, bounds: { x: 150, y: 40, width: 20, height: 10 } },
+        { text: "n't", confidence: 88, bounds: { x: 172, y: 40, width: 18, height: 10 } },
+        { text: "Save", confidence: 92, bounds: { x: 192, y: 40, width: 30, height: 10 } },
+        { text: "Cancel", confidence: 80, bounds: { x: 20, y: 80, width: 40, height: 10 } },
+      ],
+      image,
+      frame,
+    );
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]?.label).toBe("Do n't Save");
+    // x: 500 + 150 * (400/200) = 800; width: (222-150) * 2 = 144
+    expect(buttons[0]?.bounds).toMatchObject({ x: 800, y: 380, width: 144, height: 20 });
+    expect(buttons[1]?.label).toBe("Cancel");
+    expect(buttons.every((b) => b.axRef === null)).toBe(true);
+  });
+
+  it("returns [] on degenerate geometry and drops empty/negative-confidence words", () => {
+    expect(pixelButtonCandidates([], image, frame)).toEqual([]);
+    expect(
+      pixelButtonCandidates(
+        [{ text: "OK", confidence: 90, bounds: { x: 0, y: 0, width: 10, height: 10 } }],
+        { width: 0, height: 100 },
+        frame,
+      ),
+    ).toEqual([]);
+    const buttons = pixelButtonCandidates(
+      [
+        { text: "  ", confidence: 90, bounds: { x: 0, y: 0, width: 5, height: 5 } },
+        { text: "OK", confidence: -1, bounds: { x: 0, y: 0, width: 5, height: 5 } },
+      ],
+      image,
+      frame,
+    );
+    expect(buttons).toEqual([]);
+  });
 });
 
 describe("MacGuiProbe.readings", () => {
@@ -521,5 +638,162 @@ describe("MacHostRecovery dialogOcr", () => {
     });
     expect(outcome.censusCaptures?.[0]?.path).toBeDefined();
     expect(outcome.censusCaptures?.[0]?.reading).toBeUndefined();
+  });
+});
+
+describe("MacHostRecovery pixelPress (ADR-0010)", () => {
+  let root: string;
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const FRAME = { x: 100, y: 50, width: 200, height: 100 };
+
+  function blindState(census: readonly WindowServerWindow[]): GuiAppState {
+    return {
+      ...state([]),
+      axSuspect: true,
+      axSuspectReason: "fixture",
+      windowServer: {
+        available: true,
+        reason: null,
+        windowCount: census.length,
+        onScreenCount: census.filter((w) => w.onScreen).length,
+      },
+      axUnaccountedCensusWindows: census,
+    };
+  }
+
+  // TSV for a 200x100 capture: line 1 reads "ae-a8n: probe", line 2 is the
+  // single "OK" button at image rect (150,50,30,10) → global (250,100,30,10).
+  const TSV = [
+    "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+    "1\t1\t0\t0\t0\t0\t0\t0\t200\t100\t-1\t",
+    "5\t1\t1\t1\t1\t1\t10\t10\t60\t10\t90\tae-a8n:",
+    "5\t1\t1\t1\t1\t2\t75\t10\t35\t10\t90\tprobe",
+    "5\t1\t1\t1\t2\t1\t150\t50\t30\t10\t90\tOK",
+    "",
+  ].join("\n");
+
+  function ocrExec(tsv: string): OcrExec {
+    return (_file, args) =>
+      Promise.resolve(
+        args[0] === "--list-langs"
+          ? { stdout: "List:\neng\n", stderr: "" }
+          : { stdout: tsv, stderr: "" },
+      );
+  }
+
+  function pixelGui(clicks: { x: number; y: number }[], states: GuiAppState[]) {
+    let calls = 0;
+    const gui: GuiRecoverySurface = {
+      listWindows: () => states[Math.min(calls++, states.length - 1)]!,
+      capture: (path) => path,
+      captureWindowById: (path) => path,
+      pressButtonIn: () => false,
+      clickAtPid: (point) => {
+        clicks.push({ x: point.x, y: point.y });
+        return true;
+      },
+    };
+    return gui;
+  }
+
+  const census = () =>
+    censusWindow({ windowNumber: 9001, onScreen: true, bounds: FRAME });
+
+  it("pixel-presses the single allowed candidate and verifies dismissal", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-press-"));
+    const clicks: { x: number; y: number }[] = [];
+    const gui = pixelGui(clicks, [
+      blindState([census()]), // #attempt
+      blindState([census()]), // pre-click re-verify
+      blindState([]), // post-click: surface gone
+    ]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(TSV), languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("dismissed");
+    expect(outcome.recovered).toBe(true);
+    expect(clicks).toEqual([{ x: 265, y: 105 }]);
+  });
+
+  it("never clicks when pixelPress is off — readings stay evidence-only", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-off-"));
+    const clicks: { x: number; y: number }[] = [];
+    const gui = pixelGui(clicks, [blindState([census()])]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(TSV), languages: ["eng"] },
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-off",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
+  });
+
+  it("refuses a surface whose text does not match an auto-safe pixel class", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-nomatch-"));
+    const clicks: { x: number; y: number }[] = [];
+    const tsv = TSV.replaceAll("ae-a8n:", "some app");
+    const gui = pixelGui(clicks, [blindState([census()])]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(tsv), languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-nomatch",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
+  });
+
+  it("refuses when the census window moved between capture and click", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-moved-"));
+    const clicks: { x: number; y: number }[] = [];
+    const moved = censusWindow({
+      windowNumber: 9001,
+      onScreen: true,
+      bounds: { ...FRAME, x: FRAME.x + 50 },
+    });
+    const gui = pixelGui(clicks, [
+      blindState([census()]),
+      blindState([moved]), // pre-click: frame identity broken
+    ]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(TSV), languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-moved",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
   });
 });

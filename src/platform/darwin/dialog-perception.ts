@@ -146,6 +146,86 @@ function truncate(text: string): string {
   return text.length <= MAX_BODY_TEXT ? text : text.slice(0, MAX_BODY_TEXT);
 }
 
+/**
+ * Button candidates from OCR word boxes (ADR-0010). Words are clustered
+ * into lines by vertical overlap, each line becomes one candidate whose
+ * bounds are mapped from OCR-image pixels into global display points via
+ * the surface's census frame. Returns `[]` — never a guess — when the
+ * runner produced no boxes, the surface has no frame to map through, or
+ * the image/frame geometry is degenerate.
+ */
+export function pixelButtonCandidates(
+  words: readonly { text: string; confidence: number; bounds: { x: number; y: number; width: number; height: number } }[],
+  image: { width: number; height: number },
+  frame: DialogRect,
+): DialogButtonReading[] {
+  if (image.width <= 0 || image.height <= 0 || frame.width <= 0 || frame.height <= 0) {
+    return [];
+  }
+  const scaleX = frame.width / image.width;
+  const scaleY = frame.height / image.height;
+  const usable = words
+    .filter((word) => word.text.trim() !== "" && word.confidence >= 0)
+    .map((word) => ({
+      text: word.text.trim(),
+      top: word.bounds.y,
+      bottom: word.bounds.y + word.bounds.height,
+      left: word.bounds.x,
+      right: word.bounds.x + word.bounds.width,
+    }))
+    .sort((a, b) => a.top - b.top || a.left - b.left);
+
+  // Cluster into lines: a word joins the current line when its vertical
+  // center falls inside the line's band (expanded by half a median word
+  // height). Dialog buttons are single-line labels, so line granularity
+  // is the honest unit — individual words would split "Don't Save".
+  const lines: { words: typeof usable; top: number; bottom: number; left: number; right: number }[] = [];
+  for (const word of usable) {
+    const center = (word.top + word.bottom) / 2;
+    const line = lines[lines.length - 1];
+    if (line !== undefined) {
+      const band = (line.bottom - line.top) * 0.75;
+      const lineCenter = (line.top + line.bottom) / 2;
+      if (Math.abs(center - lineCenter) <= band) {
+        line.words.push(word);
+        line.top = Math.min(line.top, word.top);
+        line.bottom = Math.max(line.bottom, word.bottom);
+        line.left = Math.min(line.left, word.left);
+        line.right = Math.max(line.right, word.right);
+        continue;
+      }
+    }
+    lines.push({ words: [word], top: word.top, bottom: word.bottom, left: word.left, right: word.right });
+  }
+
+  return lines.slice(0, 24).map((line) => ({
+    label: line.words.map((word) => word.text).join(" "),
+    bounds: {
+      x: frame.x + line.left * scaleX,
+      y: frame.y + line.top * scaleY,
+      width: (line.right - line.left) * scaleX,
+      height: (line.bottom - line.top) * scaleY,
+    },
+    axRef: null,
+  }));
+}
+
+/**
+ * Pixel-channel button candidates for one surface (ADR-0010): present
+ * only when the runner emitted word boxes, an image size, and the
+ * surface carries a frame to map through. Everything else is `[]`.
+ */
+function pixelButtonsFor(result: OcrResult, surface: DialogSurface): DialogButtonReading[] {
+  if (result.words === undefined || result.image === undefined) {
+    return [];
+  }
+  const frame = surface.frame ?? surface.census?.bounds ?? null;
+  if (frame === null) {
+    return [];
+  }
+  return pixelButtonCandidates(result.words, result.image, frame);
+}
+
 function ocrSummary(result: OcrResult): OcrSummary {
   return {
     engine: result.engine,
@@ -401,7 +481,7 @@ export async function readDialogSurfaces(
       surfaceId: surface.surfaceId,
       source: "pixels",
       bodyText: truncate(text),
-      buttons: [],
+      buttons: pixelButtonsFor(result, surface),
       modality: "unknown",
       confidence: "partial",
       evidence: { capturePath: capturedPath, ocr: summary },

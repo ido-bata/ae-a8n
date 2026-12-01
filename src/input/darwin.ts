@@ -427,6 +427,38 @@ export function darwinMouseClick(
   };
 }
 
+/**
+ * One `CGEventPostToPid` mouse click (ADR-0010) — the pixel-press
+ * vehicle for dialogs AX cannot service. The events land in the target
+ * process's own queue: no cursor motion, no focus change, no session or
+ * HID tap. Same coordinate contract as `darwinMouseClick` — global
+ * display points derived from a re-verified frame inside the lease.
+ */
+export function darwinMouseClickToPid(
+  exec: DarwinInputExec,
+): (request: {
+  readonly pid: number;
+  readonly x: number;
+  readonly y: number;
+  readonly button?: "left" | "right" | "middle" | undefined;
+}) => void {
+  return ({ pid, x, y, button = "left" }) => {
+    if (!Number.isInteger(pid) || pid <= 0) {
+      throw new DarwinInputError("input-mouse", 2, "to-pid expects a positive integer pid");
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new DarwinInputError("input-mouse", 2, "click coordinates must be finite numbers");
+    }
+    run(exec, "input-mouse", [
+      "to-pid", String(pid),
+      "click",
+      "--x", String(Math.round(x)),
+      "--y", String(Math.round(y)),
+      "--button", button,
+    ]);
+  };
+}
+
 // MARK: - Mouse drag / file drop (#422)
 
 /**
