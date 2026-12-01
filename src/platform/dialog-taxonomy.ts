@@ -116,6 +116,16 @@ export type DialogClassSpec = {
   readonly evidence: DialogEvidence;
   readonly matches: (window: DialogWindow) => boolean;
   /**
+   * ADR-0010 pixel-channel classifier: matches a `DialogWindow` built
+   * from an OCR `DialogReading` of a census-only (AX-invisible) surface.
+   * Present only on `auto-safe` classes whose identity can be proven
+   * from pixel evidence alone — the AX shape checks (`subrole`,
+   * accessible button enumeration) are honestly absent on this channel,
+   * so each pixel matcher is its own measured claim, never a loosened
+   * copy of `matches`. Absent means the class cannot be pixel-pressed.
+   */
+  readonly pixelMatches?: (window: DialogWindow) => boolean;
+  /**
    * True when the measured window's only button exposes no accessible
    * title on macOS AX — the System Events listing stringifies the missing
    * name as the literal "missing value". The macOS recovery may then press
@@ -223,6 +233,14 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       (window.subrole ?? "").toLowerCase() === "axdialog" &&
       window.title.trim() === "" &&
       window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
+    // ADR-0010: on the pixel channel the `axdialog` subrole and the AX
+    // title are honestly unobservable, so they are not claimed. The
+    // `ae-a8n:` marker is this run's own alert prefix — a census-attributed
+    // AE surface carrying it is the measured class. The press gate still
+    // requires exactly one allowed-button candidate before anything is
+    // clicked.
+    pixelMatches: (window) =>
+      window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
   },
   {
     name: "after-effects-project-conversion-notice",
@@ -253,6 +271,14 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       /変換する必要があります/u.test(windowText(window)) &&
       /元のファイルは変更されません|original file will not be modified/iu.test(windowText(window)) &&
       window.buttons.length === 1,
+    // ADR-0010: the AX "exactly one button" check cannot be evaluated on
+    // pixels — OCR sees text lines, not controls. The pixel claim is the
+    // measured wording alone; the "one safe button" half moves to the
+    // press gate, which requires exactly one candidate whose label is an
+    // allowed press title before it clicks.
+    pixelMatches: (window) =>
+      /変換する必要があります/u.test(windowText(window)) &&
+      /元のファイルは変更されません|original file will not be modified/iu.test(windowText(window)),
   },
   {
     name: "after-effects-scripting-component-missing",
@@ -556,11 +582,32 @@ for (const spec of DIALOG_TAXONOMY) {
       );
     }
   }
+  if (spec.pixelMatches !== undefined) {
+    if (spec.tier !== "auto-safe" || spec.evidence.level !== "real-host") {
+      throw new Error(
+        `dialog class ${spec.name} grants a pixel-channel press without auto-safe real-host evidence`,
+      );
+    }
+  }
 }
 
 /** The first registered class a window matches, or null when unmeasured. */
 export function matchDialogClass(window: DialogWindow): DialogClassSpec | null {
   return DIALOG_TAXONOMY.find((spec) => spec.matches(window)) ?? null;
+}
+
+/**
+ * ADR-0010 pixel-channel classification: the first `auto-safe` class
+ * whose `pixelMatches` accepts the OCR-derived window, or null. Classes
+ * without `pixelMatches` can never match here — pixel evidence cannot
+ * stand in for the AX shape their `matches` requires.
+ */
+export function matchDialogClassPixel(window: DialogWindow): DialogClassSpec | null {
+  return (
+    DIALOG_TAXONOMY.find(
+      (spec) => spec.tier === "auto-safe" && spec.pixelMatches?.(window) === true,
+    ) ?? null
+  );
 }
 
 /** The registry entry by name, for consumers that hold a class name. */

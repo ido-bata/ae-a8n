@@ -8,12 +8,15 @@
  * Two rules make that safe, and both are enforced here rather than left to
  * the caller:
  *
- *   1. **Only the isolated session is ever touched.** Every action is
+ *   1. **Only the proven session is ever touched.** Every action is
  *      executed inside the session that owns the After Effects instance
  *      being recovered (see `mac-session.ts`). When the target session
- *      cannot be entered, the recovery refuses. It never falls back to the
- *      console session, because "the desktop the agent happens to sit on" is
- *      never the right answer.
+ *      cannot be entered, the recovery refuses. It never falls back to a
+ *      different session, because "the desktop the agent happens to sit
+ *      on" is never the right answer. The console session is a valid
+ *      target: target-scoped channels (AX, `CGEventPostToPid`) cannot
+ *      disturb it, and cursor-moving delivery is separately gated by
+ *      `allowConsoleSession`.
  *
  *   2. **The Accessibility API is preferred over coordinates.** A button is
  *      pressed by its accessibility identity — role, title, position — and
@@ -1056,11 +1059,15 @@ export type GuiRecoveryOptions = {
   /** Where screenshots are written. Mainly a test seam. */
   readonly screenshotDir?: string;
   /**
-   * Allow the recovery to act in the console session.
+   * Allow cursor-moving delivery in the console session.
    *
-   * Off by default: the console session is the screen the human is looking
-   * at, and a recovery that clicks there takes their cursor and their focus.
-   * A caller that owns that screen can say so explicitly.
+   * Target-scoped channels — AX presses, `captureWindowById`, and the
+   * ADR-0010 `CGEventPostToPid` pixel click — run in the console session
+   * by default: they move neither the cursor nor focus. What still needs
+   * this opt-in is delivery that moves the cursor or takes focus
+   * (`clickAt`, and `pressButtonIn`'s coordinate fallback). Off by
+   * default because the console session is the screen the human is
+   * looking at.
    */
   readonly allowConsoleSession?: boolean;
   /**
@@ -1212,26 +1219,13 @@ export class MacGuiRecovery {
           "there is no screen to recover. No GUI action was taken.",
       );
     }
-    if (options.allowConsoleSession !== true) {
-      const consoleUid = (options.consoleUid ?? consoleSessionUid)();
-      // A console owner that cannot be read must not be read as "not the
-      // console": -1 never equals a real uid, so the check below would pass
-      // and the recovery would act on the screen the human is looking at.
-      if (consoleUid < 0) {
-        throw new GuiRecoveryError(
-          "the console session could not be identified (the owner of /dev/console could not be read), so it " +
-            "cannot be shown that this recovery would not reach the screen the user is looking at. " +
-            "No GUI action was taken.",
-        );
-      }
-      if (consoleUid === options.session.uid) {
-        throw new GuiRecoveryError(
-          `the target session (uid ${options.session.uid}) is the console session, the screen the user is looking ` +
-            "at. Recovering there would move their cursor and take their focus, so no GUI action was taken. " +
-            "Recover in an isolated session instead.",
-        );
-      }
-    }
+    // ADR-0010 / goal revision (2026-12-01): the console session is the
+    // standard path, not a refusal. What stays gated is the *channel*,
+    // not the session: AX presses and `CGEventPostToPid` clicks are
+    // target-scoped and move neither cursor nor focus, so they run in
+    // the console session like anywhere else. Only cursor-moving
+    // delivery (`clickAt`, and `pressButtonIn`'s coordinate fallback)
+    // still requires `allowConsoleSession` — see `#consoleDisruptiveAllowed`.
     this.#session = options.session;
     this.#pid = options.pid;
     this.#screenshotDir = options.screenshotDir;
@@ -2056,7 +2050,37 @@ export class MacGuiRecovery {
     return this.#mutate("clickAt", () => this.#clickAt(x, y));
   }
 
+  /**
+   * Whether cursor-moving delivery is allowed in this recovery's
+   * session. The console session is the user's screen: a session-tap
+   * click there moves their cursor, so it still requires the explicit
+   * `allowConsoleSession` opt-in. An unreadable console owner cannot
+   * prove the session is *not* the console — disruptive delivery fails
+   * closed, target-scoped delivery is unaffected.
+   */
+  #consoleDisruptiveAllowed(): boolean {
+    if (this.#allowConsoleSession) {
+      return true;
+    }
+    const consoleUid = this.#consoleUid();
+    return consoleUid >= 0 && consoleUid !== this.#session.uid;
+  }
+
+  /** Refuse cursor-moving delivery in the console session. */
+  #assertNonDisruptiveTarget(): void {
+    if (this.#consoleDisruptiveAllowed()) {
+      return;
+    }
+    throw new GuiRecoveryError(
+      `the target session (uid ${this.#session.uid}) is the console session or cannot be ` +
+        "proven not to be, and this action moves the cursor/takes focus. " +
+        "Target-scoped channels (AX press, CGEventPostToPid) remain available; " +
+        "cursor-moving delivery needs allowConsoleSession.",
+    );
+  }
+
   #clickAt(x: number, y: number): boolean {
+    this.#assertNonDisruptiveTarget();
     const result = this.#osascript(CLICK_AT_SCRIPT, [String(Math.round(x)), String(Math.round(y))]);
     return result.stdout.trim() === "CLICKED";
   }
@@ -2123,6 +2147,12 @@ export class MacGuiRecovery {
       }
       if (expectedText !== "" && !window.texts.some((text) => text.includes(expectedText))) {
         // Nor is the window saying what it said when it was chosen.
+        return false;
+      }
+      if (!this.#consoleDisruptiveAllowed()) {
+        // The coordinate fallback moves the cursor — in the console
+        // session that is the user's screen, so it stays gated even
+        // though the AX press above was allowed. Report the AX verdict.
         return false;
       }
       for (const button of window.buttons) {

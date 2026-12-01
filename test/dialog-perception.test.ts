@@ -640,3 +640,160 @@ describe("MacHostRecovery dialogOcr", () => {
     expect(outcome.censusCaptures?.[0]?.reading).toBeUndefined();
   });
 });
+
+describe("MacHostRecovery pixelPress (ADR-0010)", () => {
+  let root: string;
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const FRAME = { x: 100, y: 50, width: 200, height: 100 };
+
+  function blindState(census: readonly WindowServerWindow[]): GuiAppState {
+    return {
+      ...state([]),
+      axSuspect: true,
+      axSuspectReason: "fixture",
+      windowServer: {
+        available: true,
+        reason: null,
+        windowCount: census.length,
+        onScreenCount: census.filter((w) => w.onScreen).length,
+      },
+      axUnaccountedCensusWindows: census,
+    };
+  }
+
+  // TSV for a 200x100 capture: line 1 reads "ae-a8n: probe", line 2 is the
+  // single "OK" button at image rect (150,50,30,10) → global (250,100,30,10).
+  const TSV = [
+    "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+    "1\t1\t0\t0\t0\t0\t0\t0\t200\t100\t-1\t",
+    "5\t1\t1\t1\t1\t1\t10\t10\t60\t10\t90\tae-a8n:",
+    "5\t1\t1\t1\t1\t2\t75\t10\t35\t10\t90\tprobe",
+    "5\t1\t1\t1\t2\t1\t150\t50\t30\t10\t90\tOK",
+    "",
+  ].join("\n");
+
+  function ocrExec(tsv: string): OcrExec {
+    return (_file, args) =>
+      Promise.resolve(
+        args[0] === "--list-langs"
+          ? { stdout: "List:\neng\n", stderr: "" }
+          : { stdout: tsv, stderr: "" },
+      );
+  }
+
+  function pixelGui(clicks: { x: number; y: number }[], states: GuiAppState[]) {
+    let calls = 0;
+    const gui: GuiRecoverySurface = {
+      listWindows: () => states[Math.min(calls++, states.length - 1)]!,
+      capture: (path) => path,
+      captureWindowById: (path) => path,
+      pressButtonIn: () => false,
+      clickAtPid: (point) => {
+        clicks.push({ x: point.x, y: point.y });
+        return true;
+      },
+    };
+    return gui;
+  }
+
+  const census = () =>
+    censusWindow({ windowNumber: 9001, onScreen: true, bounds: FRAME });
+
+  it("pixel-presses the single allowed candidate and verifies dismissal", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-press-"));
+    const clicks: { x: number; y: number }[] = [];
+    const gui = pixelGui(clicks, [
+      blindState([census()]), // #attempt
+      blindState([census()]), // pre-click re-verify
+      blindState([]), // post-click: surface gone
+    ]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(TSV), languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("dismissed");
+    expect(outcome.recovered).toBe(true);
+    expect(clicks).toEqual([{ x: 265, y: 105 }]);
+  });
+
+  it("never clicks when pixelPress is off — readings stay evidence-only", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-off-"));
+    const clicks: { x: number; y: number }[] = [];
+    const gui = pixelGui(clicks, [blindState([census()])]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(TSV), languages: ["eng"] },
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-off",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
+  });
+
+  it("refuses a surface whose text does not match an auto-safe pixel class", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-nomatch-"));
+    const clicks: { x: number; y: number }[] = [];
+    const tsv = TSV.replaceAll("ae-a8n:", "some app");
+    const gui = pixelGui(clicks, [blindState([census()])]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(tsv), languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-nomatch",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
+  });
+
+  it("refuses when the census window moved between capture and click", async () => {
+    root = mkdtempSync(join(tmpdir(), "a8n-pixel-moved-"));
+    const clicks: { x: number; y: number }[] = [];
+    const moved = censusWindow({
+      windowNumber: 9001,
+      onScreen: true,
+      bounds: { ...FRAME, x: FRAME.x + 50 },
+    });
+    const gui = pixelGui(clicks, [
+      blindState([census()]),
+      blindState([moved]), // pre-click: frame identity broken
+    ]);
+    const recovery = new MacHostRecovery({
+      session: SESSION,
+      pid: () => TARGET.pid,
+      screenshotDir: join(root, "shots"),
+      gui,
+      dialogOcr: { exec: ocrExec(TSV), languages: ["eng"] },
+      pixelPress: true,
+    });
+    const outcome = await recovery.attempt({
+      requestId: "req-pixel-moved",
+      method: "app.info",
+      timeoutMs: 1000,
+    });
+    expect(outcome.outcome).toBe("refused");
+    expect(clicks).toEqual([]);
+  });
+});

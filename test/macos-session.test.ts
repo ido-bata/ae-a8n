@@ -526,10 +526,13 @@ describe("the GUI recovery", () => {
     // invocations can exceed the default timeout without anything being wrong.
   }, 30_000);
 
-  it("refuses the console session, which is the screen the user is looking at", () => {
+  it("accepts the console session for target-scoped channels, refuses cursor-moving ones", () => {
+    // ADR-0010 / goal revision: the console session is the standard path.
+    // AX presses and CGEventPostToPid clicks cannot disturb it, so the
+    // recovery builds there; only cursor-moving delivery stays gated.
     const uid = consoleSessionUid();
     if (uid < 0) {
-      return; // The console owner is unknown on this machine; nothing to refuse.
+      return; // The console owner is unknown on this machine; nothing to check.
     }
     expect(
       () =>
@@ -537,7 +540,26 @@ describe("the GUI recovery", () => {
           session: { uid, username: "console", asid: 100021, kind: "Aqua" },
           pid: 4242,
         }),
-    ).toThrow(/console session/);
+    ).not.toThrow();
+    // Cursor-moving delivery stays gated: the console session is the
+    // user's screen, so clickAt refuses without allowConsoleSession.
+    const session = { uid, username: "console", asid: 100021, kind: "Aqua" as const };
+    const recovery = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      readTargetSession: () => session,
+      runSession: () => ({ status: 0, stdout: "", stderr: "", timedOut: false }),
+    });
+    expect(() => recovery.clickAt(10, 10)).toThrow(/cursor|focus|console/i);
+    // …and the explicit opt-in still unlocks it.
+    const allowed = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: () => session,
+      runSession: () => ({ status: 0, stdout: "CLICKED", stderr: "", timedOut: false }),
+    });
+    expect(allowed.clickAt(10, 10)).toBe(true);
   });
 
   it("can be told explicitly that the target is the console session", () => {
