@@ -141,16 +141,37 @@ export type DiagnosticSources = {
   readonly maxBundleBytes: number;
 };
 
-/** Tokens that identify an After Effects path or report name. */
-const AE_PATH_PATTERN = /after effects|afterfx|aerender/i;
+/**
+ * Host-log scope (#336): the AE tokens plus the CEP surface logs under
+ * `~/Library/Logs/CSXS`, named `CEPHtmlEngine<n>-<appCode>-<ver>-<id>.log`.
+ * `AEFT` is After Effects' CEP app code, so only AE's CEP engine logs
+ * match — Photoshop/Premiere/etc. CEP logs stay out exactly like their
+ * `Logs/Adobe` counterparts.
+ */
+const DARWIN_LOG_PATTERN = /after effects|afterfx|aerender|cephtmlengine\d+-aeft/i;
+
+/**
+ * Crash-report scope (#336): `CEPHtmlEngine*.ips` names carry no AE
+ * token, but a CEP renderer crash during an AE session is exactly the
+ * evidence a wedge investigation needs. The filename cannot say which
+ * Adobe app spawned it, so other apps' CEPHtmlEngine reports may be
+ * collected too — bounded by `maxCrashReportFiles`, and still honest:
+ * they are real crash reports from the same shared engine.
+ */
+const DARWIN_CRASH_PATTERN = /after effects|afterfx|aerender|cephtmlengine/i;
 
 /** macOS: DiagnosticReports plus the Adobe log/crash-database caches. */
 export function darwinDiagnosticSources(home: string = homedir()): DiagnosticSources {
   return {
     crashReportDirs: [join(home, "Library", "Logs", "DiagnosticReports")],
-    crashReportPattern: AE_PATH_PATTERN,
+    crashReportPattern: DARWIN_CRASH_PATTERN,
     logDirs: [
       join(home, "Library", "Logs", "Adobe"),
+      // CEP extension surfaces log here (#336): the per-surface
+      // `CEPHtmlEngine<n>-AEFT-*.log` / `-renderer.log` pair is the
+      // decisive evidence when a CEP dialog wedges while the host
+      // process stays alive.
+      join(home, "Library", "Logs", "CSXS"),
       // Sentry breadcrumbs live here and carry the signal sender — the one
       // piece of evidence that distinguishes "AE crashed" from "AE was
       // killed". Small files; the per-file cap bounds them like any log.
@@ -159,7 +180,7 @@ export function darwinDiagnosticSources(home: string = homedir()): DiagnosticSou
       // are collected.
       join(home, "Library", "Caches", "Adobe", "After Effects"),
     ],
-    logFilePattern: AE_PATH_PATTERN,
+    logFilePattern: DARWIN_LOG_PATTERN,
     maxLogBytes: 256 * 1024,
     maxLogFiles: 20,
     maxCrashReportBytes: 8 * 1024 * 1024,
