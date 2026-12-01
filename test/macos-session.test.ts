@@ -305,6 +305,70 @@ describe("pid-scoped AX attribution (#330)", () => {
   });
 });
 
+describe("the app main window is not a blocker (RC attempt-11)", () => {
+  // AE's document window vends AXLayoutArea/AXDialog — the same role words
+  // a real modal dialog uses. Measured on a real host: the census places
+  // it at layer 0 while modal panels sit higher.
+  const mainFrame = { x: 0, y: 39, width: 1710, height: 1073 };
+  const modalFrame = { x: 500, y: 300, width: 410, height: 342 };
+  const mainWindow = {
+    title: "fixture.aep",
+    role: "AXLayoutArea",
+    subrole: "AXDialog",
+    buttons: [],
+    texts: ["コンポジション"],
+    frame: mainFrame,
+    axPidScoped: true,
+  };
+  const censusWith = (layer: number, bounds: typeof mainFrame | typeof modalFrame) => ({
+    available: true as const,
+    windows: [
+      { pid: 4242, owner: "After Effects", layer, onScreen: true, name: "", windowNumber: 1, bounds },
+    ],
+  });
+
+  it("suppresses the sole dialog-shaped window the census places at layer 0", () => {
+    const state = assessGuiObservation(4242, false, [mainWindow], censusWith(0, mainFrame));
+    expect(state.windows[0]?.censusAttribution).toBe("owned");
+    expect(state.windows[0]?.censusLayer).toBe(0);
+    expect(isBlockingWindow(state.windows[0]!)).toBe(false);
+  });
+
+  it("keeps a sole dialog-shaped window at a modal layer blocking", () => {
+    const state = assessGuiObservation(4242, false, [mainWindow], censusWith(8, mainFrame));
+    expect(state.windows[0]?.censusLayer).toBe(8);
+    expect(isBlockingWindow(state.windows[0]!)).toBe(true);
+  });
+
+  it("keeps every candidate blocking when a second dialog-shaped window exists", () => {
+    const modal = {
+      ...mainWindow,
+      title: "missing value",
+      frame: modalFrame,
+    };
+    const census = {
+      available: true as const,
+      windows: [
+        { pid: 4242, owner: "After Effects", layer: 0, onScreen: true, name: "", windowNumber: 1, bounds: mainFrame },
+        { pid: 4242, owner: "After Effects", layer: 8, onScreen: true, name: "", windowNumber: 2, bounds: modalFrame },
+      ],
+    };
+    const state = assessGuiObservation(4242, false, [mainWindow, modal], census);
+    expect(state.windows.map((w) => isBlockingWindow(w))).toEqual([true, true]);
+  });
+
+  it("never suppresses without census proof", () => {
+    const state = assessGuiObservation(
+      4242,
+      false,
+      [mainWindow],
+      { available: false, reason: "census unavailable" },
+    );
+    expect(state.windows[0]?.censusLayer).toBeUndefined();
+    expect(isBlockingWindow(state.windows[0]!)).toBe(true);
+  });
+});
+
 describe("what the recovery may press", () => {
   const dialog = { title: "", role: "AXWindow", subrole: "AXDialog", buttons: [], texts: [] };
 
