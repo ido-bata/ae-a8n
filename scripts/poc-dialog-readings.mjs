@@ -15,9 +15,8 @@
  * public launch path; if the modal blocks readiness the script records
  * the typed failure honestly rather than working around it.
  */
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -147,7 +146,7 @@ async function main() {
     step("recovery-target", { pid: target.pid });
 
     // Phase A: readings on the normal owned instance.
-    const reportA = await readOnce(ae, "guiState-readings-normal", evidence);
+    await readOnce(ae, "guiState-readings-normal", evidence);
 
     if (options.crashRelaunch) {
       // Phase B: SIGKILL arms the BirthPrefs/crash-repair modal on next
