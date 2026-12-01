@@ -20,3 +20,6 @@ node_modules
 
 # prebuilt darwin window-ops helpers (npm pack output, #542)
 vendor/
+
+# PoC dialog-recovery screenshot scratch (regenerated per run)
+docs/evidence/**/recovery/
