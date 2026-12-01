@@ -24,7 +24,7 @@
 import { MenuController, type MenuMutationGate } from "../menus/controller.js";
 import { MacMenuSurface, type MacMenuSurfaceOptions } from "../menus/darwin.js";
 import { menuInvokeGate } from "../menus/gate.js";
-import { ensureDarwinMenuHelper } from "../platform/darwin/menu-helpers.js";
+import { resolveMenuAxHelperPath } from "../platform/darwin/menu-helpers.js";
 import {
   MenuError,
   type MenuBarSnapshot,
@@ -123,16 +123,8 @@ export type MenuSeams = GuiObservationSeams & {
   readonly menuAxPath?: string | null;
 };
 
-let cachedMenuAxPath: string | null | undefined;
-
 function resolveMenuAxPath(seams: MenuSeams): string | null {
-  if (seams.menuAxPath !== undefined) {
-    return seams.menuAxPath;
-  }
-  if (cachedMenuAxPath === undefined) {
-    cachedMenuAxPath = ensureDarwinMenuHelper();
-  }
-  return cachedMenuAxPath;
+  return resolveMenuAxHelperPath(seams.menuAxPath);
 }
 
 function surfaceOptions(

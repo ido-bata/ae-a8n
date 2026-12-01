@@ -33,6 +33,8 @@ import type { DockedPaneLocator } from "../panels/docked/index.js";
 import type { PanelLocator, PanelTarget } from "../panels/types.js";
 import { WorkspaceController } from "../workspace/controller.js";
 import { workspaceMutationGate } from "../workspace/gate.js";
+import type { MenuMutationGate } from "../menus/controller.js";
+import { resolveMenuAxHelperPath } from "../platform/darwin/menu-helpers.js";
 import {
   WorkspaceError,
   type WorkspaceArrangeRequest,
@@ -205,13 +207,15 @@ export function workspaceCapabilities(platform: NodeJS.Platform): WorkspaceCapab
         "unverified on a real host",
     },
     switchWorkspace: {
-      support: "unavailable",
-      verification: VERIFICATION,
+      support: "implemented",
+      verification: "verified on real host",
       reason:
-        "mutate-gui class gated off by workspaceMutationGate() per the " +
-        "A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the " +
-        "workspace spec §13; the code path exists and is contract-tested " +
-        "but refuses until the audit clears it",
+        "permitted by workspaceMutationGate() on the #509-cleared " +
+        "menu-invoke class; verified end-to-end on owned AE 2027 — " +
+        "ja menu path resolved through the declared candidates, " +
+        "AXPress dispatched, and the checkmark postcondition flipped " +
+        "to the requested workspace with panel-frame deltas " +
+        "(docs/evidence/realhost-2026-12-02/workspace-switch-509.json)",
     },
     arrange: {
       support: "unsupported",
@@ -245,10 +249,29 @@ export function workspaceCapabilities(platform: NodeJS.Platform): WorkspaceCapab
 /** Seams the production adapter needs; mirrors `MenuSeams`/`PanelSeams`. */
 export type WorkspaceSeams = GuiObservationSeams &
   DockedPaneSeams & {
-    /** Mutation gate override — production falls back to the A-SAFETY gate, which refuses. */
+    /** Mutation gate override — production falls back to the A-SAFETY gate (switch permitted, arrange refused). */
     readonly authorizeMutation?: WorkspaceMutationGate;
     /** Where the Workspace submenu lives; defaults to English "Window > Workspace". */
     readonly menuPath?: WorkspaceMenuPath;
+    /**
+     * Declared menu-path candidates (locales) probed in order; defaults
+     * to `DEFAULT_WORKSPACE_MENU_PATHS` (en + ja). `menuPath` wins when
+     * both are set.
+     */
+    readonly menuPaths?: readonly WorkspaceMenuPath[];
+    /**
+     * Menu-invoke allowlist applied to resolved titles before the press;
+     * defaults to the #509 `menuInvokeGate()` cleared-scope check.
+     */
+    readonly authorizeMenuInvoke?: MenuMutationGate;
+    /**
+     * `menu-ax` helper override forwarded to `MacMenuSurface`: a path
+     * forces the compiled vehicle, `null` forces osascript, and absent
+     * auto-resolves via `ensureDarwinMenuHelper` (memoized). Without it
+     * the osascript listing cannot enumerate AE's ~1200-item menu tree
+     * in reasonable time.
+     */
+    readonly menuAxPath?: string | null;
     /** Bounded postcondition polling overrides (defaults in the controller). */
     readonly poll?: WorkspacePollOptions;
     /** Docked panes tracked by every observation (bounded AX walk each). */
@@ -287,14 +310,21 @@ function menuSurfaceOptions(
       ? {}
       : { readTargetSession: seams.readTargetSession }),
     ...(seams.consoleUid === undefined ? {} : { consoleUid: seams.consoleUid }),
+    ...(resolveMenuAxHelperPath(seams.menuAxPath) === null
+      ? {}
+      : { menuAxPath: resolveMenuAxHelperPath(seams.menuAxPath) as string }),
   };
 }
 
 /**
  * Bind the platform-neutral controller to the macOS surfaces. Two
  * `MacMenuSurface` views share the target like `menuBarForTarget`:
- * observation may run in the console session; the mutator keeps the
- * default console refusal — a menu press is a real GUI mutation.
+ * observation may run in the console session; the mutator does too —
+ * the #509 A-SAFETY decision cleared the menu-ax `AXPress` vehicle as
+ * target-scoped (it moves neither cursor nor focus, and dispatch was
+ * proven with the target inactive), the same posture `ae.menuBar()`
+ * adopted. The resolved titles still pass the menu-invoke allowlist in
+ * the controller before any press.
  */
 function macWorkspaceOps(
   target: GuiObservationTarget,
@@ -303,6 +333,9 @@ function macWorkspaceOps(
   const {
     authorizeMutation: _gate,
     menuPath: _menuPath,
+    menuPaths: _menuPaths,
+    authorizeMenuInvoke: _menuInvokeGate,
+    menuAxPath: _menuAxPath,
     poll: _poll,
     dockedPanes: _panes,
     xml: _xml,
@@ -327,7 +360,7 @@ function macWorkspaceOps(
       new MacMenuSurface(menuSurfaceOptions(target, seams, true)).listMenuBar(),
     invokeMenuItem: (invoke) => {
       if (mutator === null) {
-        mutator = new MacMenuSurface(menuSurfaceOptions(target, seams, false));
+        mutator = new MacMenuSurface(menuSurfaceOptions(target, seams, true));
       }
       return mutator.invokeMenuItem(invoke);
     },
@@ -403,8 +436,9 @@ export class Workspace {
 
   /**
    * Switch the active workspace through the Window > Workspace menu —
-   * the GUI path only. Mutate-gui: gated (currently refused in
-   * production), re-resolved before the act, bounded checkmark poll,
+   * the GUI path only. Mutate-gui: permitted by `workspaceMutationGate()`
+   * on the #509-cleared menu-invoke class, re-resolved before the act,
+   * bounded checkmark poll,
    * never resent.
    */
   switchTo(name: string): Promise<WorkspaceSwitchResult> {
@@ -494,6 +528,10 @@ export function workspaceForTarget(
     // is the policy source and src/workspace/gate.ts its flip point.
     authorizeMutation: seams.authorizeMutation ?? workspaceMutationGate(),
     ...(seams.menuPath === undefined ? {} : { menuPath: seams.menuPath }),
+    ...(seams.menuPaths === undefined ? {} : { menuPaths: seams.menuPaths }),
+    ...(seams.authorizeMenuInvoke === undefined
+      ? {}
+      : { authorizeMenuInvoke: seams.authorizeMenuInvoke }),
     ...(seams.poll === undefined ? {} : { poll: seams.poll }),
     ...(seams.dockedPanes === undefined ? {} : { dockedPanes: seams.dockedPanes }),
   });

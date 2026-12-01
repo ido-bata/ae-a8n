@@ -4065,7 +4065,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "workspace switch/arrange is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven AE menu checkmarks, CGEvent drags or workspace XML write timing either — observe, listWorkspaces and verifyRestore remain available"
+        "reason": "workspace arrange is a mutate-gui class whose vehicle is a CGEvent panel drag — no production drag exists for workspace panels and the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has cleared no drag class here; observe, listWorkspaces, verifyRestore and switch remain available"
       }
     },
     {
@@ -4087,7 +4087,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "workspace switch/arrange is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven AE menu checkmarks, CGEvent drags or workspace XML write timing either — observe, listWorkspaces and verifyRestore remain available"
+        "reason": "workspace arrange is a mutate-gui class whose vehicle is a CGEvent panel drag — no production drag exists for workspace panels and the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has cleared no drag class here; observe, listWorkspaces, verifyRestore and switch remain available"
       }
     },
     {
@@ -4160,19 +4160,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
-      "verificationLevel": "automated test",
-      "verificationRaw": "automated test",
+      "support": "supported",
+      "supportRaw": "implemented",
+      "verificationLevel": "verified on real host",
+      "verificationRaw": "verified on real host",
       "gate": "workspaceMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by workspaceMutationGate() per the A-SAFETY audit (docs/gui-supervision-safety-gates.md) and the workspace spec §13; the code path exists and is contract-tested but refuses until the audit clears it",
+      "refuseConditions": [],
+      "reason": "permitted by workspaceMutationGate() on the #509-cleared menu-invoke class; verified end-to-end on owned AE 2027 — ja menu path resolved through the declared candidates, AXPress dispatched, and the checkmark postcondition flipped to the requested workspace with panel-frame deltas (docs/evidence/realhost-2026-12-02/workspace-switch-509.json)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "workspace switch/arrange is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven AE menu checkmarks, CGEvent drags or workspace XML write timing either — observe, listWorkspaces and verifyRestore remain available"
+        "allowed": true
       }
     },
     {
@@ -4187,14 +4184,12 @@
       "verificationRaw": "implemented",
       "gate": "workspaceMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "workspace editing is implemented for macOS only in this slice; the Windows menu/pane/drag vehicles are separate tickets",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "workspace switch/arrange is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; no real-host run has yet proven AE menu checkmarks, CGEvent drags or workspace XML write timing either — observe, listWorkspaces and verifyRestore remain available"
+        "allowed": true
       }
     },
     {

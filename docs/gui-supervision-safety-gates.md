@@ -179,6 +179,16 @@ PoC が新たに明らかにした事実（contract 設計に影響）:
 - 検証レベル: vehicle dispatch は **verified on real host**（上記2証跡、owned AE 2027）。production `ae.menuBar().invoke` の real-host e2e も **verified on real host**（`menu-invoke-gated-509.json`: 許可 scope `ウィンドウ>オーディオ` が gate 経由で `invoked`、拒否 scope `ファイル>別名で保存...` が gate refuse — console session 内で完走）。
 - 解除条件（さらなる scope 拡大）: File menu（import/export = filesystem mutation class の個別審査）、Edit menu（clipboard shared-state + 削除の個別審査）、app menu は原則対象外（Quit は `ae.close` の管轄）、未対応 locale は title 実測後に個別追加。
 
+### workspace switch（#363 / W1・#509）— **解除**（mutate-gui、menu-ax AXPress vehicle の cleared scope 内）
+
+- 対象: `ae.workspace().switchTo(name)`（`src/workspace/` + `src/api/workspace.ts`、契約は `specs/workspace-editing/spec.md` §3 W1/§5/§10/§13）。vehicle は上記 menu invoke と同一 — `Window > Workspace`（ja 実測 `ウィンドウ > ワークスペース`）submenu の leaf item への verify-then-`AXPress`。
+- 判定: **許可**。Workspace submenu は #509 で解除された top-level menu（`Window`/`ウィンドウ`）の配下にあり、press 対象は「workspace 切替」という単一の UI 意味に限定される（menu path は `DEFAULT_WORKSPACE_MENU_PATHS` の宣言 locale のみ解決、AX 観測 title による解決・座標 fallback なし — spec §6）。postcondition は menu checkmark の反転で、vehicle が実機で dispatch を証明したのと同じ observable を readback する。invoke verdict の `clicked`/`missing`/`nomenubar`/`changed`/`not-found`/`failed` は `MenuController` と同じ写像（`clicked` のみ成功、`failed` → `indeterminate`、resend なし）。
+- 多層防御: `workspaceMutationGate()`（`src/workspace/gate.ts`）が `switch` のみ許可・`arrange` は refuse 継続。さらに controller が press 直前に解決済み `titles` を `menuInvokeGate()` の cleared-scope allowlist へ通す — workspace gate が class を許可しても、解決先 top-level menu が File/Edit/app-menu/Help や未宣言 locale なら refuse（`authorizeMenuInvoke` seam で override 可能、default は本 gate）。
+- `arrange` は **refuse 継続**: vehicle は CGEvent panel drag であり production 実装も A-SAFETY clearance も存在しない（`WorkspaceSurfaceOps.drag` は意図的に未配線）。
+- console session: mutator は observer と同じく console session で動作（`allowConsoleSession: true`）— target-scoped `AXPress` で cursor/focus を動かさず、target 非 frontmost での dispatch が実機証明済み（`menu-invoke-inactive-509.json`）。
+- 検証レベル: vehicle dispatch は verified on real host。workspace switch の real-host e2e は `docs/evidence/realhost-2026-12-01/workspace-switch-509.json` を参照。
+- 解除条件（さらなる scope）: workspace submenu 内の `新規ワークスペース…`/`ワークスペースをリセット` 等の command item は switchTo の name 一致対象に含まれ得るが、menu invoke class としては同一 cleared scope — dialog を開く item の実行は caller の選択であり、AE が modal を出した場合は既存の dialog supervision が引き継ぐ。
+
 ## 未確認事項（unverified として明記）
 
 - #321/#322/#323/#324/#330 の各修正は実機で**発見**された defect への修正であり、修正後の実機再検証は #288（Windows 11 + macOS AE 2026/2027 matrix、freeze 後受入）に委譲されている。現時点の検証レベルは `automated test`（fake host）+ 実機発見時の観測証跡。

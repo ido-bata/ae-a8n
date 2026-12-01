@@ -110,3 +110,23 @@ export function ensureDarwinMenuHelper(): string | null {
     return null;
   }
 }
+
+let cachedMenuAxPath: string | null | undefined;
+
+/**
+ * Resolve the `menu-ax` helper path for a `MacMenuSurface`: an explicit
+ * request wins (`null` forces the osascript vehicle), absent
+ * auto-resolves via `ensureDarwinMenuHelper` — memoized, since the
+ * content-keyed compile cache makes repeat calls cheap.
+ */
+export function resolveMenuAxHelperPath(
+  requested?: string | null,
+): string | null {
+  if (requested !== undefined) {
+    return requested;
+  }
+  if (cachedMenuAxPath === undefined) {
+    cachedMenuAxPath = ensureDarwinMenuHelper();
+  }
+  return cachedMenuAxPath;
+}

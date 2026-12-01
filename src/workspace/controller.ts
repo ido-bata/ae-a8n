@@ -26,18 +26,19 @@
 
 import { PanelError, type PanelTarget } from "../panels/types.js";
 import type { DockedPaneLocator } from "../panels/docked/index.js";
-import type { MenuInvokeVerdict } from "../menus/controller.js";
+import type { MenuInvokeVerdict, MenuMutationGate } from "../menus/controller.js";
+import { menuInvokeGate } from "../menus/gate.js";
 import type { MenuBarSnapshot, MenuItemNode } from "../menus/types.js";
 import type { GuiAppState } from "../driver/gui-recovery.js";
 import type { WorkspaceStoreSnapshot } from "../workspace-xml/types.js";
 import {
+  resolveWorkspaceMenu,
   workspaceIdentity,
   workspaceMenuEntries,
-  workspaceSubmenu,
   workspaceXmlLookup,
 } from "./resolve.js";
 import {
-  DEFAULT_WORKSPACE_MENU_PATH,
+  DEFAULT_WORKSPACE_MENU_PATHS,
   DEFAULT_WORKSPACE_POLL,
   WorkspaceError,
   type WorkspaceArrangeExpectation,
@@ -212,6 +213,20 @@ export type WorkspaceControllerOptions = {
   readonly authorizeMutation?: WorkspaceMutationGate;
   /** Where the Workspace submenu lives; defaults to English "Window > Workspace". */
   readonly menuPath?: WorkspaceMenuPath;
+  /**
+   * Declared menu-path candidates probed in order (locales); defaults to
+   * `DEFAULT_WORKSPACE_MENU_PATHS`. `menuPath`, when set, is the single
+   * candidate and takes precedence.
+   */
+  readonly menuPaths?: readonly WorkspaceMenuPath[];
+  /**
+   * The menu-invoke allowlist applied to the resolved titles before the
+   * press — the #509 cleared top-level menus. Defaults to
+   * `menuInvokeGate()`; the workspace gate clears the switch class, this
+   * gate keeps the vehicle inside its cleared scope even if a custom
+   * `menuPath(s)` resolves elsewhere.
+   */
+  readonly authorizeMenuInvoke?: MenuMutationGate;
   readonly poll?: WorkspacePollOptions;
   readonly dockedPanes?: readonly DockedPaneLocator[];
   readonly sleep?: (ms: number) => Promise<void>;
@@ -222,7 +237,8 @@ export class WorkspaceController {
   readonly #pid: number;
   readonly #ops: WorkspaceSurfaceOps;
   readonly #authorizeMutation: WorkspaceMutationGate | undefined;
-  readonly #menuPath: WorkspaceMenuPath;
+  readonly #authorizeMenuInvoke: MenuMutationGate;
+  readonly #menuPaths: readonly WorkspaceMenuPath[];
   readonly #poll: Required<WorkspacePollOptions>;
   readonly #dockedPanes: readonly DockedPaneLocator[];
   readonly #sleep: (ms: number) => Promise<void>;
@@ -232,7 +248,11 @@ export class WorkspaceController {
     this.#pid = options.pid;
     this.#ops = options.ops;
     this.#authorizeMutation = options.authorizeMutation;
-    this.#menuPath = options.menuPath ?? DEFAULT_WORKSPACE_MENU_PATH;
+    this.#authorizeMenuInvoke = options.authorizeMenuInvoke ?? menuInvokeGate();
+    this.#menuPaths =
+      options.menuPath !== undefined
+        ? [options.menuPath]
+        : (options.menuPaths ?? DEFAULT_WORKSPACE_MENU_PATHS);
     this.#poll = { ...DEFAULT_WORKSPACE_POLL, ...options.poll };
     this.#dockedPanes = options.dockedPanes ?? [];
     this.#sleep =
@@ -295,7 +315,7 @@ export class WorkspaceController {
       try {
         identity = workspaceIdentity(
           snapshot,
-          this.#menuPath,
+          this.#menuPaths,
           xmlSnapshot,
           this.#pid,
           this.#now,
@@ -411,8 +431,8 @@ export class WorkspaceController {
       xmlSnapshot = null;
     }
     try {
-      const { submenu } = workspaceSubmenu(snapshot, this.#menuPath);
-      return workspaceMenuEntries(submenu, workspaceXmlLookup(xmlSnapshot));
+      const resolved = resolveWorkspaceMenu(snapshot, this.#menuPaths);
+      return workspaceMenuEntries(resolved.submenu, workspaceXmlLookup(xmlSnapshot));
     } catch (error) {
       throw asWorkspaceError(error, false);
     }
@@ -480,10 +500,11 @@ export class WorkspaceController {
     if (!snapshot.available) {
       return false;
     }
-    const { submenu } = workspaceSubmenu(snapshot, this.#menuPath);
-    const entry = workspaceMenuEntries(submenu, workspaceXmlLookup(null)).find(
-      (item) => item.title === name,
-    );
+    const resolved = resolveWorkspaceMenu(snapshot, this.#menuPaths);
+    const entry = workspaceMenuEntries(
+      resolved.submenu,
+      workspaceXmlLookup(null),
+    ).find((item) => item.title === name);
     return entry?.check === "checked";
   }
 
@@ -516,7 +537,7 @@ export class WorkspaceController {
     let submenuNode: MenuItemNode;
     let titles: readonly string[];
     try {
-      const resolved = workspaceSubmenu(snapshot, this.#menuPath);
+      const resolved = resolveWorkspaceMenu(snapshot, this.#menuPaths);
       const candidates = resolved.submenu.children.filter(
         (node) => node.kind === "item" && node.title === name,
       );
@@ -550,6 +571,17 @@ export class WorkspaceController {
       titles = [...resolved.titles, node.title];
     } catch (error) {
       throw asWorkspaceError(error, false);
+    }
+
+    // The resolved top-level menu must still sit inside the #509 cleared
+    // invoke scope — the workspace gate cleared the switch class, this
+    // gate judges the actual menu path the press would take.
+    const menuGate = this.#authorizeMenuInvoke("invoke", { titles });
+    if (!menuGate.allowed) {
+      throw new WorkspaceError(
+        "refused",
+        `workspace switch refused by the menu-invoke gate: ${menuGate.reason}`,
+      );
     }
 
     let verdict: MenuInvokeVerdict;
