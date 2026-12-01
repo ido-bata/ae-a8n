@@ -17,6 +17,7 @@ import {
   type GuiWindowInfo,
 } from "../driver/gui-recovery.js";
 import { attributePanelWindow, resolvePanelTarget, type PanelResolution } from "../panels/resolve.js";
+import { censusWindowOcclusion } from "../platform/darwin/window-census.js";
 import {
   PanelError,
   type PanelLocator,
@@ -202,6 +203,10 @@ function resolveFocusedWindowTarget(input: {
 
   let windowNumber: number | null = censusWindow?.windowNumber ?? null;
   let onScreen: boolean | null = censusWindow?.onScreen ?? null;
+  // The census row the occlusion estimate anchors to: the windowNumber
+  // locator's own row when given, else the attribution match.
+  let occlusionRow = censusWindow;
+  let occlusionAnchor: number | undefined;
   if (locator.windowNumber !== undefined) {
     if (!census.available) {
       throw new PanelError(
@@ -238,6 +243,9 @@ function resolveFocusedWindowTarget(input: {
     }
     windowNumber = locator.windowNumber;
     onScreen = ws.onScreen;
+    occlusionRow = ws;
+    const wsIndex = censusRows.indexOf(ws);
+    occlusionAnchor = wsIndex >= 0 ? wsIndex : undefined;
   }
 
   const surface: PanelSurface = {
@@ -249,7 +257,15 @@ function resolveFocusedWindowTarget(input: {
     windowNumber,
     locator,
     frame: focused.frame,
-    state: { onScreen, occluded: "unknown" },
+    state: {
+      onScreen,
+      // Same bounds∩z-order estimate as the panel resolver (#509);
+      // absent census row stays "unknown".
+      occluded:
+        occlusionRow === null
+          ? "unknown"
+          : censusWindowOcclusion(censusRows, occlusionRow, undefined, occlusionAnchor),
+    },
     attribution,
   };
   const info: WindowOpsWindowInfo = { index: 0, ...focused };

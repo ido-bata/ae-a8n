@@ -70,9 +70,12 @@ export type PanelSurface = {
   /** The surface's frame in points, global screen coordinates. */
   readonly frame: PanelFrame;
   /**
-   * Surface state as last observed. `occluded` is honestly `"unknown"`:
-   * neither CGWindowList nor the AX frame proves what covers the surface,
-   * and guessing would make captures claim more than they show.
+   * Surface state as last observed. `occluded` is a bounds∩z-order
+   * estimate over the WindowServer census (#509,
+   * `censusWindowOcclusion`): `"none"` means no on-screen window stacked
+   * above intersects the surface bounds; `"full"`/`"partial"` mean
+   * candidate occluders exist — geometry evidence, never a pixel claim.
+   * `"unknown"` when the census cannot place the surface.
    */
   readonly state: {
     /** `null` when the census could not prove screen presence. */
