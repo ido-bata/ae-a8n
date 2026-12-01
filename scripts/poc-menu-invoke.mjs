@@ -57,6 +57,11 @@ function parseArgs(argv) {
     timeoutMs: 300_000,
     readinessTimeoutMs: 120_000,
     launchPollMs: 1_000,
+    // Which app is active at press time: "ae" re-activates the target,
+    // "finder" activates Finder so AE resigns active — the safety
+    // question for the A-SAFETY class ruling is whether AXPress
+    // dispatches without the target being frontmost.
+    pressActivate: "ae",
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -68,10 +73,14 @@ function parseArgs(argv) {
     else if (arg === "--timeout-ms") options.timeoutMs = Number(argv[++i]);
     else if (arg === "--readiness-timeout-ms") options.readinessTimeoutMs = Number(argv[++i]);
     else if (arg === "--launch-poll-ms") options.launchPollMs = Number(argv[++i]);
+    else if (arg === "--press-activate") options.pressActivate = argv[++i];
     else fail(`unknown argument ${JSON.stringify(arg)}`);
   }
   if (options.install === undefined) fail("--install <dir> is required");
   if (options.out === undefined) fail("--out <file.json> is required");
+  if (!["ae", "finder"].includes(options.pressActivate)) {
+    fail(`--press-activate must be ae|finder, got ${JSON.stringify(options.pressActivate)}`);
+  }
   return options;
 }
 
@@ -193,6 +202,7 @@ async function main() {
     issue: 509,
     recordedAt: new Date().toISOString(),
     install: options.install,
+    pressActivate: options.pressActivate,
     steps: [],
   };
   const step = (name, data) => {
@@ -222,6 +232,12 @@ async function main() {
   const activateApp = () => {
     try {
       execFileSync("/usr/bin/osascript", ["-e", `tell application "${appPath}" to activate`], { timeout: 15_000 });
+      return true;
+    } catch { return false; }
+  };
+  const activateOther = () => {
+    try {
+      execFileSync("/usr/bin/osascript", ["-e", 'tell application "Finder" to activate'], { timeout: 15_000 });
       return true;
     } catch { return false; }
   };
@@ -479,8 +495,13 @@ async function main() {
       // Re-activate immediately before the press: the ~60 s of menu
       // listing between launch-activate and here may have let the app
       // resign active, and menu dispatch could depend on it.
-      activateApp();
-      await sleep(500);
+      // --press-activate finder deliberately makes AE INACTIVE instead —
+      // the A-SAFETY question is whether AXPress needs the target
+      // frontmost at all.
+      const prePressActivate =
+        options.pressActivate === "finder" ? activateOther() : activateApp();
+      await sleep(800);
+      step("pre-press-activate", { mode: options.pressActivate, ok: prePressActivate });
 
       const dialogT = Date.now();
       const dialogVerdict = surface.invokeMenuItem({
