@@ -17,3 +17,6 @@ coverage/
 # scratch directories used while reviewing the published shape
 .review-probe/
 node_modules
+
+# prebuilt darwin window-ops helpers (npm pack output, #542)
+vendor/
