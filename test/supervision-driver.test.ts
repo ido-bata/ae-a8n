@@ -26,6 +26,7 @@ import type {
   SupervisionReport,
   SupervisionReportFacts,
   SupervisionStateDoc,
+  SupervisionWindow,
 } from "../src/supervision/types.js";
 
 class SlowTransport extends FakeAfterEffectsTransport {
@@ -70,7 +71,21 @@ class HangTransport extends FakeAfterEffectsTransport {
   }
 }
 
-function blockedDoc(): SupervisionStateDoc {
+function blockedDoc(
+  windows: readonly SupervisionWindow[] = [
+    {
+      title: "mystery",
+      role: "AXWindow",
+      subrole: null,
+      texts: [],
+      buttons: [],
+      blocking: true,
+      tier: "unknown",
+      dialogClass: null,
+      code: "A8N-SEC-001",
+    },
+  ],
+): SupervisionStateDoc {
   const now = new Date();
   const result = applySupervisionEvent(
     initialSupervisionDoc({ now }),
@@ -78,19 +93,7 @@ function blockedDoc(): SupervisionStateDoc {
       kind: "blocking-observed",
       blocking: {
         host: "none",
-        windows: [
-          {
-            title: "mystery",
-            role: "AXWindow",
-            subrole: null,
-            texts: [],
-            buttons: [],
-            blocking: true,
-            tier: "unknown",
-            dialogClass: null,
-            code: "A8N-SEC-001",
-          },
-        ],
+        windows,
         detail: "test block",
       },
       reason: "test",
@@ -258,6 +261,79 @@ describe("supervision-aware result waits (#285)", () => {
         }),
     };
     const driver = makeDriver(unresolved);
+    await driver.start();
+    transport.delayMs = 400;
+    // No classified blocking window: the monitor's tiers decide nothing.
+    report = blockedReport(blockedDoc([]));
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.some((e) => e.kind === "quarantine" || e.kind === "needs-human")).toBe(false);
+  });
+
+  it("escalates from the monitor's tiers when recovery is refused unclassified (#547 follow-up)", async () => {
+    const refused: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "the target session is the console session; no GUI action was taken",
+        }),
+    };
+    const driver = makeDriver(refused);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(
+      blockedDoc([
+        {
+          title: "save?",
+          role: "AXLayoutArea",
+          subrole: "AXDialog",
+          texts: ["save changes?"],
+          buttons: ["Save", "Don't Save", "Cancel"],
+          blocking: true,
+          tier: "human-required",
+          dialogClass: "after-effects-unsaved-changes",
+          code: "A8N-AE-011",
+        },
+      ]),
+    );
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.filter((e) => e.kind === "needs-human")).toHaveLength(1);
+    expect(dispatched.some((e) => e.kind === "quarantine")).toBe(false);
+  });
+
+  it("quarantines on an unmeasured blocking window when recovery is refused unclassified", async () => {
+    const refused: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "the target session is the console session; no GUI action was taken",
+        }),
+    };
+    const driver = makeDriver(refused);
+    await driver.start();
+    transport.delayMs = 400;
+    // The default blockedDoc window is tier "unknown", blocking: true.
+    report = blockedReport(blockedDoc());
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.filter((e) => e.kind === "quarantine")).toHaveLength(1);
+    expect(dispatched.some((e) => e.kind === "needs-human")).toBe(false);
+  });
+
+  it("does not escalate an expected-modal refusal or an auto-safe window", async () => {
+    const refusedExpected: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "expected modal left for its registered owner",
+          expectedModal: "rc-s3-expected-ui-alert",
+        }),
+    };
+    const driver = makeDriver(refusedExpected);
     await driver.start();
     transport.delayMs = 400;
     report = blockedReport(blockedDoc());
