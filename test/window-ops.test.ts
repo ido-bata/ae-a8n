@@ -253,12 +253,21 @@ function build(over: {
 }
 
 describe("windowOpsCapabilities", () => {
-  it("reports observe implemented and every op gate-pending on macOS", () => {
+  it("reports observe implemented, frame ops cleared, focus gate-pending on macOS", () => {
     const caps = windowOpsCapabilities("darwin");
     expect(caps.observe.support).toBe("implemented");
-    expect(caps.move.support).toBe("unavailable");
+    for (const op of ["move", "resize", "minimize", "restore", "maximize"] as const) {
+      expect(caps[op].support).toBe("implemented");
+    }
     expect(caps.focus.support).toBe("unavailable");
-    expect(caps.move.verification).toBe("automated test");
+    // move/resize/maximize reached real-host proof in the #563 e2e;
+    // minimize/restore stay at automated test — AE's titled surface
+    // rejects AXMiniaturized (AX -25205), recorded in the same evidence.
+    expect(caps.move.verification).toBe("verified on real host");
+    expect(caps.resize.verification).toBe("verified on real host");
+    expect(caps.maximize.verification).toBe("verified on real host");
+    expect(caps.minimize.verification).toBe("automated test");
+    expect(caps.restore.verification).toBe("automated test");
     expect(caps.focusedObserve.support).toBe("partial");
   });
 
@@ -347,7 +356,9 @@ describe("move", () => {
       ops,
       authorizeMutation: windowOpsMutationGate(),
     });
-    await expect(controller.move({ x: 1, y: 1 })).rejects.toMatchObject({
+    // `focus` is the op the #563 decision kept gated (foreground
+    // activation); the cleared frame ops would pass this gate.
+    await expect(controller.focus()).rejects.toMatchObject({
       name: "WindowOpsError",
       code: "refused",
     });
