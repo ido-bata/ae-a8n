@@ -91,3 +91,33 @@ candidate must be measured against this same pixel-diff + `comp.time`
 matrix — e.g. an HID-level post that survives AE's event filtering, or a
 non-pointer mechanism (AX action on the timeline, ExtendScript CTI set)
 if the spec allows it.
+
+## Visual-anchor resolver probe (#509, `visual-anchor-509.json`)
+
+`scripts/poc-visual-anchor.mjs` measured the resolver's *visual anchor*
+leg on the same owned-instance setup: `screencapture -l` of the parked
+main window → tesseract TSV (jpn+eng, word boxes) → line candidates
+mapped to **global display points** via `pixelButtonCandidates` (the
+dialog-perception mapping; capture px → points at the measured 0.5
+Retina scale) → per-candidate checks against the WindowServer census
+(in-frame containment, topmost-at-center, window occlusion estimate).
+
+Result (`outcome: anchors-resolve`):
+
+- comp-name query → **ambiguous ×2** — the project-panel row and the
+  viewer tab both carry the comp name; both candidates mapped inside
+  the window and topmost-owned. The resolver reports ambiguity with
+  both rects instead of collapsing — relative geometry (dock region)
+  is the disambiguator, exactly as the spec requires.
+- timeline/composition label queries → **absent** — AE's dock labels
+  are not OCR-visible text on this host; the resolver must not guess.
+- absent control → **absent** (correct negative).
+- First run additionally measured `occlusion:"full"` — the PoC's own
+  Terminal covered the parked frame; `screencapture -l` still read the
+  backing store (OCR unaffected) while the census truthfully reported
+  the cover. The PoC now parks at the first candidate frame whose
+  census occlusion is not `full`.
+
+Scope honesty: this proves the *observation→geometry* leg only. The
+input vehicle remains mechanism-absent per the channel matrix above —
+an anchor without a delivery channel still cannot actuate.

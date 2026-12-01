@@ -1,0 +1,383 @@
+{
+  "schema": "a8n.poc-visual-anchor/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T15:47:03.237Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T15:47:03.263Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T15:48:35.427Z",
+      "pid": 61661,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "open-project",
+      "at": "2026-12-01T15:48:41.732Z",
+      "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep"
+    },
+    {
+      "name": "poc-anchor-mx4vgbuv",
+      "at": "2026-12-01T15:48:41.977Z"
+    },
+    {
+      "name": "poc-anchor-mx4vgbuv",
+      "at": "2026-12-01T15:48:42.167Z"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T15:48:45.415Z",
+      "title": "fixture.aep *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-01T15:48:45.769Z",
+      "verdict": "performed",
+      "spot": {
+        "x": 80,
+        "y": 60
+      },
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      }
+    },
+    {
+      "name": "window-park-occlusion",
+      "at": "2026-12-01T15:48:45.806Z",
+      "spot": {
+        "x": 80,
+        "y": 60
+      },
+      "occlusion": "none"
+    },
+    {
+      "name": "window-park-final",
+      "at": "2026-12-01T15:48:45.806Z",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "occlusion": "none"
+    },
+    {
+      "name": "main-window-number",
+      "at": "2026-12-01T15:48:45.843Z",
+      "windowNumber": 12477,
+      "bounds": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      }
+    },
+    {
+      "name": "window-capture",
+      "at": "2026-12-01T15:48:45.921Z",
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-01/visual-anchor-window.png"
+    },
+    {
+      "name": "ocr",
+      "at": "2026-12-01T15:48:46.621Z",
+      "ok": true,
+      "reason": null,
+      "languages": [
+        "jpn",
+        "eng"
+      ],
+      "durationMs": 700,
+      "timedOut": false,
+      "words": 97,
+      "image": {
+        "width": 2052,
+        "height": 1288
+      }
+    },
+    {
+      "name": "line-candidates",
+      "at": "2026-12-01T15:48:46.621Z",
+      "count": 17,
+      "imageToFrameScale": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "note": "scale ≈ backing-store factor (2 on Retina); capture px → global points"
+    },
+    {
+      "name": "window-occlusion",
+      "at": "2026-12-01T15:48:46.656Z",
+      "occlusion": "none"
+    },
+    {
+      "name": "anchor-comp-name",
+      "at": "2026-12-01T15:48:46.693Z",
+      "verdict": "ambiguous",
+      "matchCount": 2
+    },
+    {
+      "name": "anchor-timeline-label",
+      "at": "2026-12-01T15:48:46.728Z",
+      "verdict": "absent",
+      "matchCount": 0
+    },
+    {
+      "name": "anchor-composition-label",
+      "at": "2026-12-01T15:48:46.763Z",
+      "verdict": "absent",
+      "matchCount": 0
+    },
+    {
+      "name": "anchor-absent-control",
+      "at": "2026-12-01T15:48:46.796Z",
+      "verdict": "absent",
+      "matchCount": 0
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T15:48:47.852Z"
+    }
+  ],
+  "candidates": [
+    {
+      "label": "ro ハコ ® * @ @ fixture.aep",
+      "bounds": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 29
+      }
+    },
+    {
+      "label": "Mvaisti €oseT vid orf x, & |e Marniozar7y < 園 i",
+      "bounds": {
+        "x": 85,
+        "y": 100,
+        "width": 952,
+        "height": 24
+      }
+    },
+    {
+      "label": "ー コン ン し & ビュ BM ポジ プレ (な ェクト トロ ) ショ poc-anchor-mx4vgbuv ル エフ コン = = x ー",
+      "bounds": {
+        "x": 92.5,
+        "y": 137,
+        "width": 914.5,
+        "height": 18.5
+      }
+    },
+    {
+      "label": "14 3| D> lp PI",
+      "bounds": {
+        "x": 964,
+        "y": 167,
+        "width": 108,
+        "height": 9
+      }
+    },
+    {
+      "label": "Poc-anchor-mx4vgbuv",
+      "bounds": {
+        "x": 111.5,
+        "y": 172,
+        "width": 109.5,
+        "height": 16.5
+      }
+    },
+    {
+      "label": "ィ な プロ 選択 パテ し : =",
+      "bounds": {
+        "x": 930.5,
+        "y": 194,
+        "width": 147.5,
+        "height": 18
+      }
+    },
+    {
+      "label": "整列",
+      "bounds": {
+        "x": 929,
+        "y": 245,
+        "width": 23,
+        "height": 11.5
+      }
+    },
+    {
+      "label": "ディ オー オ",
+      "bounds": {
+        "x": 929.5,
+        "y": 270.5,
+        "width": 57.5,
+        "height": 11.5
+      }
+    },
+    {
+      "label": "ッ プ ェクト ト & リセ エフ",
+      "bounds": {
+        "x": 930,
+        "y": 295,
+        "width": 129,
+        "height": 18
+      }
+    },
+    {
+      "label": "Ml aulymo_v04 pocanch = x",
+      "bounds": {
+        "x": 929,
+        "y": 443,
+        "width": 175,
+        "height": 13
+      }
+    },
+    {
+      "label": "・0:00 selection No",
+      "bounds": {
+        "x": 927,
+        "y": 467.5,
+        "width": 136,
+        "height": 14.5
+      }
+    },
+    {
+      "label": "(... 00000",
+      "bounds": {
+        "x": 1024.5,
+        "y": 482,
+        "width": 53,
+        "height": 11
+      }
+    },
+    {
+      "label": "jo@e @",
+      "bounds": {
+        "x": 1004,
+        "y": 498,
+        "width": 98,
+        "height": 14.5
+      }
+    },
+    {
+      "label": "a Select laye text a",
+      "bounds": {
+        "x": 926.5,
+        "y": 518.5,
+        "width": 175.5,
+        "height": 12.5
+      }
+    },
+    {
+      "label": "Easing",
+      "bounds": {
+        "x": 927,
+        "y": 540.5,
+        "width": 30.5,
+        "height": 11.5
+      }
+    },
+    {
+      "label": "— Current:",
+      "bounds": {
+        "x": 926.5,
+        "y": 555.5,
+        "width": 54,
+        "height": 15.5
+      }
+    },
+    {
+      "label": "ン WS EF &2Gw0 BBO Baie, 画質 (フル ooooooo 20% マ )",
+      "bounds": {
+        "x": 112,
+        "y": 682,
+        "width": 994,
+        "height": 22
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "comp-name",
+      "expect": "at-least-one",
+      "verdict": "ambiguous",
+      "matchCount": 2,
+      "candidates": [
+        {
+          "label": "ー コン ン し & ビュ BM ポジ プレ (な ェクト トロ ) ショ poc-anchor-mx4vgbuv ル エフ コン = = x ー",
+          "bounds": {
+            "x": 92.5,
+            "y": 137,
+            "width": 914.5,
+            "height": 18.5
+          },
+          "insideWindow": true,
+          "topmostAtCenter": {
+            "pid": 61661,
+            "windowNumber": 12477,
+            "isOwned": true
+          }
+        },
+        {
+          "label": "Poc-anchor-mx4vgbuv",
+          "bounds": {
+            "x": 111.5,
+            "y": 172,
+            "width": 109.5,
+            "height": 16.5
+          },
+          "insideWindow": true,
+          "topmostAtCenter": {
+            "pid": 61661,
+            "windowNumber": 12477,
+            "isOwned": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "timeline-label",
+      "expect": "record",
+      "verdict": "absent",
+      "matchCount": 0,
+      "candidates": []
+    },
+    {
+      "id": "composition-label",
+      "expect": "record",
+      "verdict": "absent",
+      "matchCount": 0,
+      "candidates": []
+    },
+    {
+      "id": "absent-control",
+      "expect": "absent",
+      "verdict": "absent",
+      "matchCount": 0,
+      "candidates": []
+    }
+  ],
+  "outcome": "anchors-resolve",
+  "reason": "OCR line candidates mapped to global points; absent control verdict correct; positive anchors with in-window owned-topmost geometry: yes. OCR text is one leg of the composite basis — uniqueness, geometry and occlusion are recorded per candidate; no click vehicle is claimed.",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}
