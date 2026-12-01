@@ -98,6 +98,7 @@ import type {
   SupervisionStateDoc,
   SupervisionWindow,
 } from "../supervision/types.js";
+import type { SupervisionEvent } from "../supervision/machine.js";
 import type { ProbeCensus, ProbeSnapshot } from "../supervision/probe.js";
 
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -407,6 +408,14 @@ export type DriverOptions = {
      * remains the fallback when no live hook is wired.
      */
     subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+    /**
+     * Publish a supervision event the monitor's tick cannot produce
+     * (#544): a recovery outcome that ends in `quarantined` or
+     * `needs-human` is durable state, not only a caller-facing error.
+     * Optional — without it the phase stays whatever observation last
+     * wrote, exactly as before.
+     */
+    dispatch?(event: SupervisionEvent): boolean;
   };
   /**
    * Boot supervision hook (#339): invoked by `start()` after the
@@ -513,6 +522,7 @@ export class AeDriver {
     | {
         report(): SupervisionReport | null;
         subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+        dispatch?(event: SupervisionEvent): boolean;
       }
     | undefined;
   readonly #bootSupervision:
@@ -2067,6 +2077,20 @@ export class AeDriver {
       },
     });
     if (!outcome.recovered) {
+      // Terminal recovery outcomes are supervision state too (#544):
+      // an unmeasured window quarantines the session and a measured
+      // human-only window parks it at needs-human, so durable readers
+      // (`ae.supervisionState()`, detached supervisors, other consumers)
+      // see the same answer the caller just got — not a stale `blocked`.
+      // The machine owns validity: a refused transition is ignored,
+      // never forced.
+      if (this.#supervision?.dispatch !== undefined) {
+        if (outcome.code !== undefined) {
+          this.#supervision.dispatch({ kind: "quarantine", reason: outcome.evidence });
+        } else if (outcome.dialogTier === "human-required") {
+          this.#supervision.dispatch({ kind: "needs-human", reason: outcome.evidence });
+        }
+      }
       if (outcome.code !== undefined) {
         return { kind: "quarantined", error: new HostQuarantinedError(outcome.evidence) };
       }

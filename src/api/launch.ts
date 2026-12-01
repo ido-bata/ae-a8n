@@ -596,6 +596,10 @@ export async function openAfterEffects(
     supervision: {
       report: () => supervision?.report() ?? null,
       subscribe: (listener) => supervision?.subscribe(listener) ?? (() => undefined),
+      // Recovery outcomes the monitor cannot see (#544): quarantine and
+      // needs-human are durable phases, dispatched through the live
+      // monitor so the document and every reader agree.
+      dispatch: (event) => supervision?.dispatch(event) ?? false,
     },
     ...(bootTransport === null
       ? {}
