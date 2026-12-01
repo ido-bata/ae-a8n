@@ -1,0 +1,63 @@
+{
+  "schema": "a8n.poc-unknown-hold/v1",
+  "issue": 510,
+  "recordedAt": "2026-12-01T11:23:41.814Z",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T11:23:41.843Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "seed",
+      "at": "2026-12-01T11:23:41.843Z",
+      "sessionRoot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-hold-0XwHb0",
+      "record": "req-poc-unknown-1"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T11:23:52.174Z",
+      "pid": 17937,
+      "sessionRoot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-hold-0XwHb0"
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T11:23:55.499Z",
+      "closed": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T11:23:55.531Z",
+      "remaining": []
+    },
+    {
+      "name": "results",
+      "at": "2026-12-01T11:23:55.531Z",
+      "observe": {
+        "ok": true,
+        "attribution": "owned"
+      },
+      "mutationHeld": {
+        "refused": true,
+        "name": "UnknownScopeHoldError",
+        "code": "A8N-UNK-001",
+        "message": "windowOps.move was not sent: 1 earlier request(s) left an UNKNOWN outcome in scope session, and this operation's effect scope is covered by that hold. Reads may continue; reconcile or acknowledge the UNKNOWN request(s), or rebuild the session, before mutating again."
+      },
+      "frameAfterRefusal": {
+        "x": 80,
+        "y": 99,
+        "width": 1026,
+        "height": 644
+      },
+      "acknowledge": {
+        "transitioned": true
+      },
+      "mutationAfterAck": {
+        "verdict": "performed"
+      }
+    }
+  ],
+  "outcome": "pass",
+  "remainingInstances": []
+}
