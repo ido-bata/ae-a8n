@@ -581,6 +581,32 @@ describe("collectSessionDiagnostics", () => {
     expect(paths.some((p) => p.includes("Illustrator"))).toBe(false);
   });
 
+  it("collects AE CEP surface logs and CEPHtmlEngine crash reports (#336)", () => {
+    const home = homeWith({
+      "Library/Logs/CSXS/CEPHtmlEngine12-AEFT-27.0-com.adobe.AfterEffects.renderer.log": "cep ae\n",
+      "Library/Logs/CSXS/CEPHtmlEngine12-AEFT-27.0-com.ty-plus.ext.log": "cep ae ext\n",
+      "Library/Logs/CSXS/CEPHtmlEngine12-PPRO-25.0-com.adobe.Premiere.renderer.log": "cep pp\n",
+      "Library/Logs/CSXS/CEPHtmlEngine12-PHSP-27.0-com.adobe.Photoshop.log": "cep ps\n",
+      "Library/Logs/DiagnosticReports/CEPHtmlEngine-2026-11-26-101010.ips": "cep crash\n",
+      "Library/Logs/DiagnosticReports/After Effects-2026-11-26-101010.ips": "ae crash\n",
+    });
+    const report = collectSessionDiagnostics({
+      sessionRoot: root,
+      artifactsDir: join(root, "artifacts"),
+      host: { state: "alive", ownership: { kind: "owned", evidence: "t" }, pid: null, transport: "fake" },
+      since,
+      sources: darwinDiagnosticSources(home),
+      platform: "darwin",
+    });
+    const paths = report.logs.map((l) => l.sourcePath);
+    expect(paths.some((p) => p.includes("CEPHtmlEngine12-AEFT"))).toBe(true);
+    expect(paths.some((p) => p.includes("PPRO"))).toBe(false);
+    expect(paths.some((p) => p.includes("PHSP"))).toBe(false);
+    const crashes = report.crashReports.map((c) => c.name);
+    expect(crashes).toContain("CEPHtmlEngine-2026-11-26-101010.ips");
+    expect(crashes).toContain("After Effects-2026-11-26-101010.ips");
+  });
+
   it("never follows a symbolic link out of the log tree", () => {
     const home = homeWith({
       "Library/Logs/Adobe/After Effects/main.log": "ae log\n",
