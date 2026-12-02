@@ -391,8 +391,12 @@ async function main() {
 
     const yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
     const yBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
+    // Sweep top-down within the band (smallest y first): foreign windows
+    // commonly cover the bottom strip, and probing the likely-clear
+    // upper rows first finds hits before reaching the covered region.
+    // The consecutive-yield abort still bounds a fully-covered sweep.
     const band = [];
-    for (let y = yBottom; y >= yTop; y -= RULER_BAND.step) band.push(y);
+    for (let y = yTop; y <= yBottom; y += RULER_BAND.step) band.push(y);
     step("ruler-band-plan", { yTop: Math.round(yTop), yBottom: Math.round(yBottom), step: RULER_BAND.step, rows: band.length });
 
     // --- Phase 1: find the comp.time-active y -------------------------
