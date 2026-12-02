@@ -1,0 +1,207 @@
+{
+  "schema": "a8n.poc-dialog-readings-462/v1",
+  "issue": 462,
+  "recordedAt": "2026-12-02T01:43:50.465Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "launch": {
+      "ok": true,
+      "detail": {
+        "pid": 4672
+      }
+    },
+    "supervision-not-false-green": {
+      "ok": true,
+      "detail": {
+        "note": "false-green = every modal-window sample reported running+ok; blocked/quarantined/degraded/unavailable are all honest",
+        "snapshots": [
+          {
+            "phase": "quarantined",
+            "health": "ok"
+          }
+        ],
+        "snapshotCount": 1
+      }
+    },
+    "modal-reading-captured": {
+      "ok": true,
+      "detail": {
+        "surfaceId": "ax:1",
+        "source": "ax",
+        "title": "Unexpected modal injected by poc-462",
+        "modality": "modal",
+        "confidence": "partial"
+      }
+    }
+  },
+  "polls": [
+    {
+      "at": "2026-12-02T01:44:16.281Z",
+      "guiStatus": "observed",
+      "supervisionPhase": "quarantined",
+      "supervisionHealth": "ok",
+      "readings": [
+        {
+          "surfaceId": "ax:1",
+          "source": "ax",
+          "title": "Unexpected modal injected by poc-462",
+          "bodyText": "",
+          "buttons": [],
+          "modality": "modal",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "ax:2",
+          "source": "ax",
+          "title": null,
+          "bodyText": "",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "ax:3",
+          "source": "ax",
+          "title": "\u540d\u79f0\u672a\u8a2d\u5b9a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8",
+          "bodyText": "\u30b3\u30f3\u30dd\u30b8\u30b7\u30e7\u30f3\n\u30a8\u30d5\u30a7\u30af\u30c8\u30b3\u30f3\u30c8\u30ed\u30fc\u30eb\n%\n\u4eca\u65e5\u306e\u30d2\u30f3\u30c8\n3D \u30c6\u30ad\u30b9\u30c8\u3068\u30b7\u30a7\u30a4\u30d7\u306e\u30de\u30c6\u30ea\u30a2\u30eb : \u30bf\u30a4\u30e0\u30e9\u30a4\u30f3\u307e\u305f\u306f\u30d7\u30ed\u30d1\u30c6\u30a3\u30d1\u30cd\u30eb\u304b\u3089\u4e0a\u66f8\u304d\u3092\u8ffd\u52a0\u30e1\u30cb\u30e5\u30fc\u306e\u9805\u76ee\u3092\u9078\u629e\u3057\u307e\u3059\u3002\u6b21\u306b\u3001\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u30d1\u30cd\u30eb\u3067\u4efb\u610f\u306e\u30bf\u30a4\u30e0\u30e9\u30a4\u30f3\u30ec\u30a4\u30e4\u30fc\u307e\u305f\u306f Substance 3D \u30de\u30c6\u30ea\u30a2\u30eb\u3092\u9078\u629e\u3057\u30013D \u30b5\u30fc\u30d5\u30a7\u30b9\u306b\u9069\u7528\u3057\u307e\u3059\u3002\r\r-",
+          "buttons": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "modality": "non-modal",
+          "confidence": "high"
+        },
+        {
+          "surfaceId": "census:2194",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "\u76e3 \u3002 AfterEffects \u30d5\u30a1\u30a4\u30eb \u7de8\u96c6 \u30b3\u30f3\u30dd\u30b8\u30b7\u30e7\u30f3 \u30ec\u30a4\u30e4\u30fc \u30a8\u30d5\u30a7\u30af\u30c8 \u30a2\u30cb\u30e1\u30fc\u30b7\u30e7\u30f3 WR \u30a6\u30a3\u30f3\u30c9\u30a6           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2190",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "unreadable"
+        },
+        {
+          "surfaceId": "census:2193",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "\u308bMr lt 777 GR \u30b3\u30de\u30dd\u30b8\u30b7ny \u30a4\u30d5\u30e7\u30f3\u30c8 \u30bd\u30cb\u30d1\u30fc\u30b7n\u30c3YR \u30c4\u30a4\u30f3\u30c9\u306e            \u30eb\u30d7",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2191",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "AU \u30d5\u30a1\u30a4\u30ebSR \u30b3\u30f3\u30dd\u30f3Pny \u30a4\u30c8\u30d5\u30a3\u30e7\u30f3\u30c8 Fok\u2014vay RE \u30a4\u30f3\u30c9\u306e            \u30eb\u30d7",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2192",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "\u76e3 \u3002 AfterEffects =\u30d5\u30a1\u30a4\u30eb \u7de8\u96c6 \u30b3\u30f3\u30dd\u30b8\u30b7\u30e7\u30f3 \u30ec\u30a4\u30e4\u30fc \u30a8\u30d5\u30a7\u30af\u30c8 \u30a2\u30cb\u30e1\u30fc\u30b7\u30e7\u30f3 WR \u30a6\u30a3\u30f3\u30c9\u30a6           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        }
+      ],
+      "axWindows": 3,
+      "axSuspect": false
+    }
+  ],
+  "outcome": "pass",
+  "hostScript": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-poc-462-hatnxS/a8n-poc-462-host.jsx",
+  "pid": 4672,
+  "modalCall": {
+    "ok": false,
+    "error": "After Effects 4672 shows \"AXLayoutArea/AXDialog \"Unexpected modal injected by poc-462\" []\", which is not a dialog class this project has measured. No button was pressed and no key was sent (A8N-SEC-001). The state is unknown, so the run is quarantined: answer the window by hand and inspect the scree"
+  },
+  "notes": [
+    "ScriptUI Window(\"dialog\") raised via extension method poc.modal on owned AE 2027 (pid 4672).",
+    "This instance's dialog was AX-visible: reading source=\"ax\", surfaceId=\"ax:1\", modality=\"modal\", confidence=\"partial\", correct injected title. ScriptUI dialog AX-visibility varies per launch (S3 eval runs observed AX-empty trees); the AX-invisible variant remains unreproduced \u2014 recorded honestly.",
+    "supervision reported quarantined during the modal window \u2014 no false green (#321 invariant held).",
+    "Teardown: graceful close was abandoned under the modal (expected); AfterEffects.terminate permit+force ended pid 4672."
+  ]
+}
