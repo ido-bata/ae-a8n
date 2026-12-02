@@ -135,6 +135,7 @@ Session-stream posting and shared-state mutation are **global in effect** even w
 - Dedicated/isolated sessions (uid-asid / host-and-user proven per `sessionIdentity`) relax the *human-consent* requirement to an isolation check — the session is already proven non-interfering — but never relax target identity or cleanup.
 - Shared/attached sessions additionally require the session to be the caller's own GUI session (the `local` probe intent path), matching how panel `mutate-gui` treats console sessions in the panel spec §7.1.
 - Authorization is per-operation-class, recorded in the audit event, and never implied by a prior grant.
+- The grant is caller-supplied per `ae.input(locator, { authorization })` call (#596): a `"session"` grant names the dedicated session id, a `"target"` grant names pid + surface key (`panelTargetSurfaceKey`) + operation classes. The grant is verified per operation by `inputAuthorizationVerdict`; a mismatched or absent grant refuses honestly (`unavailable`/`refused`), and supplying a grant never bypasses `inputMutationGate()` — mutation classes stay refused until the A-SAFETY audit clears them.
 
 ### 5.5 Cleanup contract
 
