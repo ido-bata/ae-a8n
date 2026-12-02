@@ -1,0 +1,319 @@
+{
+  "schema": "a8n.poc-pixel-press-552/v1",
+  "issue": 552,
+  "adr": "docs/adr/0010-console-session-pixel-press.md",
+  "recordedAt": "2026-12-02T01:54:09.969Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "launch": {
+      "ok": true,
+      "detail": {
+        "pid": 71305
+      }
+    },
+    "ax-unserviceable-window": {
+      "ok": false,
+      "detail": {
+        "axSuspectSeen": false,
+        "lastGui": {
+          "axSuspect": false,
+          "axWindows": 2,
+          "census": 7,
+          "axSuspectReason": null
+        }
+      }
+    },
+    "modal-dismissed": {
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "error": null,
+        "code": null
+      }
+    },
+    "continuation": {
+      "ok": false,
+      "detail": {
+        "ok": false,
+        "error": "params must be an object"
+      }
+    }
+  },
+  "events": [
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:25.841Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:29.032Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:32.201Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:35.406Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:38.587Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:41.787Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:44.985Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:48.173Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:51.351Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:54.519Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:54:57.705Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:00.880Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:04.067Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:07.401Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:10.624Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:13.931Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:17.128Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:20.310Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:23.507Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:26.700Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:29.883Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:33.088Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:36.451Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:39.632Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:42.802Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:45.980Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:49.172Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:52.340Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "ax-poll",
+      "at": "2026-12-02T01:55:55.508Z",
+      "axSuspect": false,
+      "axWindows": 2,
+      "census": 7
+    },
+    {
+      "name": "modal-fired",
+      "at": "2026-12-02T01:55:58.537Z",
+      "timeoutMs": 45000
+    },
+    {
+      "name": "phase",
+      "at": "2026-12-02T01:55:58.538Z",
+      "phase": "running"
+    },
+    {
+      "name": "phase",
+      "at": "2026-12-02T01:56:02.218Z",
+      "phase": "recovering"
+    }
+  ],
+  "outcome": "partial",
+  "pid": 71305,
+  "axSuspectAtModal": false,
+  "phaseLog": [
+    {
+      "at": 1796176558538,
+      "phase": "running"
+    },
+    {
+      "at": 1796176562218,
+      "phase": "recovering"
+    }
+  ],
+  "modalResult": {
+    "ok": true
+  },
+  "continuation": {
+    "ok": false,
+    "error": "params must be an object"
+  },
+  "tracePixelHits": [
+    {
+      "seq": 39,
+      "ts": "2026-12-02T01:56:00.986Z",
+      "op": "session.recover",
+      "status": "ok",
+      "durationMs": 0,
+      "result": {
+        "recovered": true,
+        "evidence": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-poc-552-F6QTnU/session/artifacts/recovery-009bb88b-49ed-4655-9092-cdf193d8f6e7.evidence.json",
+        "supervision": "blocked/degraded",
+        "outcome": "dismissed",
+        "window": "AXWindow/AXDialog \"\u901a\u77e5\" [OK] says \"ae-a8n: poc-552 pixel press probe \u2014 dismiss me\"",
+        "screenshot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-poc-552-F6QTnU/session/artifacts/recovery-009bb88b-49ed-4655-9092-cdf193d8f6e7.png",
+        "screenshotAfter": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-poc-552-F6QTnU/session/artifacts/recovery-009bb88b-49ed-4655-9092-cdf193d8f6e7-after.png"
+      },
+      "epoch": "cdf58e95-7d4e-40a2-b102-afd135eb6144"
+    },
+    {
+      "seq": 40,
+      "ts": "2026-12-02T01:56:00.987Z",
+      "op": "ui.alert",
+      "status": "ok",
+      "durationMs": 2478,
+      "result": {
+        "recovered": true,
+        "dismissed": true,
+        "message": "ae-a8n: poc-552 pixel press probe \u2014 dismiss me"
+      },
+      "requestId": "009bb88b-49ed-4655-9092-cdf193d8f6e7",
+      "epoch": "cdf58e95-7d4e-40a2-b102-afd135eb6144"
+    }
+  ],
+  "note": "AX stayed serviceable \u2014 the AX press path (not pixel press) may have dismissed the dialog; check tracePixelHits for the channel",
+  "notes": [
+    "AX stayed serviceable this run (axSuspect never fired) \u2014 the dialog was dismissed via the AX press path (recovery outcome 'dismissed', AXWindow/AXDialog), NOT the ADR-0010 pixel press. The compound AX-dead + auto-safe-dialog state remains unreproduced; this file documents the harness and the honest negative."
+  ]
+}
