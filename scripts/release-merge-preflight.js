@@ -88,7 +88,10 @@ export function evaluatePreflight({ pr, train, tip, aheadBy, runs }) {
 }
 
 function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf8" }).trim();
+  // `compare/main...release-*` can be several MB on a long train; the
+  // default 1MB execFileSync buffer fails closed with ENOBUFS before the
+  // preflight can verify anything.
+  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 function ghJson(path) {
   return JSON.parse(gh(["api", path]));
