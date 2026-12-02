@@ -1,0 +1,465 @@
+{
+  "schema": "a8n.poc-workspace-switch/v1",
+  "issues": [
+    363,
+    509
+  ],
+  "recordedAt": "2026-12-01T19:41:20.835Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T19:41:20.861Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T19:41:29.134Z",
+      "pid": 63673
+    },
+    {
+      "name": "capabilities",
+      "at": "2026-12-01T19:41:34.195Z",
+      "platform": "darwin",
+      "observe": {
+        "support": "implemented",
+        "verification": "automated test",
+        "reason": "menu checkmark identity + panel frames + read-only workspace XML are wired but AE's menu AX fidelity and the XML layout are unverified on a real host"
+      },
+      "switchWorkspace": {
+        "support": "partial",
+        "verification": "automated test",
+        "reason": "permitted by workspaceMutationGate() on the #509-cleared menu-invoke class (Window/ウィンドウ top-level allowlist, menu-ax AXPress vehicle verified dispatching on real host); the workspace checkmark postcondition and ja menu-path resolution are contract-tested but the end-to-end switch on a real AE is unverified"
+      },
+      "arrange": {
+        "support": "unsupported",
+        "verification": "automated test",
+        "reason": "no drag vehicle exists yet — the B-IME mouse-drag poster (specs/ime-input/spec.md §6, #372) is unimplemented, so arrange refuses unsupported even where the mutation gate would allow"
+      },
+      "verifyRestore": {
+        "support": "implemented",
+        "verification": "automated test",
+        "reason": "frame-equality + XML-record comparison is observe-class and runs wherever an owned target is attested; what it proves about a real AE restore is unverified on a real host"
+      },
+      "monitors": {
+        "support": "implemented",
+        "verification": "automated test",
+        "reason": "display census (CGGetActiveDisplayList bounds/pixels/backingScale) + per-frame display membership and mixed-DPI flags are observe-class evidence; single-display hosts report topology \"single\" honestly, and per-monitor restore fidelity stays unverified on a real host (spec §11)"
+      }
+    },
+    {
+      "name": "observe",
+      "at": "2026-12-01T19:41:34.541Z",
+      "identity": {
+        "status": "resolved",
+        "target": {
+          "pid": 63673,
+          "workspace": {
+            "name": "デフォルト",
+            "persisted": false
+          },
+          "resolvedAt": "2026-12-01T19:41:34.447Z"
+        },
+        "item": {
+          "title": "デフォルト",
+          "path": [
+            10,
+            1,
+            7
+          ],
+          "enabled": true,
+          "check": "checked",
+          "persisted": false
+        }
+      },
+      "menu": {
+        "available": true,
+        "reason": null
+      },
+      "xml": "observed",
+      "failures": []
+    },
+    {
+      "name": "listWorkspaces",
+      "at": "2026-12-01T19:41:34.723Z",
+      "entries": [
+        {
+          "title": "すべてのパネル",
+          "path": [
+            10,
+            1,
+            1
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "アニメーション",
+          "path": [
+            10,
+            1,
+            2
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "エッセンシャルグラフィックス",
+          "path": [
+            10,
+            1,
+            3
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "エフェクト",
+          "path": [
+            10,
+            1,
+            4
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "カラー",
+          "path": [
+            10,
+            1,
+            5
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "テキスト",
+          "path": [
+            10,
+            1,
+            6
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "デフォルト",
+          "path": [
+            10,
+            1,
+            7
+          ],
+          "enabled": true,
+          "check": "checked",
+          "persisted": false
+        },
+        {
+          "title": "ドッキングなし",
+          "path": [
+            10,
+            1,
+            8
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "ペイント",
+          "path": [
+            10,
+            1,
+            9
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "モーショントラッキング",
+          "path": [
+            10,
+            1,
+            10
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "ライブラリ",
+          "path": [
+            10,
+            1,
+            11
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "レビュー",
+          "path": [
+            10,
+            1,
+            12
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "学習",
+          "path": [
+            10,
+            1,
+            13
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "小さい画面",
+          "path": [
+            10,
+            1,
+            14
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "最小構成",
+          "path": [
+            10,
+            1,
+            15
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "標準",
+          "path": [
+            10,
+            1,
+            16
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "「デフォルト」を保存されたレイアウトにリセット",
+          "path": [
+            10,
+            1,
+            18
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "このワークスペースへの変更を保存",
+          "path": [
+            10,
+            1,
+            19
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "新規ワークスペースとして保存...",
+          "path": [
+            10,
+            1,
+            20
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        },
+        {
+          "title": "ワークスペースを編集...",
+          "path": [
+            10,
+            1,
+            22
+          ],
+          "enabled": true,
+          "check": "unknown",
+          "persisted": false
+        }
+      ]
+    },
+    {
+      "name": "switch-candidates",
+      "at": "2026-12-01T19:41:34.723Z",
+      "activeName": "デフォルト",
+      "persisted": [],
+      "candidates": [
+        "すべてのパネル",
+        "アニメーション",
+        "エッセンシャルグラフィックス",
+        "エフェクト",
+        "カラー",
+        "テキスト",
+        "ドッキングなし",
+        "ペイント",
+        "モーショントラッキング",
+        "ライブラリ",
+        "レビュー",
+        "学習",
+        "小さい画面",
+        "最小構成",
+        "標準",
+        "「デフォルト」を保存されたレイアウトにリセット",
+        "このワークスペースへの変更を保存",
+        "新規ワークスペースとして保存...",
+        "ワークスペースを編集..."
+      ]
+    },
+    {
+      "name": "arrange-gate",
+      "at": "2026-12-01T19:41:34.724Z",
+      "error": "WorkspaceError: no drag vehicle is wired for workspace arrange; the B-IME mouse-drag poster (specs/ime-input/spec.md §6) is not implemented in this slice — the contract and its tests run against injected fakes"
+    },
+    {
+      "name": "すべてのパネル",
+      "at": "2026-12-01T19:41:35.902Z",
+      "ms": 1178,
+      "error": null
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T19:41:36.653Z"
+    }
+  ],
+  "result": {
+    "activeBefore": "デフォルト",
+    "entries": [
+      {
+        "title": "すべてのパネル",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "アニメーション",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "エッセンシャルグラフィックス",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "エフェクト",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "カラー",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "テキスト",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "デフォルト",
+        "check": "checked",
+        "persisted": false
+      },
+      {
+        "title": "ドッキングなし",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "ペイント",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "モーショントラッキング",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "ライブラリ",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "レビュー",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "学習",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "小さい画面",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "最小構成",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "標準",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "「デフォルト」を保存されたレイアウトにリセット",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "このワークスペースへの変更を保存",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "新規ワークスペースとして保存...",
+        "check": "unknown",
+        "persisted": false
+      },
+      {
+        "title": "ワークスペースを編集...",
+        "check": "unknown",
+        "persisted": false
+      }
+    ],
+    "switchedTo": "すべてのパネル",
+    "switchError": null,
+    "checkConfirmed": true,
+    "activeAfter": "すべてのパネル",
+    "framesChanged": true,
+    "xmlChanged": [],
+    "arrangeError": "WorkspaceError: no drag vehicle is wired for workspace arrange; the B-IME mouse-drag poster (specs/ime-input/spec.md §6) is not implemented in this slice — the contract and its tests run against injected fakes"
+  },
+  "outcome": "pass"
+}

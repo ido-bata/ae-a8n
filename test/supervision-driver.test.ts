@@ -19,10 +19,14 @@ import { FakeAfterEffectsTransport } from "../src/testing/fake-transport.js";
 import {
   applySupervisionEvent,
   initialSupervisionDoc,
+  type SupervisionEvent,
 } from "../src/supervision/machine.js";
+import { supervisionNextActions } from "../src/supervision/guidance.js";
 import type {
   SupervisionReport,
+  SupervisionReportFacts,
   SupervisionStateDoc,
+  SupervisionWindow,
 } from "../src/supervision/types.js";
 
 class SlowTransport extends FakeAfterEffectsTransport {
@@ -67,7 +71,21 @@ class HangTransport extends FakeAfterEffectsTransport {
   }
 }
 
-function blockedDoc(): SupervisionStateDoc {
+function blockedDoc(
+  windows: readonly SupervisionWindow[] = [
+    {
+      title: "mystery",
+      role: "AXWindow",
+      subrole: null,
+      texts: [],
+      buttons: [],
+      blocking: true,
+      tier: "unknown",
+      dialogClass: null,
+      code: "A8N-SEC-001",
+    },
+  ],
+): SupervisionStateDoc {
   const now = new Date();
   const result = applySupervisionEvent(
     initialSupervisionDoc({ now }),
@@ -75,19 +93,7 @@ function blockedDoc(): SupervisionStateDoc {
       kind: "blocking-observed",
       blocking: {
         host: "none",
-        windows: [
-          {
-            title: "mystery",
-            role: "AXWindow",
-            subrole: null,
-            texts: [],
-            buttons: [],
-            blocking: true,
-            tier: "unknown",
-            dialogClass: null,
-            code: "A8N-SEC-001",
-          },
-        ],
+        windows,
         detail: "test block",
       },
       reason: "test",
@@ -101,7 +107,7 @@ function blockedDoc(): SupervisionStateDoc {
 }
 
 function blockedReport(doc: SupervisionStateDoc): SupervisionReport {
-  return {
+  const facts: SupervisionReportFacts = {
     status: "observed",
     source: "state",
     doc,
@@ -109,18 +115,25 @@ function blockedReport(doc: SupervisionStateDoc): SupervisionReport {
     healthDetail: null,
     readAt: new Date().toISOString(),
   };
+  return {
+    ...facts,
+    stateFile: join(sessionRoot, "supervision.json"),
+    nextActions: supervisionNextActions(facts),
+  };
 }
 
 let sessionRoot: string;
 let transport: SlowTransport;
 let attempts: RecoveryContext[];
 let report: SupervisionReport | null;
+let dispatched: SupervisionEvent[];
 
 beforeEach(() => {
   sessionRoot = mkdtempSync(join(tmpdir(), "a8n-supdrv-"));
   transport = new SlowTransport();
   attempts = [];
   report = null;
+  dispatched = [];
 });
 
 afterEach(() => {
@@ -137,7 +150,13 @@ function makeDriver(
     transport: active,
     sessionRoot,
     trace,
-    supervision: { report: () => report },
+    supervision: {
+      report: () => report,
+      dispatch: (event) => {
+        dispatched.push(event);
+        return true;
+      },
+    },
     ...(recovery === undefined ? {} : { recovery }),
     defaultTimeoutMs: options.timeoutMs ?? 5_000,
     recoveryGraceMs: 300,
@@ -188,6 +207,139 @@ describe("supervision-aware result waits (#285)", () => {
       .then(() => null, (e: unknown) => e);
     expect(error).toBeInstanceOf(HostQuarantinedError);
     expect(attempts).toHaveLength(0);
+  });
+
+  it("publishes a quarantine event when recovery ends quarantined (#544)", async () => {
+    const quarantined: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "quarantined" as const,
+          code: "A8N-SEC-001" as const,
+          evidence: "unmeasured blocking window; nothing was pressed",
+        }),
+    };
+    const driver = makeDriver(quarantined);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(blockedDoc());
+
+    await driver
+      .call("app.info", {}, { timeoutMs: 5_000 })
+      .then(() => null, (e: unknown) => e);
+    expect(dispatched.filter((e) => e.kind === "quarantine")).toHaveLength(1);
+  });
+
+  it("publishes needs-human when recovery refuses a human-required window (#544)", async () => {
+    const humanOnly: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "licence window; a human must sign in",
+          dialogTier: "human-required" as const,
+        }),
+    };
+    const driver = makeDriver(humanOnly);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(blockedDoc());
+
+    const info = await driver.call<{ version: string }>("app.info", {}, { timeoutMs: 5_000 });
+    expect(info.version).toBe("26.0.0");
+    expect(dispatched.filter((e) => e.kind === "needs-human")).toHaveLength(1);
+    expect(dispatched.some((e) => e.kind === "quarantine")).toBe(false);
+  });
+
+  it("publishes no terminal event for a recovered or unresolved outcome (#544)", async () => {
+    const unresolved: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "window vanished before classification",
+        }),
+    };
+    const driver = makeDriver(unresolved);
+    await driver.start();
+    transport.delayMs = 400;
+    // No classified blocking window: the monitor's tiers decide nothing.
+    report = blockedReport(blockedDoc([]));
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.some((e) => e.kind === "quarantine" || e.kind === "needs-human")).toBe(false);
+  });
+
+  it("escalates from the monitor's tiers when recovery is refused unclassified (#547 follow-up)", async () => {
+    const refused: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "the target session is the console session; no GUI action was taken",
+        }),
+    };
+    const driver = makeDriver(refused);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(
+      blockedDoc([
+        {
+          title: "save?",
+          role: "AXLayoutArea",
+          subrole: "AXDialog",
+          texts: ["save changes?"],
+          buttons: ["Save", "Don't Save", "Cancel"],
+          blocking: true,
+          tier: "human-required",
+          dialogClass: "after-effects-unsaved-changes",
+          code: "A8N-AE-011",
+        },
+      ]),
+    );
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.filter((e) => e.kind === "needs-human")).toHaveLength(1);
+    expect(dispatched.some((e) => e.kind === "quarantine")).toBe(false);
+  });
+
+  it("quarantines on an unmeasured blocking window when recovery is refused unclassified", async () => {
+    const refused: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "the target session is the console session; no GUI action was taken",
+        }),
+    };
+    const driver = makeDriver(refused);
+    await driver.start();
+    transport.delayMs = 400;
+    // The default blockedDoc window is tier "unknown", blocking: true.
+    report = blockedReport(blockedDoc());
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.filter((e) => e.kind === "quarantine")).toHaveLength(1);
+    expect(dispatched.some((e) => e.kind === "needs-human")).toBe(false);
+  });
+
+  it("does not escalate an expected-modal refusal or an auto-safe window", async () => {
+    const refusedExpected: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "refused" as const,
+          evidence: "expected modal left for its registered owner",
+          expectedModal: "rc-s3-expected-ui-alert",
+        }),
+    };
+    const driver = makeDriver(refusedExpected);
+    await driver.start();
+    transport.delayMs = 400;
+    report = blockedReport(blockedDoc());
+
+    await driver.call("app.info", {}, { timeoutMs: 5_000 });
+    expect(dispatched.some((e) => e.kind === "quarantine" || e.kind === "needs-human")).toBe(false);
   });
 
   it("does not consult supervision when no monitor report exists", async () => {

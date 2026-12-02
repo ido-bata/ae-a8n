@@ -4,8 +4,8 @@
  *   node scripts/check-release.js [<tag>]
  *
  * - Every publish stages under the `next` dist-tag. Promoting `latest` is a
- *   separate, gated act (#75: both platforms' real-host evidence for the
- *   exact candidate), never something publishConfig may default to. A
+ *   separate, gated act (#75: current per-platform real-host evidence for
+ *   the exact candidate), never something publishConfig may default to. A
  *   `0.x` version staged under `next` is an early-development release: the
  *   unverified scope is stated in README / CHANGELOG / the evidence record,
  *   not encoded in the version number.

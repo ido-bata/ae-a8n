@@ -1,0 +1,10 @@
+{
+ "a6b182f8-e3b6-4838-afa4-07ad66d1bcc2": {
+  "AppStateDunamisSessionID": "a6b182f8-e3b6-4838-afa4-07ad66d1bcc2",
+  "OriginalMetadata": "{\"event.build\":\"release\",\"event.dts_start\":\"2026-11-29T11:37:47.587+0900\",\"source.version\":\"27.0.0.78\"}",
+  "MetadataVersion": 6,
+  "SessionDuration": 32,
+  "AppState": 3,
+  "ProcessID": 63374
+ }
+}

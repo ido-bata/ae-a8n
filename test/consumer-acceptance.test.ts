@@ -133,6 +133,26 @@ describe("scripts/check-dispatcher-acceptance.js (#148)", () => {
     }
   });
 
+  it("gives the fake lane's in-process heartbeat a starvation-proof freshness budget (#472)", () => {
+    // The fake dispatcher's state.json is rewritten by a timer inside the
+    // probe process itself, so consumer-side synchronous work — the
+    // census-attributed GUI supervision monitor's Accessibility queries
+    // against whatever single real AE happens to be running — can hold
+    // the event loop past the production 10s default and read as "no
+    // fresh state.json" at the next launch. A real AE-hosted dispatcher
+    // cannot be starved this way, so the budget is a fake-lane-only
+    // override: every transport the fake lane launches must carry it,
+    // including the isolation-check launches inside runIsolationChecks.
+    expect(dispatcherScript).toContain("IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
+    expect(dispatcherScript).toContain("heartbeatStaleMs");
+    // The fake lane's own transport and the shared isolation checks both
+    // pass the budget; the real lane's call site must not.
+    const fakeCall = dispatcherScript.indexOf("heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
+    expect(fakeCall).toBeGreaterThan(-1);
+    const realCall = dispatcherScript.lastIndexOf("runIsolationChecks({");
+    expect(dispatcherScript.slice(realCall)).not.toContain("IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
+  });
+
   it("reports a machine-readable result where blocked can never read as pass", () => {
     // Every probe ends with an A8N_RESULT json line; the wrapper emits one
     // for the whole run and maps blocked to exit 3, fail to exit 1.

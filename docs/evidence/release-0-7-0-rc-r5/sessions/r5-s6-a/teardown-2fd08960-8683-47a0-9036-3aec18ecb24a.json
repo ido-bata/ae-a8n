@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.teardown/v1",
+  "sessionId": "2fd08960-8683-47a0-9036-3aec18ecb24a",
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s6-a",
+  "evaluatedAt": "2026-11-29T00:14:05.268Z",
+  "verdict": "unverifiable",
+  "items": [
+    {
+      "area": "process",
+      "verdict": "unverifiable",
+      "detail": "session close failed: オブジェクトが無効です; whether the host was left running is unproven"
+    },
+    {
+      "area": "input",
+      "verdict": "clean",
+      "detail": "no input operations ran this session"
+    },
+    {
+      "area": "leases",
+      "verdict": "clean",
+      "detail": "0 audit row(s) for pid 53514: 0 acquire, 0 release/reap"
+    },
+    {
+      "area": "recorder",
+      "verdict": "clean",
+      "detail": "no recording ops ran; no evidence index expected"
+    },
+    {
+      "area": "supervision",
+      "verdict": "clean",
+      "detail": "monitor lease free; supervision.json retained as durable state (phase=running) — it expires per its TTL and is required by resume/rebuild, not session residue"
+    },
+    {
+      "area": "artifacts",
+      "verdict": "clean",
+      "detail": "artifacts retained at /tmp/rc436r5-sessions/r5-s6-a/artifacts (evidence, not residue)"
+    }
+  ],
+  "reportPath": null
+}

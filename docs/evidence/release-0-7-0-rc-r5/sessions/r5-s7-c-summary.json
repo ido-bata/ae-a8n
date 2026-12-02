@@ -1,0 +1,62 @@
+{
+  "label": "r5-s7-c",
+  "scenarioId": "RC-S7",
+  "verdict": "fail",
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T00:53:21.577Z",
+      "durationMs": 16269,
+      "expected": "owned launch with rc436 extension",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "slow-op-timeout",
+      "startedAt": "2026-11-29T00:53:37.847Z",
+      "durationMs": 12744,
+      "expected": "rc436.slowOp(20000) with timeoutMs=3000 → TimeoutError, outcome unproven",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "After Effects did not answer rc436.slowOp within 3000ms; the After Effects process is still running but did not answer; the call took 12439ms in total"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "After Effects did not answer rc436.slowOp within 3000ms; the After Effects process is still running but did not answer; the call took 12439ms in total"
+      }
+    },
+    {
+      "stepId": "follow-up-call",
+      "startedAt": "2026-11-29T00:53:50.591Z",
+      "durationMs": 13237,
+      "expected": "rc436.projectState after the timed-out op returns the late-completed state",
+      "actual": {
+        "file": null,
+        "dirty": false,
+        "itemCount": 0
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:54:03.828Z",
+      "durationMs": 136018,
+      "expected": "close owned (discard any dirty state)",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed: After Effects did not exit within 120000 ms of app.quit; it was left running; the process still owns window(s): \"警告\", \"名称未設定プロジェクト\""
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed: After Effects did not exit within 120000 ms of app.quit; it was left running; the process still owns window(s): \"警告\", \"名称未設定プロジェクト\""
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "residue",
+    "ref": "/tmp/rc436r5-sessions/r5-s7-c/teardown-d815ef83-ca08-48ca-94e1-c4fef963f854.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s7-c"
+}

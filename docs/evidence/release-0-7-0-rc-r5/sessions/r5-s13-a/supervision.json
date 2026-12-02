@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 26677 still names the recorded After Effects (started 2026-11-29T00:24:29.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 26677 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 26677; pid 26677 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 26677 is proven gone; removed stale app-state session record ebc051f0-2645-4c18-814c-0f8521d026ed (pid 26677) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "bd03deb3-a02a-438d-b746-e8eea014acb8",
+      "method": "app.info",
+      "since": "2026-11-29T00:24:35.015Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T00:27:18.867Z",
+  "deadline": "2026-11-29T00:42:18.867Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX listing included 2 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign; AX listing included 1 window(s) no census window accounts for — excluded as unattributed; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "pid 26677 still names the recorded After Effects (started 2026-11-29T00:24:29.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 26677 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 26677",
+    "pid 26677 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 26677 is proven gone",
+    "removed stale app-state session record ebc051f0-2645-4c18-814c-0f8521d026ed (pid 26677) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 25643,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T00:24:30.695Z",
+    "heartbeatAt": "2026-11-29T00:26:00.689Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T00:24:30.696Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T00:27:18.867Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 26677 still names the recorded After Effects (started 2026-11-29T00:24:29.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 26677 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 26677; pid 26677 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 26677 is proven gone; removed stale app-state session record ebc051f0-2645-4c18-814c-0f8521d026ed (pid 26677) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T00:27:18.867Z"
+}

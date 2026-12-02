@@ -14,12 +14,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AeDriver, TimeoutError } from "../src/driver/driver.js";
-import type { GuiWindowInfo } from "../src/driver/gui-recovery.js";
+import type { WindowServerWindow } from "../src/platform/darwin/window-census.js";
+import type { GuiAppState, GuiWindowInfo } from "../src/driver/gui-recovery.js";
 import {
   KNOWN_DIALOG_CLASSES,
   MacHostRecovery,
   chooseRecoveryWindow,
   classifyDialog,
+  type GuiRecoverySurface,
   type HostRecovery,
 } from "../src/driver/recovery.js";
 import type { HostOwnership, HostTransport, InvokeOptions } from "../src/driver/transport.js";
@@ -103,6 +105,33 @@ class BlockedTransport implements HostTransport {
 
   close(): Promise<void> {
     // Nothing to close.
+    return Promise.resolve();
+  }
+}
+
+/**
+ * A host whose invoke stalls the event loop past the call budget and then
+ * writes the result before returning — the shape a synchronous supervision
+ * observation produces on a busy AE (#571). The deadline timer cannot fire
+ * while the loop is blocked, so the result wait is entered with the budget
+ * already spent.
+ */
+class StallingTransport extends BlockedTransport {
+  override invoke(_entryScriptPath: string, _options?: InvokeOptions): Promise<void> {
+    this.invocations += 1;
+    const inbox = join(root, "inbox");
+    const file = readdirSync(inbox).find((name) => name.endsWith(".request.json"));
+    this.pendingId = file === undefined ? null : file.replace(".request.json", "");
+    // Block the loop well past the driver's 200ms default timeout. The
+    // deadline timer is due mid-wait but cannot run until this returns.
+    const until = Date.now() + 500;
+    while (Date.now() < until) {
+      /* spin */
+    }
+    // The request finishes while the loop was stalled: its result is
+    // genuine, but it landed after the budget — it must not be adopted
+    // as a plain `ok`.
+    this.finish({ version: "26.5x89" });
     return Promise.resolve();
   }
 }
@@ -271,6 +300,17 @@ describe("a timeout followed by a recovery", () => {
     expect(ops.map((event) => event.status)).toEqual(["timeout"]);
   });
 
+  it("does not adopt a genuine result that landed after the deadline (#571)", async () => {
+    // The event loop was stalled past the budget, so the deadline check
+    // only runs once the result file already exists. The timeout must
+    // still surface — the late result is reconciled through recovery,
+    // never silently adopted as a plain `ok`.
+    const transport = new StallingTransport();
+    const driver = startDriver(transport);
+    await expect(driver.call("app.info", {})).rejects.toBeInstanceOf(TimeoutError);
+    expect(transport.invocations).toBe(1);
+  });
+
   it("records the operation exactly once when the host is quarantined (#20)", async () => {
     const transport = new BlockedTransport();
     const recovery: HostRecovery = {
@@ -286,6 +326,30 @@ describe("a timeout followed by a recovery", () => {
     await driver.call("app.info", {}).catch(() => undefined);
     const ops = readOps("app.info");
     expect(ops).toHaveLength(1);
+  });
+
+  it("leaves the quarantined request unresolved, not settled-error (#529)", async () => {
+    // The request was dispatched and timed out; quarantine only means the
+    // recovery refused to touch the blocker. The operation's outcome is
+    // still unknowable — a late result may yet arrive — so the execution
+    // record must stay `timed-out` (visible to pendingRequests), never
+    // `settled`/`error`, which would claim a proven failure.
+    const transport = new BlockedTransport();
+    const recovery: HostRecovery = {
+      attempt: () =>
+        Promise.resolve({
+          recovered: false,
+          outcome: "quarantined",
+          code: "A8N-SEC-001",
+          evidence: "a licence dialog is open; nothing was pressed",
+        }),
+    };
+    const driver = startDriver(transport, recovery);
+    await driver.call("app.info", {}).catch(() => undefined);
+    const pending = driver.pendingRequests();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.method).toBe("app.info");
+    expect(pending[0]?.state).toBe("timed-out");
   });
 });
 
@@ -333,6 +397,30 @@ describe("which window a recovery may act on", () => {
     expect(choice.window.title).toBe("");
     expect(choice.blockingCount).toBe(1);
     expect(choice.dialogClass).toBe("ae-a8n ui.alert");
+  });
+
+  it("acts on the measured project-conversion notice and may press its unlabeled button (#481)", () => {
+    // Observed on AE 27.0.0 (docs/evidence/481-quit-modal/): the notice's
+    // sole button has no AX name, so the listing reports "missing value".
+    // The class declares that title as an extra press candidate; the
+    // standard endings still come first.
+    const notice: GuiWindowInfo = {
+      title: "警告",
+      role: "AXWindow",
+      subrole: "AXDialog",
+      buttons: [{ title: "missing value", description: "", position: null, size: null }],
+      texts: [
+        "このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する必要があります。元のファイルは変更されません。",
+      ],
+    };
+    const dialogClass = classifyDialog(notice);
+    expect(dialogClass?.name).toBe("after-effects-project-conversion-notice");
+    expect(dialogClass?.extraPressTitles).toEqual(["missing value"]);
+    const choice = chooseRecoveryWindow([notice]);
+    expect(choice.kind).toBe("known");
+    if (choice.kind === "known") {
+      expect(choice.dialogClass).toBe("after-effects-project-conversion-notice");
+    }
   });
 
   it("quarantines an unclassified blocking window and reports A8N-SEC-001", () => {
@@ -472,5 +560,148 @@ describe("the macOS host recovery's target process", () => {
     expect(outcome.recovered).toBe(false);
     expect(outcome.outcome).toBe("refused");
     expect(outcome.code).toBe("A8N-AE-004");
+  });
+});
+
+describe("the AX-invisible census evidence path (#451)", () => {
+  const censusWindow = (over: Partial<WindowServerWindow> = {}): WindowServerWindow => ({
+    pid: 4242,
+    owner: "After Effects",
+    layer: 8,
+    onScreen: false,
+    name: "BirthPrefs",
+    windowNumber: 777,
+    bounds: { x: 10, y: 20, width: 200, height: 100 },
+    ...over,
+  });
+
+  /** An AX-blind listing: no AX windows, census windows for the pid. */
+  function axBlindState(census: readonly WindowServerWindow[]): GuiAppState {
+    return {
+      pid: 4242,
+      frontmost: false,
+      windows: [],
+      windowServer: {
+        available: true,
+        reason: null,
+        windowCount: census.length,
+        onScreenCount: census.filter((w) => w.onScreen).length,
+      },
+      axSuspect: true,
+      axSuspectReason: "fixture: the AX listing is untrusted",
+      axUnaccountedWindows: [],
+      axUnaccountedCensusWindows: census,
+      axForeignWindowCount: 0,
+      axUnmatchedWindowCount: 0,
+    };
+  }
+
+  function fakeGui(
+    state: GuiAppState,
+    options: { windowCapture?: boolean; windowCaptureError?: Error } = {},
+  ): {
+    gui: GuiRecoverySurface;
+    captures: string[];
+    windowCaptures: Array<{ path: string; windowNumber: number }>;
+  } {
+    const captures: string[] = [];
+    const windowCaptures: Array<{ path: string; windowNumber: number }> = [];
+    const gui: GuiRecoverySurface = {
+      listWindows: () => state,
+      capture: (path: string) => {
+        captures.push(path);
+        return path;
+      },
+      pressButtonIn: () => false,
+      ...(options.windowCapture === false
+        ? {}
+        : {
+            captureWindowById: (path: string, windowNumber: number) => {
+              if (options.windowCaptureError !== undefined) {
+                throw options.windowCaptureError;
+              }
+              windowCaptures.push({ path, windowNumber });
+              return path;
+            },
+          }),
+    };
+    return { gui, captures, windowCaptures };
+  }
+
+  function hostRecovery(gui: GuiRecoverySurface) {
+    return new MacHostRecovery({
+      session: { uid: 502, username: "test", asid: 100040, kind: "Aqua" },
+      pid: () => 4242,
+      screenshotDir: join(root, "shots"),
+      gui,
+    });
+  }
+
+  const CONTEXT = { requestId: "req-1", method: "app.info", timeoutMs: 1000 };
+
+  it("captures the session and each census window AX cannot see", async () => {
+    // The BirthPrefs shape: AX reports nothing, the census lists the
+    // modal parked off-screen. The old branch returned before any
+    // capture; now every census row is imaged by window number.
+    const state = axBlindState([
+      censusWindow({ windowNumber: 777, onScreen: false }),
+      censusWindow({ layer: 0, onScreen: true, name: "", windowNumber: 778, bounds: null }),
+    ]);
+    const { gui, captures, windowCaptures } = fakeGui(state);
+    const outcome = await hostRecovery(gui).attempt(CONTEXT);
+    expect(outcome.recovered).toBe(false);
+    expect(outcome.outcome).toBe("refused");
+    // The session screenshot exists — the branch no longer skips it.
+    expect(captures).toHaveLength(1);
+    expect(outcome.screenshotPath).toBe(captures[0]);
+    // Each census window was addressed by its window number.
+    expect(windowCaptures.map((c) => c.windowNumber)).toEqual([777, 778]);
+    expect(outcome.censusCaptures).toHaveLength(2);
+    expect(outcome.censusCaptures?.[0]?.path).toBe(windowCaptures[0]?.path);
+    // The off-screen row is labelled honestly, never as a proven blocker.
+    expect(outcome.censusCaptures?.[0]?.window).toContain("possibly parked/offscreen");
+    expect(outcome.evidence).toContain("possibly parked/offscreen");
+    expect(outcome.evidence).toContain("invisible to AX");
+  });
+
+  it("records uncapturable rows with the reason instead of dropping them", async () => {
+    const state = axBlindState([
+      censusWindow({ windowNumber: null }),
+      censusWindow({ windowNumber: 779 }),
+    ]);
+    const { gui } = fakeGui(state, { windowCapture: false });
+    const outcome = await hostRecovery(gui).attempt(CONTEXT);
+    expect(outcome.censusCaptures).toHaveLength(2);
+    expect(outcome.censusCaptures?.[0]?.note).toContain("no window number");
+    expect(outcome.censusCaptures?.[1]?.note).toContain("cannot capture a single window");
+    expect(outcome.censusCaptures?.every((c) => c.path === undefined)).toBe(true);
+    // The session screenshot still ran: only the per-window path was absent.
+    expect(outcome.screenshotPath).toBeDefined();
+  });
+
+  it("records a failed window capture rather than claiming an image", async () => {
+    const state = axBlindState([censusWindow({ windowNumber: 780 })]);
+    const { gui } = fakeGui(state, { windowCaptureError: new Error("screencapture denied") });
+    const outcome = await hostRecovery(gui).attempt(CONTEXT);
+    expect(outcome.censusCaptures?.[0]?.path).toBeUndefined();
+    expect(outcome.censusCaptures?.[0]?.note).toContain("window capture failed");
+  });
+
+  it("captures nothing when AX and the census agree there is nothing to see", async () => {
+    // A routine timeout with a clean observation keeps the old shape:
+    // no screenshot was owed, so none is invented.
+    const state: GuiAppState = {
+      ...axBlindState([]),
+      axSuspect: false,
+      axSuspectReason: null,
+      windowServer: { available: true, reason: null, windowCount: 0, onScreenCount: 0 },
+    };
+    const { gui, captures, windowCaptures } = fakeGui(state);
+    const outcome = await hostRecovery(gui).attempt(CONTEXT);
+    expect(outcome.outcome).toBe("refused");
+    expect(outcome.screenshotPath).toBeUndefined();
+    expect(outcome.censusCaptures).toBeUndefined();
+    expect(captures).toHaveLength(0);
+    expect(windowCaptures).toHaveLength(0);
   });
 });

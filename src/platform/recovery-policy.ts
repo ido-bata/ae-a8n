@@ -87,8 +87,10 @@ function windowText(window: DialogWindow): string {
  * `DIALOG_TAXONOMY` registry (#284), which is the single source of truth for
  * class names, tiers, evidence provenance and matchers.
  *
- * Only the `auto-safe` entry (`ae-a8n ui.alert`) is pressable: its shape and
- * `OK` button were observed on a real After Effects. Every other entry is a
+ * Only the `auto-safe` entries are pressable: `ae-a8n ui.alert` (shape and
+ * `OK` button observed on a real After Effects) and the project-conversion
+ * notice (#481, sole unlabeled OK button OCR'd on AE 27). Every other entry
+ * is a
  * measured or policy-registered class that is reported and never pressed —
  * in particular, crash repair was seen on Windows and macOS but no button on
  * it was ever measured as safe, and a sign-in or licence prompt is always a

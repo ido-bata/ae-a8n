@@ -1,0 +1,15 @@
+{
+  "label": "run1",
+  "elapsedMs": 191800,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 56519 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 20
+}

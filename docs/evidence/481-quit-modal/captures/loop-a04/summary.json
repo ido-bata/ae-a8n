@@ -1,0 +1,15 @@
+{
+  "label": "loop-a04",
+  "elapsedMs": 26291,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 84088 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 1
+}

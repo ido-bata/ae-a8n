@@ -2,7 +2,8 @@
  * The managed `latest` promotion path (#75).
  *
  * `scripts/promote-dist-tag.js` is the only documented way to move `latest`:
- * it re-proves the candidate (tag, npm gitHead, published tarball hash) and
+ * it re-proves the candidate (tag, npm gitHead when present, published
+ * tarball hash) and
  * then runs the same evidence gate, and a deny must never reach the
  * `npm dist-tag` call. These tests pin that contract without npm or git.
  */
@@ -19,6 +20,7 @@ const promote = (await import(pathToFileURL(scriptPath).href)) as {
     gitHead: string | null;
     tarballSha256: string;
     records: Record<string, unknown>;
+    declarations?: { description: string; readme: string };
   }) => { action: "allow" | "deny"; reasons: string[]; notes: string[] };
   promoteDistTag: (input: {
     version: string;
@@ -38,6 +40,10 @@ const COMMIT = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const TARBALL = "c".repeat(64);
 const VERSION = "0.2.0";
+const DECLARED = {
+  description: "Early 0.x release; Windows real-host evidence is missing.",
+  readme: "Windows real-host evidence for the candidate is unverified.",
+};
 
 function record(platform: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -76,9 +82,17 @@ describe("evaluatePromotion", () => {
     expect(evaluate({ tagCommit: OTHER }).reasons).toContain(`tag-mismatch:v${VERSION}`);
   });
 
-  it("denies when npm's gitHead is absent or names another commit", () => {
-    expect(evaluate({ gitHead: null }).reasons).toContain(`githead-missing:${VERSION}`);
+  it("denies when npm's gitHead names another commit", () => {
     expect(evaluate({ gitHead: OTHER }).reasons).toContain(`githead-mismatch:${VERSION}`);
+  });
+
+  it("notes but allows when gitHead is absent — staged publishes never carry it (#334)", () => {
+    const verdict = evaluate({ gitHead: null });
+    expect(verdict.action).toBe("allow");
+    expect(verdict.reasons).not.toContain(`githead-missing:${VERSION}`);
+    expect(verdict.notes).toContain(
+      `githead-absent:${VERSION} (staged publish; tarball binding is the proof)`,
+    );
   });
 
   it("denies malformed versions and commits before consulting the gate", () => {
@@ -100,7 +114,19 @@ describe("evaluatePromotion", () => {
         windows: record("windows", { verdict: "unverified" }),
       },
     });
-    expect(unverified.reasons).toContain("not-passed:windows:unverified");
+    expect(unverified.reasons).toContain("unverified-undeclared:windows");
+  });
+
+  it("allows latest with Windows unverified when the declarations are supplied", () => {
+    const verdict = evaluate({
+      records: {
+        macos: record("macos"),
+        windows: record("windows", { verdict: "unverified" }),
+      },
+      declarations: DECLARED,
+    });
+    expect(verdict.action).toBe("allow");
+    expect(verdict.notes.join(" ")).toContain("UNVERIFIED");
   });
 });
 

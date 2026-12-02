@@ -1,0 +1,136 @@
+{
+  "label": "r5-s13-a",
+  "scenarioId": "RC-S13",
+  "verdict": "fail",
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:24:28.219Z",
+      "durationMs": 17702,
+      "expected": "owned launch",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "capabilities",
+      "startedAt": "2026-11-29T00:24:45.921Z",
+      "durationMs": 1750,
+      "expected": "capabilities",
+      "actual": 30,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "version",
+      "startedAt": "2026-11-29T00:24:47.672Z",
+      "durationMs": 6183,
+      "expected": "version",
+      "actual": "27.0x78",
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "diagnostics",
+      "startedAt": "2026-11-29T00:24:53.855Z",
+      "durationMs": 2276,
+      "expected": "diagnostics",
+      "actual": 9,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T00:24:56.131Z",
+      "durationMs": 8093,
+      "expected": "open fixture",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "project-state",
+      "startedAt": "2026-11-29T00:25:04.224Z",
+      "durationMs": 7282,
+      "expected": "project.state",
+      "actual": {
+        "itemCount": 1,
+        "dirty": true,
+        "activeItem": null
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "comp-list",
+      "startedAt": "2026-11-29T00:25:11.506Z",
+      "durationMs": 6178,
+      "expected": "ae.comps",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "comp-get",
+      "startedAt": "2026-11-29T00:25:17.685Z",
+      "durationMs": 8874,
+      "expected": "project.comp",
+      "actual": "A8N Acceptance",
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "layers",
+      "startedAt": "2026-11-29T00:25:26.559Z",
+      "durationMs": 10382,
+      "expected": "comp.layers",
+      "actual": 0,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "renderFrame",
+      "startedAt": "2026-11-29T00:25:36.942Z",
+      "durationMs": 21298,
+      "expected": "renderFrame(1)",
+      "actual": {
+        "path": "/tmp/rc436r5-sessions/r5-s13-a/artifacts/r5-s13-a-battery.00001.png",
+        "frame": 1,
+        "width": 640,
+        "height": 480
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "supervision",
+      "startedAt": "2026-11-29T00:25:58.240Z",
+      "durationMs": 0,
+      "expected": "supervisionState",
+      "actual": "observed",
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "evidence-index",
+      "startedAt": "2026-11-29T00:25:58.240Z",
+      "durationMs": 33,
+      "expected": "artifacts dir listing",
+      "actual": [
+        "diagnostics",
+        "evidence-index.json",
+        "r5-s13-a-battery.00001.png"
+      ],
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:25:58.273Z",
+      "durationMs": 16901,
+      "expected": "close owned",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": "/tmp/rc436r5-sessions/r5-s13-a/teardown-e068cbb8-4504-4a2d-9364-d426d1be6a84.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s13-a"
+}

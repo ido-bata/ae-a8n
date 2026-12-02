@@ -1,0 +1,234 @@
+{
+  "schema": "a8n.poc-dialog-readings-462/v1-native",
+  "variant": "native",
+  "issue": 462,
+  "recordedAt": "2026-12-02T02:18:10.781Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "launch": {
+      "ok": true,
+      "detail": {
+        "pid": 87188
+      }
+    },
+    "modal-reading-captured": {
+      "ok": true,
+      "detail": {
+        "surfaceId": "ax:2",
+        "source": "ax",
+        "title": "\u901a\u77e5",
+        "modality": "modal",
+        "confidence": "high"
+      }
+    },
+    "non-ax-reading-source": {
+      "ok": false,
+      "detail": {
+        "source": "ax",
+        "confidence": "high",
+        "buttons": 2
+      }
+    },
+    "supervision-not-false-green": {
+      "ok": true,
+      "detail": {
+        "note": "false-green = every modal-window sample reported running+ok; blocked/quarantined/degraded/unavailable are all honest",
+        "snapshots": [
+          {
+            "phase": "quarantined",
+            "health": "degraded"
+          }
+        ],
+        "snapshotCount": 1
+      }
+    }
+  },
+  "polls": [
+    {
+      "at": "2026-12-02T02:18:22.965Z",
+      "guiStatus": "observed",
+      "supervisionPhase": "quarantined",
+      "supervisionHealth": "degraded",
+      "readings": [
+        {
+          "surfaceId": "ax:1",
+          "source": "ax",
+          "title": null,
+          "bodyText": "",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "ax:2",
+          "source": "ax",
+          "title": "\u901a\u77e5",
+          "bodyText": "poc-462 native AX-invisible modal \u2014 Unexpected modal injected by poc-462",
+          "buttons": [
+            "No",
+            "Yes"
+          ],
+          "modality": "modal",
+          "confidence": "high"
+        },
+        {
+          "surfaceId": "ax:3",
+          "source": "ax",
+          "title": null,
+          "bodyText": "",
+          "buttons": [],
+          "modality": "non-modal",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "ax:4",
+          "source": "ax",
+          "title": "\u540d\u79f0\u672a\u8a2d\u5b9a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8",
+          "bodyText": "\u30b3\u30f3\u30dd\u30b8\u30b7\u30e7\u30f3\n\u30a8\u30d5\u30a7\u30af\u30c8\u30b3\u30f3\u30c8\u30ed\u30fc\u30eb\n%\n\u4eca\u65e5\u306e\u30d2\u30f3\u30c8\n\u300cU\u300d\u30ad\u30fc\u3092\u62bc\u3059\u3068\u3001\u30ec\u30a4\u30e4\u30fc\u4e0a\u306e\u3059\u3079\u3066\u306e\u30ad\u30fc\u30d5\u30ec\u30fc\u30e0\u304c\u8868\u793a\u3055\u308c\u307e\u3059\u3002\u300cU\u300d\u30ad\u30fc\u3092\u3059\u3070\u3084\u304f 2 \u56de\u9023\u7d9a\u3057\u3066\u62bc\u3059\u3068\u3001\u30ad\u30fc\u30d5\u30ec\u30fc\u30e0\u304c\u8a2d\u5b9a\u3055\u308c\u3066\u3044\u306a\u3044\u5834\u5408\u3067\u3082\u3001\u5909\u66f4\u3055\u308c\u305f\u30d7\u30ed\u30d1\u30c6\u30a3\u304c\u8868\u793a\u3055\u308c\u307e\u3059\u3002\r\r - Michelle Higa Fox\n\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8\n\u57cb\u3081\u8fbc\u307f :",
+          "buttons": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "modality": "non-modal",
+          "confidence": "high"
+        },
+        {
+          "surfaceId": "census:2298",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "poc-462 native AX-invisible\nmodal \u4e00 Unexpected modal\ninjected by poc-462\n\nNo                      Yes",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2288",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "\u76e3 \u3002 AfterEffects =\u30d5\u30a1\u30a4\u30eb \u7de8\u96c6 \u30b3\u30f3\u30dd\u30b8\u30b7\u30e7\u30f3 \u30ec\u30a4\u30e4\u30fc \u30a8\u30d5\u30a7\u30af\u30c8 \u30a2\u30cb\u30e1\u30fc\u30b7\u30e7\u30f3 WR \u30a6\u30a3\u30f3\u30c9\u30a6           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2287",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "AU \u30d5\u30a1\u30a4\u30ebSR \u30b3\u30f3\u30dd\u30f3Pny \u30a4\u30c8\u30d5\u30a3\u30e7\u30f3\u30c8 Fok\u2014vay RE \u30a4\u30f3\u30c9\u306e            \u30eb\u30d7",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2286",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "unreadable"
+        },
+        {
+          "surfaceId": "census:2290",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "\u76e3 \u3002 AfterEffects \u30d5\u30a1\u30a4\u30eb \u7de8\u96c6 \u30b3\u30f3\u30dd\u30b8\u30b7\u30e7\u30f3 \u30ec\u30a4\u30e4\u30fc \u30a8\u30d5\u30a7\u30af\u30c8 \u30a2\u30cb\u30e1\u30fc\u30b7\u30e7\u30f3 WR \u30a6\u30a3\u30f3\u30c9\u30a6           ALT",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        },
+        {
+          "surfaceId": "census:2289",
+          "source": "pixels",
+          "title": null,
+          "bodyText": "\u308bMr lt 777 GR \u30b3\u30de\u30dd\u30b8\u30b7ny \u30a4\u30d5\u30e7\u30f3\u30c8 \u30bd\u30cb\u30d1\u30fc\u30b7n\u30c3YR \u30c4\u30a4\u30f3\u30c9\u306e            \u30eb\u30d7",
+          "buttons": [],
+          "modality": "unknown",
+          "confidence": "partial"
+        }
+      ],
+      "axWindows": 4,
+      "axSuspect": false
+    }
+  ],
+  "outcome": "partial",
+  "hostScript": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-poc-462-fowfl1/a8n-poc-462-host.jsx",
+  "pid": 87188,
+  "modalCall": {
+    "ok": false,
+    "error": "After Effects 87188 shows \"AXWindow/AXDialog \"\u901a\u77e5\" [No, Yes] says \"poc-462 native AX-invisible modal \u2014 Unexpected modal injected by poc-462\"\", which is not a dialog class this project has measured. No button was pressed and no key was sent (A8N-SEC-001). The state is unknown, so the run is quarantine"
+  },
+  "notes": [
+    "ExtendScript confirm() on AE 2027 / macOS 27.2.1 vends a FULL AX dialog (AXWindow/AXDialog \"\u901a\u77e5\" [No, Yes], source:\"ax\", confidence:\"high\", 2 buttons) \u2014 the earlier AXWindow:<unobservable> measurement does not reproduce on this host. modalCall shows recovery correctly refused the unmeasured dialog class (A8N-SEC-001, no press, no key). The strict AX-invisible modal variant remains unreproduced; non-ax-reading-source FAIL is the honest record."
+  ]
+}

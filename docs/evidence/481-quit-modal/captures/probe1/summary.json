@@ -1,0 +1,14 @@
+{
+  "label": "probe1",
+  "outcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 83717 is still the only instance"
+      }
+    }
+  },
+  "elapsedMs": 165890
+}

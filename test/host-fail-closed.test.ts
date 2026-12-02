@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  FakeFile,
   failFileClosesAt,
   failNextFileCloses,
   failNextFileWrites,
@@ -21,6 +22,7 @@ import {
 } from "../src/testing/fake-ae/es3-runtime.js";
 import {
   FakeApplication,
+  FakeProject,
   createDefaultComp,
   createFakeGlobals,
 } from "../src/testing/fake-ae/object-model.js";
@@ -127,6 +129,181 @@ describe("ES3 host failure safety (#265)", () => {
       ok: false,
       error: { name: "ProjectCloseCancelled" },
     });
+  });
+
+  it("quits when the dirty project is closed under discard", () => {
+    app.project.dirty = true;
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+    expect(app.project.dirty).toBe(false);
+  });
+
+  it("does not quit when the discard close itself is refused (#443)", () => {
+    // A Project.close that answers false leaves the dirty project in place;
+    // app.quit after that would stall on AE's own save prompt. The host
+    // must fail fast instead — the session stays open for a retry.
+    app.project.dirty = true;
+    app.project.refuseClose = true;
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({
+      ok: false,
+      error: { name: "UnsavedChangesError" },
+    });
+    expect(app.quitCount).toBe(0);
+    expect(app.project.dirty).toBe(true);
+  });
+
+  it("closes a dirty successor project before quitting (#464)", () => {
+    // AE keeps an untitled project after the last one closes, and that
+    // successor can itself be dirty: left in place it puts AE's save prompt
+    // in front of app.quit — the hung-quit signature #443 chased. The host
+    // must sweep whatever `app.project` reports after the discard close.
+    app.project.dirty = true;
+    const successor = new FakeProject();
+    successor.dirty = true;
+    const originalClose = app.project.close.bind(app.project);
+    Object.defineProperty(app.project, "close", {
+      value: (options: number) => {
+        const closed = originalClose(options);
+        app.project = successor;
+        return closed;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+    expect(successor.dirty).toBe(false);
+  });
+
+  it("closes a file-backed successor project before quitting (#464)", () => {
+    // A successor that is still backed by a file means the close did not
+    // fully take; it is closed too rather than left for app.quit to prompt on.
+    app.project.dirty = true;
+    const successor = new FakeProject();
+    successor.file = new FakeFile(join(root, "successor.aep"));
+    const originalClose = app.project.close.bind(app.project);
+    Object.defineProperty(app.project, "close", {
+      value: (options: number) => {
+        const closed = originalClose(options);
+        app.project = successor;
+        return closed;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+    expect(successor.file).toBeNull();
+  });
+
+  it("refuses to quit when a successor project cannot be closed (#464)", () => {
+    // The sweep is bounded: a successor that stays promptable past the
+    // attempts fails fast with UnsavedChangesError instead of letting
+    // app.quit stall on AE's own save prompt.
+    app.project.dirty = true;
+    const stuck = new FakeProject();
+    stuck.dirty = true;
+    stuck.refuseClose = true;
+    const originalClose = app.project.close.bind(app.project);
+    Object.defineProperty(app.project, "close", {
+      value: (options: number) => {
+        const closed = originalClose(options);
+        app.project = stuck;
+        return closed;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({
+      ok: false,
+      error: { name: "UnsavedChangesError" },
+    });
+    expect(app.quitCount).toBe(0);
+    expect(stuck.dirty).toBe(true);
+  });
+
+  it("quits when the closed project's own reference is invalidated (#471)", () => {
+    // AE 27 invalidates the Project object on close: `app.project` keeps
+    // answering with the same stale reference and every property read on it
+    // throws ReferenceError. The close took, so the stale reference must
+    // read as clean — not as the ReferenceError that failed session close
+    // on every RC attempt-5 run.
+    app.project.dirty = true;
+    const project = app.project;
+    let dirtyValue = true;
+    let closed = false;
+    const invalidRead = (): never => {
+      const error = new Error("object is invalid") as Error & { name: string };
+      error.name = "ReferenceError";
+      throw error;
+    };
+    Object.defineProperty(project, "dirty", {
+      get: () => {
+        if (closed) {
+          invalidRead();
+        }
+        return dirtyValue;
+      },
+      set: (value: boolean) => {
+        dirtyValue = value;
+      },
+      configurable: true,
+    });
+    const originalClose = project.close.bind(project);
+    Object.defineProperty(project, "close", {
+      value: (options: number) => {
+        const result = originalClose(options);
+        closed = true;
+        return result;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+  });
+
+  it("quits when app.project itself reads as an invalidated reference (#471)", () => {
+    // A previous close can leave `app.project` answering an invalidated
+    // object — or throwing on the read. Either way there is no project
+    // left that could put a save prompt in front of the quit.
+    Object.defineProperty(app, "project", {
+      get: () => {
+        const error = new Error("object is invalid") as Error & { name: string };
+        error.name = "ReferenceError";
+        throw error;
+      },
+      configurable: true,
+    });
+    const reply = dispatch("app.quit", { discardUnsavedChanges: true });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({ ok: true, result: { quitting: true } });
+    expect(app.quitCount).toBe(1);
+  });
+
+  it("does not open over a dirty project when the discard close is refused (#443)", () => {
+    app.project.dirty = true;
+    app.project.refuseClose = true;
+    const file = join(root, "other.aep");
+    writeFileSync(file, "fake");
+    const reply = dispatch("project.open", {
+      path: file,
+      discardUnsavedChanges: true,
+    });
+    expect(reply.execution.success).toBe(true);
+    expect(reply.result).toMatchObject({
+      ok: false,
+      error: { name: "UnsavedChangesError" },
+    });
+    expect(app.openedPaths).toHaveLength(0);
   });
 
   it.each([

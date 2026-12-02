@@ -1,0 +1,2 @@
+{"seq":0,"ts":"2026-11-29T00:03:59.332Z","op":"session.provenance","status":"ok","durationMs":0,"result":{"phase":"spawned","pid":7886}}
+{"seq":1,"ts":"2026-11-29T00:04:01.224Z","op":"supervision.transition","status":"ok","durationMs":0,"result":{"from":"init","to":"running","reason":"supervision started","enteredAt":"2026-11-29T00:04:01.167Z"}}

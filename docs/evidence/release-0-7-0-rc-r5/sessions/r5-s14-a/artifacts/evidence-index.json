@@ -1,0 +1,102 @@
+{
+  "kind": "ae-a8n.gui-evidence/v1",
+  "session": {
+    "pid": 54227,
+    "processStartIdentity": "pid-start:1795912043000",
+    "sessionId": "100021",
+    "sessionKind": "console",
+    "sessionRoot": "/tmp/rc436r5-sessions/r5-s14-a",
+    "adapter": "script-invocation"
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "t0EpochMs": 1795912101666,
+      "t0MonoMs": 61651.9575,
+      "endEpochMs": 1795912127735,
+      "durationMs": 26069,
+      "file": "recordings/seg-001.mov",
+      "playable": true,
+      "incomplete": "deadline-exceeded",
+      "coversOperations": false,
+      "operationIds": [
+        "95bb0d56-f76d-4645-ad1c-f25473d92820",
+        "2a0f3ab7-c7ad-466d-a9de-2c70ec49a127",
+        "0c69f736-0b73-4632-a9e3-f7d4f2819076"
+      ],
+      "recorderResidue": "unknown",
+      "authorization": {
+        "scopes": [
+          "display"
+        ],
+        "sessionKinds": [
+          "isolated",
+          "attached",
+          "console",
+          "unknown"
+        ],
+        "grantedBy": "rc-s14"
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "seg-001",
+      "kind": "screen-recording",
+      "role": "original",
+      "path": "recordings/seg-001.mov",
+      "sha256": "353a7f182af92ccf800d6d9520e596ab86938e24ff98298e104989cdc5535e3e",
+      "bytes": 4541117,
+      "session": {
+        "pid": 54227,
+        "processStartIdentity": "pid-start:1795912043000",
+        "sessionId": "100021",
+        "sessionKind": "console"
+      },
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "leakage": "full-display",
+      "time": {
+        "capturedAt": "2026-11-29T00:28:47.735Z",
+        "t0EpochMs": 1795912101666,
+        "t0MonoMs": 61651.9575,
+        "durationMs": 26069,
+        "endEpochMs": 1795912127735
+      },
+      "provenance": {
+        "producer": "os-capture",
+        "tool": "screencapture",
+        "toolVersion": "1"
+      },
+      "operationIds": [
+        "95bb0d56-f76d-4645-ad1c-f25473d92820",
+        "2a0f3ab7-c7ad-466d-a9de-2c70ec49a127",
+        "0c69f736-0b73-4632-a9e3-f7d4f2819076"
+      ]
+    }
+  ],
+  "operations": [],
+  "gaps": {
+    "uncapturable": [
+      "recording seg-001: recorder stop incomplete: recorder pid 61107 did not exit within 15000ms of SIGTERM"
+    ],
+    "unrecorded": [],
+    "orphaned": []
+  },
+  "clock": {
+    "basis": "epoch+mono",
+    "skewEstimateMs": 1.7732499999910942
+  },
+  "capturedAt": "2026-11-29T00:28:02.241Z",
+  "updatedAt": "2026-11-29T00:29:39.459Z"
+}

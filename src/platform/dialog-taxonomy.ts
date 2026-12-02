@@ -115,6 +115,39 @@ export type DialogClassSpec = {
   readonly contention?: boolean;
   readonly evidence: DialogEvidence;
   readonly matches: (window: DialogWindow) => boolean;
+  /**
+   * ADR-0010 pixel-channel classifier: matches a `DialogWindow` built
+   * from an OCR `DialogReading` of a census-only (AX-invisible) surface.
+   * Present only on `auto-safe` classes whose identity can be proven
+   * from pixel evidence alone — the AX shape checks (`subrole`,
+   * accessible button enumeration) are honestly absent on this channel,
+   * so each pixel matcher is its own measured claim, never a loosened
+   * copy of `matches`. Absent means the class cannot be pixel-pressed.
+   */
+  readonly pixelMatches?: (window: DialogWindow) => boolean;
+  /**
+   * ADR-0010 keyboard channel: the key whose press activates this class's
+   * safe button as the dialog's *default* (Return for an OK-default
+   * alert). Real-host measurement showed `CGEventPostToPid` mouse clicks
+   * do not activate AppKit buttons, while key events reach the key window
+   * — so a class may declare the default-key dismissal instead of, or in
+   * addition to, the pixel click. Only meaningful on `auto-safe` classes
+   * with `real-host` evidence — enforced at module load. The press gate
+   * still requires exactly one allowed-button candidate: the key presses
+   * whatever is default, so the candidate check is what keeps a
+   * multi-button dialog honest.
+   */
+  readonly defaultKey?: string;
+  /**
+   * True when the measured window's only button exposes no accessible
+   * title on macOS AX — the System Events listing stringifies the missing
+   * name as the literal "missing value". The macOS recovery may then press
+   * that sole button by its AX-absent title in addition to the named safe
+   * buttons; the window match itself (text + single button) is what makes
+   * the press safe. Only meaningful on `auto-safe` entries with
+   * `real-host` evidence — enforced at module load.
+   */
+  readonly axUnlabeledSoleButton?: boolean;
   /** Pull structured fields (error line, message) out of the window text. */
   readonly extract?: (
     window: DialogWindow,
@@ -196,23 +229,82 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
     code: null,
     button: "OK",
     pressPolicy:
-      "the only measured pressable class: an AXDialog with an empty title and the run's own " +
+      "the only measured pressable class: an AXDialog carrying the run's own " +
       "`ae-a8n:` text; pressing OK closed it and the original call completed",
     evidence: {
       level: "real-host",
       platform: "macOS",
-      aeVersion: "26.5x89",
-      observedAt: "2026-11-03",
-      source: "docs/offstage-macos.md §10.14",
+      aeVersion: "26.5x89 / 27.0x78",
+      observedAt: "2026-11-03 / 2026-12-01",
+      source: "docs/offstage-macos.md §10.14; issue #556",
       detail:
-        "AXWindow/AXDialog with an empty title, an `ae-a8n:` static text, and an OK button; " +
-        "pressing OK closed it and the original call completed. Re-verified once after the " +
-        "review fixes on the same host.",
+        "AXWindow/AXDialog with an `ae-a8n:` static text and an OK button; pressing OK " +
+        "closed it and the original call completed. Measured empty-title on AE 26.5x89; " +
+        "AE 27.0x78 (ja_JP) titles the same dialog 「通知」 — the title is a localized " +
+        "shell label, not part of the class identity, so it is not matched (#556).",
     },
+    // The class identity is the `ae-a8n:` marker: only this host's `ui.alert`
+    // writes it, and only into a dialog-shaped window. The window title is a
+    // localized shell label — empty on AE 26.5, 「通知」 on AE 2027 ja_JP —
+    // so requiring it made the one auto-safe class unreachable on AE 2027
+    // (#556). Subrole + marker is the honest discriminator.
     matches: (window) =>
       (window.subrole ?? "").toLowerCase() === "axdialog" &&
-      window.title.trim() === "" &&
       window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
+    // ADR-0010: on the pixel channel the `axdialog` subrole and the AX
+    // title are honestly unobservable, so they are not claimed. The
+    // `ae-a8n:` marker is this run's own alert prefix — a census-attributed
+    // AE surface carrying it is the measured class. The press gate still
+    // requires exactly one allowed-button candidate before anything is
+    // clicked.
+    pixelMatches: (window) =>
+      window.texts.some((text) => /^\s*ae-a8n:/u.test(text)),
+    // The alert's OK is the default button: Return activates it. Verified
+    // on real host 2026-12-01 — a CGEventPostToPid Return dismissed the
+    // AX-invisible AE 2027 ui.alert while PostToPid mouse clicks at the
+    // OCR-located OK did not (docs/evidence/552-*).
+    defaultKey: "return",
+  },
+  {
+    name: "after-effects-project-conversion-notice",
+    tier: "auto-safe",
+    code: null,
+    button: "OK",
+    pressPolicy:
+      "an informational notice that a project was converted on open; the project window already " +
+      "reads 変換済み, the dialog says the original file is never modified, and its single OK " +
+      "button only dismisses the notice — pressing it cannot lose or alter project data",
+    axUnlabeledSoleButton: true,
+    evidence: {
+      level: "real-host",
+      platform: "macOS",
+      aeVersion: "27.0.0",
+      observedAt: "2026-11-29",
+      source: "docs/evidence/481-quit-modal/",
+      detail:
+        "AE 2027 (27.0.0.78) shows 「このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する" +
+        "必要があります。元のファイルは変更されません。」 a few seconds after app.open of a " +
+        "26.5-format project, and the notice stays up for the whole session — including across " +
+        "app.quit, where it held the quit past the 120 s exit budget (issue #481, reproduced " +
+        "twice). The window carries exactly one button; its AX name and description are both " +
+        "missing, so the System Events listing reports the literal \"missing value\". Window " +
+        "capture + OCR (captures/probe2-live/dialog-1021.png) shows the button is OK.",
+    },
+    matches: (window) =>
+      /変換する必要があります/u.test(windowText(window)) &&
+      /元のファイルは変更されません|original file will not be modified/iu.test(windowText(window)) &&
+      window.buttons.length === 1,
+    // ADR-0010: the AX "exactly one button" check cannot be evaluated on
+    // pixels — OCR sees text lines, not controls. The pixel claim is the
+    // measured wording alone; the "one safe button" half moves to the
+    // press gate, which requires exactly one candidate whose label is an
+    // allowed press title before it clicks.
+    pixelMatches: (window) =>
+      /変換する必要があります/u.test(windowText(window)) &&
+      /元のファイルは変更されません|original file will not be modified/iu.test(windowText(window)),
+    // Single OK button, default — Return dismisses. Same channel as
+    // ui.alert; pixel click is retained as the fallback.
+    defaultKey: "return",
   },
   {
     name: "after-effects-scripting-component-missing",
@@ -232,10 +324,15 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
         "AE 2027 on this machine lacks the ExtendScript component; the operator saw " +
         "「スクリプトファイルは実行できません。スクリプト機能のプラグインはインストールされていません」 " +
         "plus a crash-repair dialog. The Windows Safe Mode note in docs/windows-verification.md " +
-        "records the English form ('The Scripting plugin is not installed').",
+        "records the English form ('The Scripting plugin is not installed'). The same modal " +
+        "reappeared 2026-11-29 on AE 27.0.0 cold starts in the を-variant " +
+        "「スクリプトファイルを実行できません。スクリプト機能のプラグインがインストールされていません」 " +
+        "when a DoScriptFile arrived while the plugin was still initialising (issue #485, " +
+        "docs/evidence/release-0-7-0-rc-r7/) — a transient trigger of the same class, which is " +
+        "why the matcher accepts both particles.",
     },
     matches: (window) =>
-      /スクリプトファイルは実行できません|スクリプト機能のプラグイン|scripting (plugin|component) is not/iu.test(
+      /スクリプトファイル[はを]実行できません|スクリプト機能のプラグイン|scripting (plugin|component) is not/iu.test(
         windowText(window),
       ),
   },
@@ -259,10 +356,14 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
         "Full text recorded: 'After Effects warning: Attempt was made to run a second script " +
         "while another script was already running. Second script was not run.' Seen in the " +
         "persistent cases at the first project.open after launch; AE was responsive and idle " +
-        "behind it, and a fresh -r ran nothing. Cause unknown; rare (4 in ~150 sessions).",
+        "behind it, and a fresh -r ran nothing. Cause unknown; rare (4 in ~150 sessions). " +
+        "Also observed 2026-11-30 on macOS AE 27.0.0.78 in Japanese: 「ほかのスクリプトを実行中に" +
+        "2つめのスクリプトを実行しようとしたため、2つめのスクリプトは実行されませんでした」 — " +
+        "triggered by a DoScriptFile dispatched while a prior script's engine work was still " +
+        "finishing (#523).",
     },
     matches: (window) =>
-      /second script while another script|another script was already running/iu.test(
+      /second script while another script|another script was already running|2つめのスクリプト|ほかのスクリプトを実行中/iu.test(
         windowText(window),
       ),
     extract: (window) => ({
@@ -500,11 +601,39 @@ for (const spec of DIALOG_TAXONOMY) {
   } else if (spec.button !== null) {
     throw new Error(`dialog class ${spec.name} is ${spec.tier} but names a press button`);
   }
+  if (spec.axUnlabeledSoleButton === true) {
+    if (spec.tier !== "auto-safe" || spec.evidence.level !== "real-host") {
+      throw new Error(
+        `dialog class ${spec.name} grants an unlabeled-button press without auto-safe real-host evidence`,
+      );
+    }
+  }
+  if (spec.pixelMatches !== undefined || spec.defaultKey !== undefined) {
+    if (spec.tier !== "auto-safe" || spec.evidence.level !== "real-host") {
+      throw new Error(
+        `dialog class ${spec.name} grants a pixel-channel press without auto-safe real-host evidence`,
+      );
+    }
+  }
 }
 
 /** The first registered class a window matches, or null when unmeasured. */
 export function matchDialogClass(window: DialogWindow): DialogClassSpec | null {
   return DIALOG_TAXONOMY.find((spec) => spec.matches(window)) ?? null;
+}
+
+/**
+ * ADR-0010 pixel-channel classification: the first `auto-safe` class
+ * whose `pixelMatches` accepts the OCR-derived window, or null. Classes
+ * without `pixelMatches` can never match here — pixel evidence cannot
+ * stand in for the AX shape their `matches` requires.
+ */
+export function matchDialogClassPixel(window: DialogWindow): DialogClassSpec | null {
+  return (
+    DIALOG_TAXONOMY.find(
+      (spec) => spec.tier === "auto-safe" && spec.pixelMatches?.(window) === true,
+    ) ?? null
+  );
 }
 
 /** The registry entry by name, for consumers that hold a class name. */

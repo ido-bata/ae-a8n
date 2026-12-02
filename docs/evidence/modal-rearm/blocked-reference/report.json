@@ -1,0 +1,287 @@
+{
+  "pid": 19371,
+  "observedAt": "2026-11-28T20:05:29.398Z",
+  "surfaces": [
+    {
+      "surfaceId": "census:13461",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 22,
+        "y": 750,
+        "width": 476,
+        "height": 251
+      },
+      "census": {
+        "windowNumber": 13461,
+        "onScreen": true,
+        "layer": 8,
+        "name": "",
+        "bounds": {
+          "x": 22,
+          "y": 750,
+          "width": 476,
+          "height": 251
+        }
+      },
+      "axAccounted": false
+    },
+    {
+      "surfaceId": "census:13455",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 592,
+        "y": 367,
+        "width": 525,
+        "height": 377
+      },
+      "census": {
+        "windowNumber": 13455,
+        "onScreen": true,
+        "layer": 8,
+        "name": "",
+        "bounds": {
+          "x": 592,
+          "y": 367,
+          "width": 525,
+          "height": 377
+        }
+      },
+      "axAccounted": false
+    },
+    {
+      "surfaceId": "census:13460",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      },
+      "census": {
+        "windowNumber": 13460,
+        "onScreen": false,
+        "layer": 0,
+        "name": "",
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 1710,
+          "height": 38
+        }
+      },
+      "axAccounted": false
+    },
+    {
+      "surfaceId": "census:13459",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      },
+      "census": {
+        "windowNumber": 13459,
+        "onScreen": false,
+        "layer": 0,
+        "name": "",
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 1710,
+          "height": 38
+        }
+      },
+      "axAccounted": false
+    },
+    {
+      "surfaceId": "census:13458",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      },
+      "census": {
+        "windowNumber": 13458,
+        "onScreen": false,
+        "layer": 0,
+        "name": "",
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 1710,
+          "height": 38
+        }
+      },
+      "axAccounted": false
+    },
+    {
+      "surfaceId": "census:13457",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1710,
+        "height": 38
+      },
+      "census": {
+        "windowNumber": 13457,
+        "onScreen": false,
+        "layer": 0,
+        "name": "",
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 1710,
+          "height": 38
+        }
+      },
+      "axAccounted": false
+    },
+    {
+      "surfaceId": "census:13456",
+      "pid": 19371,
+      "kind": "census-window",
+      "title": null,
+      "role": null,
+      "subrole": null,
+      "texts": [],
+      "buttons": [],
+      "frame": {
+        "x": 0,
+        "y": 612,
+        "width": 500,
+        "height": 500
+      },
+      "census": {
+        "windowNumber": 13456,
+        "onScreen": false,
+        "layer": 0,
+        "name": "",
+        "bounds": {
+          "x": 0,
+          "y": 612,
+          "width": 500,
+          "height": 500
+        }
+      },
+      "axAccounted": false
+    }
+  ],
+  "readings": [
+    {
+      "pid": 19371,
+      "surfaceId": "census:13461",
+      "source": "pixels",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "OCR failed: tesseract failed: Command failed: tesseract /tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png stdout -l eng --psm 6\nError in fopenReadStream: failed to open locally with tail dialog-census_13461.png for filename /tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png\nLeptonica Error in findFileFormat: image file not found: /tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png\nError in fopenReadStream: failed to open locally with tail �PNG for filename �PNG\nLeptonica Error in pixRead: image file not found: �PNG\nImage file �PNG cannot be read!\nError during processing.\n",
+      "evidence": {
+        "capturePath": "/tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png",
+        "ocr": {
+          "engine": "tesseract",
+          "languages": [
+            "eng"
+          ],
+          "durationMs": 1005,
+          "timedOut": false,
+          "ok": false,
+          "reason": "tesseract failed: Command failed: tesseract /tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png stdout -l eng --psm 6\nError in fopenReadStream: failed to open locally with tail dialog-census_13461.png for filename /tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png\nLeptonica Error in findFileFormat: image file not found: /tmp/rearm466/evidence/perception-c3-blocked/dialog-census_13461.png\nError in fopenReadStream: failed to open locally with tail �PNG for filename �PNG\nLeptonica Error in pixRead: image file not found: �PNG\nImage file �PNG cannot be read!\nError during processing.\n"
+        }
+      }
+    },
+    {
+      "pid": 19371,
+      "surfaceId": "census:13455",
+      "source": "none",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "window capture failed: could not capture window 13455 of rebui's session: could not create image from window"
+    },
+    {
+      "pid": 19371,
+      "surfaceId": "census:13460",
+      "source": "none",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "window capture failed: could not capture window 13460 of rebui's session: could not create image from window"
+    },
+    {
+      "pid": 19371,
+      "surfaceId": "census:13459",
+      "source": "none",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "window capture failed: could not capture window 13459 of rebui's session: could not create image from window"
+    },
+    {
+      "pid": 19371,
+      "surfaceId": "census:13458",
+      "source": "none",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "window capture failed: could not capture window 13458 of rebui's session: could not create image from window"
+    },
+    {
+      "pid": 19371,
+      "surfaceId": "census:13457",
+      "source": "none",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "window capture failed: could not capture window 13457 of rebui's session: could not create image from window"
+    },
+    {
+      "pid": 19371,
+      "surfaceId": "census:13456",
+      "source": "none",
+      "buttons": [],
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "unreadableReason": "window capture failed: could not capture window 13456 of rebui's session: could not create image from window"
+    }
+  ]
+}

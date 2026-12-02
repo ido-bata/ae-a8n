@@ -21,8 +21,10 @@ import { macAppBundle, resolveInstall } from "../src/driver/install-path.js";
 import {
   MAX_DIAGNOSTIC_CHARS,
   parsePsProcesses,
+  probeMacScriptingPlugin,
   ScriptInvocationTransport,
   summariseProcessOutput,
+  type ScriptingPluginState,
 } from "../src/driver/script-invocation.js";
 import { FakeAfterEffectsTransport } from "../src/testing/fake-transport.js";
 import { TraceRecorder } from "../src/trace/trace.js";
@@ -950,6 +952,310 @@ describe("session re-proof before an Apple Event (issue #59)", () => {
       // Whatever osascript answered — the bundle does not exist — the send
       // must have got past the session proof: never a MacSessionError.
       expect(outcome === "sent" || outcome.name !== "MacSessionError").toBe(true);
+    },
+    30_000,
+  );
+});
+
+describe("launch-side AppStates sweep (#477)", () => {
+  const executable =
+    "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/Adobe After Effects 2027";
+  const install = {
+    executable,
+    versionName: "Adobe After Effects 2027.app",
+    renderExecutable: null,
+  };
+  const T0 = Date.parse("2026-11-30T00:00:00Z");
+
+  it("runs the sweep after the census and before the host is started", async () => {
+    const order: string[] = [];
+    const t = new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      processes: () => [],
+      sweepAppStates: () => {
+        order.push("sweep");
+        return Promise.resolve(["removed stale app-state session record g-1"]);
+      },
+      launchMacHost: () => {
+        order.push("launch");
+        return Promise.resolve(42);
+      },
+    });
+    await t.launch();
+    expect(order).toEqual(["sweep", "launch"]);
+    expect(t.appStateSweepLines()).toEqual([
+      "removed stale app-state session record g-1",
+    ]);
+    const phases = t.launchPhases().map((p) => p.stepId);
+    expect(phases).toContain("spawn.app-state-sweep");
+    expect(phases.indexOf("spawn.app-state-sweep")).toBeLessThan(
+      phases.indexOf("spawn.process-start"),
+    );
+  });
+
+  it("runs the sweep even when an instance is already running", async () => {
+    let swept = false;
+    const t = new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      processes: () => [{ pid: 42, startedAt: T0 + 1_000, executable }],
+      sweepAppStates: () => {
+        swept = true;
+        return Promise.resolve([]);
+      },
+      launchMacHost: () => Promise.reject(new Error("must not start a second host")),
+    });
+    await t.launch();
+    expect(swept).toBe(true);
+  });
+
+  it("keeps a sweep failure as audit evidence — the launch still proceeds", async () => {
+    const t = new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      processes: () => [],
+      sweepAppStates: () => Promise.reject(new Error("defaults export exploded")),
+      launchMacHost: () => Promise.resolve(42),
+    });
+    await expect(t.launch()).resolves.toBeUndefined();
+    expect(t.appStateSweepLines()).toEqual([
+      "app-state sweep failed: defaults export exploded",
+    ]);
+  });
+
+  it("is not consulted on Windows", async () => {
+    const child = Object.assign(new EventEmitter(), { pid: 7, unref: () => {} });
+    queueMicrotask(() => child.emit("spawn"));
+    let swept = false;
+    const t = new ScriptInvocationTransport({
+      platform: "win32",
+      install: {
+        executable: "C:\\AE\\Support Files\\AfterFX.exe",
+        versionName: "x",
+        renderExecutable: null,
+      },
+      processes: () => {
+        throw new Error("must not be consulted");
+      },
+      sweepAppStates: () => {
+        swept = true;
+        return Promise.resolve([]);
+      },
+      spawnLauncher: () => child,
+    });
+    await expect(t.launch()).resolves.toBeUndefined();
+    expect(swept).toBe(false);
+  });
+
+  it("is not consulted for attach-only or adopt launches", async () => {
+    for (const mode of [
+      { attach: {} },
+      { adopt: { pid: 42, startedAt: T0 + 1_000, executable } },
+    ] as const) {
+      let swept = false;
+      const t = new ScriptInvocationTransport({
+        platform: "darwin",
+        install,
+        now: () => T0,
+        processes: () => [{ pid: 42, startedAt: T0 + 1_000, executable }],
+        sweepAppStates: () => {
+          swept = true;
+          return Promise.resolve([]);
+        },
+        ...mode,
+      });
+      await t.launch();
+      expect(swept).toBe(false);
+    }
+  });
+});
+
+describe("macOS scriptability gate (issue #485)", () => {
+  const executable =
+    "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/Adobe After Effects 2027";
+  const install = {
+    executable,
+    versionName: "Adobe After Effects 2027.app",
+    renderExecutable: null,
+  };
+  const T0 = Date.parse("2026-11-30T00:00:00Z");
+  type P = { pid: number; startedAt: number; executable: string };
+  const ae = (pid: number, startedAt = T0 + 1_000): P => ({ pid, startedAt, executable });
+
+  /** A scripted `scriptingPluginState`: answers `states` in order, repeating the last. */
+  function scriptedStates(states: readonly ScriptingPluginState[]) {
+    const seen: number[] = [];
+    let i = 0;
+    const fn = (pid: number): ScriptingPluginState => {
+      seen.push(pid);
+      return states[Math.min(i++, states.length - 1)] as ScriptingPluginState;
+    };
+    return { fn, seen };
+  }
+
+  function gatedTransport(options: {
+    states?: (pid: number) => ScriptingPluginState;
+    processes?: () => readonly P[];
+    launchMacHost?: () => Promise<number | undefined>;
+    adopt?: { pid: number; startedAt: number | null; executable: string };
+    readyPollMs?: number;
+  }): ScriptInvocationTransport {
+    return new ScriptInvocationTransport({
+      platform: "darwin",
+      install,
+      now: () => T0,
+      readyPollMs: options.readyPollMs ?? 5,
+      ...(options.processes === undefined ? {} : { processes: options.processes }),
+      ...(options.launchMacHost === undefined ? {} : { launchMacHost: options.launchMacHost }),
+      ...(options.adopt === undefined ? {} : { adopt: options.adopt }),
+      ...(options.states === undefined ? {} : { scriptingPluginState: options.states }),
+    });
+  }
+
+  it("waits for the scripting plugin image before reporting scriptable", async () => {
+    const { fn, seen } = scriptedStates(["not-loaded", "not-loaded", "loaded", "loaded"]);
+    let spawned = false;
+    const t = gatedTransport({
+      states: fn,
+      processes: () => (spawned ? [ae(42)] : []),
+      launchMacHost: () => {
+        spawned = true;
+        return Promise.resolve(42);
+      },
+    });
+    await t.launch();
+    await expect(t.awaitScriptable(5_000)).resolves.toBe(true);
+    // The probe ran against the pid this session started, more than once:
+    // "loaded" only counts after consecutive confirmations.
+    expect(seen.length).toBeGreaterThanOrEqual(4);
+    expect(seen.every((pid) => pid === 42)).toBe(true);
+  });
+
+  it("fails the wait when an inspectable host never loads the plugin", async () => {
+    const { fn, seen } = scriptedStates(["not-loaded"]);
+    let spawned = false;
+    const t = gatedTransport({
+      states: fn,
+      processes: () => (spawned ? [ae(42)] : []),
+      launchMacHost: () => {
+        spawned = true;
+        return Promise.resolve(42);
+      },
+    });
+    await t.launch();
+    await expect(t.awaitScriptable(120)).resolves.toBe(false);
+    expect(seen.length).toBeGreaterThan(3);
+  });
+
+  it("a single loaded sighting is not enough — the streak must hold", async () => {
+    const { fn } = scriptedStates(["loaded", "not-loaded", "loaded", "loaded"]);
+    let spawned = false;
+    const t = gatedTransport({
+      states: fn,
+      processes: () => (spawned ? [ae(42)] : []),
+      launchMacHost: () => {
+        spawned = true;
+        return Promise.resolve(42);
+      },
+    });
+    await t.launch();
+    await expect(t.awaitScriptable(5_000)).resolves.toBe(true);
+  });
+
+  it("proceeds after a bounded grace when the process cannot be inspected", async () => {
+    const { fn, seen } = scriptedStates(["unknown"]);
+    let spawned = false;
+    const t = gatedTransport({
+      states: fn,
+      processes: () => (spawned ? [ae(42)] : []),
+      launchMacHost: () => {
+        spawned = true;
+        return Promise.resolve(42);
+      },
+    });
+    await t.launch();
+    // timeoutMs 400 → unknown grace is 200 ms; the wait must outlast it.
+    await expect(t.awaitScriptable(400)).resolves.toBe(true);
+    expect(seen.length).toBeGreaterThan(3);
+  });
+
+  it("treats a probe that throws as unknown, never as not-loaded", async () => {
+    const t = gatedTransport({
+      states: () => {
+        throw new Error("vmmap exploded");
+      },
+      processes: () => [ae(42)],
+      adopt: { pid: 42, startedAt: T0 + 1_000, executable },
+    });
+    await t.launch();
+    await expect(t.awaitScriptable(400)).resolves.toBe(true);
+  });
+
+  it("never consults the probe when no target pid can be named", async () => {
+    const { fn, seen } = scriptedStates(["loaded"]);
+    const t = gatedTransport({
+      states: fn,
+      processes: () => [],
+    });
+    await expect(t.awaitScriptable(400)).resolves.toBe(true);
+    expect(seen).toEqual([]);
+  });
+
+  it("never consults the probe when the target is ambiguous", async () => {
+    const { fn, seen } = scriptedStates(["loaded"]);
+    const t = gatedTransport({
+      states: fn,
+      processes: () => [ae(42), ae(43, T0 + 2_000)],
+    });
+    await expect(t.awaitScriptable(400)).resolves.toBe(true);
+    expect(seen).toEqual([]);
+  });
+
+  it("probes the adopted process an adopt launch selected", async () => {
+    const { fn, seen } = scriptedStates(["loaded", "loaded"]);
+    const t = gatedTransport({
+      states: fn,
+      processes: () => [ae(42)],
+      adopt: { pid: 42, startedAt: T0 + 1_000, executable },
+    });
+    await t.launch();
+    await expect(t.awaitScriptable(5_000)).resolves.toBe(true);
+    expect(seen).toEqual([42, 42]);
+  });
+
+  it("does not probe a pid the process list no longer attributes to this install", async () => {
+    const { fn, seen } = scriptedStates(["loaded"]);
+    // launch() records pid 42, but the census never lists it again: the
+    // probe must not inspect a reused pid, so the wait degrades instead of
+    // answering for a stranger.
+    const t = gatedTransport({
+      states: fn,
+      processes: () => [],
+      launchMacHost: () => Promise.resolve(42),
+    });
+    await t.launch();
+    await expect(t.awaitScriptable(400)).resolves.toBe(true);
+    expect(seen).toEqual([]);
+  });
+});
+
+describe("probeMacScriptingPlugin", () => {
+  it.runIf(process.platform === "darwin")(
+    "answers not-loaded for a live process without the plugin image",
+    async () => {
+      await expect(probeMacScriptingPlugin(process.pid)).resolves.toBe("not-loaded");
+    },
+    30_000,
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "answers unknown for a pid that cannot be inspected",
+    async () => {
+      await expect(probeMacScriptingPlugin(999_999)).resolves.toBe("unknown");
     },
     30_000,
   );

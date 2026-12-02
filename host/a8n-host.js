@@ -140,10 +140,11 @@
   }
 
   function getProject() {
-    if (app.project === null || app.project === undefined) {
+    var project = currentProject();
+    if (project === null || project === undefined) {
       throw new Error("no project is open");
     }
-    return app.project;
+    return project;
   }
 
   function findComp(name) {
@@ -308,17 +309,61 @@
     return valueShape(name) === null ? "custom-value" : "value";
   }
 
+  /**
+   * The keyframes of a Property, as AE numbers them (1-based). `value` is
+   * carried only in the shapes this API reads elsewhere — a number or an
+   * array of numbers — and is null when `keyValue` refuses (NO_VALUE and
+   * CUSTOM_VALUE properties do on AE 26.5x89) or returns another shape.
+   */
+  function describeKeyframes(property) {
+    var out = [];
+    var count = typeof property.numKeys === "number" ? property.numKeys : 0;
+    for (var i = 1; i <= count; i++) {
+      var entry = { index: i, time: property.keyTime(i), value: null };
+      try {
+        var keyValue = property.keyValue(i);
+        var carried = isFiniteNumber(keyValue);
+        if (!carried && isArray(keyValue) && keyValue.length > 0) {
+          carried = true;
+          for (var k = 0; k < keyValue.length; k++) {
+            if (!isFiniteNumber(keyValue[k])) {
+              carried = false;
+              break;
+            }
+          }
+        }
+        if (carried) {
+          entry.value = keyValue;
+        }
+      } catch (keyError) {
+        // The key's time still enumerates; only its value is unreadable.
+      }
+      out.push(entry);
+    }
+    return out;
+  }
+
   function describeProperty(property) {
     var kind = propertyKind(property);
     var out = { name: property.name, kind: kind };
     if (property.matchName !== undefined && property.matchName !== null) {
       out.matchName = property.matchName;
     }
+    // The timeline selection state the GUI oracles read back (#359). Only
+    // reported where the host exposes it as a boolean — never guessed.
+    if (typeof property.selected === "boolean") {
+      out.selected = property.selected;
+    }
     if (kind !== "group") {
       out.valueType = valueTypeName(property);
     }
     if (kind === "value") {
       out.value = property.value;
+    }
+    // Keyframe state exists on Property, not on PropertyGroup.
+    if (property.propertyType === PropertyType.PROPERTY) {
+      out.isTimeVarying = property.isTimeVarying === true;
+      out.keyframes = describeKeyframes(property);
     }
     return out;
   }
@@ -400,13 +445,57 @@
   };
 
   /**
+   * True when `error` is ExtendScript's invalid-object ReferenceError. On
+   * AE 27, `Project.close` invalidates the project object: the stale
+   * reference `app.project` keeps answering with throws this on any
+   * property read (observed as `ReferenceError: オブジェクトが無効です`,
+   * #471). An invalidated object is gone — it cannot hold unsaved work or
+   * put a save prompt in front of `app.quit` — so callers read it as "no
+   * project". Only this error is tolerated; anything else is rethrown.
+   */
+  function isInvalidObjectError(error) {
+    return (
+      error !== null &&
+      typeof error === "object" &&
+      error.name === "ReferenceError"
+    );
+  }
+
+  /**
+   * `app.project`, or null when there is no usable project: none open, or
+   * an invalidated reference. On AE 27 `Project.close` invalidates the
+   * project object and `app.project` can keep answering with the stale
+   * reference — even the `=== null` check and the read itself can throw
+   * ReferenceError (#471). A probe property read detects it; an invalidated
+   * object is gone, so null — "no project" — is the truth. Only the
+   * invalid-object error is tolerated; anything else is rethrown.
+   */
+  function currentProject() {
+    var project;
+    try {
+      project = app.project;
+      if (project === null || project === undefined) {
+        return null;
+      }
+      // Touch one property: an invalidated reference throws here.
+      project.dirty;
+    } catch (error) {
+      if (isInvalidObjectError(error)) {
+        return null;
+      }
+      throw error;
+    }
+    return project;
+  }
+
+  /**
    * Refuses when the open project has unsaved changes, unless the caller
    * explicitly allowed discarding them. Named, so the driver can tell a
    * decision the caller must make from a failure.
    */
   function guardUnsavedChanges(params, action) {
-    var project = app.project;
-    if (project === null || project === undefined || !project.dirty) {
+    var project = currentProject();
+    if (project === null || project === undefined || project.dirty !== true) {
       return false;
     }
     if (optionalParam(params, "discardUnsavedChanges", false) !== true) {
@@ -415,6 +504,132 @@
       throw refused;
     }
     return true;
+  }
+
+  /**
+   * Closes the open project without saving and proves nothing dirty remains
+   * before the caller proceeds.
+   *
+   * `Project.close` answers `false` when it did not close — a blocking
+   * dialog, a refused close — and the script must not carry on as if the
+   * project were gone. Left in place, a still-dirty project puts After
+   * Effects' own save prompt in front of whatever comes next: `app.quit()`
+   * then returns while the process never exits (observed on AE 27, where a
+   * quit timed out with the untitled project window still up). Failing here
+   * keeps the session usable — the caller can retry or decide — instead of
+   * trading a refused close for a hung quit.
+   */
+  function closeProjectWithoutSaving(action) {
+    var before = app.project;
+    var closed = before.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+    var project = currentProject();
+    // `stillDirty` only counts when `app.project` still names the project
+    // that was just closed: AE can answer the close by reporting a
+    // *successor* project (a fresh untitled one), and a dirty successor is
+    // the quit sweep's problem, not this close's failure (#464). On AE 27
+    // `app.project` can keep answering with the *closed* project's own
+    // invalidated reference — the `===` comparison and the `dirty` read
+    // then throw ReferenceError; the close took, so that reads as clean
+    // (#471).
+    var stillDirty = false;
+    try {
+      stillDirty =
+        project !== null &&
+        project !== undefined &&
+        project === before &&
+        project.dirty === true;
+    } catch (error) {
+      if (!isInvalidObjectError(error)) {
+        throw error;
+      }
+    }
+    if (closed === false || stillDirty) {
+      var stuck = new Error(
+        "the open project could not be closed without saving; " + action + " was not attempted"
+      );
+      stuck.name = "UnsavedChangesError";
+      throw stuck;
+    }
+  }
+
+  /**
+   * True when the project `app.project` currently reports could put a
+   * save prompt in front of `app.quit()`: unsaved changes, or still being
+   * backed by a file (a close that did not fully take). Only a clean
+   * untitled project — or no project — is safe to quit over.
+   */
+  function projectWouldPromptOnQuit(project) {
+    try {
+      if (project === null || project === undefined) {
+        return false;
+      }
+      if (project.dirty === true) {
+        return true;
+      }
+      return project.file !== null && project.file !== undefined;
+    } catch (error) {
+      // An invalidated reference cannot hold unsaved work or a file, so it
+      // cannot put a prompt in front of the quit (#471).
+      if (isInvalidObjectError(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  var QUIT_SUCCESSOR_SETTLE_MS = 250;
+  var QUIT_SUCCESSOR_CLOSE_ATTEMPTS = 3;
+
+  /**
+   * Closes whatever `app.project` still reports after the discard close,
+   * bounded. AE keeps an untitled project after the last one closes, and
+   * that successor can itself be dirty or file-backed — left in place it
+   * puts AE's own save prompt in front of `app.quit()`, the same hung-quit
+   * signature #443 chased (observed on AE 27 as a quit that never
+   * completed with an untitled project window still up, #464). Each pass
+   * re-reads `app.project` because a close can swap in another project;
+   * closing an untitled project can itself open one, so the sweep is
+   * bounded and then proven clean-or-refused rather than allowed to hang.
+   */
+  function closeSuccessorProjectsForQuit(action) {
+    for (var attempt = 0; attempt < QUIT_SUCCESSOR_CLOSE_ATTEMPTS; attempt++) {
+      var project = currentProject();
+      if (!projectWouldPromptOnQuit(project)) {
+        // Give a just-closed project's successor a beat to appear, then
+        // confirm once more before asking AE to quit.
+        $.sleep(QUIT_SUCCESSOR_SETTLE_MS);
+        project = currentProject();
+        if (!projectWouldPromptOnQuit(project)) {
+          return;
+        }
+      }
+      var closed;
+      try {
+        closed = project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+      } catch (closeError) {
+        // The successor was invalidated between the prompt check and the
+        // close; it is already gone, which is what the sweep wanted (#471).
+        if (isInvalidObjectError(closeError)) {
+          closed = true;
+        } else {
+          throw closeError;
+        }
+      }
+      if (closed === false) {
+        var stuck = new Error(
+          "the open project could not be closed without saving; " + action + " was not attempted"
+        );
+        stuck.name = "UnsavedChangesError";
+        throw stuck;
+      }
+    }
+    if (projectWouldPromptOnQuit(currentProject())) {
+      var stuck = new Error(
+        "the open project could not be closed without saving; " + action + " was not attempted"
+      );
+      stuck.name = "UnsavedChangesError";
+      throw stuck;
+    }
   }
 
   /**
@@ -443,8 +658,11 @@
   methods["app.quit"] = function (params) {
     if (guardUnsavedChanges(params, "quitting")) {
       // Closed first, untitled or not: a dirty project would otherwise put a
-      // save prompt in front of the quit.
-      app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+      // save prompt in front of the quit. The close can leave a successor
+      // project behind, so sweep whatever `app.project` still reports
+      // before asking AE to quit (#464).
+      closeProjectWithoutSaving("quitting");
+      closeSuccessorProjectsForQuit("quitting");
     }
     app.quit();
     return { quitting: true };
@@ -460,7 +678,7 @@
     // save prompt in front of the script, and the changes may be someone
     // else's work.
     if (guardUnsavedChanges(params, "opening another project")) {
-      app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+      closeProjectWithoutSaving("opening another project");
     }
     var opened = app.open(file);
     // app.open answers with the Project it opened; the path is on
@@ -497,6 +715,28 @@
     };
   };
 
+  /**
+   * The project facts the DOM exposes for readback (#359): item count,
+   * unsaved-changes flag, and the active item. `activeItem.comp` is true
+   * only for a CompItem — footage and other items still report their name.
+   */
+  methods["project.state"] = function () {
+    var project = getProject();
+    var active = project.activeItem;
+    var activeItem = null;
+    if (active !== null && active !== undefined) {
+      activeItem = {
+        name: String(active.name),
+        comp: active instanceof CompItem
+      };
+    }
+    return {
+      itemCount: project.numItems,
+      dirty: project.dirty === true,
+      activeItem: activeItem
+    };
+  };
+
   methods["project.comps"] = function () {
     var project = getProject();
     var out = [];
@@ -516,8 +756,48 @@
     return out;
   };
 
+  /**
+   * `project.items` in panel order (#422): the drop oracle for drag-drop.
+   * Each entry carries the item's name and a coarse type word — "comp",
+   * "footage", "folder" — or null when no known class matches (the DOM
+   * exposes no stable item id, so `id` stays absent and callers match on
+   * name multisets). Read-only: it never touches the project.
+   */
+  methods["project.items"] = function () {
+    var project = getProject();
+    var out = [];
+    for (var i = 1; i <= project.numItems; i++) {
+      var item = project.item(i);
+      var type = null;
+      if (item instanceof CompItem) {
+        type = "comp";
+      } else if (typeof FootageItem !== "undefined" && item instanceof FootageItem) {
+        type = "footage";
+      } else if (typeof FolderItem !== "undefined" && item instanceof FolderItem) {
+        type = "folder";
+      }
+      out.push({ name: String(item.name), type: type });
+    }
+    return { items: out, itemCount: project.numItems };
+  };
+
   methods["comp.info"] = function (params) {
     return compInfo(findComp(String(requireParam(params, "name"))));
+  };
+
+  /**
+   * `CompItem.time` — the current-time indicator, in seconds (#359). Read
+   * only: setting it is a scripting mutation and stays setup-only. `frame`
+   * is `time` in frames and can be fractional while the indicator sits
+   * between frames.
+   */
+  methods["comp.time"] = function (params) {
+    var comp = findComp(String(requireParam(params, "name")));
+    return {
+      comp: comp.name,
+      time: comp.time,
+      frame: comp.time * comp.frameRate
+    };
   };
 
   methods["comp.layers"] = function (params) {
@@ -847,6 +1127,44 @@
     }
     layer.enabled = enabled;
     return layerInfo(layer);
+  };
+
+  /**
+   * One property of a layer, addressed by a path of names or match names —
+   * e.g. `["ADBE Transform Group", "ADBE Position"]` or
+   * `["ADBE Effect Parade", "ADBE Fake Tint", "ADBE Fake Tint-0001"]`
+   * (#359). Read only. The result is `describeProperty`: kind/valueType/
+   * value as elsewhere, plus `selected`, `isTimeVarying` and `keyframes`
+   * where the host exposes them.
+   */
+  methods["layer.property"] = function (params) {
+    var comp = findComp(String(requireParam(params, "comp")));
+    var layer = findLayer(comp, String(requireParam(params, "layer")));
+    var path = requireParam(params, "path");
+    if (!isArray(path) || path.length === 0) {
+      throw new Error("path must be a non-empty array of property names or match names");
+    }
+    var node = layer;
+    for (var i = 0; i < path.length; i++) {
+      if (node === null || node === undefined || typeof node.property !== "function") {
+        throw new Error(
+          "property path ends at a property, not a group, on layer '" +
+            layer.name + "': " + path.slice(0, i).join(" › ")
+        );
+      }
+      node = node.property(String(path[i]));
+      if (node === null || node === undefined) {
+        var missing = new Error(
+          "property not found on layer '" + layer.name + "': " + String(path[i])
+        );
+        // Same contract as requireProperty: exactly this becomes
+        // EntityNotFoundError(kind: "property") in the API.
+        missing.name = "NotFoundError";
+        missing.kind = "property";
+        throw missing;
+      }
+    }
+    return describeProperty(node);
   };
 
   methods["layer.transform"] = function (params) {

@@ -50,6 +50,7 @@ import type {
   HostState,
   HostTransport,
   InvokeOptions,
+  LaunchPhaseTiming,
   OwnedProcess,
   PendingLaunch,
 } from "./transport.js";
@@ -68,6 +69,7 @@ import {
   currentUsername,
   type AeScriptingPermission,
 } from "../platform/darwin/scripting-permission.js";
+import { sweepStaleLaunchAppStates } from "../platform/darwin/app-state-registry.js";
 import {
   MAX_DIAGNOSTIC_CHARS,
   psProcesses,
@@ -143,6 +145,14 @@ export type ScriptInvocationOptions = {
   /** How often that is asked while waiting. Mainly a test seam. */
   readonly readyPollMs?: number;
   /**
+   * Whether the ExtendScript plugin image is loaded inside the After Effects
+   * process `pid` names — the macOS `awaitScriptable` gate (issue #485).
+   * Mainly a test seam; defaults to reading `vmmap` for the plugin image.
+   */
+  readonly scriptingPluginState?: (
+    pid: number,
+  ) => ScriptingPluginState | Promise<ScriptingPluginState>;
+  /**
    * The OS user whose login session owns the After Effects (macOS only).
    *
    * Defaults to the user this process runs as. When it names another user,
@@ -216,6 +226,16 @@ export type ScriptInvocationOptions = {
     /** Pin the attach to one pid; it must name a single in-scope instance. */
     readonly targetPid?: number;
   };
+  /**
+   * Launch-side AppStates sweep (#477), macOS only: before an owned
+   * launch may start After Effects, `AppStates` records left by deaths
+   * that bypassed terminate/rebuild — `SIGKILL`, a crash, an external
+   * kill — are removed so the next start cannot re-arm the BirthPrefs
+   * crash-repair modal. Resolves with audit lines; a rejection is kept
+   * as an audit line too, never a launch failure. Mainly a test seam;
+   * defaults to `sweepStaleLaunchAppStates` against a fresh census.
+   */
+  readonly sweepAppStates?: () => Promise<readonly string[]>;
 };
 
 /**
@@ -356,9 +376,47 @@ export type SpawnLauncher = (
 
 
 
-/** AE saves preferences and tears down plugins on quit; that takes seconds. */
-export const EXIT_TIMEOUT_MS = 60_000;
+/**
+ * AE saves preferences and tears down plugins on quit; that takes seconds.
+ * AE 27 has been observed completing a quit tens of seconds past the old
+ * 60 s budget (release-0-7-0 RC attempt-4, #464), so the budget leaves
+ * headroom for a slow-but-progressing shutdown while a genuinely stuck
+ * one (a modal error dialog on the main thread) still fails honestly.
+ */
+export const EXIT_TIMEOUT_MS = 120_000;
 const EXIT_POLL_MS = 250;
+
+/**
+ * `app.quit` was delivered to the host script but the owned process did not
+ * exit inside the budget. The host is still running — possibly behind a
+ * dialog `app.quit` could not dismiss — and was left untouched; nothing was
+ * killed. `blockerDetail` carries the windows the census attributed to the
+ * process at the deadline ("" when none could be observed).
+ *
+ * Named so the session close and the teardown verdict can tell "the quit
+ * never took effect" apart from a generic failure: the recorded process
+ * identity is re-checked live before the residue is called (#443).
+ */
+export class HostQuitTimeoutError extends Error {
+  readonly blockerDetail: string;
+  /**
+   * Post-deadline GUI observation attached by the session layer (#481):
+   * the same report `ae.guiState({ readings: true })` produces, captured
+   * while the host is still running behind whatever held the quit. Kept
+   * `unknown` here so the driver does not depend on the API layer; the
+   * shape is `GuiStateReport` (src/api/types.ts).
+   */
+  quitObservation?: unknown;
+
+  constructor(timeoutMs: number, blockerDetail: string) {
+    super(
+      `After Effects did not exit within ${timeoutMs} ms of app.quit; it was left running` +
+        blockerDetail,
+    );
+    this.name = "HostQuitTimeoutError";
+    this.blockerDetail = blockerDetail;
+  }
+}
 
 
 
@@ -371,6 +429,117 @@ const START_SLACK_MS = 2_000;
 
 /** A cold After Effects start can take a minute on a spinning disk. */
 export const READINESS_TIMEOUT_MS = 180_000;
+
+/**
+ * What the macOS scriptability probe can say about the ExtendScript plugin
+ * inside the target process (issue #485):
+ *
+ *   - "loaded": the `Scripting.plugin` image is mapped in the process —
+ *     seen in `vmmap` output, confirmed across consecutive polls so the
+ *     plugin's initialisers have had a moment to register the script
+ *     handlers a `DoScriptFile` needs.
+ *   - "not-loaded": the process was inspected and the image is absent.
+ *     During a cold start this is the normal early state; it is also the
+ *     honest answer for a genuinely missing or broken plugin, which then
+ *     fails the readiness wait instead of firing a `DoScriptFile` that
+ *     would raise the "scripting plugin is not installed" modal.
+ *   - "unknown": the process could not be inspected (no `vmmap`, the pid
+ *     is not provably this install's host, the listing failed). Never
+ *     treated as "not loaded": an unproven answer degrades to the
+ *     pre-#485 behaviour after a bounded grace rather than blocking every
+ *     launch on machines where inspection is impossible.
+ */
+export type ScriptingPluginState = "loaded" | "not-loaded" | "unknown";
+
+/**
+ * Consecutive "loaded" probe answers required before macOS `awaitScriptable`
+ * reports ready. The plugin image is mapped before its initialisers finish
+ * registering the Apple Event handlers `DoScriptFile` needs; two polls of
+ * stability close most of that residual gap.
+ */
+export const MAC_SCRIPTABLE_CONFIRM_POLLS = 2;
+
+/**
+ * How long macOS `awaitScriptable` keeps waiting while every probe answers
+ * "unknown" before it gives up proving scriptability and proceeds as it did
+ * before #485. Capped at half the caller's budget so a tiny readiness
+ * timeout cannot be stretched by the grace.
+ */
+export const MAC_SCRIPTABLE_UNKNOWN_GRACE_MAX_MS = 15_000;
+
+/** Per-probe bound for `vmmap`; a wedged target must not stall the wait. */
+const VMMAP_TIMEOUT_MS = 30_000;
+
+/**
+ * The `vmmap` region path that proves the ExtendScript plugin image is
+ * mapped in the process. Matches `Scripting.plugin/Contents/MacOS/Scripting`
+ * under whichever `Plug-ins` layout the install uses (observed:
+ * `Plug-ins/Keyframe/Scripting.plugin` on AE 26.5/27.0, macOS).
+ */
+const SCRIPTING_PLUGIN_IMAGE = /Scripting\.plugin\//;
+
+/**
+ * One `vmmap <pid>` probe for the scripting plugin image. Streaming: the
+ * child is killed as soon as a matching region path is seen, so a loaded
+ * plugin answers in a fraction of the full listing. Any failure to run or
+ * read the listing is "unknown", never "not-loaded".
+ */
+export function probeMacScriptingPlugin(pid: number): Promise<ScriptingPluginState> {
+  return new Promise((resolve) => {
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn("/usr/bin/vmmap", [String(pid)], {
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      resolve("unknown");
+      return;
+    }
+    let settled = false;
+    let sawPlugin = false;
+    // The match can straddle a chunk boundary; carry a short tail so a
+    // pattern split across two `data` events is still seen. The test runs
+    // on the whole chunk, not the tail — a path in the middle of a large
+    // chunk must not scroll out of the window before it is checked.
+    let tail = "";
+    const finish = (state: ScriptingPluginState): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      try {
+        child.kill();
+      } catch {
+        // Already gone.
+      }
+      resolve(state);
+    };
+    const timer = setTimeout(() => finish("unknown"), VMMAP_TIMEOUT_MS);
+    const stdout = child.stdout;
+    if (stdout === null) {
+      finish("unknown");
+      return;
+    }
+    stdout.setEncoding("utf-8");
+    stdout.on("data", (chunk: string) => {
+      if (sawPlugin) {
+        return;
+      }
+      const text = tail + chunk;
+      if (SCRIPTING_PLUGIN_IMAGE.test(text)) {
+        sawPlugin = true;
+        finish("loaded");
+        return;
+      }
+      tail = text.slice(-64);
+    });
+    child.on("error", () => finish("unknown"));
+    child.on("close", (code) => {
+      finish(code === 0 ? (sawPlugin ? "loaded" : "not-loaded") : "unknown");
+    });
+  });
+}
 
 /**
  * How long `open` is given to produce a process the ownership check can
@@ -460,6 +629,9 @@ export class ScriptInvocationTransport implements HostTransport {
   readonly #macLaunchPollMs: number;
   readonly #shortPath: (directory: string) => string | null;
   readonly #mainWindowVisible: (executable: string) => boolean;
+  readonly #scriptingPluginState: (
+    pid: number,
+  ) => ScriptingPluginState | Promise<ScriptingPluginState>;
   readonly #selfPid: number;
   /** Pids of the `AfterFX.exe -r` launchers this transport spawned. Each is a second AfterFX.exe for under a second. */
   readonly #launcherPids = new Set<number>();
@@ -480,6 +652,8 @@ export class ScriptInvocationTransport implements HostTransport {
   /** Host processes already running when launch() began. */
   #preexisting: readonly HostProcess[] | null = null;
   #launchBegan = 0;
+  /** Sub-phases of the most recent `launch()`, for readiness instrumentation (#444). */
+  #launchPhaseRows: LaunchPhaseTiming[] = [];
   /** The process this session started, once the probe has answered. */
   #owned: HostProcess | null = null;
   #ownershipAtLaunch: HostOwnership = { kind: "unknown", evidence: "not launched" };
@@ -499,6 +673,9 @@ export class ScriptInvocationTransport implements HostTransport {
   #attached: HostProcess | null = null;
   readonly #macScriptingPermission: () => AeScriptingPermission | null;
   readonly #windowCensus: (() => WindowCensus) | undefined;
+  readonly #sweepAppStates: () => Promise<readonly string[]>;
+  /** Audit lines from the most recent launch's AppStates sweep (#477). */
+  #appStateSweepLines: readonly string[] = [];
 
   constructor(options: ScriptInvocationOptions = {}) {
     const platform = options.platform ?? process.platform;
@@ -514,6 +691,7 @@ export class ScriptInvocationTransport implements HostTransport {
     this.#macLaunchPollMs = options.macLaunchPollMs ?? MAC_HOST_OBSERVE_POLL_MS;
     this.#shortPath = options.shortPath ?? windowsShortPath;
     this.#mainWindowVisible = options.mainWindowVisible ?? windowsMainWindowVisible;
+    this.#scriptingPluginState = options.scriptingPluginState ?? probeMacScriptingPlugin;
     this.#selfPid = options.selfPid ?? process.pid;
     this.#readyPollMs = options.readyPollMs ?? 500;
     this.#adopt = options.adopt ?? null;
@@ -541,6 +719,14 @@ export class ScriptInvocationTransport implements HostTransport {
     this.#readTargetSession =
       options.readTargetSession ?? (() => readGuiSession(this.#sessionUid));
     this.#consoleUid = options.consoleUid ?? consoleSessionUid;
+    this.#sweepAppStates =
+      options.sweepAppStates ??
+      (() =>
+        sweepStaleLaunchAppStates(this.#platform, {
+          executable: this.#install.executable,
+          processes: () => this.#processes(),
+          sessionUid: this.#sessionUid,
+        }));
     this.#targetSession = platform === "darwin" ? this.#readTargetSession() : null;
   }
 
@@ -765,6 +951,34 @@ export class ScriptInvocationTransport implements HostTransport {
   }
 
   /**
+   * The pid an attach-only session may *observe* — the read-only GUI
+   * census target (#598). Unlike `recoveryTargetPid()` this never
+   * confers mutation or recovery authority: it exists so `guiState()`
+   * can list the attached host's windows. The census target the
+   * attach selected is re-proven on every call with the same
+   * discipline as the owned path — same process identity and still
+   * the only in-scope instance, or null. A reused pid or a second
+   * instance is ambiguity, and ambiguity fails closed.
+   */
+  observationTargetPid(): number | null {
+    if (this.#attach === null) {
+      return null;
+    }
+    const attached = this.#attached;
+    if (attached === null) {
+      return null;
+    }
+    let now: HostProcess[];
+    try {
+      now = this.#hostProcesses();
+    } catch {
+      return null;
+    }
+    const same = now.filter((p) => sameProcess(this.#platform, p, attached));
+    return same.length === 1 && now.length === 1 ? attached.pid : null;
+  }
+
+  /**
    * The process this transport started but whose ownership the probe never
    * proved, with the start time the process list first reported for its pid.
    *
@@ -847,6 +1061,69 @@ export class ScriptInvocationTransport implements HostTransport {
   }
 
   /**
+   * Times one synchronous `launch()` sub-phase. Kept separate from
+   * `#timeLaunchPhase` because `await`ing even a resolved value yields a
+   * microtask — and `launch()` must reach `#startWindows` without yielding:
+   * its `spawn` listener has to be attached before anything else queued can
+   * emit (issue #444 regression caught by the win32 launch test).
+   */
+  #timeSyncLaunchPhase<T>(stepId: string, fn: () => T): T {
+    const started = Date.now();
+    const startedAt = new Date(started).toISOString();
+    try {
+      const value = fn();
+      this.#launchPhaseRows.push({
+        stepId: `spawn.${stepId}`,
+        startedAt,
+        durationMs: Date.now() - started,
+      });
+      return value;
+    } catch (error) {
+      this.#launchPhaseRows.push({
+        stepId: `spawn.${stepId}`,
+        startedAt,
+        durationMs: Date.now() - started,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Times one `launch()` sub-phase into `#launchPhaseRows` (#444). The
+   * wrapped call's value or error passes through untouched — this is
+   * measurement, never control flow.
+   */
+  async #timeLaunchPhase<T>(stepId: string, fn: () => T | Promise<T>): Promise<T> {
+    const started = Date.now();
+    const startedAt = new Date(started).toISOString();
+    try {
+      return await fn();
+    } finally {
+      this.#launchPhaseRows.push({
+        stepId: `spawn.${stepId}`,
+        startedAt,
+        durationMs: Date.now() - started,
+      });
+    }
+  }
+
+  /** The sub-phases the most recent `launch()` observed, oldest first (#444). */
+  launchPhases(): readonly LaunchPhaseTiming[] {
+    return [...this.#launchPhaseRows];
+  }
+
+  /**
+   * Audit lines from the most recent `launch()`'s AppStates sweep
+   * (#477): what was removed, why the sweep was skipped, or why it
+   * failed. Empty when the platform is not macOS or nothing was
+   * reported. Evidence only — the driver records it in the launch
+   * trace; it never gates anything.
+   */
+  appStateSweepLines(): readonly string[] {
+    return this.#appStateSweepLines;
+  }
+
+  /**
    * Starts After Effects only if it is not already running.
    *
    * Launching is deliberately not awaited to completion: AE takes tens of
@@ -861,12 +1138,15 @@ export class ScriptInvocationTransport implements HostTransport {
       // then count as "already running".
       return;
     }
+    this.#launchPhaseRows = [];
     if (this.#platform === "darwin") {
       // Before anything is started or addressed: with script file writes
       // disabled the host can open a result file but never fill it, so the
       // readiness probe could only ever time out (issue #188). A proven
       // "blocked" fails here with the remedy; anything unevaluated proceeds.
-      const permission = this.#macScriptingPermission();
+      const permission = this.#timeSyncLaunchPhase("permission-check", () =>
+        this.#macScriptingPermission(),
+      );
       if (permission?.state === "blocked") {
         throw new ScriptingPermissionError(
           `After Effects script file/network access is disabled for this account ` +
@@ -884,7 +1164,7 @@ export class ScriptInvocationTransport implements HostTransport {
       // branches below are unreachable from here — there is no code path
       // from this branch to `open`/`AfterFX.exe`.
       try {
-        this.#selectAttachTarget();
+        this.#timeSyncLaunchPhase("attach-select", () => this.#selectAttachTarget());
       } catch (error) {
         // A refused attach must not leave the transport "launched": a retry
         // would return early above and the driver would go on to invoke(),
@@ -897,7 +1177,7 @@ export class ScriptInvocationTransport implements HostTransport {
     }
     if (this.#adopt !== null) {
       try {
-        this.#adoptProcess();
+        this.#timeSyncLaunchPhase("adopt-validate", () => this.#adoptProcess());
       } catch (error) {
         // Same rule as attach: a refused adoption is not a launch.
         this.#launched = false;
@@ -910,7 +1190,9 @@ export class ScriptInvocationTransport implements HostTransport {
       // Before anything is started: whatever is running now is not ours. A
       // list that cannot be read leaves ownership unproven, never assumed.
       try {
-        this.#preexisting = this.#hostProcesses();
+        this.#preexisting = this.#timeSyncLaunchPhase("process-census", () =>
+          this.#hostProcesses(),
+        );
       } catch {
         this.#preexisting = null;
       }
@@ -921,17 +1203,40 @@ export class ScriptInvocationTransport implements HostTransport {
       // the same rule the Windows branch follows: the readiness probe below
       // is what decides whether the host answers.
       try {
-        this.#preexisting = this.#hostProcesses();
+        this.#preexisting = this.#timeSyncLaunchPhase("process-census", () =>
+          this.#hostProcesses(),
+        );
       } catch {
         this.#preexisting = null;
       }
+      // Launch-side AppStates sweep (#477): a death that bypassed
+      // terminate/rebuild — SIGKILL, a crash, an external kill — leaves
+      // a session record that re-arms the BirthPrefs crash-repair modal
+      // on the next start, and this launch is the first point that can
+      // still disarm it. It runs whether or not this session ends up
+      // spawning: the readiness probe's Apple Event can start AE even
+      // when the census above could not prove nothing was running.
+      // Best-effort by contract — the outcome is kept as audit lines
+      // and a sweep failure never fails the launch.
+      this.#appStateSweepLines = await this.#timeLaunchPhase(
+        "app-state-sweep",
+        async () => {
+          try {
+            return await this.#sweepAppStates();
+          } catch (error) {
+            return [`app-state sweep failed: ${errorMessage(error)}`];
+          }
+        },
+      );
       if (this.#preexisting !== null && this.#preexisting.length === 0) {
         // Start it here rather than letting DoScriptFile start it on demand.
         // The Apple Event gives no pid, so "an After Effects appeared after
         // the snapshot" is all the evidence there would be — and that is
         // equally true of an instance the human starts a moment later. The
         // pid this call observes is what lets ownership be bound to it.
-        this.#spawnedPid = await this.#launchMacHost();
+        this.#spawnedPid = await this.#timeLaunchPhase("process-start", () =>
+          this.#launchMacHost(),
+        );
       }
       return;
     }
@@ -941,16 +1246,37 @@ export class ScriptInvocationTransport implements HostTransport {
     // No arguments: this is After Effects itself, not a command that finishes.
     // Waiting for it to exit would hold the session until AE quit and the
     // readiness probe would never run, so only the start is awaited.
-    this.#spawnedPid = await this.#startWindows([]);
+    this.#spawnedPid = await this.#timeLaunchPhase("process-start", () =>
+      this.#startWindows([]),
+    );
   }
 
   /**
-   * Windows: waits for AE's main window to be visible before any `-r` is sent.
-   * Sending one earlier is no use (see `HostTransport.awaitScriptable`), and
-   * re-sending it while waiting made things worse: each `-r` is a process, and
-   * one started a second AE instance. Elsewhere there is nothing to wait for.
+   * Waits until the host will accept a script before any is sent.
+   *
+   * Windows waits for AE's main window: a `-r` sent while AE is still
+   * starting is either dropped without a trace or answered with an
+   * "Unable to execute script. The Scripting plugin is not installed."
+   * dialog that then blocks the start (both observed on 26.5x89).
+   *
+   * macOS has the same race through a different delivery: `open` returns
+   * once LaunchServices accepts the launch, and a `DoScriptFile` Apple
+   * Event that arrives while the scripting plugin is still initialising
+   * makes AE raise 「スクリプトファイルを実行できません。スクリプト機能の
+   * プラグインがインストールされていません」 — a modal that then blocks
+   * every later script and the readiness probe itself (observed 3× on
+   * AE 27.0 cold starts, issue #485). The gate is the plugin image
+   * itself: `awaitMacScriptable` polls `vmmap` until `Scripting.plugin`
+   * is mapped in the target process, confirmed across consecutive polls.
+   * A probe that cannot inspect the process degrades to the pre-#485
+   * behaviour after a bounded grace — an unproven environment is never
+   * made worse — while a process that is inspectable and lacks the image
+   * fails the wait honestly instead of firing the modal.
    */
   async awaitScriptable(timeoutMs: number): Promise<boolean> {
+    if (this.#platform === "darwin") {
+      return this.#awaitMacScriptable(timeoutMs);
+    }
     if (this.#platform !== "win32") {
       return true;
     }
@@ -958,6 +1284,105 @@ export class ScriptInvocationTransport implements HostTransport {
     for (;;) {
       if (this.#mainWindowVisible(this.#install.executable)) {
         return true;
+      }
+      if (Date.now() >= deadline) {
+        return false;
+      }
+      await new Promise((done) => setTimeout(done, this.#readyPollMs));
+    }
+  }
+
+  /**
+   * The pid the macOS scriptability probe inspects: the proven or
+   * selected target when there is one, else the process this transport
+   * started, else the single in-scope host when exactly one exists.
+   * Null when no target can be named — the probe then answers "unknown",
+   * which degrades rather than guesses.
+   */
+  #scriptableTargetPid(): number | null {
+    const known = this.#owned ?? this.#attached;
+    if (known !== null) {
+      return known.pid;
+    }
+    const spawnedPid = this.#spawnedPid;
+    if (spawnedPid !== undefined) {
+      // The recorded pid must still name an in-scope host process — with
+      // the pinned start time when one was observed — or the probe would
+      // inspect a reused pid that is not this install's After Effects.
+      try {
+        const match = this.#hostProcesses().some(
+          (p) =>
+            p.pid === spawnedPid &&
+            (this.#spawnedAt === undefined ||
+              Math.abs(p.startedAt - this.#spawnedAt) <= START_SLACK_MS),
+        );
+        return match ? spawnedPid : null;
+      } catch {
+        return null;
+      }
+    }
+    try {
+      const hosts = this.#hostProcesses();
+      return hosts.length === 1 ? (hosts[0] as HostProcess).pid : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * macOS `awaitScriptable` (issue #485): poll the scripting plugin state
+   * of the target process until it is provably loaded, the budget runs
+   * out, or the probe proves it cannot inspect the process at all.
+   *
+   * "loaded" must hold for `MAC_SCRIPTABLE_CONFIRM_POLLS` consecutive
+   * polls: the image is mapped before its initialisers finish, and one
+   * sighting is not proof the `DoScriptFile` handler is registered.
+   *
+   * A persistent "unknown" — `vmmap` unavailable, the target pid
+   * unprovable, the listing unreadable — is not evidence of a missing
+   * plugin, so after `min(MAC_SCRIPTABLE_UNKNOWN_GRACE_MAX_MS,
+   * timeoutMs / 2)` of nothing but "unknown" answers the wait proceeds
+   * exactly as it did before this gate existed. "not-loaded" never
+   * degrades: an inspectable process without the plugin image keeps the
+   * wait honest until the budget ends.
+   */
+  async #awaitMacScriptable(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    const unknownGraceMs = Math.min(
+      MAC_SCRIPTABLE_UNKNOWN_GRACE_MAX_MS,
+      Math.max(0, Math.floor(timeoutMs / 2)),
+    );
+    let loadedStreak = 0;
+    let unknownSince: number | null = null;
+    for (;;) {
+      const pid = this.#scriptableTargetPid();
+      let state: ScriptingPluginState = "unknown";
+      if (pid !== null) {
+        try {
+          state = await this.#scriptingPluginState(pid);
+        } catch {
+          state = "unknown";
+        }
+      }
+      if (state === "loaded") {
+        loadedStreak += 1;
+        unknownSince = null;
+        if (loadedStreak >= MAC_SCRIPTABLE_CONFIRM_POLLS) {
+          return true;
+        }
+      } else {
+        loadedStreak = 0;
+        if (state === "unknown") {
+          const now = Date.now();
+          unknownSince ??= now;
+          if (now - unknownSince >= unknownGraceMs) {
+            // The probe cannot say anything about this process; proceed
+            // as before rather than fail a launch on missing evidence.
+            return true;
+          }
+        } else {
+          unknownSince = null;
+        }
       }
       if (Date.now() >= deadline) {
         return false;
@@ -1693,9 +2118,9 @@ export class ScriptInvocationTransport implements HostTransport {
     // not look" is never taken for "it exited".
     while (owned !== null && this.#hostProcesses().some((p) => sameProcess(this.#platform, p, owned))) {
       if (Date.now() >= deadline) {
-        throw new Error(
-          `After Effects did not exit within ${this.#exitTimeoutMs} ms of app.quit; it was left running` +
-            this.#quitBlockerDetail(owned),
+        throw new HostQuitTimeoutError(
+          this.#exitTimeoutMs,
+          this.#quitBlockerDetail(owned),
         );
       }
       await new Promise((resolve) => setTimeout(resolve, EXIT_POLL_MS));
@@ -1845,35 +2270,37 @@ export class ScriptInvocationTransport implements HostTransport {
           "is not inside an .app bundle",
       );
     }
-    await this.#openMacApp(bundle);
+    await this.#timeLaunchPhase("open-request", () => this.#openMacApp(bundle));
     const deadline = this.#now() + this.#macLaunchObserveMs;
     const knownPids = new Set((this.#preexisting ?? []).map((p) => p.pid));
-    for (;;) {
-      let now: HostProcess[] | null = null;
-      try {
-        now = this.#hostProcesses();
-      } catch {
-        now = null;
-      }
-      if (now !== null) {
-        const fresh = now.filter(
-          (p) => !knownPids.has(p.pid) && p.startedAt >= this.#launchBegan - START_SLACK_MS,
-        );
-        if (fresh.length === 1) {
-          const only = fresh[0] as HostProcess;
-          this.#spawnedAt = only.startedAt;
-          return only.pid;
+    return this.#timeLaunchPhase("pid-observe", async () => {
+      for (;;) {
+        let now: HostProcess[] | null = null;
+        try {
+          now = this.#hostProcesses();
+        } catch {
+          now = null;
         }
-        // None yet, or more than one: keep watching. A second same-bundle
-        // process is the failure this path exists to avoid, so two
-        // candidates are never picked between — the pid stays unrecorded
-        // and ownership stays "unknown".
+        if (now !== null) {
+          const fresh = now.filter(
+            (p) => !knownPids.has(p.pid) && p.startedAt >= this.#launchBegan - START_SLACK_MS,
+          );
+          if (fresh.length === 1) {
+            const only = fresh[0] as HostProcess;
+            this.#spawnedAt = only.startedAt;
+            return only.pid;
+          }
+          // None yet, or more than one: keep watching. A second same-bundle
+          // process is the failure this path exists to avoid, so two
+          // candidates are never picked between — the pid stays unrecorded
+          // and ownership stays "unknown".
+        }
+        if (this.#now() >= deadline) {
+          return undefined;
+        }
+        await new Promise((done) => setTimeout(done, this.#macLaunchPollMs));
       }
-      if (this.#now() >= deadline) {
-        return undefined;
-      }
-      await new Promise((done) => setTimeout(done, this.#macLaunchPollMs));
-    }
+    });
   }
 
   /**

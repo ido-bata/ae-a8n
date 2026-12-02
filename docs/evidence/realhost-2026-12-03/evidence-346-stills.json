@@ -1,0 +1,335 @@
+{
+  "schema": "a8n.poc-evidence-346-stills/v1",
+  "issues": [
+    346,
+    380,
+    381
+  ],
+  "recordedAt": "2026-12-01T23:54:46.501Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "capture-original": {
+      "ok": true,
+      "detail": {
+        "kind": "original",
+        "vehicle": "window",
+        "bytes": 419476,
+        "path": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-uQlINE/artifacts/panels/panels/1854aea5-9e0d-4574-bb52-c0a20ba4ba74.png"
+      }
+    },
+    "still-artifact-bound": {
+      "ok": true,
+      "detail": {
+        "id": "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74",
+        "path": "panels/panels/1854aea5-9e0d-4574-bb52-c0a20ba4ba74.png",
+        "operationIds": [
+          "19a06257-d739-4681-995e-0cd0edbee3dc",
+          "1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+        ],
+        "sha256": "7ca9b6dc3e07d99681bc50b7f4f46bd3e3dd893429b5e07654e4d93759c3543a"
+      }
+    },
+    "artifact-file-exists": {
+      "ok": true,
+      "detail": {
+        "path": "panels/panels/1854aea5-9e0d-4574-bb52-c0a20ba4ba74.png"
+      }
+    },
+    "evidence-trace-row": {
+      "ok": true,
+      "detail": {
+        "evidenceId": "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74",
+        "stillId": "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74",
+        "traceRequestId": null
+      }
+    },
+    "capture-op-row": {
+      "ok": true,
+      "detail": {
+        "op": "panel.capture",
+        "coverage": "screen"
+      }
+    },
+    "join-screen-channel": {
+      "ok": true,
+      "detail": {
+        "verified": false,
+        "screenArtifacts": [
+          "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+        ],
+        "failingChecks": [
+          "render-channel"
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T23:54:46.529Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T23:54:53.433Z",
+      "pid": 80577
+    },
+    {
+      "name": "ax-baseline",
+      "at": "2026-12-01T23:54:53.610Z",
+      "ok": true,
+      "output": "windowsClass=0 frontmost=false"
+    },
+    {
+      "name": "ax-activate-0",
+      "at": "2026-12-01T23:54:53.852Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-activate-1",
+      "at": "2026-12-01T23:54:55.576Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "ax-activate-2",
+      "at": "2026-12-01T23:54:57.335Z",
+      "ok": true,
+      "output": "FRONTMOST-SET"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-01T23:54:58.996Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 700,
+        "height": 500
+      }
+    },
+    {
+      "name": "panel-identify-0",
+      "at": "2026-12-01T23:54:59.185Z",
+      "attribution": "owned",
+      "windowNumber": 15984
+    },
+    {
+      "name": "panel-identify",
+      "at": "2026-12-01T23:54:59.185Z",
+      "attribution": "owned",
+      "windowNumber": 15984
+    },
+    {
+      "name": "capture",
+      "at": "2026-12-01T23:54:59.419Z",
+      "kind": "original",
+      "vehicle": "window",
+      "operationId": "1854aea5-9e0d-4574-bb52-c0a20ba4ba74",
+      "capturedAt": "2026-12-01T23:54:59.418Z",
+      "path": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-uQlINE/artifacts/panels/panels/1854aea5-9e0d-4574-bb52-c0a20ba4ba74.png",
+      "bytes": 419476,
+      "sha256": "7ca9b6dc3e07d99681bc50b7f4f46bd3e3dd893429b5e07654e4d93759c3543a"
+    },
+    {
+      "name": "capture-request-ids",
+      "at": "2026-12-01T23:54:59.419Z",
+      "telemetryRequestId": "req-3a304957-d680-40c1-b50f-fde701d67694",
+      "evidenceTraceRequestId": null,
+      "evidenceId": "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+    },
+    {
+      "name": "still-artifact",
+      "at": "2026-12-01T23:54:59.419Z",
+      "id": "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74",
+      "kind": "screen-still",
+      "role": "original",
+      "path": "panels/panels/1854aea5-9e0d-4574-bb52-c0a20ba4ba74.png",
+      "sha256": "7ca9b6dc3e07d99681bc50b7f4f46bd3e3dd893429b5e07654e4d93759c3543a",
+      "bytes": 419476,
+      "session": {
+        "pid": 80577,
+        "processStartIdentity": "startedAt=1796169286000",
+        "sessionId": "87930578-be28-4bd2-8153-3fa650770cfe",
+        "sessionKind": "console"
+      },
+      "scope": {
+        "kind": "window",
+        "window": {
+          "pid": 80577,
+          "surface": {
+            "kind": "window",
+            "windowIndex": 2,
+            "windowNumber": 15984,
+            "locator": {
+              "role": "AXLayoutArea",
+              "subrole": "AXDialog"
+            },
+            "frame": {
+              "x": 80,
+              "y": 60,
+              "width": 700,
+              "height": 500
+            },
+            "state": {
+              "onScreen": true,
+              "occluded": "none"
+            },
+            "attribution": "owned"
+          },
+          "resolvedAt": "2026-12-01T23:54:59.315Z"
+        }
+      },
+      "leakage": "region",
+      "time": {
+        "capturedAt": "2026-12-01T23:54:59.418Z",
+        "t0EpochMs": 1796169299418,
+        "t0MonoMs": 12983.40975,
+        "durationMs": null,
+        "endEpochMs": null
+      },
+      "geometry": {
+        "widthPx": 1400,
+        "heightPx": 1000,
+        "coordinateSpace": "pixels-top-left",
+        "backingScale": 2
+      },
+      "provenance": {
+        "producer": "os-capture",
+        "tool": "screencapture"
+      },
+      "operationIds": [
+        "19a06257-d739-4681-995e-0cd0edbee3dc",
+        "1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+      ]
+    },
+    {
+      "name": "capture-operation",
+      "at": "2026-12-01T23:54:59.419Z",
+      "requestId": "19a06257-d739-4681-995e-0cd0edbee3dc",
+      "op": "panel.capture",
+      "evidenceRefs": [
+        "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+      ],
+      "coverage": "screen"
+    },
+    {
+      "name": "envelope-request-id",
+      "at": "2026-12-01T23:54:59.419Z",
+      "requestId": "19a06257-d739-4681-995e-0cd0edbee3dc"
+    },
+    {
+      "name": "join",
+      "at": "2026-12-01T23:54:59.419Z",
+      "requestId": "19a06257-d739-4681-995e-0cd0edbee3dc",
+      "operation": {
+        "requestId": "19a06257-d739-4681-995e-0cd0edbee3dc",
+        "op": "panel.capture",
+        "evidenceRefs": [
+          "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+        ],
+        "coverage": "screen"
+      },
+      "renderArtifacts": [],
+      "screenArtifacts": [
+        {
+          "id": "still-1854aea5-9e0d-4574-bb52-c0a20ba4ba74",
+          "kind": "screen-still",
+          "role": "original",
+          "path": "panels/panels/1854aea5-9e0d-4574-bb52-c0a20ba4ba74.png",
+          "sha256": "7ca9b6dc3e07d99681bc50b7f4f46bd3e3dd893429b5e07654e4d93759c3543a",
+          "bytes": 419476,
+          "session": {
+            "pid": 80577,
+            "processStartIdentity": "startedAt=1796169286000",
+            "sessionId": "87930578-be28-4bd2-8153-3fa650770cfe",
+            "sessionKind": "console"
+          },
+          "scope": {
+            "kind": "window",
+            "window": {
+              "pid": 80577,
+              "surface": {
+                "kind": "window",
+                "windowIndex": 2,
+                "windowNumber": 15984,
+                "locator": {
+                  "role": "AXLayoutArea",
+                  "subrole": "AXDialog"
+                },
+                "frame": {
+                  "x": 80,
+                  "y": 60,
+                  "width": 700,
+                  "height": 500
+                },
+                "state": {
+                  "onScreen": true,
+                  "occluded": "none"
+                },
+                "attribution": "owned"
+              },
+              "resolvedAt": "2026-12-01T23:54:59.315Z"
+            }
+          },
+          "leakage": "region",
+          "time": {
+            "capturedAt": "2026-12-01T23:54:59.418Z",
+            "t0EpochMs": 1796169299418,
+            "t0MonoMs": 12983.40975,
+            "durationMs": null,
+            "endEpochMs": null
+          },
+          "geometry": {
+            "widthPx": 1400,
+            "heightPx": 1000,
+            "coordinateSpace": "pixels-top-left",
+            "backingScale": 2
+          },
+          "provenance": {
+            "producer": "os-capture",
+            "tool": "screencapture"
+          },
+          "operationIds": [
+            "19a06257-d739-4681-995e-0cd0edbee3dc",
+            "1854aea5-9e0d-4574-bb52-c0a20ba4ba74"
+          ]
+        }
+      ],
+      "segments": [],
+      "coverage": "screen",
+      "sameRun": {
+        "verified": false,
+        "checks": [
+          {
+            "name": "operation-row",
+            "ok": true,
+            "detail": "operations[] row found (op=panel.capture, coverage=screen)"
+          },
+          {
+            "name": "render-channel",
+            "ok": false,
+            "detail": "no render-frame/render-sequence artifact is bound to this requestId — Channel R is unproven"
+          },
+          {
+            "name": "screen-channel",
+            "ok": true,
+            "detail": "1 screen artifact(s), 0 closed covering segment(s)"
+          },
+          {
+            "name": "session-identity",
+            "ok": true,
+            "detail": "all 1 bound artifact(s) agree with the index session identity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-01T23:55:00.177Z"
+    }
+  ],
+  "outcome": "pass"
+}

@@ -1,0 +1,10 @@
+Tue Dec  1 10:19:48 JST 2026
+--- sw_vers ---
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+--- ae pids ---
+37045 /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects
+--- candidate ---
+commit 9c55f3ePLACEHOLDER
+tarball sha256 1f6eb6601681dd012114955e6e45fbd74027255a57f10a80e19d947a4057a53d

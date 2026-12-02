@@ -29,14 +29,22 @@ import {
   listAppInstances,
   type MacAppInstance,
 } from "./mac-session.js";
-import { MacGuiRecovery } from "./gui-recovery.js";
+import {
+  boundedObservationRunSession,
+  MacGuiRecovery,
+} from "./gui-recovery.js";
 import { MacGuiProbe } from "../platform/darwin/gui-probe.js";
+import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
+import { createTesseractOcr } from "../platform/darwin/ocr.js";
+import { readDialogSurfaces } from "../platform/darwin/dialog-perception.js";
+import { join } from "node:path";
 import { WindowsGuiProbe } from "../platform/windows/gui-probe.js";
 import type { WindowsGuiSession } from "./windows-gui-recovery.js";
 import {
   SupervisionMonitor,
   supervisionReport,
   type GuiProbe,
+  type ProbeSnapshot,
   type SupervisionReport,
 } from "../supervision/index.js";
 import type { PendingRequest, SupervisionStateDoc } from "../supervision/types.js";
@@ -82,6 +90,14 @@ export type SessionSupervisionOptions = {
   readonly pendingRequests?: () => readonly PendingRequest[];
   readonly intervalMs?: number;
   readonly ownerId?: string;
+  /**
+   * Session epoch stamped on every published supervision document (#507):
+   * the driver generation's identity, so observation and execution stores
+   * correlate and stale writers fence out. Omit only when no session
+   * generation exists (e.g. the detached supervisor observing a pid it
+   * did not launch).
+   */
+  readonly epoch?: string | null;
   /**
    * Session trace the monitor's publishes and read-side health evaluations
    * are recorded into (#287). Optional: without it supervision still
@@ -205,16 +221,28 @@ export function attributeAeByCensus(
 export class SessionSupervision {
   readonly #sessionRoot: string;
   readonly #monitor: SupervisionMonitor;
+  readonly #probe: GuiProbe;
   readonly #tracer: SupervisionSessionTracer | null;
+  /**
+   * Live publish listeners (#507): the execution side subscribes here so a
+   * blocking phase reaches a waiting request without waiting for the next
+   * poll tick. Listeners are evidence consumers only — they cannot write
+   * supervision state and cannot authorize a resend.
+   */
+  readonly #listeners: Set<(doc: SupervisionStateDoc) => void>;
 
   private constructor(
     sessionRoot: string,
     monitor: SupervisionMonitor,
+    probe: GuiProbe,
     tracer: SupervisionSessionTracer | null,
+    listeners: Set<(doc: SupervisionStateDoc) => void>,
   ) {
     this.#sessionRoot = sessionRoot;
     this.#monitor = monitor;
+    this.#probe = probe;
     this.#tracer = tracer;
+    this.#listeners = listeners;
   }
 
   /**
@@ -232,20 +260,27 @@ export class SessionSupervision {
     }
     const tracer =
       options.trace === undefined ? null : new SupervisionSessionTracer(options.trace);
+    const listeners = new Set<(doc: SupervisionStateDoc) => void>();
     const started = SupervisionMonitor.start({
       sessionDir: options.sessionRoot,
       probe,
       ownerId: options.ownerId ?? "ae-a8n-session",
       pid: process.pid,
       ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
+      ...(options.epoch === undefined ? {} : { epoch: options.epoch }),
       ...(options.pendingRequests === undefined
         ? {}
         : { pendingRequests: options.pendingRequests }),
       // Phase transitions are traced from the publish side: the monitor is
       // the only writer, so every phase it enters lands here exactly once.
-      ...(tracer === null
-        ? {}
-        : { onPublish: (doc: SupervisionStateDoc) => tracer.notePublished(doc) }),
+      // The same publish fans out to live listeners (#507) — the driver's
+      // blocking watch resolves on publish instead of the next poll tick.
+      onPublish: (doc: SupervisionStateDoc) => {
+        tracer?.notePublished(doc);
+        for (const listener of listeners) {
+          listener(doc);
+        }
+      },
     });
     if (!started.ok) {
       return null;
@@ -254,7 +289,26 @@ export class SessionSupervision {
     // `run`, and `stop()` releases the lease. The sleep timer is unref'd so
     // a monitor can never hold the process open.
     void started.monitor.run().catch(() => undefined);
-    return new SessionSupervision(options.sessionRoot, started.monitor, tracer);
+    return new SessionSupervision(
+      options.sessionRoot,
+      started.monitor,
+      probe,
+      tracer,
+      listeners,
+    );
+  }
+
+  /**
+   * Subscribe to every published supervision document (#507). Returns an
+   * unsubscribe function. The listener sees the same document the durable
+   * store just accepted — it is a notification, not a second source of
+   * truth; `report()` remains the read path.
+   */
+  subscribe(listener: (doc: SupervisionStateDoc) => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 
   /**
@@ -277,6 +331,13 @@ export class SessionSupervision {
         return options.probe;
       }
       const verifyPid = options.verifyPid ?? (() => true);
+      // The bounded `runSession` below marks the recovery instance
+      // "seamed", which would otherwise hold `listWindows()` on the
+      // AppleScript path — a path that vends no windows for After
+      // Effects, so the probe could only ever report `axSuspect`. Opt in
+      // to the pid-accurate `window-ops state` listing explicitly; it
+      // runs through the same bounded session runner.
+      const windowOpsHelpersDir = ensureDarwinWindowOpsHelpersDir();
       let recovery: MacGuiRecovery;
       try {
         recovery = new MacGuiRecovery({
@@ -289,13 +350,35 @@ export class SessionSupervision {
           // common case a supervised AE lives in. Same allowance as
           // `ae.guiState()`.
           allowConsoleSession: true,
+          // Same bound as the detached supervisor (#450): a session command
+          // that hangs past the monitor TTL would make this live monitor
+          // report `monitor-lost`; bounding it degrades the tick instead.
+          runSession: boundedObservationRunSession(),
+          ...(windowOpsHelpersDir === null ? {} : { windowOpsHelpersDir }),
         });
       } catch {
         return null;
       }
+      // Dialog perception (#462): pull-based readings over the same
+      // recovery instance — never inside the monitor tick. Captures land
+      // under the session's artifacts dir; OCR is the bounded tesseract
+      // subprocess (absent/slow engine degrades to `unreadable`, never
+      // a hang).
+      const ocr = createTesseractOcr();
+      const evidenceDir = join(options.sessionRoot, "artifacts");
       return new MacGuiProbe(options.pid, {
         listWindows: () => recovery.listWindows(),
         pidAlive: () => verifyPid(options.pid),
+        readings: async () => {
+          const state = recovery.listWindows();
+          const report = await readDialogSurfaces(state, {
+            captureWindow: (path, windowNumber) =>
+              recovery.captureWindowById(path, windowNumber),
+            ocr,
+            evidenceDir,
+          });
+          return report.readings;
+        },
       });
     }
 
@@ -342,6 +425,24 @@ export class SessionSupervision {
         return snapshot;
       },
     };
+  }
+
+  /**
+   * One bounded read-only observation through the same probe the monitor
+   * ticks with (#452). Launch readiness classification uses this when the
+   * durable document is still blind — inside the probe's startup grace —
+   * so the launch error can carry census/AX evidence a `timeout` label
+   * alone cannot. This is a single `observe()` call, never a restarted
+   * monitor, and it cannot press: the probe is observation-only by
+   * contract. Returns null when the probe itself throws; the snapshot's
+   * own `ok:false` is the honest "could not see" answer.
+   */
+  async observeOnce(): Promise<ProbeSnapshot | null> {
+    try {
+      return await this.#probe.observe();
+    } catch {
+      return null;
+    }
   }
 
   /** The current durable report, health re-evaluated at read time. */

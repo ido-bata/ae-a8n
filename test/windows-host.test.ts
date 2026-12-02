@@ -467,11 +467,15 @@ describe("Windows session start", () => {
     expect(asked).toEqual([EXE]);
   });
 
+  // The check is a real PowerShell CIM query whose own budget is 15 s
+  // (windowsMainWindowVisible); vitest's 5 s default is shorter than that,
+  // so a loaded Windows runner timed out while the query was still working.
   it.skipIf(process.platform !== "win32")(
     "the real window check is false for an executable that owns no AE window",
     () => {
       expect(windowsMainWindowVisible("C:\\definitely\\not\\AfterFX.exe")).toBe(false);
     },
+    30_000,
   );
 
   it("sends nothing and says why when the main window never appears", async () => {
@@ -503,11 +507,16 @@ describe("Windows session start", () => {
     const mac = new ScriptInvocationTransport({
       platform: "darwin",
       install: { executable: "/Applications/Adobe After Effects 2026/x", versionName: "x", renderExecutable: null },
+      // No host process the census can name: the macOS scriptability gate
+      // (issue #485) cannot inspect a target, so after its bounded grace it
+      // degrades to proceeding exactly as before — never a window wait.
+      processes: () => [],
+      readyPollMs: 5,
       mainWindowVisible: () => {
         throw new Error("must not be asked");
       },
     });
-    await expect(mac.awaitScriptable(10)).resolves.toBe(true);
+    await expect(mac.awaitScriptable(400)).resolves.toBe(true);
   });
 
   it("does not claim ownership of a process it cannot prove it started", async () => {

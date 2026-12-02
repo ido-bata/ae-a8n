@@ -1,0 +1,137 @@
+{
+  "label": "ae2026-run1",
+  "appPath": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
+  "jsxPath": "/tmp/poc495/staging/poc-495-probe.jsx",
+  "pid": 3575,
+  "pidStartedAt": 1795999903000,
+  "tLaunch": 1795999903870,
+  "firstWindowAtMs": 7728,
+  "firstLoadedAtMs": 7728,
+  "probes": [
+    {
+      "name": "early",
+      "offsetMs": 7475,
+      "code": 0,
+      "elapsedMs": 5978,
+      "stderr": "",
+      "stdout": "0",
+      "markerBefore": null,
+      "markerAfter": "version=26.5.3x9 build=9\r",
+      "markerWritten": true
+    },
+    {
+      "name": "at-map",
+      "offsetMs": 6079,
+      "code": 0,
+      "elapsedMs": 191,
+      "stderr": "",
+      "stdout": "0",
+      "markerBefore": "version=26.5.3x9 build=9\r",
+      "markerAfter": "version=26.5.3x9 build=9\r",
+      "markerWritten": false
+    },
+    {
+      "name": "settled",
+      "offsetMs": 10240,
+      "code": 0,
+      "elapsedMs": 189,
+      "stderr": "",
+      "stdout": "0",
+      "markerBefore": "version=26.5.3x9 build=9\r",
+      "markerAfter": "version=26.5.3x9 build=9\r",
+      "markerWritten": false
+    }
+  ],
+  "timeline": [
+    {
+      "t": 1795999903869,
+      "event": "preflight",
+      "appPath": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
+      "uid": 501,
+      "jsxPath": "/tmp/poc495/staging/poc-495-probe.jsx",
+      "sessionEntry": "launchctl asuser"
+    },
+    {
+      "t": 1795999903918,
+      "event": "open-issued",
+      "code": 0,
+      "stderr": ""
+    },
+    {
+      "t": 1795999903950,
+      "event": "pid-appeared",
+      "pid": 3575,
+      "startedAt": 1795999903000
+    },
+    {
+      "t": 1795999905366,
+      "event": "early-probe-decision",
+      "procAgeMs": 850,
+      "firstWindowAt": null,
+      "vmState": "not-loaded"
+    },
+    {
+      "t": 1795999911345,
+      "event": "probe-early",
+      "code": 0,
+      "elapsedMs": 5978,
+      "stderr": "",
+      "markerWritten": true
+    },
+    {
+      "t": 1795999912587,
+      "event": "first-window",
+      "windows": 7,
+      "onScreen": 2
+    },
+    {
+      "t": 1795999915109,
+      "event": "first-vmmap-loaded",
+      "pid": 3575
+    },
+    {
+      "t": 1795999917483,
+      "event": "atmap-probe-decision",
+      "firstLoadedAt": 1795999911598,
+      "confirmAt": 1795999915360,
+      "mapToProbeMs": 3762
+    },
+    {
+      "t": 1795999917677,
+      "event": "probe-at-map",
+      "code": 0,
+      "elapsedMs": 191,
+      "stderr": "",
+      "markerWritten": false
+    },
+    {
+      "t": 1795999925601,
+      "event": "probe-settled",
+      "code": 0,
+      "elapsedMs": 189,
+      "stderr": "",
+      "markerWritten": false
+    },
+    {
+      "t": 1795999925601,
+      "event": "observe-done",
+      "pid": 3575,
+      "firstWindowAtMs": 7728,
+      "firstLoadedAtMs": 7728,
+      "lastVmState": "loaded",
+      "probes": 3
+    },
+    {
+      "t": 1795999925970,
+      "event": "quit-issued",
+      "code": 0,
+      "stderr": ""
+    },
+    {
+      "t": 1795999926718,
+      "event": "cleanup-done",
+      "pid": 3575,
+      "stillAlive": false
+    }
+  ]
+}

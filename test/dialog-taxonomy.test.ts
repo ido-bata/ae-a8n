@@ -43,10 +43,19 @@ function win(overrides: Partial<DialogWindow> = {}): DialogWindow {
 }
 
 const ALERT = win({ texts: ["ae-a8n: close me"] });
+// AE 2027 titles the same ui.alert dialog with the localized shell label
+// (「通知」 on ja_JP) — the title is not part of the class identity (#556).
+const ALERT_TITLED = win({ title: "通知", texts: ["ae-a8n: close me"] });
 const SECOND_SCRIPT = win({
   title: "After Effects warning",
   texts: [
     "After Effects warning: Attempt was made to run a second script while another script was already running. Second script was not run.",
+  ],
+});
+const SECOND_SCRIPT_JA = win({
+  title: "After Effects",
+  texts: [
+    "ほかのスクリプトを実行中に2つめのスクリプトを実行しようとしたため、2つめのスクリプトは実行されませんでした。",
   ],
 });
 const SCRIPT_ERROR = win({
@@ -63,12 +72,23 @@ const UNSAVED = win({
   texts: ["Do you want to save changes to project.aep?"],
   buttons: ["Save", "Don't Save", "Cancel"],
 });
+const CONVERSION_NOTICE = win({
+  title: "警告",
+  texts: [
+    "このプロジェクトはバージョン 26.5.3 (Apple Arm 64) から変換する必要があります。元のファイルは変更されません。",
+  ],
+  // The real host lists the sole button with no AX name: "missing value".
+  buttons: ["missing value"],
+});
 const UNKNOWN = win({ title: "Mystery", texts: ["never measured wording"], buttons: ["Maybe"] });
 
 describe("registry invariants", () => {
   it("only auto-safe entries name a press button, and only safe endings", () => {
     const autoSafe = DIALOG_TAXONOMY.filter((spec) => spec.tier === "auto-safe");
-    expect(autoSafe.map((spec) => spec.name)).toEqual(["ae-a8n ui.alert"]);
+    expect(autoSafe.map((spec) => spec.name)).toEqual([
+      "ae-a8n ui.alert",
+      "after-effects-project-conversion-notice",
+    ]);
     for (const spec of DIALOG_TAXONOMY) {
       if (spec.tier === "auto-safe") {
         expect(spec.button).not.toBeNull();
@@ -101,10 +121,13 @@ describe("registry invariants", () => {
 describe("classification", () => {
   it.each([
     ["ae-a8n ui.alert", "auto-safe", ALERT],
+    ["ae-a8n ui.alert", "auto-safe", ALERT_TITLED],
     ["after-effects-second-script", "human-required", SECOND_SCRIPT],
+    ["after-effects-second-script", "human-required", SECOND_SCRIPT_JA],
     ["after-effects-script-error", "human-required", SCRIPT_ERROR],
     ["after-effects-script-progress", "report-only", SCRIPT_PROGRESS],
     ["after-effects-unsaved-changes", "human-required", UNSAVED],
+    ["after-effects-project-conversion-notice", "auto-safe", CONVERSION_NOTICE],
   ] as const)("classifies %s as %s", (name, tier, window) => {
     const spec = matchDialogClass(window);
     expect(spec?.name).toBe(name);
@@ -121,6 +144,23 @@ describe("classification", () => {
     });
     expect(matchDialogClass(permission)).toBeNull();
     expect(extractDialogContent(permission).tier).toBe("unknown");
+  });
+
+  it("keeps the conversion notice unclassified when its shape differs (#481)", () => {
+    // The class is measured on exactly one shape: the informational
+    // notice plus a single dismissal button. A dialog that only shares
+    // the conversion wording — extra choices, or the safety sentence
+    // missing — is not the measured window and stays unknown.
+    const twoButtons = win({
+      ...CONVERSION_NOTICE,
+      buttons: ["missing value", "Cancel"],
+    });
+    expect(matchDialogClass(twoButtons)).toBeNull();
+    const noSafetyLine = win({
+      ...CONVERSION_NOTICE,
+      texts: ["このプロジェクトはバージョン 26.5.3 から変換する必要があります"],
+    });
+    expect(matchDialogClass(noSafetyLine)).toBeNull();
   });
 
   it("returns null and the quarantine content for an unmeasured window", () => {

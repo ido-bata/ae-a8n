@@ -1,0 +1,15 @@
+{
+  "label": "loop-a03",
+  "elapsedMs": 66241,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 30613 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 2
+}

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "macos",
-  "commit": "e3326782ca150f59092c7670877813fe5381dd18",
-  "tarballSha256": "f04768d18f90b1189f1a05e5cda6e764a73f553b988126bb00d28c369358e87c",
-  "recordedAt": "2026-11-18",
+  "commit": "5b3d461038ecd11076b3bfec90a4482ebcc5243b",
+  "tarballSha256": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
+  "recordedAt": "2026-12-03",
   "verdict": "pass",
-  "evidence": "docs/evidence/windows-2026-11-18/../ (macOS runs: packaged 0.3.0 local E2E 4/4 PASS on AE 2027 27.0x78, session traces under /tmp/a8n-e2e-{run1,run2,rc1,rc2}; scoped guarantee per owner decision — isolated backend rows remain UNVERIFIED in #57/#62/#74)"
+  "evidence": "docs/evidence/release-0-7-0-rc-r18/ attempt-18 full-matrix real-host RC on packed candidate b5c8ca1 (tarball 644f5743): S1 streak 10/10, S2 two-phase pass, S3-S5/S7/S8/S10-S15 pass, PLAN-B x2 pass; standing structural non-passes S6(environment)/S9(blocked), S2 single-shot = monitor-lease contract; runtime payload proven byte-identical to final candidate 5b3d461 (tarball e26bb07d) by latest-channel-delta.md (only package.json/CHANGELOG.md/README.md differ)"
 }

@@ -1,0 +1,108 @@
+{
+  "kind": "ae-a8n.gui-evidence/v1",
+  "session": {
+    "sessionRoot": "/tmp/rc436r5-sessions/r5-planb-c",
+    "adapter": "script-invocation",
+    "pid": 7022,
+    "processStartIdentity": "pid-start:1795915396000",
+    "sessionId": "100021",
+    "sessionKind": "console"
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "scope": {
+        "kind": "display"
+      },
+      "actualScope": {
+        "kind": "display"
+      },
+      "t0EpochMs": 1795915897633,
+      "t0MonoMs": 502886.454375,
+      "endEpochMs": null,
+      "durationMs": null,
+      "file": "recordings/seg-001.mov",
+      "playable": null,
+      "coversOperations": null,
+      "operationIds": [],
+      "authorization": {
+        "scopes": [
+          "display"
+        ],
+        "sessionKinds": [
+          "isolated",
+          "attached",
+          "console",
+          "unknown"
+        ],
+        "grantedBy": "rc-plan-b"
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "render-25d1f675-2fb7-454a-a824-45d4250a083d-0",
+      "kind": "render-frame",
+      "role": "original",
+      "path": "r5-planb-c-frame.00000.png",
+      "sha256": "71af17540153e648a6ffe5dcc15000e145e652f2615d7456b2d15f9f1418dda5",
+      "bytes": 9983,
+      "session": {
+        "pid": 7022,
+        "processStartIdentity": "pid-start:1795915396000",
+        "sessionId": "100021",
+        "sessionKind": "console"
+      },
+      "time": {
+        "capturedAt": "2026-11-29T01:31:13.099Z",
+        "t0EpochMs": 1795915873099,
+        "t0MonoMs": 489533.3915,
+        "durationMs": null,
+        "endEpochMs": null
+      },
+      "geometry": {
+        "widthPx": 640,
+        "heightPx": 480,
+        "coordinateSpace": "pixels-top-left"
+      },
+      "provenance": {
+        "producer": "ae-render",
+        "tool": "a8n-host comp.renderFrame"
+      },
+      "operationIds": [
+        "25d1f675-2fb7-454a-a824-45d4250a083d"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "requestId": "70fa7521-91f8-4d67-8a46-dc6294b8ddb8",
+      "op": "panel.capture",
+      "evidenceRefs": [],
+      "coverage": "none",
+      "uncovered": "panel.capture refused (unavailable): the window-ops observation helpers could not be built (scripts/isolated-session/window-ops + swiftc); panel identification has no proven AX enumeration path without them"
+    },
+    {
+      "requestId": "25d1f675-2fb7-454a-a824-45d4250a083d",
+      "traceSeq": 26,
+      "op": "comp.renderFrame",
+      "evidenceRefs": [
+        "render-25d1f675-2fb7-454a-a824-45d4250a083d-0"
+      ],
+      "coverage": "render"
+    }
+  ],
+  "gaps": {
+    "uncapturable": [
+      "panel.capture refused (unavailable): the window-ops observation helpers could not be built (scripts/isolated-session/window-ops + swiftc); panel identification has no proven AX enumeration path without them"
+    ],
+    "unrecorded": [],
+    "orphaned": []
+  },
+  "clock": {
+    "basis": "epoch+mono",
+    "skewEstimateMs": null
+  },
+  "capturedAt": "2026-11-29T01:30:58.624Z",
+  "updatedAt": "2026-11-29T01:31:37.635Z"
+}

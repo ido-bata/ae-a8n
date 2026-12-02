@@ -1,0 +1,17 @@
+{
+  "observedAt": "2026-11-30T02:05:00+09:00",
+  "domain": "com.Adobe.After Effects",
+  "AppStates": {
+    "8574f7ee-5797-4efc-87cb-cc1663636a27": {
+      "AppState": 3,
+      "AppStateDunamisSessionID": "8574f7ee-5797-4efc-87cb-cc1663636a27",
+      "SessionDuration": 512
+    }
+  },
+  "notes": [
+    "Single entry carries NO ProcessID and NO OriginalMetadata — an older/different schema than the records #466/#477 select on (those require ProcessID + source.version).",
+    "selectSessionAppStateIds (pid match) and selectStaleAppStateIds (version-prefix match) both skip this entry: it is invisible to scrub AND sweep.",
+    "No AE process was running at observation time (user had quit AE 2026 cleanly).",
+    "Whether this schema can arm BirthPrefs Crash Repair Options is UNVERIFIED — it lacks the fields the documented arming path reads."
+  ]
+}

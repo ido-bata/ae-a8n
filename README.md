@@ -16,16 +16,14 @@ const frame = await (await project.comp("Main")).renderFrame(0); // { path, widt
 await ae.close({ unsavedChanges: "discard" }); // the edits above are ours to throw away
 ```
 
-> **Early release (`0.x`), scoped guarantee.** `0.3.0` is published as
-> `latest` under an owner-approved limited guarantee: the local
-> script-invocation automation path is verified on real hosts (macOS AE
-> 26.5/27 and Windows AE 2027, packaged-consumer E2E 2026-11-18), while
-> the opt-in in-AE dispatcher and the isolated backend remain
-> experimental with the unverified scope listed under "What is not
-> proven" below. `0.4.0` adds the opt-in native-channel mutation path
-> (consent-gated `AEGP_SetItemComment` and read-back reconciliation)
-> verified at fake-mock level only — see "What is not proven". The API
-> may change before 1.0.0.
+> **Early release (`0.x`), scoped guarantee.** `0.7.0` is published as
+> `latest` under an owner-approved limited guarantee: the script-invocation
+> automation path has real-host evidence on macOS AE 26.5/27 and earlier
+> Windows AE 2027 runs, the opt-in GUI surface is experimental with
+> per-capability verification levels, the in-AE dispatcher and isolated
+> backend remain partial, and Windows real-host evidence for this
+> candidate is unverified — the unverified scope is listed under "What is
+> not proven" below. The API may change before 1.0.0.
 
 ## First run in about five minutes
 
@@ -58,17 +56,22 @@ guided multi-user flow (`doctor --user`, `test`, `recover`) is in
 
 What has been checked, and how, is in [docs/verification.md](https://github.com/ido-bata/ae-a8n/blob/main/docs/verification.md).
 
-What is **not** proven in `0.3.0`, so a green run is not read as more
+For `0.7.0`, no Windows real-host run is bound to this candidate; the
+Windows verified rows above record earlier-release scope, and this
+candidate's Windows lane is `unverified`.
+
+What is **not** proven in `0.7.0`, so a green run is not read as more
 than it is:
 
-- **Windows real-host evidence for the dispatcher paths is absent.** The
-  opt-in in-AE dispatcher transport (`transport: "in-ae-dispatcher"`,
-  `ae-a8n dispatcher`, `ae-a8n extension build` through the dispatcher),
-  its lifecycle CLI, Startup execution and the acceptance harness have
-  real-host evidence on macOS AE 26.5.3 only; no Windows real-host run
-  exists for them. The Windows script-invocation claims above were
-  measured on packaged 0.3.0 itself (2026-11-18); the dispatcher rows
-  remain macOS-only.
+- **Windows real-host evidence for this candidate is unverified.**
+  No Windows lane run is bound to the 0.7.0 candidate's commit and tarball;
+  earlier Windows evidence covers the script-invocation core on AE
+  2026/2027 but does not verify the 0.7.0 GUI surface, supervision or
+  dispatcher paths on Windows.
+- **The opt-in GUI surface is experimental.** Most GUI ops are
+  `automated test` verified against the in-repo fake host; only the rows
+  marked `verified on real host` in the guarantee-boundary matrix are
+  proven. Do not build unattended automation on unverified ops.
 - Extension methods via `hostScript` / `ae.call` on the default
   script-invocation transport remain `fake/mock only` on real After
   Effects; they are verified on real host only through the dispatcher
@@ -236,7 +239,10 @@ unsaved edit in someone's open project is still their work.
 | `project.createComp({ name, width, height, duration, frameRate })` → `Comp` | refuses a name an item already has |
 | `comp.addTextLayer({ text, font?, fontSize?, fillColor?, position? })` | → `{ layer, info }`; `info.font` is what AE applied |
 | `comp.openInViewer()`, `comp.selectLayers(names)` | make the comp active; select exactly these layers |
+| `comp.time()` | → `{ comp, time, frame }`: the current-time indicator (`CompItem.time`), read-only |
+| `project.state()` | → `{ itemCount, dirty, activeItem }`: the project facts the DOM exposes, read-only |
 | `layer.setEnabled(on)`, `layer.transform()`, `layer.shapePaths()` | video switch; transform values; a shape layer's paths in layer space |
+| `layer.property(path)` | one property by name/match-name path (e.g. `["ADBE Transform Group", "ADBE Position"]`); the `PropertyInfo` also carries `selected`, `isTimeVarying` and `keyframes` (`{ index, time, value }`) where the host exposes them — read-only |
 | `ae.close({ unsavedChanges? })` | → `{ quit, ownership, reason? }` |
 | `ae.supervisionState()` | → `SupervisionReport`: the durable GUI-supervision document (`ae-a8n.supervision/v1`) — phase, observation health, blocking evidence, pending requests. Absent/corrupt/stale state reports `unavailable`/`monitor-lost`, never a fabricated healthy state |
 | `AfterEffects.rebuild(options)` | verified relaunch after proven owned process loss; refuses attached/unknown ownership, PID reuse, residual instances and live monitor leases; reconciles pending requests without resending |
@@ -252,8 +258,27 @@ property's `valueType`; nothing is written),
 error), `AfterEffectsNotInstalledError`. Lower-level pieces (`AeDriver`,
 `ScriptInvocationTransport`, `resolveInstall`) are exported for tooling.
 
-Not in this release: saving, layers other than text, keyframes, expressions,
-render-queue output modules.
+Not in this release: saving, layers other than text, keyframe writes (keyframe
+*readback* is available via `layer.property`/`effect.parameter().info()`),
+expressions, render-queue output modules.
+
+### GUI automation surface (experimental)
+
+0.7.0 adds a gated GUI surface — `ae.panels()`, `ae.windowOps()`,
+`ae.workspace()`, `ae.menuBar()`, `ae.dockedPane()`, `ae.timeline()`,
+`ae.effectControls()`, `ae.renderQueue()`, `ae.contextMenu()`,
+`ae.fileDialog()`, `ae.projectDialog()`, `ae.compView()`,
+`ae.dragDrop()`, `ae.input()`, and `ae.record`/`ae.evidence()` — plus
+operation-level contracts (`src/operations/`), UNKNOWN-scope holds
+(`ae.acknowledgeUnknown`), expected-modal registration
+(`ae.expectModal`) and per-path readiness. Every surface exposes a
+`*Capabilities()` report stating support and verification level per
+operation; mutations are fail-closed (attribution, ownership,
+UNKNOWN-scope and input-authorization gates). Most GUI ops are
+`automated test` verified only — the proven subset is the
+`verified on real host` rows of
+[`docs/evidence/guarantee-boundary-matrix.json`](docs/evidence/guarantee-boundary-matrix.json).
+Do not build unattended automation on unverified ops.
 
 ### Driving a plugin's menu command
 

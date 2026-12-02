@@ -1,0 +1,14 @@
+{
+  "at": "61239ms",
+  "poll": 1,
+  "status": "observed",
+  "windows": [],
+  "unaccounted": [],
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": []
+}

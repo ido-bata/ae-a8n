@@ -1,0 +1,40 @@
+# RC attempt-5 baseline 2026-11-29 08:15:33 JST
+
+## AE census
+77513 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects
+
+## foreign AE 2026
+77513 Sun Nov 29 05:05:05 2026     /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects
+
+## input sources
+(
+        {
+        "Bundle ID" = "com.apple.PressAndHold";
+        InputSourceKind = "Non Keyboard Input Method";
+    },
+        {
+        InputSourceKind = "Keyboard Layout";
+        "KeyboardLayout ID" = 252;
+        "KeyboardLayout Name" = ABC;
+    }
+)
+
+## clipboard sha256
+5dfc2f9035616e5ebdcbc4b09e0416b50ebb8edf9e297d4687ed44d7526b814f  -
+
+## frontmost
+Vivaldi
+
+## AE27 env prefs
+1433:	"Show Welcome Screen" = 00
+1503:	"Pref_SCRIPTING_FILE_NETWORK_SECURITY" = "1"
+
+## AppStates (com.Adobe.After Effects)
+        AppState = 3;
+        OriginalMetadata = "{\"event.build\":\"release\",\"event.dts_start\":\"2026-11-29T05:05:06.529+0900\",\"source.version\":\"26.5.3.9\"}";
+        ProcessID = 77513;
+
+## git
+51ae4d3cba8f701a61535da41fd5aba93c4f7bf7
+## tarball
+580340ade7f195d5ffecf3939c7d733ff7da76f5b53e461a7ca990c04a43e5b4  /tmp/rc436r5-pack/ido-bata-ae-a8n-0.6.0.tgz

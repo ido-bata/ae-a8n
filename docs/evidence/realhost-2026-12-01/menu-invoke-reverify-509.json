@@ -1,0 +1,256 @@
+{
+  "schema": "a8n.poc-menu-invoke/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T18:46:06.722Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T18:46:06.753Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T18:46:23.311Z",
+      "pid": 84479,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-menu-invoke-mx51t10q",
+      "at": "2026-12-01T18:46:32.399Z"
+    },
+    {
+      "name": "bridge-baseline",
+      "at": "2026-12-01T18:46:32.590Z",
+      "result": "ok",
+      "elapsedMs": 191
+    },
+    {
+      "name": "menu-bar-list",
+      "at": "2026-12-01T18:46:33.182Z",
+      "channel": "menu-ax",
+      "menuBarItems": 11
+    },
+    {
+      "name": "toggle-candidates",
+      "at": "2026-12-01T18:46:33.182Z",
+      "count": 18,
+      "titles": [
+        "コンポジション > プレビュー > アイドル時にフレームをキャッシュ",
+        "コンポジション > プレビュー > オーディオ",
+        "ウィンドウ > ワークスペース > デフォルト",
+        "ウィンドウ > エクステンション > ty-plus dev",
+        "ウィンドウ > エクステンション > ty-plus dev panel 2",
+        "ウィンドウ > エクステンション > ty-plus dev panel 3",
+        "ウィンドウ > エクステンション > ty-plus dev panel 4",
+        "ウィンドウ > エクステンション > ty-plus dev panel 5",
+        "ウィンドウ > オーディオ",
+        "ウィンドウ > ツール"
+      ]
+    },
+    {
+      "name": "chosen-toggle",
+      "at": "2026-12-01T18:46:33.182Z",
+      "locator": {
+        "menuPath": [
+          "ウィンドウ"
+        ],
+        "itemTitle": "オーディオ"
+      },
+      "initialCheck": "checked"
+    },
+    {
+      "name": "find-resolved",
+      "at": "2026-12-01T18:46:33.417Z",
+      "path": [
+        10,
+        15
+      ],
+      "titles": [
+        "ウィンドウ",
+        "オーディオ"
+      ],
+      "shortcut": "4:0"
+    },
+    {
+      "name": "checkstate-before",
+      "at": "2026-12-01T18:46:33.641Z",
+      "check": "checked",
+      "markChar": "✓"
+    },
+    {
+      "name": "surface",
+      "at": "2026-12-01T18:46:33.641Z",
+      "menuAxPath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-menu-helpers-d6ce60b0a66df1a1/menu-ax"
+    },
+    {
+      "name": "invoke-1",
+      "at": "2026-12-01T18:46:33.681Z",
+      "verdict": "clicked",
+      "ms": 40
+    },
+    {
+      "name": "checkstate-after-1",
+      "at": "2026-12-01T18:46:34.766Z",
+      "check": "checked",
+      "markChar": "✓"
+    },
+    {
+      "name": "invoke-2-restore",
+      "at": "2026-12-01T18:46:34.802Z",
+      "verdict": "clicked",
+      "ms": 36
+    },
+    {
+      "name": "checkstate-after-2",
+      "at": "2026-12-01T18:46:35.854Z",
+      "check": "unknown",
+      "markChar": null
+    },
+    {
+      "name": "system-events-click",
+      "at": "2026-12-01T18:46:36.041Z",
+      "result": "clicked"
+    },
+    {
+      "name": "checkstate-after-se",
+      "at": "2026-12-01T18:46:37.048Z",
+      "check": "unknown",
+      "markChar": null
+    },
+    {
+      "name": "checkstate-after-se-restore",
+      "at": "2026-12-01T18:46:38.291Z",
+      "check": "unknown"
+    },
+    {
+      "name": "system-events-chain",
+      "at": "2026-12-01T18:46:38.910Z",
+      "result": "clicked"
+    },
+    {
+      "name": "checkstate-after-chain",
+      "at": "2026-12-01T18:46:39.952Z",
+      "check": "unknown",
+      "markChar": null
+    },
+    {
+      "name": "checkstate-after-chain-restore",
+      "at": "2026-12-01T18:46:41.583Z",
+      "check": "unknown"
+    },
+    {
+      "name": "saveas-resolved",
+      "at": "2026-12-01T18:46:41.778Z",
+      "path": [
+        3,
+        10,
+        1
+      ],
+      "titles": [
+        "ファイル",
+        "別名で保存",
+        "別名で保存..."
+      ],
+      "shortcut": "S:1"
+    },
+    {
+      "name": "bridge-pre-dialog",
+      "at": "2026-12-01T18:46:41.923Z",
+      "result": "ok",
+      "elapsedMs": 145
+    },
+    {
+      "name": "census-baseline",
+      "at": "2026-12-01T18:46:42.011Z",
+      "windows": 4
+    },
+    {
+      "name": "invoke-saveas",
+      "at": "2026-12-01T18:46:42.661Z",
+      "verdict": "clicked",
+      "ms": 64
+    },
+    {
+      "name": "dialog-watch",
+      "at": "2026-12-01T18:46:43.539Z",
+      "opened": true,
+      "detectedBy": "census",
+      "detectedAtMs": 942,
+      "newWindows": [
+        {
+          "name": "別名で保存",
+          "layer": 8,
+          "bounds": {
+            "x": 644,
+            "y": 253,
+            "width": 421,
+            "height": 220
+          }
+        }
+      ]
+    },
+    {
+      "name": "bridge-during-dialog",
+      "at": "2026-12-01T18:46:43.539Z",
+      "result": "census-window"
+    },
+    {
+      "name": "dialog-dismiss",
+      "at": "2026-12-01T18:46:43.646Z",
+      "result": true
+    },
+    {
+      "name": "bridge-post-dialog",
+      "at": "2026-12-01T18:46:44.788Z",
+      "result": "ok",
+      "elapsedMs": 141
+    },
+    {
+      "name": "close-error",
+      "at": "2026-12-01T18:46:44.975Z",
+      "message": "session.close refused: the open project has unsaved changes"
+    }
+  ],
+  "snapshotChannel": "menu-ax",
+  "result": {
+    "before": "checked",
+    "afterInvoke": "checked",
+    "afterRestore": "unknown",
+    "flipped": false,
+    "restored": false,
+    "verdicts": [
+      "clicked",
+      "clicked"
+    ]
+  },
+  "seComparison": {
+    "clickResult": "clicked",
+    "checkAfter": "unknown",
+    "flippedBySystemEvents": true,
+    "restored": false
+  },
+  "chainComparison": {
+    "clickResult": "clicked",
+    "checkAfter": "unknown",
+    "flippedByChain": true,
+    "restored": false
+  },
+  "commandPress": {
+    "verdict": "clicked",
+    "dialogOpened": true,
+    "detectedBy": "census",
+    "detectedAtMs": 942,
+    "newWindows": [
+      {
+        "name": "別名で保存",
+        "layer": 8
+      }
+    ],
+    "dismissed": true,
+    "bridgeRecovered": true,
+    "duringResult": "census-window"
+  },
+  "outcome": "pass"
+}

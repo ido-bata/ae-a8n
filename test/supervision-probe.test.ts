@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DialogWindow } from "../src/platform/recovery-policy.js";
@@ -11,10 +11,14 @@ import {
 import type { GuiAppState } from "../src/driver/gui-recovery.js";
 import {
   SupervisionMonitor,
+  monitorLeasePath,
   snapshotToBlocking,
   windowTier,
 } from "../src/supervision/index.js";
-import { readSupervisionState } from "../src/supervision/state.js";
+import {
+  readSupervisionState,
+  writeSupervisionState,
+} from "../src/supervision/state.js";
 import type { GuiProbe, ProbeSnapshot } from "../src/supervision/probe.js";
 
 function tmpSession(): string {
@@ -76,7 +80,9 @@ describe("MacGuiProbe", () => {
     windows: [],
     windowServer: { available: true, reason: null, windowCount: 0, onScreenCount: 0 },
     axSuspect: false,
+    axSuspectReason: null,
     axUnaccountedWindows: [],
+    axUnaccountedCensusWindows: [],
     axForeignWindowCount: 0,
     axUnmatchedWindowCount: 0,
     ...overrides,
@@ -111,6 +117,7 @@ describe("MacGuiProbe", () => {
       listWindows: () =>
         appState({
           axSuspect: true,
+          axSuspectReason: "fixture: the AX listing is untrusted",
           windowServer: { available: true, reason: null, windowCount: 2, onScreenCount: 1 },
         }),
       pidAlive: () => true,
@@ -160,6 +167,7 @@ describe("MacGuiProbe", () => {
         layer: 8,
         onScreen: true,
         name: "",
+        windowNumber: null,
         bounds: { x: 650, y: 185, width: 410, height: 342 },
       },
     ];
@@ -168,6 +176,7 @@ describe("MacGuiProbe", () => {
       listWindows: () =>
         appState({
           axUnaccountedWindows: present ? unaccounted : [],
+          axUnaccountedCensusWindows: [],
         }),
       pidAlive: () => true,
     });
@@ -254,6 +263,7 @@ describe("MacGuiProbe", () => {
       listWindows: () =>
         appState({
           axSuspect: true,
+          axSuspectReason: "fixture: the AX listing is untrusted",
           windowServer: { available: true, reason: null, windowCount: 3, onScreenCount: 2 },
           axUnaccountedWindows: [
             {
@@ -262,9 +272,11 @@ describe("MacGuiProbe", () => {
               layer: 8,
               onScreen: true,
               name: "",
+              windowNumber: null,
               bounds: { x: 1, y: 2, width: 3, height: 4 },
             },
           ],
+          axUnaccountedCensusWindows: [],
         }),
       pidAlive: () => true,
       processAgeMs: () => null,
@@ -287,6 +299,7 @@ describe("MacGuiProbe", () => {
       listWindows: () =>
         appState({
           axSuspect: true,
+          axSuspectReason: "fixture: the AX listing is untrusted",
           windowServer: { available: true, reason: null, windowCount: 7, onScreenCount: 3 },
         }),
       pidAlive: () => true,
@@ -321,6 +334,7 @@ describe("MacGuiProbe", () => {
         axEmpty
           ? appState({
               axSuspect: true,
+              axSuspectReason: "fixture: the AX listing is untrusted",
               windowServer: { available: true, reason: null, windowCount: 6, onScreenCount: 4 },
             })
           : appState({
@@ -362,6 +376,7 @@ describe("MacGuiProbe", () => {
         layer: 8,
         onScreen: true,
         name: "",
+        windowNumber: null,
         bounds: { x: 650, y: 185, width: 410, height: 342 },
       },
     ];
@@ -379,6 +394,7 @@ describe("MacGuiProbe", () => {
             },
           ],
           axUnaccountedWindows: unaccounted,
+          axUnaccountedCensusWindows: [],
         }),
       pidAlive: () => true,
       processAgeMs: () => 10_000,
@@ -424,7 +440,9 @@ describe("SupervisionMonitor", () => {
         windows: [],
         windowServer: { available: true, reason: null, windowCount: 7, onScreenCount: 3 },
         axSuspect: true,
+        axSuspectReason: "fixture: the AX listing is untrusted",
         axUnaccountedWindows: [],
+        axUnaccountedCensusWindows: [],
         axForeignWindowCount: 0,
         axUnmatchedWindowCount: 0,
       };
@@ -443,7 +461,9 @@ describe("SupervisionMonitor", () => {
         ],
         windowServer: { available: true, reason: null, windowCount: 1, onScreenCount: 1 },
         axSuspect: false,
+        axSuspectReason: null,
         axUnaccountedWindows: [],
+        axUnaccountedCensusWindows: [],
         axForeignWindowCount: 0,
         axUnmatchedWindowCount: 0,
       };
@@ -692,6 +712,171 @@ describe("SupervisionMonitor", () => {
     }
   });
 
+  it("publishes revision, epoch, fencing token and axes (#507)", async () => {
+    const dir = tmpSession();
+    try {
+      const probe: GuiProbe = {
+        observe: () => ({ ok: true, host: "none", windows: [] }),
+      };
+      const started = SupervisionMonitor.start({
+        sessionDir: dir,
+        probe,
+        ownerId: "test-monitor",
+        pid: process.pid,
+        epoch: "epoch-test-1",
+        now: () => new Date("2026-01-01T00:00:00Z"),
+        sleep: async () => {},
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      try {
+        await started.monitor.tick();
+        await started.monitor.tick();
+        const read = readSupervisionState(dir);
+        expect(read.kind).toBe("state");
+        if (read.kind !== "state") return;
+        const doc = read.doc;
+        expect(typeof doc.fencingToken).toBe("string");
+        expect(doc.fencingToken).toContain("fence-");
+        expect(doc.epoch).toBe("epoch-test-1");
+        expect(typeof doc.revision).toBe("number");
+        expect(doc.revision).toBeGreaterThanOrEqual(3);
+        expect(doc.axes).toBeDefined();
+        expect(doc.axes?.observation.state).toBe("ok");
+        expect(doc.axes?.["process-identity"].state).toBe("ok");
+        expect(doc.axes?.["requests-outcomes"].state).toBe("ok");
+        // Axes without an owner report unknown, never a guessed ok.
+        expect(doc.axes?.ownership.state).toBe("unknown");
+        expect(doc.axes?.["readiness-transport"].state).toBe("unknown");
+      } finally {
+        started.monitor.stop();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fences out a stale writer that lost the lease (#507)", async () => {
+    const dir = tmpSession();
+    try {
+      const probe: GuiProbe = {
+        observe: () => ({ ok: true, host: "none", windows: [] }),
+      };
+      const started = SupervisionMonitor.start({
+        sessionDir: dir,
+        probe,
+        ownerId: "monitor-a",
+        pid: process.pid,
+        now: () => new Date("2026-01-01T00:00:00Z"),
+        sleep: async () => {},
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      const monitorA = started.monitor;
+      try {
+        await monitorA.tick();
+        const before = readSupervisionState(dir);
+        expect(before.kind).toBe("state");
+        if (before.kind !== "state") return;
+        const tokenA = before.doc.fencingToken;
+        expect(typeof tokenA).toBe("string");
+
+        // Simulate a takeover: the lease now names another owner and the
+        // document carries a different writer's token with a fresh
+        // heartbeat (the new generation has not published yet).
+        writeFileSync(
+          monitorLeasePath(dir),
+          `${JSON.stringify({
+            schemaVersion: "ae-a8n.monitor-lease/v1",
+            ownerId: "monitor-b",
+            pid: process.pid,
+            pidStart: null,
+            acquiredAt: "2026-01-01T00:00:01.000Z",
+            heartbeatAt: "2026-01-01T00:00:01.000Z",
+            expiresAt: "2026-01-01T00:00:31.000Z",
+          })}\n`,
+          { mode: 0o600 },
+        );
+        writeSupervisionState(dir, { ...before.doc, fencingToken: "fence-intruder" });
+
+        // A publish that skips the tick heartbeat must still lose: the
+        // lease check inside #publish sees the loss and the fencing
+        // verdict refuses the foreign token.
+        monitorA.setPendingRequests([
+          { id: "r1", method: "app.info", since: "2026-01-01T00:00:00.000Z", state: "in-flight" },
+        ]);
+        const after = readSupervisionState(dir);
+        expect(after.kind).toBe("state");
+        if (after.kind === "state") {
+          expect(after.doc.fencingToken).toBe("fence-intruder");
+          expect(after.doc.pendingRequests).toHaveLength(0);
+        }
+      } finally {
+        monitorA.stop();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("takes over the fencing token when a new monitor legitimately succeeds (#507)", async () => {
+    const dir = tmpSession();
+    try {
+      const probe: GuiProbe = {
+        observe: () => ({ ok: true, host: "none", windows: [] }),
+      };
+      const first = SupervisionMonitor.start({
+        sessionDir: dir,
+        probe,
+        ownerId: "monitor-a",
+        pid: process.pid,
+        now: () => new Date("2026-01-01T00:00:00Z"),
+        sleep: async () => {},
+      });
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      try {
+        await first.monitor.tick();
+      } finally {
+        first.monitor.stop();
+      }
+      const afterA = readSupervisionState(dir);
+      expect(afterA.kind).toBe("state");
+      if (afterA.kind !== "state") return;
+      const revisionA = afterA.doc.revision ?? 0;
+      const tokenA = afterA.doc.fencingToken;
+
+      const second = SupervisionMonitor.start({
+        sessionDir: dir,
+        probe,
+        ownerId: "monitor-b",
+        pid: process.pid,
+        epoch: "epoch-2",
+        now: () => new Date("2026-01-01T00:01:00Z"),
+        sleep: async () => {},
+      });
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      try {
+        await second.monitor.tick();
+        const read = readSupervisionState(dir);
+        expect(read.kind).toBe("state");
+        if (read.kind !== "state") return;
+        const doc = read.doc;
+        // The lease holder superseded the previous generation: new token,
+        // continued revision, takeover recorded as evidence, new epoch.
+        expect(doc.fencingToken).not.toBe(tokenA);
+        expect(doc.revision).toBeGreaterThan(revisionA);
+        expect(doc.epoch).toBe("epoch-2");
+        expect(doc.evidence.join("\n")).toContain("fencing takeover");
+      } finally {
+        second.monitor.stop();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("refuses a second monitor while the lease is held", () => {
     const dir = tmpSession();
     try {
@@ -718,6 +903,70 @@ describe("SupervisionMonitor", () => {
         expect(second.ok).toBe(false);
       } finally {
         first.monitor.stop();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("observation capabilities (#509)", () => {
+  it("merges per-tick capability reports into the durable document", async () => {
+    const dir = tmpSession();
+    try {
+      let censusState: "ok" | "unavailable" = "ok";
+      const probe: GuiProbe = {
+        observe: () => ({
+          ok: true,
+          host: "none",
+          windows: [],
+          capabilities: {
+            census: censusState,
+            accessibility: "degraded",
+            process: "ok",
+          },
+        }),
+      };
+      const started = SupervisionMonitor.start({
+        sessionDir: dir,
+        probe,
+        ownerId: "test-monitor",
+        pid: process.pid,
+        now: () => new Date("2026-01-01T00:00:00Z"),
+        sleep: async () => {},
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+      try {
+        await started.monitor.tick();
+        const report = started.monitor.report();
+        expect(report.status).toBe("observed");
+        if (report.status !== "observed") return;
+        const caps = report.doc.observationCapabilities;
+        expect(caps?.census?.state).toBe("ok");
+        expect(caps?.accessibility?.state).toBe("degraded");
+        expect(caps?.process?.state).toBe("ok");
+        // Pull-based channels the tick never exercised stay absent —
+        // absent is honest, never "ok".
+        expect(caps?.capture).toBeUndefined();
+        expect(caps?.ocr).toBeUndefined();
+        expect(caps?.["dialog-perception"]).toBeUndefined();
+        expect(caps?.census?.at).toBe("2026-01-01T00:00:00.000Z");
+
+        // A degraded channel on the next tick overwrites state but keeps
+        // reporting freshness; untouched channels keep their last `at`.
+        censusState = "unavailable";
+        await started.monitor.tick();
+        const second = started.monitor.report();
+        if (second.status !== "observed") return;
+        expect(second.doc.observationCapabilities?.census?.state).toBe(
+          "unavailable",
+        );
+        expect(second.doc.observationCapabilities?.accessibility?.at).toBe(
+          "2026-01-01T00:00:00.000Z",
+        );
+      } finally {
+        started.monitor.stop();
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });

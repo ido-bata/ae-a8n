@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.rc-run-manifest/v1",
+  "spec": "specs/release-acceptance/spec.md",
+  "createdAt": "2026-12-01",
+  "attempt": "attempt-13 — targeted re-verification on the post-#550 freeze. Prior run: rc-r12 (candidate 6af4767, tarball 8bd4227f…) completed the full matrix: S1 streak 10/10, S2 pass (two-phase), S7-S15+plan-b pass; S3/S4/S5 failed at the same wall — modal detected and classified but supervision parked in `blocked` because recovery was refused (console-session guard) before classification reached the terminal dispatch. This freeze adds: #550/#549 refused-recovery escalation — when the recovery outcome carries no classification, the monitor's durable blocking tiers decide: unknown → quarantined, human-required → needs-human (expected-modal refusals and auto-safe tiers unchanged). rc-r12 evidence retained.",
+  "candidate": {
+    "commit": "9c55f3ee84734b1d67e2823baa0458530ca757dc",
+    "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+    "tarballSha256": "1f6eb6601681dd012114955e6e45fbd74027255a57f10a80e19d947a4057a53d",
+    "package": "@ido-bata/ae-a8n",
+    "version": "0.6.0",
+    "frozenFrom": "origin/release-0-7-0 HEAD at attempt-13 start (9c55f3e = merge of PR #550). npm pack at 9c55f3e; prepack rebuilt dist and vendor/darwin-window-ops via swiftc."
+  },
+  "platform": {
+    "lane": "macos",
+    "os": "macOS 27.2.1 (darwin 27, arm64)",
+    "aeInstall": "verify clone ~/.ae-a8n-verify/Adobe After Effects 2027 (original Adobe signature, ditto copy of /Applications install — user AE prefs/instances untouched)",
+    "aeVersion": "27.0x78 build 78",
+    "foreignInstances": "user AE 2027 running (/Applications install — observe-only, non-interference is part of the test)",
+    "session": "console session uid 501 (isolated-session scenarios remain structurally refused by design)"
+  },
+  "fixture": {
+    "id": "fixture.aep",
+    "path": "docs/evidence/release-0-7-0-rc-r13/fixtures/fixture.aep",
+    "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+    "contents": "byte-identical carry-over from attempt-8/9/10/11/12 (sha256 verified)"
+  },
+  "consumer": {
+    "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API",
+    "installDir": "/tmp/rc-r13-consumer (npm install of packed tarball sha256 1f6eb660…; not committed; vendor/darwin-window-ops/{window-ops,input-focus} present in install — #542 fix verified at packaging level)",
+    "harness": "harness/ inherited from rc-r12, paths adapted rc-r12→rc-r13; CANDIDATE updated to 9c55f3e/1f6eb660; ext/rc436-host.jsx regenerated via `ae-a8n extension build` from this tarball (8 methods, es3Validated)",
+    "sessionRoots": "/tmp/rc-r13-sessions"
+  },
+  "budgets": {
+    "readinessProbeMs": 180000,
+    "opBudgets": {
+      "note": "Fixed from docs/evidence/release-0-7-0-g7-baseline-2026-12-01 proposed budgets, pre-registered before this run per spec §6 (unchanged from attempt-9/10/11)",
+      "lightweightInternalOp_p95_ms": 1500,
+      "lightweightInternalOp_tailAllowance_ms": 15000,
+      "guiState_noReadings_p95_ms": 1000,
+      "panelIdentifyMeasure_p95_ms": 600,
+      "guiState_readings_deep_p95_ms": 15000,
+      "close_p95_ms": 15000,
+      "coldLaunch_p95_ms": 60000
+    }
+  },
+  "scenarios": "harness s1-s15 + plan-b per specs/release-acceptance/spec.md matrix; each attempt appended to scenario-ledger.jsonl"
+}

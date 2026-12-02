@@ -1,0 +1,29 @@
+{
+  "label": "r5-s4-a",
+  "scenarioId": "RC-S4",
+  "verdict": "fail",
+  "ownedPid": null,
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-28T23:58:44.570Z",
+      "durationMs": 217020,
+      "expected": "owned launch with rc436 extension host script",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "After Effects was started (pid 81385, started 2026-11-28T23:58:52.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100021)) but did not answer the readiness probe: After Effects did not answer app.info within 154753ms; the After Effects process is still running but did not answer; the call took 169299ms in total. Readiness: timeout — the host process is present but never answered within the readiness bud"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "After Effects was started (pid 81385, started 2026-11-28T23:58:52.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100021)) but did not answer the readiness probe: After Effects did not answer app.info within 154753ms; the After Effects process is still running but did not answer; the call took 169299ms in total. Readiness: timeout — the host process is present but never answered within the readiness bud"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": null,
+    "note": "session killed with host; teardown evaluated by harness below AE2027 still running: [{\"pid\":81385,\"executable\":\"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects\"}]"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s4-a"
+}

@@ -21,6 +21,7 @@ import type {
   DialogTier,
   StructuredDialogContent,
 } from "../platform/dialog-taxonomy.js";
+import type { NextAction } from "./next-actions.js";
 
 // The tier vocabulary is owned by the dialog taxonomy registry (#284);
 // re-exported here so supervision consumers keep one import site.
@@ -125,6 +126,13 @@ export type PendingRequest = {
    * flight. Optional — older documents and transports may omit it.
    */
   readonly transport?: string;
+  /**
+   * The effect scope an UNKNOWN outcome of this request blocks (#507):
+   * `target` / `session` / `shared-resource`. Absent on documents and
+   * drivers that predate the operation contract — readers must treat
+   * absence as "scope unproven", the widest hold.
+   */
+  readonly effectScope?: string;
 };
 
 /** The monitor lease holder recorded in the state document. */
@@ -138,6 +146,87 @@ export type MonitorRecord = {
   /** ISO-8601; last heartbeat the monitor wrote. */
   readonly heartbeatAt: string;
 };
+
+/**
+ * Independent capability axes (specs/resilient-operation-control §3.1,
+ * decisions.md §2.1, #507). The single `phase` enum must never be read as
+ * the truth of every capability: each axis reports its own fact, and an
+ * axis nobody owns yet reports `unknown` — never a guessed `ok`.
+ */
+export const SUPERVISION_AXIS_NAMES = [
+  "process-identity",
+  "ownership",
+  "isolation",
+  "authorization",
+  "readiness-transport",
+  "observation",
+  "hygiene",
+  "requests-outcomes",
+] as const;
+
+export type SupervisionAxisName = (typeof SUPERVISION_AXIS_NAMES)[number];
+
+export type SupervisionAxisState =
+  /** The axis is proven healthy by fresh evidence. */
+  | "ok"
+  /** The axis is impaired but still reporting something usable. */
+  | "degraded"
+  /** The axis is blocked by a known condition. */
+  | "blocked"
+  /** No owner has wired this axis yet; the honest answer. */
+  | "unknown"
+  /** The axis cannot answer at all right now. */
+  | "unavailable";
+
+export type SupervisionAxis = {
+  readonly state: SupervisionAxisState;
+  readonly detail: string | null;
+};
+
+export type SupervisionAxes = Record<SupervisionAxisName, SupervisionAxis>;
+
+/**
+ * Per-capability observation availability (#509,
+ * specs/resilient-operation-control §3.4 row "Observation"). The spec
+ * keeps census / accessibility listing / pixel capture / OCR /
+ * dialog-perception / process diagnostics as independent availability
+ * facts — an AX outage must never read as "observation is fine", and a
+ * capture channel that was never exercised reports nothing rather than
+ * a guessed `ok`.
+ *
+ * This is deliberately NOT part of `SupervisionAxes`: axes answer "what
+ * is proven now"; this record answers "which channel last answered and
+ * how", with per-channel freshness (`at`) so a stale capability is
+ * visible as stale.
+ */
+export const OBSERVATION_CAPABILITY_NAMES = [
+  "census",
+  "accessibility",
+  "capture",
+  "ocr",
+  "dialog-perception",
+  "process",
+] as const;
+
+export type ObservationCapability =
+  (typeof OBSERVATION_CAPABILITY_NAMES)[number];
+
+export type ObservationCapabilityState =
+  | "ok"
+  | "degraded"
+  | "unavailable";
+
+export type ObservationCapabilityRecord = {
+  readonly state: ObservationCapabilityState;
+  /** ISO-8601; when this channel last reported. */
+  readonly at: string;
+  /** Short evidence note (degraded reason, unavailability cause). */
+  readonly detail?: string;
+};
+
+export type ObservationCapabilities = Partial<
+  Record<ObservationCapability, ObservationCapabilityRecord>
+>;
 
 /** One recorded phase transition, kept bounded for audit. */
 export type SupervisionTransition = {
@@ -171,6 +260,34 @@ export type SupervisionStateDoc = {
   readonly monitor: MonitorRecord | null;
   /** Bounded transition history (newest last, capped). */
   readonly history: readonly SupervisionTransition[];
+  /**
+   * Monotonic publish counter (#507). Optional so documents written before
+   * the revision contract still decode; readers treat absence as "no
+   * ordering proof", never as revision 0 of a live writer.
+   */
+  readonly revision?: number;
+  /**
+   * Session epoch (#507): the identity of the driver/session generation
+   * that owns this observation. Rebuilds and relaunches mint a new epoch
+   * so consumers can fence stale writers and correlate requests across
+   * the two stores. Null when no session generation is known.
+   */
+  readonly epoch?: string | null;
+  /**
+   * Fencing token of the writer that published this document (#507).
+   * Issued per monitor instance; a publish whose token does not match a
+   * live document's token is refused unless the recorded writer's
+   * heartbeat is provably stale (takeover).
+   */
+  readonly fencingToken?: string | null;
+  /** Independent capability axes; absent on pre-#507 documents. */
+  readonly axes?: SupervisionAxes;
+  /**
+   * Per-capability observation availability (#509); absent on documents
+   * written before the capability record existed — readers treat absence
+   * as "no channel has reported", never as all-ok.
+   */
+  readonly observationCapabilities?: ObservationCapabilities;
   /** ISO-8601; when this document was last written. */
   readonly updatedAt: string;
 };
@@ -185,10 +302,11 @@ export type SupervisionReadSource =
   | "corrupt";
 
 /**
- * What `ae.supervision()` / the CLI returns. `status: "unavailable"` is an
- * honest answer — the report never fabricates a healthy state.
+ * The report facts before derived guidance is attached (#341). Builders
+ * such as `supervisionNextActions` consume this shape; consumers see
+ * `SupervisionReport`, which adds `stateFile` and `nextActions`.
  */
-export type SupervisionReport =
+export type SupervisionReportFacts =
   | {
       readonly status: "observed";
       readonly source: "state";
@@ -204,3 +322,24 @@ export type SupervisionReport =
       readonly reason: string;
       readonly readAt: string;
     };
+
+/**
+ * What `ae.supervisionState()` / the CLI returns. `status: "unavailable"` is an
+ * honest answer — the report never fabricates a healthy state.
+ *
+ * `stateFile` is the `supervision.json` path the report was read from (or
+ * attempted against): the evidence location a consumer can inspect — an
+ * unreadable file is still named so the "evidence missing" case is
+ * explicit rather than silent.
+ *
+ * `nextActions` is the machine-readable guidance contract (#341,
+ * `next-actions.ts`): `kind`/`allowed`/`code`/`reason.code` let an agent
+ * that never read the supervision Skill decide the next permitted step —
+ * including which actions automation must NOT take.
+ */
+export type SupervisionReport = SupervisionReportFacts & {
+  /** Path of the `supervision.json` this report is about. */
+  readonly stateFile: string;
+  /** Machine-readable next actions; empty when nothing is owed. */
+  readonly nextActions: readonly NextAction[];
+};

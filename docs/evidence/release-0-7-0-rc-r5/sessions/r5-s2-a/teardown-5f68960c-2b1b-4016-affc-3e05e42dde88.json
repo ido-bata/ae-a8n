@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.teardown/v1",
+  "sessionId": "5f68960c-2b1b-4016-affc-3e05e42dde88",
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s2-a",
+  "evaluatedAt": "2026-11-28T23:53:59.732Z",
+  "verdict": "clean",
+  "items": [
+    {
+      "area": "process",
+      "verdict": "clean",
+      "detail": "close={\"quit\":false,\"ownership\":{\"kind\":\"unknown\",\"code\":\"A8N-AE-004\",\"evidence\":\"pid 39646 this session started is gone; 0 other instance(s)\"},\"reason\":\"not quitting a host this session does not own (pid 39646 this session started is gone; 0 other instance(s))\"}; session.close trace ok; reason=not quitting a host this session does not own (pid 39646 this session started is gone; 0 other instance(s))"
+    },
+    {
+      "area": "input",
+      "verdict": "clean",
+      "detail": "no input operations ran this session"
+    },
+    {
+      "area": "leases",
+      "verdict": "clean",
+      "detail": "43265 audit row(s) (unscoped: target pid unknown at teardown): 61 acquire, 61 release/reap"
+    },
+    {
+      "area": "recorder",
+      "verdict": "clean",
+      "detail": "no recording ops ran; no evidence index expected"
+    },
+    {
+      "area": "supervision",
+      "verdict": "clean",
+      "detail": "monitor lease free; supervision.json retained as durable state (phase=blocked) — it expires per its TTL and is required by resume/rebuild, not session residue"
+    },
+    {
+      "area": "artifacts",
+      "verdict": "clean",
+      "detail": "artifacts retained at /tmp/rc436r5-sessions/r5-s2-a/artifacts (evidence, not residue)"
+    }
+  ],
+  "reportPath": null
+}

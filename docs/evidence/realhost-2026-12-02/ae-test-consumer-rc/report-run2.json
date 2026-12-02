@@ -1,0 +1,58 @@
+{
+  "schema": "ae-test.report/v1",
+  "results": [
+    {
+      "id": "examples-consumer-real-host-smoke-spec-mjs#1",
+      "title": "Gaussian Blur changes a real render",
+      "file": "examples/consumer/real-host/smoke.spec.mjs",
+      "status": "passed",
+      "durationMs": 9187,
+      "cleanup": {
+        "status": "ok",
+        "quit": true
+      },
+      "session": {
+        "launched": true,
+        "uid": 501,
+        "asid": 100022,
+        "ae": {
+          "version": "27.0x78",
+          "build": "78"
+        },
+        "extensions": [],
+        "fixtures": [],
+        "transport": "script-invocation"
+      },
+      "artifacts": [
+        {
+          "name": "trace.jsonl",
+          "path": "/tmp/ae-test-rc-results/examples-consumer-real-host-smoke-spec-mjs-1/trace.jsonl",
+          "bytes": 19488,
+          "kind": "trace"
+        },
+        {
+          "name": "artifacts/after/Main.00000.png",
+          "path": "/tmp/ae-test-rc-results/examples-consumer-real-host-smoke-spec-mjs-1/artifacts/after/Main.00000.png",
+          "bytes": 1978,
+          "kind": "render"
+        },
+        {
+          "name": "artifacts/applied/Main.00000.png",
+          "path": "/tmp/ae-test-rc-results/examples-consumer-real-host-smoke-spec-mjs-1/artifacts/applied/Main.00000.png",
+          "bytes": 2622,
+          "kind": "render"
+        },
+        {
+          "name": "artifacts/before/Main.00000.png",
+          "path": "/tmp/ae-test-rc-results/examples-consumer-real-host-smoke-spec-mjs-1/artifacts/before/Main.00000.png",
+          "bytes": 1730,
+          "kind": "render"
+        }
+      ],
+      "capabilities": []
+    }
+  ],
+  "durationMs": 9188,
+  "resultsDir": "/tmp/ae-test-rc-results",
+  "reportPath": "/tmp/ae-test-rc-results/report.json"
+}

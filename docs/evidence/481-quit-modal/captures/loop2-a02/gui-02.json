@@ -1,0 +1,94 @@
+{
+  "at": "113127ms",
+  "poll": 2,
+  "status": "observed",
+  "windows": [
+    {
+      "title": "Adobe After Effects 2026 - 名称未設定プロジェクト *",
+      "blocking": false,
+      "classification": "not-blocking",
+      "texts": [],
+      "buttons": []
+    },
+    {
+      "title": "missing value",
+      "blocking": false,
+      "classification": "not-blocking",
+      "texts": [],
+      "buttons": []
+    }
+  ],
+  "unaccounted": [
+    {
+      "layer": 8,
+      "onScreen": true,
+      "name": "",
+      "windowNumber": 904,
+      "bounds": {
+        "x": 617,
+        "y": 448,
+        "width": 476,
+        "height": 254
+      }
+    },
+    {
+      "layer": 3,
+      "onScreen": true,
+      "name": "",
+      "windowNumber": 893,
+      "bounds": {
+        "x": 698,
+        "y": 720,
+        "width": 324,
+        "height": 708
+      }
+    },
+    {
+      "layer": 0,
+      "onScreen": false,
+      "name": "",
+      "windowNumber": 891,
+      "bounds": {
+        "x": 0,
+        "y": 612,
+        "width": 500,
+        "height": 500
+      }
+    }
+  ],
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": [
+    {
+      "surfaceId": "census:904",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "After Effects\nAfter Effects: このプロジェクトはバージョン 265.3 (Apple Arm 64)\nから変換する必要があります。元のファイルは変更されません。\n、                                                                                                 )",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_904.png"
+    },
+    {
+      "surfaceId": "census:893",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "partial",
+      "bodyText": "freee                           »\nFaYrIbk =\nQ\n名前     -~ % 種類     サイズ フレ.…\nwe\nae mE? Babpc 面              i,",
+      "buttons": [],
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_893.png"
+    },
+    {
+      "surfaceId": "census:891",
+      "source": "pixels",
+      "modality": "unknown",
+      "confidence": "unreadable",
+      "buttons": [],
+      "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)",
+      "capturePath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-dialog-perception/dialog-census_891.png"
+    }
+  ]
+}

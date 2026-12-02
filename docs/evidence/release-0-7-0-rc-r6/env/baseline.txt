@@ -1,0 +1,27 @@
+Sun Nov 29 03:04:40 UTC 2026
+--- census ---
+99801 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects
+99816 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/crashpad_handler
+99819 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/dynamiclinkmanager
+99831 /Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/TeamProjectsLocalHub.app/Contents/MacOS/TeamProjectsLocalHub
+--- ae2027 prefs ---
+    AppStates =     {
+--- scripting security ---
+--- input sources ---
+(
+        {
+        "Bundle ID" = "com.apple.PressAndHold";
+        InputSourceKind = "Non Keyboard Input Method";
+    },
+        {
+        "Bundle ID" = "com.apple.inputmethod.Kotoeri.RomajiTyping";
+        "Input Mode" = "com.apple.inputmethod.Japanese";
+        InputSourceKind = "Input Mode";
+    }
+)
+--- clipboard ---
+560fac1ab139c162dce13a349df4463f94497a7c7248188476f368a47836cde9  -
+--- AppStates detail ---
+{ "15532ca1-..." = { SessionDuration = 512; } }  # single entry, no dead-pid AE2027 records
+--- env prefs file ---
+Adobe After Effects 27.0 環境設定.txt present under ~/Library/Preferences/Adobe/After Effects/27.0/

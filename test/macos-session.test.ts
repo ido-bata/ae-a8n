@@ -16,13 +16,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   CLICK_AT_SCRIPT,
+  assessGuiObservation,
+  GuiMutationError,
   LIST_WINDOWS_SCRIPT,
   MacGuiRecovery,
   PRESS_BUTTON_SCRIPT,
   isBlockingWindow,
   parseUiListing,
+  parseWindowOpsState,
 } from "../src/driver/gui-recovery.js";
 import { consoleSessionUid, parseLaunchctlGuiSession, parseLsappinfo, startInSession } from "../src/driver/mac-session.js";
+import { AX_PANE_WALK_SCRIPT } from "../src/panels/docked/index.js";
 import { RECOVERY_BUTTONS, describeWindow, isHumanOnlyWindow } from "../src/driver/recovery.js";
 
 describe("the login session of a user", () => {
@@ -147,6 +151,241 @@ describe("what the accessibility query reports", () => {
   it("leaves frame unset on a malformed G record — never a wrong match", () => {
     const parsed = parseUiListing("W||AXWindow|AXDialog\nG|garbage\nG|1,2\n");
     expect(parsed.windows[0]?.frame).toBeUndefined();
+  });
+});
+
+describe("the window-ops state receipt (#330)", () => {
+  const receipt = JSON.stringify({
+    pid: 4242,
+    frontmostPid: 4242,
+    axTrusted: true,
+    windows: [
+      {
+        index: 1,
+        title: "",
+        role: "AXLayoutArea",
+        subrole: "AXFloatingWindow",
+        frame: { x: 0, y: 39, width: 1710, height: 1073 },
+        miniaturized: null,
+        main: null,
+        focused: null,
+        texts: [],
+        buttons: [],
+      },
+      {
+        index: 2,
+        title: "通知",
+        role: "AXWindow",
+        subrole: "AXDialog",
+        frame: { x: 725, y: 264, width: 260, height: 176 },
+        miniaturized: null,
+        main: null,
+        focused: true,
+        texts: ["警告", "閉じてください"],
+        buttons: [
+          {
+            title: "OK",
+            description: "",
+            value: "",
+            x: 800,
+            y: 380,
+            width: 82,
+            height: 26,
+          },
+        ],
+      },
+    ],
+  });
+
+  it("maps the receipt onto the GuiWindowInfo listing shape", () => {
+    const parsed = parseWindowOpsState(receipt, 4242);
+    expect(parsed?.frontmost).toBe(true);
+    expect(parsed?.windows).toHaveLength(2);
+    expect(parsed?.windows[1]).toEqual({
+      title: "通知",
+      role: "AXWindow",
+      subrole: "AXDialog",
+      texts: ["警告", "閉じてください"],
+      buttons: [
+        {
+          title: "OK",
+          description: "",
+          position: { x: 800, y: 380 },
+          size: { width: 82, height: 26 },
+        },
+      ],
+      frame: { x: 725, y: 264, width: 260, height: 176 },
+    });
+  });
+
+  it("reports not-frontmost when another pid holds focus", () => {
+    const parsed = parseWindowOpsState(
+      receipt.replace('"frontmostPid":4242', '"frontmostPid":999'),
+      4242,
+    );
+    expect(parsed?.frontmost).toBe(false);
+  });
+
+  it("reads a null subrole/frame/button-geometry as absent, never guessed", () => {
+    const bare = JSON.stringify({
+      frontmostPid: null,
+      windows: [
+        {
+          title: "",
+          role: "AXWindow",
+          subrole: null,
+          frame: null,
+          texts: [1, "ok", null],
+          buttons: [{ title: "OK", x: null, y: null, width: null, height: null }],
+        },
+      ],
+    });
+    const parsed = parseWindowOpsState(bare, 4242);
+    expect(parsed?.windows[0]?.subrole).toBeNull();
+    expect(parsed?.windows[0]?.frame).toBeNull();
+    expect(parsed?.windows[0]?.texts).toEqual(["ok"]);
+    expect(parsed?.windows[0]?.buttons[0]).toEqual({
+      title: "OK",
+      description: "",
+      position: null,
+      size: null,
+    });
+  });
+
+  it("refuses anything that is not a usable receipt", () => {
+    expect(parseWindowOpsState("not json", 4242)).toBeNull();
+    expect(parseWindowOpsState("{}", 4242)).toBeNull();
+    expect(parseWindowOpsState('{"windows":[]}', 4242)).toBeNull();
+  });
+});
+
+describe("pid-scoped AX attribution (#330)", () => {
+  const frame = { x: 698, y: 720, width: 324, height: 708 };
+  const census = {
+    available: true as const,
+    windows: [
+      // The same-bundle-id twin's identical-layout window at the same
+      // frame — measured on real host: both AEs keep a floating panel
+      // at exactly these coordinates.
+      { pid: 9999, owner: "After Effects", layer: 3, onScreen: true, name: "", windowNumber: 1, bounds: frame },
+      { pid: 4242, owner: "After Effects", layer: 0, onScreen: true, name: "", windowNumber: 2, bounds: frame },
+    ],
+  };
+  const base = {
+    title: "",
+    role: "AXLayoutArea",
+    subrole: "AXFloatingWindow",
+    buttons: [],
+    texts: [],
+    frame,
+  };
+
+  it("a confused listing still reads the shared frame as unmatched", () => {
+    const state = assessGuiObservation(4242, false, [base], census);
+    expect(state.windows[0]?.censusAttribution).toBe("unmatched");
+  });
+
+  it("a pid-scoped AX element rests on the owned census match alone", () => {
+    const state = assessGuiObservation(4242, false, [{ ...base, axPidScoped: true }], census);
+    expect(state.windows[0]?.censusAttribution).toBe("owned");
+  });
+
+  it("pid scope never invents ownership the census does not place", () => {
+    const foreignOnly = {
+      available: true as const,
+      windows: [census.windows[0]!],
+    };
+    const state = assessGuiObservation(
+      4242,
+      false,
+      [{ ...base, axPidScoped: true }],
+      foreignOnly,
+    );
+    expect(state.windows[0]?.censusAttribution).toBe("foreign");
+  });
+});
+
+describe("the app main window is not a blocker (RC attempt-11)", () => {
+  // AE's document window vends AXLayoutArea/AXDialog — the same role words
+  // a real modal dialog uses. Measured on a real host: the census places
+  // it at layer 0 while modal panels sit higher.
+  const mainFrame = { x: 0, y: 39, width: 1710, height: 1073 };
+  const modalFrame = { x: 500, y: 300, width: 410, height: 342 };
+  const mainWindow = {
+    title: "fixture.aep",
+    role: "AXLayoutArea",
+    subrole: "AXDialog",
+    buttons: [],
+    texts: ["コンポジション"],
+    frame: mainFrame,
+    axPidScoped: true,
+  };
+  const censusWith = (layer: number, bounds: typeof mainFrame | typeof modalFrame) => ({
+    available: true as const,
+    windows: [
+      { pid: 4242, owner: "After Effects", layer, onScreen: true, name: "", windowNumber: 1, bounds },
+    ],
+  });
+
+  it("suppresses the sole dialog-shaped window the census places at layer 0", () => {
+    const state = assessGuiObservation(4242, false, [mainWindow], censusWith(0, mainFrame));
+    expect(state.windows[0]?.censusAttribution).toBe("owned");
+    expect(state.windows[0]?.censusLayer).toBe(0);
+    expect(isBlockingWindow(state.windows[0]!)).toBe(false);
+  });
+
+  it("keeps a sole dialog-shaped window at a modal layer blocking", () => {
+    const state = assessGuiObservation(4242, false, [mainWindow], censusWith(8, mainFrame));
+    expect(state.windows[0]?.censusLayer).toBe(8);
+    expect(isBlockingWindow(state.windows[0]!)).toBe(true);
+  });
+
+  it("suppresses the main surface even when a real dialog is also up (#556)", () => {
+    // Real-host shape: the project window (AXLayoutArea/AXDialog, layer 0)
+    // sits beside the ui.alert dialog (AXWindow/AXDialog, modal layer).
+    // The sole-window gate used to leave BOTH blocking, so the unmeasured
+    // project window quarantined the run instead of the alert being pressed.
+    const modal = {
+      ...mainWindow,
+      role: "AXWindow",
+      title: "通知",
+      frame: modalFrame,
+    };
+    const census = {
+      available: true as const,
+      windows: [
+        { pid: 4242, owner: "After Effects", layer: 0, onScreen: true, name: "", windowNumber: 1, bounds: mainFrame },
+        { pid: 4242, owner: "After Effects", layer: 8, onScreen: true, name: "", windowNumber: 2, bounds: modalFrame },
+      ],
+    };
+    const state = assessGuiObservation(4242, false, [mainWindow, modal], census);
+    expect(state.windows.map((w) => isBlockingWindow(w))).toEqual([false, true]);
+  });
+
+  it("keeps an AXLayoutArea dialog at a modal layer blocking", () => {
+    // Role alone is not the verdict: an AXLayoutArea-shaped window the
+    // census places above layer 0 keeps its blocking answer.
+    const modal = { ...mainWindow, frame: modalFrame };
+    const census = {
+      available: true as const,
+      windows: [
+        { pid: 4242, owner: "After Effects", layer: 0, onScreen: true, name: "", windowNumber: 1, bounds: mainFrame },
+        { pid: 4242, owner: "After Effects", layer: 8, onScreen: true, name: "", windowNumber: 2, bounds: modalFrame },
+      ],
+    };
+    const state = assessGuiObservation(4242, false, [mainWindow, modal], census);
+    expect(state.windows.map((w) => isBlockingWindow(w))).toEqual([false, true]);
+  });
+
+  it("never suppresses without census proof", () => {
+    const state = assessGuiObservation(
+      4242,
+      false,
+      [mainWindow],
+      { available: false, reason: "census unavailable" },
+    );
+    expect(state.windows[0]?.censusLayer).toBeUndefined();
+    expect(isBlockingWindow(state.windows[0]!)).toBe(true);
   });
 });
 
@@ -291,6 +530,7 @@ describe("the GUI recovery", () => {
         "list-windows": LIST_WINDOWS_SCRIPT,
         "press-button": PRESS_BUTTON_SCRIPT,
         "click-at": CLICK_AT_SCRIPT,
+        "docked-pane-walk": AX_PANE_WALK_SCRIPT,
       })) {
         const source = join(dir, `${name}.applescript`);
         writeFileSync(source, `${script.join("\n")}\n`);
@@ -306,10 +546,13 @@ describe("the GUI recovery", () => {
     // invocations can exceed the default timeout without anything being wrong.
   }, 30_000);
 
-  it("refuses the console session, which is the screen the user is looking at", () => {
+  it("accepts the console session for target-scoped channels, refuses cursor-moving ones", () => {
+    // ADR-0010 / goal revision: the console session is the standard path.
+    // AX presses and CGEventPostToPid clicks cannot disturb it, so the
+    // recovery builds there; only cursor-moving delivery stays gated.
     const uid = consoleSessionUid();
     if (uid < 0) {
-      return; // The console owner is unknown on this machine; nothing to refuse.
+      return; // The console owner is unknown on this machine; nothing to check.
     }
     expect(
       () =>
@@ -317,7 +560,26 @@ describe("the GUI recovery", () => {
           session: { uid, username: "console", asid: 100021, kind: "Aqua" },
           pid: 4242,
         }),
-    ).toThrow(/console session/);
+    ).not.toThrow();
+    // Cursor-moving delivery stays gated: the console session is the
+    // user's screen, so clickAt refuses without allowConsoleSession.
+    const session = { uid, username: "console", asid: 100021, kind: "Aqua" as const };
+    const recovery = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      readTargetSession: () => session,
+      runSession: () => ({ status: 0, stdout: "", stderr: "", timedOut: false }),
+    });
+    expect(() => recovery.clickAt(10, 10)).toThrow(/cursor|focus|console/i);
+    // …and the explicit opt-in still unlocks it.
+    const allowed = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: () => session,
+      runSession: () => ({ status: 0, stdout: "CLICKED", stderr: "", timedOut: false }),
+    });
+    expect(allowed.clickAt(10, 10)).toBe(true);
   });
 
   it("can be told explicitly that the target is the console session", () => {
@@ -665,6 +927,532 @@ describe("the pid attribution of a press target (#330)", () => {
     // re-list + press + fallback re-list; a clickAt would have been a
     // fourth command.
     expect(commands).toBe(3);
+  });
+
+  const HELPER_BIN = join("/fake/helpers", "window-ops");
+
+  it("presses through the pid-accurate window-ops helper when helpers are configured (#330)", () => {
+    // With `windowOpsHelpersDir` set, the press vehicle is
+    // `window-ops act --op press` — AXUIElementCreateApplication(pid),
+    // immune to the bundle-id-confused `windows of process`
+    // enumeration. A `performed` verdict is final: no AppleScript press
+    // and no coordinate fallback run. The re-attribution listing inside
+    // the lease takes the same pid-accurate `state` vehicle.
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program, args) => {
+        calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN && args[0] === "state") {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              pid: 4242,
+              frontmostPid: 4242,
+              axTrusted: true,
+              windows: [
+                {
+                  index: 1,
+                  title: "",
+                  role: "AXWindow",
+                  subrole: "AXDialog",
+                  frame: { x: 650, y: 185, width: 410, height: 342 },
+                  texts: ["ae-a8n: close me"],
+                  buttons: [
+                    {
+                      title: "OK",
+                      description: "",
+                      value: "",
+                      x: 660,
+                      y: 195,
+                      width: 80,
+                      height: 32,
+                    },
+                  ],
+                },
+              ],
+            }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        if (program === HELPER_BIN) {
+          return {
+            status: 0,
+            stdout: '{"verdict":"performed"}',
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return { status: 0, stdout: OWNED_LISTING, stderr: "", timedOut: false };
+      },
+    });
+    expect(gui.pressButtonIn(1, "OK", ownedWindow, "ae-a8n:")).toBe(true);
+    // re-attribution listing, then the helper press — and nothing else.
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.program).toBe(HELPER_BIN);
+    expect(calls[1]?.args.slice(0, 4)).toEqual(["act", "--pid", "4242", "--op"]);
+    expect(calls[1]?.args).toContain("press");
+    expect(calls[1]?.args).toContain("--frame");
+    expect(calls[1]?.args).toContain("650,185,410,342");
+  });
+
+  it("a definitive helper verdict never reaches the confused AppleScript press (#330)", () => {
+    // `not-found`/`ambiguous` are pid-accurate answers: the helper has
+    // already proven the button is not in THIS pid's window, so the
+    // bundle-confused AppleScript press must not get a second chance at
+    // a same-bundle-id twin. `pressButton` (no coordinate fallback)
+    // returns false outright.
+    const programs: string[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program) => {
+        programs.push(program);
+        if (program === HELPER_BIN) {
+          return {
+            status: 0,
+            stdout: '{"verdict":"ambiguous","candidates":["1:a","2:b"]}',
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return { status: 0, stdout: OWNED_LISTING, stderr: "", timedOut: false };
+      },
+    });
+    expect(gui.pressButton(1, "OK", ownedWindow, "ae-a8n:")).toBe(false);
+    // One helper call; the AppleScript press never ran.
+    expect(programs).toEqual([HELPER_BIN]);
+  });
+
+  it("falls back to the AppleScript press when the helper cannot answer (#330)", () => {
+    // A non-zero helper exit or unusable receipt is not a verdict — the
+    // press degrades to PRESS_BUTTON_SCRIPT, which re-verifies the same
+    // identity through its own checks.
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program, args) => {
+        calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN) {
+          return { status: 1, stdout: "", stderr: "boom", timedOut: false };
+        }
+        return { status: 0, stdout: "CLICKED", stderr: "", timedOut: false };
+      },
+    });
+    expect(gui.pressButton(1, "OK", ownedWindow, "ae-a8n:")).toBe(true);
+    // `pressButton` re-lists nothing: helper first, AppleScript second.
+    expect(calls.map((call) => call.program)).toEqual([
+      HELPER_BIN,
+      "/usr/bin/osascript",
+    ]);
+    expect(calls[1]?.args.slice(0, 2)).toEqual(["-e", expect.any(String)]);
+  });
+
+  it("lists windows through the pid-accurate helper when a seamed instance opts in (#330)", () => {
+    // The supervision probes inject `boundedObservationRunSession` — a
+    // production bounder, not a test double. With an explicit
+    // `windowOpsHelpersDir` the listing must take `window-ops state
+    // --deep` (pid-scoped AX) rather than the AppleScript path, which
+    // vends no windows for After Effects and pinned supervision to
+    // `axSuspect` on every tick.
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => censusOwned,
+      lease,
+      windowOpsHelpersDir: "/fake/helpers",
+      runSession: (_s, program, args) => {
+        calls.push({ program, args: [...args] });
+        if (program === HELPER_BIN) {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              pid: 4242,
+              frontmostPid: 4242,
+              axTrusted: true,
+              windows: [
+                {
+                  index: 1,
+                  title: "",
+                  role: "AXLayoutArea",
+                  subrole: "AXDialog",
+                  frame: { x: 0, y: 39, width: 1710, height: 1073 },
+                  texts: [],
+                  buttons: [],
+                },
+              ],
+            }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return { status: 0, stdout: "", stderr: "", timedOut: false };
+      },
+    });
+    const state = gui.listWindows();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.program).toBe(HELPER_BIN);
+    expect(calls[0]?.args.slice(0, 4)).toEqual(["state", "--pid", "4242", "--deep"]);
+    expect(state.windows).toHaveLength(1);
+    expect(state.windows[0]?.axPidScoped).toBe(true);
+  });
+
+  it("keeps the AppleScript listing for a seamed instance without helpers (#330)", () => {
+    // Test doubles that inject `runSession` and no helpers dir must see
+    // the deterministic AppleScript stream — the helper opt-in is
+    // explicit, never ambient.
+    const programs: string[] = [];
+    const gui = new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => ({ available: false, reason: "no census in test" }),
+      lease,
+      runSession: (_s, program) => {
+        programs.push(program);
+        return { status: 0, stdout: OWNED_LISTING, stderr: "", timedOut: false };
+      },
+    });
+    gui.listWindows();
+    expect(programs).toEqual(["/usr/bin/osascript"]);
+  });
+});
+
+describe("panel window operations (#343)", () => {
+  const session = { uid: 502, username: "test", asid: 100040, kind: "Aqua" as const };
+  const readSession = () => session;
+  const lease = {
+    acquire: () => ({ path: "/fake/lease", release: () => {} }),
+    audit: () => {},
+  };
+  const panelWindow = {
+    title: "My Plugin Panel",
+    role: "AXLayoutArea",
+    subrole: "AXFloatingWindow",
+    buttons: [],
+    texts: [],
+    frame: { x: 100, y: 200, width: 640, height: 504 },
+    censusAttribution: "owned" as const,
+  };
+  const mk = (
+    runSession: (
+      s: unknown,
+      p: string,
+      args: readonly string[],
+    ) => { status: number; stdout: string; stderr: string; timedOut: boolean },
+    over: Record<string, unknown> = {},
+  ) =>
+    new MacGuiRecovery({
+      session,
+      pid: 4242,
+      allowConsoleSession: true,
+      readTargetSession: readSession,
+      census: () => ({ available: false, reason: "no census in test" }),
+      lease,
+      runSession,
+      windowOpsHelpersDir: "/fake/helpers",
+      ...over,
+    });
+
+  it("windowServerWindows answers only the target pid's census rows", () => {
+    const gui = mk(() => ({ status: 0, stdout: "", stderr: "", timedOut: false }), {
+      census: () => ({
+        available: true as const,
+        windows: [
+          {
+            pid: 4242,
+            owner: "After Effects",
+            layer: 0,
+            onScreen: true,
+            name: "panel",
+            windowNumber: 777,
+            bounds: { x: 100, y: 200, width: 640, height: 504 },
+          },
+          {
+            pid: 9999,
+            owner: "Other AE",
+            layer: 0,
+            onScreen: true,
+            name: "foreign",
+            bounds: { x: 0, y: 0, width: 10, height: 10 },
+          },
+        ],
+      }),
+    });
+    const view = gui.windowServerWindows();
+    expect(view.available).toBe(true);
+    expect(view.windows).toHaveLength(1);
+    expect(view.windows[0]?.windowNumber).toBe(777);
+  });
+
+  it("windowServerWindows reports an unavailable census instead of an empty list", () => {
+    const gui = mk(() => ({ status: 0, stdout: "", stderr: "", timedOut: false }), {
+      census: () => ({ available: false as const, reason: "WindowServer refused" }),
+    });
+    const view = gui.windowServerWindows();
+    expect(view.available).toBe(false);
+    expect(view.reason).toContain("WindowServer refused");
+    expect(view.windows).toEqual([]);
+  });
+
+  it("captureRegion sends screencapture -R with the rounded frame in points", () => {
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = mk((_s, program, args) => {
+      calls.push({ program, args: [...args] });
+      return { status: 0, stdout: "", stderr: "", timedOut: false };
+    });
+    const path = join(tmpdir(), "a8n-region.png");
+    expect(gui.captureRegion(path, { x: 100.4, y: 200.6, width: 640, height: 504 })).toBe(path);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.program).toBe("/usr/sbin/screencapture");
+    expect(calls[0]?.args).toEqual([
+      "-x",
+      "-o",
+      "-R",
+      "100,201,640,504",
+      path,
+    ]);
+  });
+
+  it("captureRegion throws when screencapture fails", () => {
+    const gui = mk(() => ({
+      status: 1,
+      stdout: "",
+      stderr: "could not create image",
+      timedOut: false,
+    }));
+    expect(() =>
+      gui.captureRegion(join(tmpdir(), "a8n-region.png"), {
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+      }),
+    ).toThrow(/could not capture the region/);
+  });
+
+  it("captureWindowById addresses the window by its WindowServer number", () => {
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = mk((_s, program, args) => {
+      calls.push({ program, args: [...args] });
+      return { status: 0, stdout: "", stderr: "", timedOut: false };
+    });
+    const path = join(tmpdir(), "a8n-window.png");
+    gui.captureWindowById(path, 777);
+    expect(calls[0]?.program).toBe("/usr/sbin/screencapture");
+    expect(calls[0]?.args).toContain("-l");
+    expect(calls[0]?.args).toContain("777");
+    expect(calls[0]?.args.at(-1)).toBe(path);
+  });
+
+  it("resizePanelWindow refuses a window the census cannot prove is ours — before the lease", () => {
+    let commands = 0;
+    let acquisitions = 0;
+    const gui = mk(
+      () => {
+        commands += 1;
+        return { status: 0, stdout: "", stderr: "", timedOut: false };
+      },
+      {
+        lease: {
+          acquire: () => {
+            acquisitions += 1;
+            return { path: "/fake/lease", release: () => {} };
+          },
+          audit: () => {},
+        },
+      },
+    );
+    const foreign = { ...panelWindow, censusAttribution: "foreign" as const };
+    const unmatched = { ...panelWindow, censusAttribution: "unmatched" as const };
+    const { censusAttribution: _drop, ...unproven } = panelWindow;
+    for (const bad of [foreign, unmatched, unproven]) {
+      expect(() =>
+        gui.resizePanelWindow(
+          { ...bad, frame: panelWindow.frame },
+          { width: 800, height: 600 },
+        ),
+      ).toThrow(/cannot be proven to belong/);
+    }
+    expect(commands).toBe(0);
+    expect(acquisitions).toBe(0);
+  });
+
+  it("resizePanelWindow drives the window-ops act vehicle with identity and size as argv", () => {
+    const calls: { program: string; args: string[] }[] = [];
+    const gui = mk((_s, program, args) => {
+      calls.push({ program, args: [...args] });
+      return {
+        status: 0,
+        stdout: JSON.stringify({ verdict: "performed", window: null }),
+        stderr: "",
+        timedOut: false,
+      };
+    });
+    expect(
+      gui.resizePanelWindow(panelWindow, { width: 800.4, height: 600 }),
+    ).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.program).toBe(join("/fake/helpers", "window-ops"));
+    expect(calls[0]?.args).toEqual([
+      "act",
+      "--pid",
+      "4242",
+      "--op",
+      "resize",
+      "--title",
+      "My Plugin Panel",
+      "--subrole",
+      "AXFloatingWindow",
+      "--frame",
+      "100,200,640,504",
+      "--width",
+      "800.4",
+      "--height",
+      "600",
+    ]);
+  });
+
+  it("resizePanelWindow reports a refused in-session identity check as not-resized, not an error", () => {
+    for (const verdict of ["not-found", "ambiguous"]) {
+      const gui = mk(() => ({
+        status: 0,
+        stdout: JSON.stringify({ verdict, detail: "no match" }),
+        stderr: "",
+        timedOut: false,
+      }));
+      expect(gui.resizePanelWindow(panelWindow, { width: 10, height: 10 })).toBe(false);
+    }
+  });
+
+  it("resizePanelWindow refuses before the lease when no helpers are configured", () => {
+    let acquisitions = 0;
+    const gui = mk(
+      () => ({ status: 0, stdout: "", stderr: "", timedOut: false }),
+      {
+        windowOpsHelpersDir: undefined,
+        lease: {
+          acquire: () => {
+            acquisitions += 1;
+            return { path: "/fake/lease", release: () => {} };
+          },
+          audit: () => {},
+        },
+      },
+    );
+    expect(() =>
+      gui.resizePanelWindow(panelWindow, { width: 10, height: 10 }),
+    ).toThrow(/window-ops helpers/);
+    expect(acquisitions).toBe(0);
+  });
+
+  it("resizePanelWindow surfaces a missing target as unavailable, never a clean refusal", () => {
+    // `missing` means the helper provably never reached the process —
+    // a MacSessionError, audited not-performed, not an unknown outcome.
+    const gui = mk(() => ({
+      status: 0,
+      stdout: JSON.stringify({ verdict: "missing", detail: "no such pid" }),
+      stderr: "",
+      timedOut: false,
+    }));
+    expect(() =>
+      gui.resizePanelWindow(panelWindow, { width: 10, height: 10 }),
+    ).toThrow(/could not reach pid 4242/);
+  });
+
+  it("resizePanelWindow turns a mid-mutation failure into an unknown outcome", () => {
+    const audits: { kind: string; outcome?: string | undefined }[] = [];
+    const leaseCtl = {
+      acquire: () => ({ path: "/fake/lease", release: () => {} }),
+      audit: (event: { kind: string; outcome?: string }) =>
+        audits.push({ kind: event.kind, outcome: event.outcome }),
+    };
+    for (const stdout of [
+      JSON.stringify({ verdict: "failed", detail: "AX error 0" }),
+      "not json at all",
+      "",
+    ]) {
+      audits.length = 0;
+      const gui = mk(
+        () => ({ status: 0, stdout, stderr: "", timedOut: false }),
+        { lease: leaseCtl },
+      );
+      expect(() =>
+        gui.resizePanelWindow(panelWindow, { width: 10, height: 10 }),
+      ).toThrow(GuiMutationError);
+      expect(audits).toContainEqual({ kind: "mutate", outcome: "unknown" });
+    }
+    // A non-zero helper exit is also an unknown outcome.
+    const crashed = mk(() => ({
+      status: 134,
+      stdout: "",
+      stderr: "segfault",
+      timedOut: false,
+    }));
+    expect(() =>
+      crashed.resizePanelWindow(panelWindow, { width: 10, height: 10 }),
+    ).toThrow(GuiMutationError);
+  });
+
+  it("resizePanelWindow sends nothing when the GUI lease is held by another owner", () => {
+    // No lease → no mutation: the acquire refusal precedes every session
+    // command, exactly like a press under a held lease.
+    let commands = 0;
+    const gui = mk(
+      () => {
+        commands += 1;
+        return { status: 0, stdout: "RESIZED", stderr: "", timedOut: false };
+      },
+      {
+        lease: {
+          acquire: () => {
+            throw new Error("GUI lease is held by pid 9999");
+          },
+          audit: () => {},
+        },
+      },
+    );
+    expect(() =>
+      gui.resizePanelWindow(panelWindow, { width: 10, height: 10 }),
+    ).toThrow(/GUI lease is held/);
+    expect(commands).toBe(0);
+  });
+
+  it("resizePanelWindow refuses before sending anything when the process is unproven", () => {
+    let commands = 0;
+    const gui = mk(
+      () => {
+        commands += 1;
+        return { status: 0, stdout: "RESIZED", stderr: "", timedOut: false };
+      },
+      { verifyProcess: () => false },
+    );
+    expect(() =>
+      gui.resizePanelWindow(panelWindow, { width: 10, height: 10 }),
+    ).toThrow(/A8N-AE-004/);
+    expect(commands).toBe(0);
   });
 });
 

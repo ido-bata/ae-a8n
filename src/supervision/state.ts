@@ -20,12 +20,21 @@ import { join } from "node:path";
 
 import type {
   ObservationHealth,
+  SupervisionAxes,
+  SupervisionAxis,
   SupervisionPhase,
   SupervisionReadSource,
   SupervisionReport,
+  SupervisionReportFacts,
   SupervisionStateDoc,
 } from "./types.js";
-import { SUPERVISION_PHASES, SUPERVISION_SCHEMA_VERSION } from "./types.js";
+import {
+  OBSERVATION_CAPABILITY_NAMES,
+  SUPERVISION_AXIS_NAMES,
+  SUPERVISION_PHASES,
+  SUPERVISION_SCHEMA_VERSION,
+} from "./types.js";
+import { supervisionNextActions } from "./guidance.js";
 
 export const SUPERVISION_STATE_FILE = "supervision.json";
 
@@ -51,6 +60,49 @@ const HOST_STATES = new Set<string>([
   "unknown",
 ]);
 const TIERS = new Set<string>(["auto-safe", "human-required", "report-only", "unknown"]);
+const AXIS_STATES = new Set<string>(["ok", "degraded", "blocked", "unknown", "unavailable"]);
+const AXIS_NAMES = new Set<string>(SUPERVISION_AXIS_NAMES);
+const CAPABILITY_NAMES = new Set<string>(OBSERVATION_CAPABILITY_NAMES);
+const CAPABILITY_STATES = new Set<string>(["ok", "degraded", "unavailable"]);
+
+function isSupervisionAxis(value: unknown): value is SupervisionAxis {
+  return (
+    isRecord(value) &&
+    typeof value["state"] === "string" &&
+    AXIS_STATES.has(value["state"]) &&
+    (value["detail"] === null || typeof value["detail"] === "string")
+  );
+}
+
+function isSupervisionAxes(value: unknown): value is SupervisionAxes {
+  if (!isRecord(value)) {
+    return false;
+  }
+  // The record is complete or it is not trusted: every declared axis must
+  // be present and valid. A partial axes object is corrupt, not "mostly
+  // healthy".
+  return SUPERVISION_AXIS_NAMES.every(
+    (name) => AXIS_NAMES.has(name) && isSupervisionAxis(value[name]),
+  );
+}
+
+function isObservationCapabilities(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  // Partial by contract (#509): only channels that reported appear, so
+  // every key present must be a declared capability with a well-formed
+  // record — but absence is honest, not corrupt.
+  return Object.entries(value).every(
+    ([name, record]) =>
+      CAPABILITY_NAMES.has(name) &&
+      isRecord(record) &&
+      typeof record["state"] === "string" &&
+      CAPABILITY_STATES.has(record["state"]) &&
+      typeof record["at"] === "string" &&
+      (record["detail"] === undefined || typeof record["detail"] === "string"),
+  );
+}
 
 function isSupervisionWindow(value: unknown): boolean {
   if (!isRecord(value)) {
@@ -147,6 +199,40 @@ export function decodeSupervisionDoc(value: unknown): SupervisionStateDoc | null
     return null;
   }
   if (!Array.isArray(value["history"])) {
+    return null;
+  }
+  // #507 fields are optional for pre-contract documents; when present they
+  // must be well-formed — a corrupt revision or axes record makes the whole
+  // document untrusted, same as any other field.
+  if (
+    value["revision"] !== undefined &&
+    (typeof value["revision"] !== "number" ||
+      !Number.isInteger(value["revision"]) ||
+      value["revision"] < 0)
+  ) {
+    return null;
+  }
+  if (
+    value["epoch"] !== undefined &&
+    value["epoch"] !== null &&
+    typeof value["epoch"] !== "string"
+  ) {
+    return null;
+  }
+  if (
+    value["fencingToken"] !== undefined &&
+    value["fencingToken"] !== null &&
+    typeof value["fencingToken"] !== "string"
+  ) {
+    return null;
+  }
+  if (value["axes"] !== undefined && !isSupervisionAxes(value["axes"])) {
+    return null;
+  }
+  if (
+    value["observationCapabilities"] !== undefined &&
+    !isObservationCapabilities(value["observationCapabilities"])
+  ) {
     return null;
   }
   const phase = value["phase"] as SupervisionPhase;
@@ -246,6 +332,53 @@ export function evaluateObservationHealth(
   return { health: doc.observationHealth, detail: null };
 }
 
+/**
+ * Fencing verdict for one publish attempt (#507, decisions.md §2.1).
+ *
+ * The monitor lease already makes the holder the only *cooperating*
+ * writer; the fencing token covers what the lease cannot see — a stale
+ * writer that skipped its heartbeat check (e.g. a `dispatch()` publish
+ * racing a takeover) or a non-cooperating process that writes the file
+ * directly. Rules:
+ *
+ *   - no recorded token, or the same token → `allow`.
+ *   - a different token while the caller still holds the monitor lease →
+ *     `takeover`: lease authority already proved the previous generation
+ *     superseded (the doc heartbeat lags the lease's own dead-pid/expiry
+ *     proof, so freshness alone must not refuse a legitimate takeover).
+ *   - a different token while the caller does NOT hold the lease →
+ *     `refuse`: write authority was lost; a stale writer must not
+ *     overwrite the new generation's document.
+ */
+export type ObservationWriteVerdict = "allow" | "takeover" | "refuse";
+
+export function observationWriteVerdict(
+  disk: SupervisionStateDoc | null,
+  fencingToken: string,
+  leaseHeld: boolean,
+): ObservationWriteVerdict {
+  if (disk === null) {
+    return "allow";
+  }
+  const recorded = disk.fencingToken;
+  if (recorded === undefined || recorded === null || recorded === fencingToken) {
+    return "allow";
+  }
+  return leaseHeld ? "takeover" : "refuse";
+}
+
+/** Attach the derived fields every report carries (#341). */
+function withGuidance(
+  facts: SupervisionReportFacts,
+  stateFile: string,
+): SupervisionReport {
+  return {
+    ...facts,
+    stateFile,
+    nextActions: supervisionNextActions(facts),
+  };
+}
+
 /** Build the public report for a session directory. */
 export function supervisionReport(
   sessionDir: string,
@@ -253,29 +386,39 @@ export function supervisionReport(
 ): SupervisionReport {
   const now = options.now ?? new Date();
   const readAt = now.toISOString();
+  const stateFile = supervisionStatePath(sessionDir);
   const result = readSupervisionState(sessionDir);
   switch (result.kind) {
     case "absent":
-      return {
-        status: "unavailable",
-        source: "absent",
-        reason:
-          "no supervision state exists for this session directory; " +
-          "either supervision never ran or the session dir is wrong",
-        readAt,
-      };
+      return withGuidance(
+        {
+          status: "unavailable",
+          source: "absent",
+          reason:
+            "no supervision state exists for this session directory; " +
+            "either supervision never ran or the session dir is wrong",
+          readAt,
+        },
+        stateFile,
+      );
     case "corrupt":
-      return { status: "unavailable", source: "corrupt", reason: result.detail, readAt };
+      return withGuidance(
+        { status: "unavailable", source: "corrupt", reason: result.detail, readAt },
+        stateFile,
+      );
     case "state": {
       const evaluated = evaluateObservationHealth(result.doc, now, options.monitorTtlMs);
-      return {
-        status: "observed",
-        source: "state",
-        doc: result.doc,
-        health: evaluated.health,
-        healthDetail: evaluated.detail,
-        readAt,
-      };
+      return withGuidance(
+        {
+          status: "observed",
+          source: "state",
+          doc: result.doc,
+          health: evaluated.health,
+          healthDetail: evaluated.detail,
+          readAt,
+        },
+        stateFile,
+      );
     }
   }
 }

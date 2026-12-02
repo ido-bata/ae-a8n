@@ -1,0 +1,104 @@
+{
+  "label": "r5-s5-a",
+  "scenarioId": "RC-S5",
+  "verdict": "fail",
+  "ownedPid": 39839,
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T00:08:39.203Z",
+      "durationMs": 53561,
+      "expected": "owned launch with rc436 extension",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-29T00:09:32.764Z",
+      "durationMs": 4784,
+      "expected": "owned pid attested",
+      "actual": {
+        "pid": 39839,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "unmarked-alert",
+      "startedAt": "2026-11-29T00:09:37.554Z",
+      "durationMs": 18268,
+      "expected": "rc436.unmarkedAlert shows an unclassified modal; call times out unproven",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "extension.call failed in After Effects: 関数w.okButtonは未定義です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "extension.call failed in After Effects: 関数w.okButtonは未定義です"
+      }
+    },
+    {
+      "stepId": "quarantine",
+      "startedAt": "2026-11-29T00:09:55.822Z",
+      "durationMs": 5,
+      "expected": "supervision reaches quarantined (bounded), zero presses",
+      "actual": {
+        "wait": "reached",
+        "phase": "running",
+        "blocking": null,
+        "evidence": [
+          "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+          "probe-degraded: the accessibility query in rebui's session failed: "
+        ],
+        "nextActions": [
+          {
+            "kind": "automatic",
+            "allowed": true,
+            "code": "supervision.health",
+            "reason": {
+              "code": "permitted"
+            },
+            "action": "Observation is degraded. Read the evidence before relying on the phase."
+          }
+        ]
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "teardown-terminate-owned",
+      "startedAt": "2026-11-29T00:09:55.827Z",
+      "durationMs": 52361,
+      "expected": "AfterEffects.terminate force on verified owned host (unclassified modal, no public dismissal)",
+      "actual": {
+        "pid": 39839,
+        "evidence": [
+          "pid 39839 still names the recorded After Effects (started 2026-11-29T00:08:43.000Z)",
+          "no other instance of the recorded install is running in scope",
+          "graceful terminate request to pid 39839 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+          "force terminate request delivered to pid 39839",
+          "pid 39839 with the recorded start time is absent from the process list",
+          "no other instance of the recorded install is running in scope",
+          "pid 39839 is proven gone",
+          "removed stale app-state session record a476fd28-7238-49bb-99f3-a9062dbb65fe (pid 39839) so the next launch cannot re-arm the crash-repair modal"
+        ],
+        "outcome": "terminated",
+        "method": "forced",
+        "disappearanceProven": true,
+        "supervision": "deferred-to-monitor",
+        "phase": "blocked"
+      },
+      "evidenceRefs": []
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": null
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s5-a"
+}

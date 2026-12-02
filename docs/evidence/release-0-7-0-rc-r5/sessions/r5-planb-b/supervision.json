@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "the recorded owned After Effects process is proven gone by terminate (pid 87101 still names the recorded After Effects (started 2026-11-29T01:19:40.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 87101 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 87101; pid 87101 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 87101 is proven gone; removed stale app-state session record 729ac010-2e3e-4a82-bd31-35987e2e052e (pid 87101) so the next launch cannot re-arm the crash-repair modal)"
+  },
+  "pendingRequests": [
+    {
+      "id": "9cc01806-0c20-428c-94bb-2c40d643fa34",
+      "method": "project.open",
+      "since": "2026-11-29T01:19:57.074Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T01:23:05.971Z",
+  "deadline": "2026-11-29T01:38:05.971Z",
+  "evidence": [
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "pid 87101 still names the recorded After Effects (started 2026-11-29T01:19:40.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 87101 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 87101",
+    "pid 87101 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 87101 is proven gone",
+    "removed stale app-state session record 729ac010-2e3e-4a82-bd31-35987e2e052e (pid 87101) so the next launch cannot re-arm the crash-repair modal"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 86608,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T01:19:41.328Z",
+    "heartbeatAt": "2026-11-29T01:22:09.247Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T01:19:41.330Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-29T01:23:05.971Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 87101 still names the recorded After Effects (started 2026-11-29T01:19:40.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 87101 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 87101; pid 87101 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 87101 is proven gone; removed stale app-state session record 729ac010-2e3e-4a82-bd31-35987e2e052e (pid 87101) so the next launch cannot re-arm the crash-repair modal)"
+    }
+  ],
+  "updatedAt": "2026-11-29T01:23:05.971Z"
+}

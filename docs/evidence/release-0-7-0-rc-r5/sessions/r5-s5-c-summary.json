@@ -1,0 +1,103 @@
+{
+  "label": "r5-s5-c",
+  "scenarioId": "RC-S5",
+  "verdict": "fail",
+  "ownedPid": 28389,
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T00:56:55.281Z",
+      "durationMs": 16198,
+      "expected": "owned launch with rc436 extension",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "recoveryTarget",
+      "startedAt": "2026-11-29T00:57:11.479Z",
+      "durationMs": 656,
+      "expected": "owned pid attested",
+      "actual": {
+        "pid": 28389,
+        "session": {
+          "uid": 501,
+          "username": "rebui",
+          "asid": 100021,
+          "kind": "Aqua"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "unmarked-alert",
+      "startedAt": "2026-11-29T00:57:12.135Z",
+      "durationMs": 39077,
+      "expected": "rc436.unmarkedAlert shows an unclassified modal; call times out unproven",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "After Effects did not answer rc436.unmarkedAlert within 30000ms; the After Effects process is still running but did not answer; the call took 38780ms in total"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "After Effects did not answer rc436.unmarkedAlert within 30000ms; the After Effects process is still running but did not answer; the call took 38780ms in total"
+      }
+    },
+    {
+      "stepId": "quarantine",
+      "startedAt": "2026-11-29T00:57:51.212Z",
+      "durationMs": 131163,
+      "expected": "supervision reaches quarantined (bounded), zero presses",
+      "actual": {
+        "wait": "timeout",
+        "phase": "running",
+        "blocking": null,
+        "evidence": [
+          "probe-degraded: the accessibility query in rebui's session failed: "
+        ],
+        "nextActions": [
+          {
+            "kind": "automatic",
+            "allowed": true,
+            "code": "supervision.health",
+            "reason": {
+              "code": "permitted"
+            },
+            "action": "Observation is degraded. Read the evidence before relying on the phase."
+          }
+        ]
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "teardown-terminate-owned",
+      "startedAt": "2026-11-29T01:00:02.375Z",
+      "durationMs": 27647,
+      "expected": "AfterEffects.terminate force on verified owned host (unclassified modal, no public dismissal)",
+      "actual": {
+        "pid": 28389,
+        "evidence": [
+          "pid 28389 still names the recorded After Effects (started 2026-11-29T00:56:56.000Z)",
+          "no other instance of the recorded install is running in scope",
+          "graceful terminate request to pid 28389 failed: Command failed: osascript -e tell application \"/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n90:94: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+          "force terminate request delivered to pid 28389",
+          "pid 28389 with the recorded start time is absent from the process list",
+          "no other instance of the recorded install is running in scope",
+          "pid 28389 is proven gone",
+          "removed stale app-state session record 4bca649c-a249-4a03-9596-9c2de6ace45d (pid 28389) so the next launch cannot re-arm the crash-repair modal"
+        ],
+        "outcome": "terminated",
+        "method": "forced",
+        "disappearanceProven": true,
+        "supervision": "deferred-to-monitor",
+        "phase": "running"
+      },
+      "evidenceRefs": []
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": null
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s5-c"
+}

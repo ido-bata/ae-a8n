@@ -1,0 +1,169 @@
+{
+  "schema": "a8n.poc-drag-focus-yield/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T02:36:56.182Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "launch": {
+      "ok": true,
+      "detail": {
+        "pid": 90885
+      }
+    },
+    "surface": {
+      "ok": true,
+      "detail": {
+        "windowIndex": 2,
+        "title": "\u540d\u79f0\u672a\u8a2d\u5b9a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8"
+      }
+    },
+    "foreign-focus-abort": {
+      "ok": true,
+      "detail": {
+        "outcome": {
+          "ok": false,
+          "name": "DragDropError",
+          "code": "indeterminate",
+          "message": "the drag aborted mid-sequence after 21 move(s): segment 22 at 240,342.86: topmost window is pid 66413 (window 2474), not the owned surface \u2014 aborting the drag instead of finishing it; a partial drag may have landed \u2014 re-observe before any retry, never resend"
+        },
+        "foreignPidNamed": true
+      }
+    },
+    "no-unauthorized-reforward": {
+      "ok": true,
+      "detail": {
+        "frontmostAfterDrag": "Finder",
+        "frontmostBefore": "tarn",
+        "frontmostAtYield": "After Effects"
+      }
+    },
+    "typed-abort-result": {
+      "ok": true,
+      "detail": {
+        "code": "indeterminate",
+        "aborted": null
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T02:36:56.212Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-02T02:37:03.437Z",
+      "pid": 90885,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "surface",
+      "at": "2026-12-02T02:37:16.817Z",
+      "windowIndex": 2,
+      "title": "\u540d\u79f0\u672a\u8a2d\u5b9a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8",
+      "frame": {
+        "x": 0,
+        "y": 39,
+        "width": 1710,
+        "height": 1073
+      },
+      "windows": 2,
+      "attribution": "owned"
+    },
+    {
+      "name": "surface-after-setup",
+      "at": "2026-12-02T02:37:19.088Z",
+      "windowIndex": 2,
+      "title": "\u540d\u79f0\u672a\u8a2d\u5b9a\u30d7\u30ed\u30b8\u30a7\u30af\u30c8 *"
+    },
+    {
+      "name": "project-pane-error",
+      "at": "2026-12-02T02:37:20.982Z",
+      "error": "PanelError: the docked-pane walk of pid 90885 reported \"no-root\": no window-shaped AX element matches the parent frame"
+    },
+    {
+      "name": "drag-candidates",
+      "at": "2026-12-02T02:37:21.975Z",
+      "count": 15,
+      "baseFrom": {
+        "x": 300,
+        "y": 329
+      },
+      "frame": {
+        "x": 0,
+        "y": 39,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "drag-points",
+      "at": "2026-12-02T02:37:21.975Z",
+      "from": {
+        "x": 240,
+        "y": 329
+      },
+      "to": {
+        "x": 240,
+        "y": 392
+      },
+      "steps": 100,
+      "stepDelayMs": 70
+    },
+    {
+      "name": "yield-rect",
+      "at": "2026-12-02T02:37:21.975Z",
+      "rect": [
+        160,
+        269,
+        540,
+        452
+      ]
+    },
+    {
+      "name": "focus-yield",
+      "at": "2026-12-02T02:37:28.382Z",
+      "atMs": 3500,
+      "ok": true,
+      "frontmostBefore": "After Effects"
+    },
+    {
+      "name": "DragDropError",
+      "at": "2026-12-02T02:37:29.031Z",
+      "ok": false,
+      "code": "indeterminate",
+      "message": "the drag aborted mid-sequence after 21 move(s): segment 22 at 240,342.86: topmost window is pid 66413 (window 2474), not the owned surface \u2014 aborting the drag instead of finishing it; a partial drag may have landed \u2014 re-observe before any retry, never resend"
+    },
+    {
+      "name": "project-comps-after",
+      "at": "2026-12-02T02:37:30.368Z",
+      "count": 3,
+      "names": [
+        "fy-C1",
+        "fy-C2",
+        "fy-C3"
+      ]
+    }
+  ],
+  "outcome": "pass",
+  "frontmostBefore": "tarn",
+  "pid": 90885,
+  "frontmostAtYield": "After Effects",
+  "yield": {
+    "atMs": 3500,
+    "ok": true
+  },
+  "frontmostAfterYield": "Finder",
+  "dragOutcome": {
+    "ok": false,
+    "name": "DragDropError",
+    "code": "indeterminate",
+    "message": "the drag aborted mid-sequence after 21 move(s): segment 22 at 240,342.86: topmost window is pid 66413 (window 2474), not the owned surface \u2014 aborting the drag instead of finishing it; a partial drag may have landed \u2014 re-observe before any retry, never resend"
+  },
+  "frontmostAfterDrag": "Finder",
+  "notes": [
+    "Foreign pid 66413 verified as /System/Library/CoreServices/Finder.app via ps. Drag aborted at segment 22/100 with typed DragDropError(indeterminate) naming the foreign pid; button released at last verified point per contract; frontmost after drag = Finder (zero unauthorized re-foreground); project.comps readback still answered (3 comps, order unchanged) \u2014 continuation proven. This covers the drag channel of the #509 Foreign Focus Yield AC; the keystroke/IME session-stream channel remains gated (no public GlobalInputAuthorization grant, no darwin mouse channel in InputPoster) \u2014 recorded honestly, not claimed."
+  ]
+}

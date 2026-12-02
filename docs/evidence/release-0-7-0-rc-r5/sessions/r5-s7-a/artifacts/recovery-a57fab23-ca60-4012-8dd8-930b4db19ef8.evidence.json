@@ -1,0 +1,25 @@
+{
+  "kind": "ae-a8n.recovery-evidence/v1",
+  "requestId": "a57fab23-ca60-4012-8dd8-930b4db19ef8",
+  "method": "rc436.slowOp",
+  "timeoutMs": 3000,
+  "recovered": false,
+  "outcome": "refused",
+  "code": null,
+  "window": null,
+  "expectedModal": null,
+  "evidence": "no GUI recovery is possible: the target session (uid 501) is the console session, the screen the user is looking at. Recovering there would move their cursor and take their focus, so no GUI action was taken. Recover in an isolated session instead.",
+  "screenshot": {
+    "before": null,
+    "after": null,
+    "note": null
+  },
+  "uncapturable": [],
+  "censusCaptures": [],
+  "hostLogs": {
+    "collector": "ae.diagnostics()",
+    "cepCsxs": "not collected: CEPHtmlEngine/CSXS sources are #336's scope"
+  },
+  "supervision": "running/degraded",
+  "capturedAt": "2026-11-29T00:16:01.050Z"
+}

@@ -13,6 +13,22 @@ import { fileURLToPath } from "node:url";
 
 import { entryScriptPath, stageHostScript, writeBootstrapScript } from "./bootstrap.js";
 import type { MacSession } from "./mac-session.js";
+import { classifyAnomaly, type AnomalyKind } from "./anomaly.js";
+import { classifyOperationRetry } from "./operation-policy.js";
+import {
+  operationContract,
+  unknownContinuationFor,
+  type EffectScope,
+  type OperationContract,
+} from "../operations/contract.js";
+import {
+  ExecutionRequestStore,
+  type ExecutionRequestResolution,
+} from "../execution/request-store.js";
+import {
+  recoveryEvidenceRecord,
+  writeRecoveryEvidence,
+} from "./recovery-evidence.js";
 import type { HostRecovery } from "./recovery.js";
 import {
   collectSessionDiagnostics,
@@ -24,7 +40,11 @@ import {
   clearLaunchProvenance,
   recordLaunchProvenance,
 } from "./launch-provenance.js";
-import { READINESS_TIMEOUT_MS, ScriptInvocationTransport } from "./script-invocation.js";
+import {
+  HostQuitTimeoutError,
+  READINESS_TIMEOUT_MS,
+  ScriptInvocationTransport,
+} from "./script-invocation.js";
 import type {
   HostAttestation,
   HostOwnership,
@@ -33,6 +53,13 @@ import type {
   PendingLaunch,
 } from "./transport.js";
 import { ScriptNotSentError } from "./transport.js";
+import { DISPATCHER_TRANSPORT_KIND } from "./transport.js";
+import {
+  transportPathProfile,
+  type ReadinessStageRecord,
+  type ReadinessStageStatus,
+} from "../operations/readiness.js";
+import type { OperationPath } from "../operations/contract.js";
 
 export type StopOptions = {
   /** "discard" permits throwing away the open project's unsaved changes. */
@@ -63,8 +90,16 @@ import {
   writeSessionManifest,
   type SessionPaths,
 } from "../protocol/workspace.js";
-import type { TraceRecorder, TraceStatus } from "../trace/trace.js";
-import type { PendingRequest, SupervisionPhase, SupervisionReport } from "../supervision/types.js";
+import type { TraceRecorder, TraceStatus, TraceStepTiming } from "../trace/trace.js";
+import type {
+  PendingRequest,
+  SupervisionPhase,
+  SupervisionReport,
+  SupervisionStateDoc,
+  SupervisionWindow,
+} from "../supervision/types.js";
+import type { SupervisionEvent } from "../supervision/machine.js";
+import type { ProbeCensus, ProbeSnapshot } from "../supervision/probe.js";
 
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -108,6 +143,13 @@ export class TimeoutError extends Error {
   /** What the host looked like at the deadline, when the driver could classify it. */
   readonly hostCondition?: HostCondition;
   /**
+   * The taxonomy class of the blocking window behind a `modal` condition
+   * (#523), when supervision classified one — e.g.
+   * `after-effects-second-script`. Absent when no classified window was
+   * observed; the condition alone never implies a class.
+   */
+  readonly blockingDialogClass?: string;
+  /**
    * Wall-clock milliseconds the call took until this error was built —
    * the operation budget *plus* whatever the post-timeout checks (recovery
    * wait, host-state census) added (#324). Reported so the message never
@@ -120,6 +162,7 @@ export class TimeoutError extends Error {
     timeoutMs: number,
     hostCondition?: HostCondition,
     elapsedMs?: number,
+    blockingDialogClass?: string,
   ) {
     super(
       `After Effects did not answer ${method} within ${timeoutMs}ms` +
@@ -135,13 +178,102 @@ export class TimeoutError extends Error {
     if (elapsedMs !== undefined) {
       this.elapsedMs = elapsedMs;
     }
+    if (blockingDialogClass !== undefined) {
+      this.blockingDialogClass = blockingDialogClass;
+    }
   }
 }
 
+/**
+ * Why a readiness wait ended without a ready host (#444). The vocabulary is
+ * deliberately small and honest:
+ *
+ * - `modal-blocked`: supervision observed a blocking window. `code` carries
+ *   `modal-blocked:<dialogClass>` (or `modal-blocked:unclassified` when the
+ *   taxonomy matched nothing) and `modal` carries the window's tier — a
+ *   `human-required` window is recorded, never pressed.
+ * - `still-launching`: the readiness budget ran out and no After Effects
+ *   process could be proven at all — it may simply not have appeared yet.
+ * - `probe-failure`: the probe was actively refused or errored (denied
+ *   Apple Event, launcher failure, host gone), or the host process is gone.
+ * - `timeout`: the budget ran out with the host process present but silent.
+ *   An AX-invisible modal cannot be ruled out in this state — the honest
+ *   answer is "unanswered", not a guessed cause.
+ */
+export type ReadinessReason = "modal-blocked" | "still-launching" | "probe-failure" | "timeout";
+
+/** The blocking window a `modal-blocked` readiness failure saw, classified. */
+export type ReadinessModal = {
+  /** Registered taxonomy class, or null when nothing matched. */
+  readonly dialogClass: string | null;
+  /** The supervision tier (`human-required`, `auto-safe`, `unknown`, …). */
+  readonly tier: string | null;
+  /** The diagnostic code the class carries, when it has one. */
+  readonly code: string | null;
+  readonly title: string;
+  /** Host-level state the observation reported. */
+  readonly host: string;
+};
+
+/**
+ * What one direct read-only probe observation saw at the moment a
+ * readiness wait failed (#452). The durable supervision document can be
+ * blind while the target sits inside the probe's startup grace, so the
+ * failure carries the census/AX evidence a single `probe.observe()` could
+ * prove — `timeout` (the host is alive but silent) and "alive, but the
+ * screen is unusable to the accessibility layer" stop collapsing into
+ * the same answer. Absent when no observation could run at all:
+ * unproven, never a guessed clean state.
+ */
+export type ReadinessObservation = {
+  /** The probe's own failure reason, when observation itself failed. */
+  readonly probeError?: string;
+  /** Census counts; null when the probe has no census to report. */
+  readonly census: ProbeCensus | null;
+  /**
+   * The census lists windows the listing cannot account for — an empty
+   * or wholly unattributed listing (`listingSuspect`), or on-screen
+   * census windows no listed window matches. Suspect *evidence*, not a
+   * blocking verdict: the probe's own grace and confirmation rules
+   * already decided whether it may block, and this flag never upgrades
+   * the answer on its own.
+   */
+  readonly unobservableModalSuspect: boolean;
+  /** Windows the observation itself marked blocking. */
+  readonly blockingWindowCount: number;
+  /** Degradation notes the probe attached to the snapshot. */
+  readonly degraded: readonly string[];
+};
+
+/** Structured classification of a failed readiness wait (#444). */
+export type ReadinessFailure = {
+  /** The readiness phase the wait was in when it failed. */
+  readonly phase: string;
+  readonly reason: ReadinessReason;
+  /** Stable machine-readable code: `modal-blocked:<class>` or the reason. */
+  readonly code: string;
+  /** One-line human-readable detail. */
+  readonly detail: string;
+  /** Present only for `modal-blocked`. */
+  readonly modal?: ReadinessModal;
+  /**
+   * One bounded read-only probe observation taken at failure time
+   * (#452), when the supervision hook could answer. Carries the census
+   * counts the durable document may still be blind to.
+   */
+  readonly observation?: ReadinessObservation;
+};
+
 export class HostUnavailableError extends Error {
-  constructor(message: string) {
+  /** Structured readiness classification, when the failure was a launch wait (#444). */
+  readonly readiness?: ReadinessFailure;
+
+  constructor(message: string, readiness?: ReadinessFailure) {
     super(message);
     this.name = "HostUnavailableError";
+    if (readiness !== undefined) {
+      this.readiness = readiness;
+    }
   }
 }
 
@@ -178,8 +310,10 @@ export class HostLeftRunningError extends Error {
   readonly code = "A8N-AE-005" as const;
   /** The process this session started and could not prove. */
   readonly launch: PendingLaunch;
+  /** Structured readiness classification of the failed wait (#444), when known. */
+  readonly readiness?: ReadinessFailure;
 
-  constructor(launch: PendingLaunch, cause: unknown) {
+  constructor(launch: PendingLaunch, cause: unknown, readiness?: ReadinessFailure) {
     const session = launch.session;
     const where =
       session === null
@@ -197,11 +331,44 @@ export class HostLeftRunningError extends Error {
         "unknown; check before running again.";
     super(
       `After Effects was started (pid ${String(launch.pid)}${started}, ${launch.executable}${where}) ` +
-        `but did not answer the readiness probe: ${errorMessage(cause)}. ${aftermath}`,
+        `but did not answer the readiness probe: ${errorMessage(cause)}.` +
+        (readiness === undefined ? "" : ` Readiness: ${readiness.code} — ${readiness.detail}.`) +
+        ` ${aftermath}`,
       { cause },
     );
     this.name = "HostLeftRunningError";
     this.launch = launch;
+    if (readiness !== undefined) {
+      this.readiness = readiness;
+    }
+  }
+}
+
+/**
+ * A mutation was refused before dispatch because an earlier request's
+ * outcome is still UNKNOWN and its declared effect scope covers this
+ * operation (#510, spec §UNKNOWNの影響範囲と継続条件). Nothing was sent;
+ * the hold releases when the named requests are reconciled or
+ * acknowledged, or when the session is rebuilt into a new epoch.
+ */
+export class UnknownScopeHoldError extends Error {
+  readonly code = "A8N-UNK-001" as const;
+  /** The effect scopes the held UNKNOWN requests declared. */
+  readonly heldScopes: readonly string[];
+  /** The UNKNOWN request ids this refusal waits on. */
+  readonly requestIds: readonly string[];
+
+  constructor(heldScopes: readonly string[], requestIds: readonly string[], method: string) {
+    super(
+      `${method} was not sent: ${requestIds.length} earlier request(s) ` +
+        `left an UNKNOWN outcome in scope ${heldScopes.join(", ")}, and this ` +
+        "operation's effect scope is covered by that hold. Reads may continue; " +
+        "reconcile or acknowledge the UNKNOWN request(s), or rebuild the session, " +
+        "before mutating again.",
+    );
+    this.name = "UnknownScopeHoldError";
+    this.heldScopes = heldScopes;
+    this.requestIds = requestIds;
   }
 }
 
@@ -232,7 +399,51 @@ export type DriverOptions = {
    * timeout path would run, so a dialog does not have to burn the whole
    * budget first. The hook only reads; it never presses anything itself.
    */
-  readonly supervision?: { report(): SupervisionReport | null };
+  readonly supervision?: {
+    report(): SupervisionReport | null;
+    /**
+     * Publish subscription (#507): the monitor fans each accepted document
+     * out to subscribers, so a blocking phase reaches a waiting request at
+     * publish time instead of the next poll tick. Optional — the poll
+     * remains the fallback when no live hook is wired.
+     */
+    subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+    /**
+     * Publish a supervision event the monitor's tick cannot produce
+     * (#544): a recovery outcome that ends in `quarantined` or
+     * `needs-human` is durable state, not only a caller-facing error.
+     * Optional — without it the phase stays whatever observation last
+     * wrote, exactly as before.
+     */
+    dispatch?(event: SupervisionEvent): boolean;
+  };
+  /**
+   * Boot supervision hook (#339): invoked by `start()` after the
+   * transport's `launch()` has run its process census and before the
+   * readiness probe's first ExtendScript, so a startup modal that blocks
+   * the probe is observed instead of silent. `start` runs once per
+   * `start()` attempt that reaches the probe; `stop` releases whatever
+   * `start` acquired when the launch fails. Both must be idempotent, and
+   * observation must never break a launch: a hook error is traced, not
+   * thrown.
+   */
+  readonly bootSupervision?: {
+    start(): void;
+    stop(): void;
+    /**
+     * The boot monitor's latest durable report, when it can answer (#444).
+     * Read-only: the driver consults it to classify a failed readiness
+     * wait. Absent means "no observation", never a guessed clean state.
+     */
+    report?(): SupervisionReport | null;
+    /**
+     * One bounded read-only probe observation (#452): the driver runs a
+     * single `observe()` when a readiness wait fails, because the durable
+     * document can be blind inside the probe's startup grace. Never a
+     * restarted monitor; absent means "no observation available".
+     */
+    observe?(): ProbeSnapshot | Promise<ProbeSnapshot | null> | null;
+  };
 };
 
 export type CallOptions = {
@@ -275,7 +486,12 @@ type RecoveryWait =
       error: Error;
       detail: { args: Record<string, unknown>; error: { name: string; message: string } };
     }
-  | { kind: "unresolved"; sawWindow: boolean };
+  | {
+      kind: "unresolved";
+      sawWindow: boolean;
+      /** The anomaly the unresolved wait classified (#342). */
+      anomaly?: AnomalyKind;
+    };
 
 /**
  * The settled outcome of one call: the value to return or the error to
@@ -302,9 +518,28 @@ export class AeDriver {
   readonly #readinessTimeoutMs: number;
   readonly #recovery: HostRecovery | undefined;
   readonly #recoveryGraceMs: number;
-  readonly #supervision: { report(): SupervisionReport | null } | undefined;
+  readonly #supervision:
+    | {
+        report(): SupervisionReport | null;
+        subscribe?(listener: (doc: SupervisionStateDoc) => void): () => void;
+        dispatch?(event: SupervisionEvent): boolean;
+      }
+    | undefined;
+  readonly #bootSupervision:
+    | {
+        start(): void;
+        stop(): void;
+        report?(): SupervisionReport | null;
+        observe?(): ProbeSnapshot | Promise<ProbeSnapshot | null> | null;
+      }
+    | undefined;
   /** The request currently inside `#settle`, for supervision's pending list. */
   #inFlight: { readonly id: string; readonly method: string; readonly since: string } | null = null;
+  /**
+   * The execution store handle (#507): this driver's durable record of
+   * every dispatched request, joined to the observation store by epoch.
+   */
+  readonly #execution: ExecutionRequestStore;
   #started = false;
   #closed = false;
   /**
@@ -330,6 +565,7 @@ export class AeDriver {
     this.#recovery = options.recovery;
     this.#recoveryGraceMs = options.recoveryGraceMs ?? 60_000;
     this.#supervision = options.supervision;
+    this.#bootSupervision = options.bootSupervision;
 
     if (!existsSync(this.#hostScriptPath)) {
       throw new HostUnavailableError(`host script not found: ${this.#hostScriptPath}`);
@@ -339,6 +575,9 @@ export class AeDriver {
     // stable names. A person approves that folder once and every later call
     // runs without another approval.
     this.#stagedHostScriptPath = stageHostScript(this.#paths.staging, this.#hostScriptPath);
+    this.#execution = new ExecutionRequestStore(this.#paths.root, {
+      epoch: this.#sessionId,
+    });
     writeSessionManifest(this.#paths, {
       transport: options.transport.kind,
       hostScript: this.#hostScriptPath,
@@ -357,6 +596,15 @@ export class AeDriver {
 
   get transportKind(): string {
     return this.#transport.kind;
+  }
+
+  /**
+   * The session marker id this driver stamps on bridge envelopes (#380:
+   * the evidence index's `session.sessionId`). Internal correlation id —
+   * not a host identity.
+   */
+  get sessionId(): string {
+    return this.#sessionId;
   }
 
   /**
@@ -381,6 +629,27 @@ export class AeDriver {
   }
 
   /**
+   * The GUI-observation target for sessions that cannot name an owned
+   * recovery target — today only attach-only script sessions (#598).
+   * Read-only by contract: callers must use this for observation such
+   * as `guiState`, never for recovery or mutation authorization, which
+   * stays on `recoveryTarget()`. Same fail-closed rule: null means no
+   * attested target.
+   */
+  observationTarget(): { pid: number; session: MacSession } | null {
+    const transport = this.#transport;
+    if (!(transport instanceof ScriptInvocationTransport)) {
+      return null;
+    }
+    const pid = transport.observationTargetPid();
+    const session = transport.targetSession;
+    if (pid === null || session === null) {
+      return null;
+    }
+    return { pid, session };
+  }
+
+  /**
    * The script-invocation transport, when this session uses one — the only
    * transport that can deliver the dispatcher activation script to a host
    * it owns (`AfterFX.exe -r`, issue #276). Null for every other
@@ -389,6 +658,39 @@ export class AeDriver {
    */
   scriptTransport(): ScriptInvocationTransport | null {
     return this.#transport instanceof ScriptInvocationTransport ? this.#transport : null;
+  }
+
+  /**
+   * Writes the spawn-phase provenance record (#458) for the process the
+   * transport reported it started but has not yet proven. The record is
+   * the same driver-authored evidence the ready-phase write leaves —
+   * pid, pinned start identity, executable — distinguished only by
+   * `phase: "spawned"`, so consumers can tell "we spawned this" from
+   * "the probe proved this". It is evidence, never authority: terminate
+   * still re-proves pid+start identity and the no-sibling rule against a
+   * live census before any signal, and a null start time stays
+   * ambiguous there. A write failure is traced and swallowed — provenance
+   * must never fail a launch that is still in progress.
+   */
+  #recordSpawnProvenance(pending: PendingLaunch): void {
+    try {
+      recordLaunchProvenance(this.#paths.root, {
+        transport: this.#transport.kind,
+        phase: "spawned",
+        host: {
+          pid: pending.pid,
+          startedAt: pending.startedAt,
+          executable: pending.executable,
+        },
+      });
+      this.#record("session.provenance", "ok", 0, {
+        result: { phase: "spawned", pid: pending.pid },
+      });
+    } catch (error) {
+      this.#record("session.provenance", "error", 0, {
+        error: { name: nameOf(error), message: errorMessage(error) },
+      });
+    }
   }
 
   /**
@@ -407,76 +709,226 @@ export class AeDriver {
       throw new HostLeftRunningError(left.launch, left.cause);
     }
     const began = Date.now();
+    // Readiness phase instrumentation (#444): every wait `start()` performs
+    // lands here as a named step, and the whole list rides the
+    // `session.launch` trace row's `stepTimings` — success and failure
+    // alike — so the attempt ledger and `scripts/acceptance-metrics.js` can
+    // name the phase that spent (or failed) the budget. Transport
+    // sub-phases (`process-census`, `pid-observe`, …) are folded in after
+    // `process-spawn`.
+    const readiness: TraceStepTiming[] = [];
+    /** The phase the wait is currently in; the failure classifier reads it. */
+    let readinessPhase = "process-spawn";
+    /**
+     * Launch-side AppStates sweep audit lines (#477), read from the
+     * transport after `launch()` — including when it threw, since the
+     * sweep runs inside it. Empty for every non-script transport.
+     */
+    const appStateSweep = (): Readonly<Record<string, unknown>> => {
+      if (!(this.#transport instanceof ScriptInvocationTransport)) {
+        return {};
+      }
+      const lines = this.#transport.appStateSweepLines();
+      return lines.length === 0 ? {} : { appStateSweep: [...lines] };
+    };
+    const timeReadinessPhase = async <T>(
+      stepId: string,
+      fn: () => T | Promise<T>,
+    ): Promise<T> => {
+      const started = Date.now();
+      const startedAt = new Date(started).toISOString();
+      try {
+        const value = await fn();
+        readiness.push({ stepId, startedAt, durationMs: Date.now() - started });
+        return value;
+      } catch (error) {
+        readiness.push({
+          stepId,
+          startedAt,
+          durationMs: Date.now() - started,
+          actual: { error: nameOf(error) },
+        });
+        throw error;
+      }
+    };
     try {
-      await this.#transport.launch();
-      if (this.#transport.awaitScriptable !== undefined) {
-        const scriptable = await this.#transport.awaitScriptable(this.#readinessTimeoutMs);
+      await timeReadinessPhase("process-spawn", () => this.#transport.launch());
+      for (const phase of this.#transport.launchPhases?.() ?? []) {
+        readiness.push({
+          stepId: phase.stepId,
+          startedAt: phase.startedAt,
+          durationMs: phase.durationMs,
+        });
+      }
+      // Spawn provenance (#458): the transport may already know exactly
+      // which process it started even though the readiness probe has not
+      // answered. Recording it now — phase "spawned" — gives `terminate`
+      // a driver-authored record it can re-prove live (pid + pinned start
+      // identity, no siblings), so a host that never becomes scriptable —
+      // a modal-blocked BirthPrefs launch, a denied Apple Event — is not
+      // unkillable through every public path. `pendingLaunch()` is null
+      // for attached/adopted hosts and whenever the session started
+      // nothing, so no record ever names a process this driver did not
+      // spawn. A write failure must not fail the launch.
+      const spawned = this.#transport.pendingLaunch?.() ?? null;
+      if (spawned !== null) {
+        this.#recordSpawnProvenance(spawned);
+      }
+      // Boot supervision (#339): launch() has already run the transport's
+      // process census, so the spawned or selected pid is attributable
+      // before the probe's first ExtendScript response. Observation is
+      // best-effort here — a hook that cannot prove a target does nothing,
+      // and a hook that fails must not fail the launch.
+      try {
+        this.#bootSupervision?.start();
+      } catch (error) {
+        this.#record("session.supervision", "error", 0, {
+          error: { name: nameOf(error), message: errorMessage(error) },
+        });
+      }
+      const awaitScriptable = this.#transport.awaitScriptable?.bind(this.#transport);
+      if (awaitScriptable !== undefined) {
+        readinessPhase = "scriptable-wait";
+        const scriptable = await timeReadinessPhase("scriptable-wait", () =>
+          awaitScriptable(this.#readinessTimeoutMs),
+        );
         if (!scriptable) {
+          const failure = await this.#classifyReadiness(readinessPhase, null, true);
           throw new HostUnavailableError(
             `After Effects did not become ready to run scripts within ${this.#readinessTimeoutMs}ms ` +
-              `(a dialog may be open in it, such as crash recovery); no script was sent`,
+              `— readiness ${failure.code}: ${failure.detail}; no script was sent`,
+            failure,
           );
         }
+      } else {
+        // Uniform phase shape for transports with no scriptable wait (the
+        // fake, the dispatcher): the phase is recorded as skipped rather
+        // than silently absent, so per-phase bounds never guess.
+        readiness.push({
+          stepId: "scriptable-wait",
+          startedAt: new Date().toISOString(),
+          durationMs: 0,
+          actual: { skipped: "transport has no awaitScriptable" },
+        });
       }
       // The probe and the teardown quit are lifecycle detail, not operations
       // the caller issued; naming them keeps the trace readable without
       // dropping the record.
-      const info = (await this.#call("app.info", {}, {
-        // Waiting for the host to be ready has used some of the budget, but
-        // the probe itself only needs the answer time of one script.
-        timeoutMs: this.#transport.awaitScriptable === undefined
-          ? this.#readinessTimeoutMs
-          : Math.max(Math.min(PROBE_AFTER_READY_MS, this.#readinessTimeoutMs), this.#readinessTimeoutMs - (Date.now() - began)),
-        opName: "session.probe",
-        ...(this.#transport.verifiesDestination === true ? { marker: "adopt" as const } : {}),
-      })) as {
+      readinessPhase = "extendscript-response";
+      const info = (await timeReadinessPhase("extendscript-response", () =>
+        this.#call("app.info", {}, {
+          // Waiting for the host to be ready has used some of the budget, but
+          // the probe itself only needs the answer time of one script.
+          timeoutMs: this.#transport.awaitScriptable === undefined
+            ? this.#readinessTimeoutMs
+            : Math.max(Math.min(PROBE_AFTER_READY_MS, this.#readinessTimeoutMs), this.#readinessTimeoutMs - (Date.now() - began)),
+          opName: "session.probe",
+          ...(this.#transport.verifiesDestination === true ? { marker: "adopt" as const } : {}),
+        }),
+      )) as {
         version: string;
         build?: string;
       };
-      this.#started = true;
-      this.#transport.confirmLaunched?.();
-      // Provenance is written only for a host this session proved it owns —
-      // owned by launch or by adoption alike. It is evidence for a later
-      // `resume`, never authority: the record is re-checked live on use.
-      // A write failure must not fail a session that is already usable.
-      const ownedProcess = this.#transport.ownedProcess?.() ?? null;
-      if (this.ownership().kind === "owned" && ownedProcess !== null) {
-        try {
-          recordLaunchProvenance(this.#paths.root, {
-            transport: this.#transport.kind,
-            host: ownedProcess,
-          });
-        } catch (error) {
-          this.#trace.record("session.provenance", "error", 0, {
-            error: { name: nameOf(error), message: errorMessage(error) },
-          });
+      readinessPhase = "handshake";
+      await timeReadinessPhase("handshake", () => {
+        this.#started = true;
+        this.#transport.confirmLaunched?.();
+        // Provenance is written only for a host this session proved it owns —
+        // owned by launch or by adoption alike. It is evidence for a later
+        // `resume`, never authority: the record is re-checked live on use.
+        // A write failure must not fail a session that is already usable.
+        const ownedProcess = this.#transport.ownedProcess?.() ?? null;
+        if (this.ownership().kind === "owned" && ownedProcess !== null) {
+          try {
+            recordLaunchProvenance(this.#paths.root, {
+              transport: this.#transport.kind,
+              host: ownedProcess,
+            });
+          } catch (error) {
+            this.#record("session.provenance", "error", 0, {
+              error: { name: nameOf(error), message: errorMessage(error) },
+            });
+          }
         }
-      }
-      this.#trace.record("session.launch", "ok", Date.now() - began, {
+      });
+      // Readiness decomposition (#508): the launch result names which of
+      // the five stages proved what, on which delivery path. GUI
+      // observation is recorded `not-required` — no window appearance is
+      // a launch gate; supervision observes independently.
+      const readinessReport = this.#readinessStages(readiness, null);
+      this.#record("session.launch", "ok", Date.now() - began, {
         args: { transport: this.#transport.kind },
-        result: { ...info, ownership: this.ownership() },
+        result: {
+          ...info,
+          ownership: this.ownership(),
+          ...appStateSweep(),
+          readinessPath: readinessReport.path,
+          readinessStages: readinessReport.stages,
+        },
+        stepTimings: readiness,
       });
       return info;
     } catch (error) {
+      // Readiness classification (#444) runs before the boot monitor is
+      // released: its durable report is the evidence a failed wait is
+      // classified from, and `stop()` drops the reader's reference to it.
+      // Observation only — nothing here presses a window.
+      const readinessFailure =
+        error instanceof HostUnavailableError && error.readiness !== undefined
+          ? error.readiness
+          : await this.#classifyReadiness(
+              readinessPhase,
+              error,
+              error instanceof TimeoutError,
+            );
+      // Whatever the boot hook started observes a launch that failed;
+      // release it. The durable document it published stays behind —
+      // readers see the last proven state and then monitor-lost, which is
+      // the honest answer. A stop failure must not mask the launch error.
+      try {
+        this.#bootSupervision?.stop();
+      } catch {
+        // Observation teardown never replaces the launch's own failure.
+      }
       // A launch can fail after the host process appeared: the Apple Event
       // that carries the probe is denied, or the host never becomes
       // scriptable. The process is then this run's doing but unowned — it is
       // never quit on the strength of provenance, and the run must not drop
       // the one thing that names it.
+      //
+      // The failed wait is named — a supervision-observed modal
+      // (`modal-blocked:<class>`), a host that was never proven present
+      // (`still-launching`), an actively refused probe (`probe-failure`),
+      // or a silent-but-present host (`timeout`).
       const pending = this.#transport.pendingLaunch?.() ?? null;
+      const failedStages = this.#readinessStages(readiness, readinessPhase, pending !== null);
       const detail = {
         args: { transport: this.#transport.kind },
         error: { name: nameOf(error), message: errorMessage(error) },
+        result: {
+          readiness: readinessFailure,
+          readinessPath: failedStages.path,
+          readinessStages: failedStages.stages,
+          ...appStateSweep(),
+        },
+        stepTimings: readiness,
       };
       if (pending === null) {
-        this.#trace.record("session.launch", "error", Date.now() - began, detail);
+        this.#record("session.launch", "error", Date.now() - began, detail);
         throw error;
       }
+      // The launch failed — possibly inside `transport.launch()` itself,
+      // before the post-spawn write above could run. The pending record is
+      // still the driver-authored spawn evidence terminate needs (#458);
+      // writing it here covers that path too. Idempotent when the earlier
+      // write already landed.
+      this.#recordSpawnProvenance(pending);
       this.#leftRunning = { launch: pending, cause: error };
-      const leftRunning = new HostLeftRunningError(pending, error);
-      this.#trace.record("session.launch", "error", Date.now() - began, {
+      const leftRunning = new HostLeftRunningError(pending, error, readinessFailure);
+      this.#record("session.launch", "error", Date.now() - began, {
         ...detail,
         result: {
+          readiness: readinessFailure,
           pendingLaunch: {
             pid: pending.pid,
             startedAt: pending.startedAt,
@@ -491,6 +943,216 @@ export class AeDriver {
       });
       throw leftRunning;
     }
+  }
+
+  /**
+   * Classifies a failed readiness wait (#444). Observation only — the
+   * supervision report is read, never acted on: a `human-required` or
+   * unclassified window is recorded in `modal` and left for a human, the
+   * same contract the post-launch recovery path follows.
+   *
+   * The report consulted is the boot monitor's when one is running — it is
+   * the observer that exists during `start()`; the post-probe monitor is
+   * the fallback. A report that cannot answer (absent, unavailable,
+   * corrupt) is skipped, never treated as a clean screen.
+   *
+   * The durable document can be blind during the probe's startup grace
+   * (#452): an AX-invisible modal — the BirthPrefs shape from the #436 RC
+   * run — produces no blocking window there, so the wait classified as a
+   * bare `timeout`. When the boot hook can answer, ONE bounded read-only
+   * `observe()` runs here and its census/AX evidence rides the failure
+   * as `observation`, so "alive but screen-unusable" is structurally
+   * distinguishable from a plain silent host. The observation is
+   * evidence, never a new verdict: a census-positive/AX-empty snapshot
+   * inside grace stays `timeout` with the suspect flagged, exactly the
+   * degraded-not-blocking posture the probe itself takes.
+   */
+  async #classifyReadiness(
+    phase: string,
+    cause: unknown,
+    timedOut: boolean,
+  ): Promise<ReadinessFailure> {
+    try {
+      const report =
+        this.#bootSupervision?.report?.() ?? this.#supervision?.report() ?? null;
+      const observation = await this.#readinessObservation();
+      const attach = (failure: ReadinessFailure): ReadinessFailure =>
+        observation === undefined ? failure : { ...failure, observation };
+      if (report?.status === "observed") {
+        const blocking = (report.doc.blocking?.windows ?? []).filter(
+          (window) => window.blocking,
+        );
+        if (blocking.length > 0) {
+          const modal = this.#primaryBlockingWindow(blocking);
+          const dialogClass = modal.dialogClass ?? "unclassified";
+          const summary = modal.content?.summary ?? "";
+          return attach({
+            phase,
+            reason: "modal-blocked",
+            code: `modal-blocked:${dialogClass}`,
+            detail:
+              `${blocking.length} blocking window(s) observed` +
+              (summary.length > 0
+                ? `: ${summary}`
+                : modal.dialogClass === null
+                  ? " (no measured dialog class matched)"
+                  : ""),
+            modal: {
+              dialogClass: modal.dialogClass,
+              tier: modal.tier,
+              code: modal.code,
+              title: modal.title,
+              host: report.doc.blocking?.host ?? "unknown",
+            },
+          });
+        }
+      }
+      const state = this.#transport.hostState?.();
+      const pending = this.#transport.pendingLaunch?.() ?? null;
+      const gone =
+        state === "gone" || (pending !== null && !pending.presentAtLastLookup);
+      const present = state === "alive" || pending?.presentAtLastLookup === true;
+      if (gone) {
+        return attach({
+          phase,
+          reason: "probe-failure",
+          code: "probe-failure",
+          detail:
+            "the After Effects process is gone" +
+            (pending === null ? "" : ` (pid ${String(pending.pid)})`) +
+            " before it became ready",
+        });
+      }
+      if (timedOut) {
+        return attach(
+          present
+            ? {
+                phase,
+                reason: "timeout",
+                code: "timeout",
+                detail:
+                  "the host process is present but never answered within the readiness " +
+                  "budget" +
+                  this.#timeoutSuspectNote(observation),
+              }
+            : {
+                phase,
+                reason: "still-launching",
+                code: "still-launching",
+                detail:
+                  "no After Effects process could be proven within the readiness " +
+                  `budget (host state: ${state ?? "unknown"})`,
+              },
+        );
+      }
+      return attach({
+        phase,
+        reason: "probe-failure",
+        code: "probe-failure",
+        detail:
+          cause === null || cause === undefined
+            ? "the readiness probe failed"
+            : errorMessage(cause),
+      });
+    } catch {
+      // Classification is evidence, never a new failure mode: if even the
+      // observation path breaks, the wait's own outcome still stands.
+      return {
+        phase,
+        reason: timedOut ? "timeout" : "probe-failure",
+        code: timedOut ? "timeout" : "probe-failure",
+        detail: "readiness classification itself failed; the wait outcome stands",
+      };
+    }
+  }
+
+  /**
+   * The one bounded read-only observation a failed readiness wait is
+   * allowed (#452): a single `observe()` through the boot supervision
+   * hook — the same probe the monitor ticks with, never a restarted
+   * monitor. Returns undefined when no hook exists or it cannot answer;
+   * the failure then simply carries no `observation`, which is the
+   * honest "unproven".
+   */
+  async #readinessObservation(): Promise<ReadinessObservation | undefined> {
+    const hook = this.#bootSupervision;
+    if (hook?.observe === undefined) {
+      return undefined;
+    }
+    let snapshot: ProbeSnapshot | null;
+    try {
+      snapshot = await hook.observe();
+    } catch {
+      return undefined;
+    }
+    if (snapshot === null) {
+      return undefined;
+    }
+    if (!snapshot.ok) {
+      return {
+        probeError: snapshot.reason,
+        census: null,
+        unobservableModalSuspect: false,
+        blockingWindowCount: 0,
+        degraded: [],
+      };
+    }
+    const census = snapshot.census ?? null;
+    return {
+      census,
+      unobservableModalSuspect:
+        census !== null &&
+        census.available &&
+        (census.listingSuspect || census.unaccountedWindowCount > 0),
+      blockingWindowCount: snapshot.windows.filter((window) => window.blocking).length,
+      degraded: snapshot.degraded ?? [],
+    };
+  }
+
+  /**
+   * The `timeout` detail's census clause (#452): when the one-shot
+   * observation saw windows the accessibility listing cannot account
+   * for, the detail names the counts — the difference between "alive
+   * but silent" and "alive, screen unusable to AX" is now in the error,
+   * not just implied. Suspect evidence stays suspect: the note says
+   * "consistent with", never "is".
+   */
+  #timeoutSuspectNote(observation: ReadinessObservation | undefined): string {
+    const census = observation?.census ?? null;
+    if (
+      observation?.unobservableModalSuspect !== true ||
+      census === null ||
+      !census.available
+    ) {
+      return "; a modal invisible to the accessibility layer cannot be ruled out";
+    }
+    return (
+      `; the window census reports ${census.windowCount} window(s) for the pid ` +
+      `(${census.onScreenCount} on-screen) that the accessibility listing cannot ` +
+      "account for — consistent with an AX-invisible modal, still unproven"
+    );
+  }
+
+  /**
+   * The window a `modal-blocked` classification names: a classified
+   * human-required window first (it is the one a human must see), then any
+   * classified window, then the first observed. Observation order is never
+   * evidence of severity, so the pick is by tier, not by position.
+   */
+  #primaryBlockingWindow(windows: readonly SupervisionWindow[]): SupervisionWindow {
+    const rank = (window: SupervisionWindow): number => {
+      if (window.dialogClass === null) {
+        return 3;
+      }
+      if (window.tier === "human-required") {
+        return 0;
+      }
+      if (window.tier === "unknown") {
+        return 1;
+      }
+      return 2;
+    };
+    return [...windows].sort((a, b) => rank(a) - rank(b))[0] ?? windows[0]!;
   }
 
   /** Who owns the host process right now; see `HostOwnership`. */
@@ -603,7 +1265,26 @@ export class AeDriver {
             ...(this.#transport.verifiesDestination === true ? { marker: "require" as const } : {}),
           },
         );
-        await this.#transport.close();
+        try {
+          await this.#transport.close();
+        } catch (closeError) {
+          if (!(closeError instanceof HostQuitTimeoutError)) {
+            throw closeError;
+          }
+          // #481: app.quit was posted but the host stayed up past the exit
+          // budget — on the real host a modal dialog (e.g. the project
+          // conversion notice) holds the quit open indefinitely. Give the
+          // measured recovery one bounded attempt: it only presses a
+          // taxonomy-verified safe button, and an unclassified or
+          // human-only window leaves everything untouched. When a blocker
+          // was dismissed, the quit it was holding gets a bounded grace
+          // to land. Anything unresolved keeps the original timeout, which
+          // the session layer enriches with a GUI observation.
+          const dismissed = await this.#dismissQuitBlocker();
+          if (!dismissed || !(await this.#waitForHostExit())) {
+            throw closeError;
+          }
+        }
         result = { quit: true, ownership };
         // The recorded host is gone; leaving the provenance file would only
         // ever read as a stale record. Best-effort: the quit already happened.
@@ -614,7 +1295,7 @@ export class AeDriver {
         }
       }
       this.#closed = true;
-      this.#trace.record("session.close", "ok", Date.now() - began, {
+      this.#record("session.close", "ok", Date.now() - began, {
         result: { quit: result.quit, ownership: result.ownership.kind, ...(result.reason === undefined ? {} : { reason: result.reason }) },
       });
       return result;
@@ -631,14 +1312,14 @@ export class AeDriver {
           ownership: this.ownership(),
           reason: `quit refused: it reached a different After Effects instance than the one that answered this session (${error.message})`,
         };
-        this.#trace.record("session.close", "ok", Date.now() - began, {
+        this.#record("session.close", "ok", Date.now() - began, {
           result: { quit: false, ownership: result.ownership.kind, reason: result.reason ?? "" },
         });
         return result;
       }
       // The trace row lands first so the diagnostics bundle collected below
       // contains the close failure that triggered it.
-      this.#trace.record("session.close", "error", Date.now() - began, {
+      this.#record("session.close", "error", Date.now() - began, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
       if (!refused) {
@@ -653,6 +1334,41 @@ export class AeDriver {
         }
       }
       throw error;
+    }
+  }
+
+  /**
+   * One bounded recovery attempt against whatever is holding a quit that
+   * already timed out (#481). The attempt goes through the same
+   * measured-class path an operation timeout uses — it presses only a
+   * taxonomy-verified safe button, quarantines on an unknown window, and
+   * refuses on a human-only one. Its trace/evidence rows land under
+   * `session.recover` exactly like an in-call recovery.
+   */
+  async #dismissQuitBlocker(): Promise<boolean> {
+    if (this.#recovery === undefined) {
+      return false;
+    }
+    const attempt = await this.#tryRecovery(nextRequestId(), "session.quit", 10_000);
+    return attempt.kind === "recovered";
+  }
+
+  /**
+   * Bounded wait for the exit `app.quit` was already posted for, after a
+   * quit-blocking dialog was dismissed (#481). `hostState` proves the
+   * recorded process — pid *and* start time — is gone; "unknown" keeps
+   * waiting until the deadline rather than claiming an exit it cannot see.
+   */
+  async #waitForHostExit(): Promise<boolean> {
+    const deadline = Date.now() + this.#recoveryGraceMs;
+    for (;;) {
+      if (this.#transport.hostState?.() === "gone") {
+        return true;
+      }
+      if (Date.now() >= deadline) {
+        return this.#transport.hostState?.() === "gone";
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
 
@@ -672,6 +1388,239 @@ export class AeDriver {
       since: inFlight.since,
       state: "in-flight",
       transport: this.#transport.kind,
+      effectScope: operationContract(inFlight.method).effectScope,
+    };
+  }
+
+  /**
+   * Every request whose outcome is not yet proven, from the execution
+   * store (#507): in-flight plus timed-out/unknown records the previous
+   * generation or a late reconcile left behind. This is the observation
+   * store's pending-request projection — evidence only, never a resend
+   * authorization.
+   */
+  pendingRequests(): PendingRequest[] {
+    return this.#execution.unresolvedRequests().map((request) => ({
+      id: request.id,
+      method: request.method,
+      since: request.since,
+      state: request.state,
+      ...(request.transport === null ? {} : { transport: request.transport }),
+      effectScope: request.effectScope,
+    }));
+  }
+
+  /**
+   * The UNKNOWN records that hold dispatching `contract`, or null when the
+   * operation may proceed (#510). Only `unknown`-state records hold —
+   * `timed-out` within this epoch may still deliver a late result, and
+   * `in-flight` is live. Read-only operations are never held: the spec's
+   * reconcile reads must stay possible while a hold stands.
+   *
+   * Scope coverage follows spec §UNKNOWNの影響範囲と継続条件, conservatively
+   * where the record cannot prove independence: a `session` UNKNOWN holds
+   * every mutation, a `target` UNKNOWN holds every mutation too (the
+   * contract records no target identity, so no mutation is provably
+   * independent of it), and a `shared-resource` UNKNOWN holds only
+   * operations in that same scope.
+   */
+  #unknownHold(
+    contract: OperationContract,
+  ): { readonly scopes: readonly string[]; readonly requestIds: readonly string[] } | null {
+    if (contract.effectClass === "read-only") {
+      return null;
+    }
+    return this.unknownHoldForScope(contract.effectScope);
+  }
+
+  /**
+   * The UNKNOWN records holding a mutation of `scope`, or null when the
+   * operation may proceed (#510, #511). Public so non-bridge lanes —
+   * the GUI telemetry surface — can ask the same question the dispatch
+   * gate asks; the coverage rule is identical and lives in exactly one
+   * place. Never holds reads: callers pass a mutation scope only.
+   */
+  unknownHoldForScope(
+    scope: EffectScope,
+  ): { readonly scopes: readonly string[]; readonly requestIds: readonly string[] } | null {
+    const held = this.#execution
+      .unresolvedRequests()
+      .filter((request) => request.state === "unknown");
+    if (held.length === 0) {
+      return null;
+    }
+    const scopes = new Set<string>();
+    const requestIds: string[] = [];
+    for (const request of held) {
+      const covers =
+        request.effectScope === "session" ||
+        request.effectScope === "target" ||
+        request.effectScope === scope;
+      if (covers) {
+        scopes.add(request.effectScope);
+        requestIds.push(request.id);
+      }
+    }
+    return requestIds.length === 0 ? null : { scopes: [...scopes], requestIds };
+  }
+
+  /**
+   * Dispose one UNKNOWN request under consumer authorization (#510):
+   * `reconciled` when an authoritative readback or the recorded result
+   * proved what happened, `discarded` when the affected work copy was
+   * abandoned or regenerated from a known state. Returns whether the
+   * record transitioned — only `unknown` records may be acknowledged, so
+   * this can never rewrite proven history. The disposition is recorded
+   * durably and traced; the request's true outcome stays unproven.
+   */
+  acknowledgeUnknown(
+    requestId: string,
+    resolution: ExecutionRequestResolution,
+  ): boolean {
+    if (this.#closed) {
+      throw new Error("driver is closed");
+    }
+    if (resolution !== "reconciled" && resolution !== "discarded") {
+      throw new TypeError("resolution must be \"reconciled\" or \"discarded\"");
+    }
+    const acknowledged = this.#execution.acknowledgeUnknown(requestId, resolution);
+    this.#record("session.unknown-acknowledge", acknowledged ? "ok" : "error", 0, {
+      args: { requestId, resolution },
+      ...(acknowledged
+        ? {}
+        : {
+            error: {
+              name: "UnknownRequest",
+              message: `no UNKNOWN request ${requestId} to acknowledge`,
+            },
+          }),
+    });
+    return acknowledged;
+  }
+
+  /**
+   * Every trace row this driver writes carries the session epoch (#507,
+   * FR-07): the generation id minted at construction, so rows correlate
+   * with the execution store's `epoch` and the observation store's
+   * `epoch` field across rebuilds and relaunches.
+   */
+  #record(
+    op: string,
+    status: TraceStatus,
+    durationMs: number,
+    detail: Parameters<TraceRecorder["record"]>[3] = {},
+  ): void {
+    this.#trace.record(op, status, durationMs, {
+      epoch: this.#sessionId,
+      ...detail,
+    });
+  }
+
+  /**
+   * Decompose a finished (or failed) launch wait into the five readiness
+   * stages (#508). `failedPhase` is the `readinessPhase` the wait died
+   * in, or null on success. Stage status is derived only from what the
+   * wait actually proved — a stage the path does not have is
+   * `not-required`, a stage the evidence cannot prove is `unproven`,
+   * and `map=loaded` never appears here at all: it is an input to
+   * `bootstrap-injection`, not a stage verdict.
+   */
+  #readinessStages(
+    steps: readonly TraceStepTiming[],
+    failedPhase: string | null,
+    spawnPending = false,
+  ): { readonly path: OperationPath | null; readonly stages: readonly ReadinessStageRecord[] } {
+    const ms = (stepId: string): number =>
+      steps
+        .filter((step) => step.stepId === stepId)
+        .reduce((total, step) => total + step.durationMs, 0);
+    const kind = this.#transport.kind;
+    const path = transportPathProfile(kind)?.path ?? null;
+    const scriptableOffered = this.#transport.awaitScriptable !== undefined;
+    const dispatcher = kind === DISPATCHER_TRANSPORT_KIND;
+    const spawnFailed = failedPhase === "process-spawn";
+    const scriptableFailed = failedPhase === "scriptable-wait";
+    const handshakeFailed =
+      failedPhase === "extendscript-response" || failedPhase === "handshake";
+
+    const stage = (
+      name: ReadinessStageRecord["stage"],
+      status: ReadinessStageStatus,
+      durationMs: number,
+      detail?: string,
+    ): ReadinessStageRecord => ({
+      stage: name,
+      status,
+      durationMs,
+      ...(detail === undefined ? {} : { detail }),
+    });
+
+    // script-invocation: awaitScriptable is the plugin-image injection
+    // gate (#485/#495). in-ae-dispatcher: the same hook waits for a fresh
+    // heartbeat — a workload prerequisite, not an injection condition —
+    // because delivery is a file drop plus scheduleTask. Neither path
+    // treats the probe's answer as readiness; only the handler response
+    // (extendscript-response / handshake) completes transport-handshake.
+    const injection: ReadinessStageStatus = !scriptableOffered || dispatcher
+      ? "not-required"
+      : failedPhase === null
+        ? "reached"
+        : scriptableFailed
+          ? "failed"
+          : "unproven";
+    const workload: ReadinessStageStatus = !dispatcher
+      ? "not-required"
+      : failedPhase === null || handshakeFailed
+        ? "reached"
+        : scriptableFailed
+          ? "failed"
+          : "unproven";
+
+    return {
+      path,
+      stages: [
+        stage(
+          "process-identity",
+          // A pending launch record proves a process exists but not that
+          // it is usable: identity is `unproven`, never `failed` — the
+          // spawn itself did happen.
+          spawnFailed ? (spawnPending ? "unproven" : "failed") : "reached",
+          ms("process-spawn"),
+          `transport ${kind} launch resolved`,
+        ),
+        stage(
+          "gui-observation",
+          "not-required",
+          0,
+          "no window appearance is a launch gate; supervision observes independently",
+        ),
+        stage(
+          "bootstrap-injection",
+          injection,
+          ms("scriptable-wait"),
+          dispatcher
+            ? "delivery is file drop + scheduleTask; no plugin-image condition"
+            : "first-injection conditions for the ExtendScript handler",
+        ),
+        stage(
+          "transport-handshake",
+          failedPhase === null
+            ? "reached"
+            : handshakeFailed
+              ? "failed"
+              : "unproven",
+          ms("extendscript-response") + ms("handshake"),
+          "handler answered within the readiness deadline",
+        ),
+        stage(
+          "workload-prerequisite",
+          workload,
+          ms("scriptable-wait"),
+          dispatcher
+            ? "fresh dispatcher heartbeat before first dispatch"
+            : "no transport-specific precondition",
+        ),
+      ],
     };
   }
 
@@ -714,11 +1663,62 @@ export class AeDriver {
           : {}),
     };
 
+    // UNKNOWN-hold gate (#510, spec §UNKNOWNの影響範囲と継続条件): a
+    // mutation whose effect scope an earlier request's UNKNOWN outcome
+    // still covers is refused before dispatch — nothing is sent, and the
+    // refusal names the requests to reconcile. `app.quit` is exempt:
+    // ending the session never depends on proving the unproven state,
+    // and the host's own unsaved-changes guard still applies inside AE.
+    if (method !== "app.quit") {
+      const hold = this.#unknownHold(operationContract(method));
+      if (hold !== null) {
+        throw new UnknownScopeHoldError(hold.scopes, hold.requestIds, method);
+      }
+    }
+
     // #settle decides the outcome — including the timeout recovery — and
     // this is the one place its trace row is written, so no path can record
     // twice or forget to record.
-    const settled = await this.#settle(id, method, params, request, timeoutMs);
-    this.#trace.record(op, settled.status, Date.now() - began, settled.detail);
+    let settled: SettledCall;
+    try {
+      settled = await this.#settle(id, method, params, request, timeoutMs);
+    } catch (error) {
+      // A settle that throws (e.g. ScriptNotSentError) still leaves an
+      // execution record: the request was dispatched and its outcome is
+      // the thrown error, never silently absent.
+      this.#execution.recordRequestSettled(id, {
+        state: "settled",
+        outcome: "error",
+      });
+      throw error;
+    }
+    this.#execution.recordRequestSettled(id, {
+      state: settled.status === "timeout" ? "timed-out" : "settled",
+      outcome:
+        settled.status === "ok"
+          ? settled.detail["result"] !== null &&
+            typeof settled.detail["result"] === "object" &&
+            (settled.detail["result"] as Record<string, unknown>)["recovered"] === true
+            ? "recovered"
+            : "ok"
+          : settled.status === "timeout"
+            ? "timeout"
+            : "error",
+    });
+    this.#record(op, settled.status, Date.now() - began, {
+      ...settled.detail,
+      // First-class correlation (#507, FR-07): the request id and the
+      // UNKNOWN continuation verdict sit next to `args`, not buried in
+      // them, so ledger consumers never parse args to join stores.
+      requestId: id,
+      ...(settled.status === "timeout"
+        ? {
+            unknownContinuation: unknownContinuationFor(
+              operationContract(method).effectScope,
+            ),
+          }
+        : {}),
+    });
     if (settled.status === "ok") {
       return settled.value;
     }
@@ -750,7 +1750,17 @@ export class AeDriver {
       | { args: Record<string, unknown>; error: { name: string; message: string } }
       | undefined;
 
-    this.#inFlight = { id, method, since: new Date().toISOString() };
+    const inFlightSince = new Date().toISOString();
+    this.#inFlight = { id, method, since: inFlightSince };
+    const contract = operationContract(method);
+    this.#execution.recordRequestSent({
+      id,
+      method,
+      transport: this.#transport.kind,
+      effectClass: contract.effectClass,
+      effectScope: contract.effectScope,
+      since: inFlightSince,
+    });
     try {
       writeRequest(this.#paths, request);
       const entry = entryScriptPath(this.#paths.root, id);
@@ -856,6 +1866,7 @@ export class AeDriver {
       throw outcome.error;
     } catch (error) {
       let failure = error;
+      let anomaly: AnomalyKind | undefined;
       if (error instanceof TimeoutError) {
         let sawWindow = false;
         if (this.#recovery !== undefined) {
@@ -865,8 +1876,12 @@ export class AeDriver {
           } catch (recoveryError) {
             // A quarantined host is an answer about the session, recorded on
             // session.recover; the operation still leaves its one record.
+            // The request was dispatched and timed out, and the recovery
+            // that would have reconciled it could not run — its outcome is
+            // unknowable, so it settles as `timeout` (unresolved, late
+            // result still possible), never as a proven `error` (#529).
             return {
-              status: "error",
+              status: "timeout",
               error: recoveryError,
               detail: {
                 ...(outcomeDetail ?? { args: { ...params } }),
@@ -885,15 +1900,21 @@ export class AeDriver {
             return { status: "error", error: waited.error, detail: waited.detail };
           }
           sawWindow = waited.sawWindow;
+          anomaly = waited.anomaly;
         }
         // A timeout is not a diagnosis. Before reporting it, ask what the
         // host looked like: a dead process, a live-but-blocked one, a modal
-        // window the recovery saw, or honestly unknown.
+        // window the recovery saw, or honestly unknown. When the block is a
+        // classified window the class travels with the error (#523).
+        const hostCondition = this.#timeoutHostCondition(sawWindow);
+        const blockingDialogClass =
+          hostCondition === "modal" ? this.#blockingDialogClass() : undefined;
         failure = new TimeoutError(
           error.method,
           error.timeoutMs,
-          this.#timeoutHostCondition(sawWindow),
+          hostCondition,
           Date.now() - began,
+          blockingDialogClass,
         );
       }
       const status: TraceStatus = failure instanceof TimeoutError ? "timeout" : "error";
@@ -903,9 +1924,30 @@ export class AeDriver {
         detail: {
           ...(outcomeDetail ?? { args: { ...params } }),
           error: { name: nameOf(failure), message: errorMessage(failure) },
-          ...(failure instanceof TimeoutError && failure.hostCondition !== undefined
-            ? { result: { hostCondition: failure.hostCondition } }
-            : {}),
+          result: {
+            // The operation's side-effect class is fixed before the outcome
+            // is read (#342): read-only / verified-retry / unknown-side-effect
+            // is the contract a consumer branches on for resend decisions.
+            retryClass: classifyOperationRetry(method),
+            // The UNKNOWN-hold scope the operation contract declares
+            // (#507): consumers reconcile against this, never against a
+            // guessed blast radius.
+            effectScope: operationContract(method).effectScope,
+            ...(failure instanceof TimeoutError && failure.hostCondition !== undefined
+              ? {
+                  hostCondition: failure.hostCondition,
+                  // The taxonomy class behind a modal block (#523), when
+                  // supervision classified the window.
+                  ...(failure.blockingDialogClass === undefined
+                    ? {}
+                    : { blockingDialogClass: failure.blockingDialogClass }),
+                  // The anomaly the unresolved recovery classified (#342):
+                  // expected-modal / human-required / unknown-modal etc.,
+                  // so the report names the same kind the recovery saw.
+                  ...(anomaly === undefined ? {} : { anomaly }),
+                }
+              : {}),
+          },
         },
       };
     } finally {
@@ -961,6 +2003,27 @@ export class AeDriver {
   }
 
   /**
+   * The taxonomy class of the blocking window supervision currently
+   * reports, when one is classified (#523). Read at timeout time so the
+   * error can name the measured class — e.g. the multi-script contention
+   * dialog — instead of leaving "a modal window" generic. Returns
+   * undefined when no supervision report exists or no blocking window
+   * carries a class; it never guesses.
+   */
+  #blockingDialogClass(): string | undefined {
+    const report = this.#supervision?.report() ?? null;
+    if (report?.status !== "observed") {
+      return undefined;
+    }
+    for (const window of report.doc.blocking?.windows ?? []) {
+      if (window.blocking && window.dialogClass !== null) {
+        return window.dialogClass;
+      }
+    }
+    return undefined;
+  }
+
+  /**
    * One recovery attempt, traced once. Shared by the post-timeout path and
    * the supervision early trigger (#285) so both record `session.recover`
    * identically. "quarantined" carries the error the caller must surface;
@@ -972,7 +2035,11 @@ export class AeDriver {
     timeoutMs: number,
   ): Promise<
     | { readonly kind: "recovered"; readonly sawWindow: boolean }
-    | { readonly kind: "unresolved"; readonly sawWindow: boolean }
+    | {
+        readonly kind: "unresolved";
+        readonly sawWindow: boolean;
+        readonly anomaly?: AnomalyKind;
+      }
     | { readonly kind: "quarantined"; readonly error: HostQuarantinedError }
   > {
     const recovery = this.#recovery;
@@ -983,7 +2050,7 @@ export class AeDriver {
     try {
       outcome = await recovery.attempt({ requestId: id, method, timeoutMs });
     } catch (error) {
-      this.#trace.record("session.recover", "error", 0, {
+      this.#record("session.recover", "error", 0, {
         error: { name: nameOf(error), message: errorMessage(error) },
       });
       return { kind: "unresolved", sawWindow: false };
@@ -993,7 +2060,27 @@ export class AeDriver {
     // and observation health the attempt ran under, so the trace links the
     // GUI mutation/audit record to the state that motivated it.
     const supervision = this.#supervisionReportSummary();
-    this.#trace.record("session.recover", outcome.recovered ? "ok" : "error", 0, {
+    // Recovery evidence manifest (#342): the attempt's facts — operation,
+    // outcome, window, expected-modal name, before/after images, uncapturable
+    // gaps — bound into one artifact document next to the screenshots. A
+    // write failure is traced, never thrown: evidence must not break the
+    // recovery it describes.
+    const evidence = writeRecoveryEvidence(
+      this.#paths.artifacts,
+      recoveryEvidenceRecord({
+        requestId: id,
+        method,
+        timeoutMs,
+        outcome,
+        supervision,
+      }),
+    );
+    if (evidence.path === null) {
+      this.#record("session.recover-evidence", "error", 0, {
+        error: { name: "EvidenceWriteError", message: evidence.error ?? "unknown" },
+      });
+    }
+    this.#record("session.recover", outcome.recovered ? "ok" : "error", 0, {
       result: {
         recovered: outcome.recovered,
         evidence: outcome.evidence,
@@ -1001,14 +2088,76 @@ export class AeDriver {
         ...(outcome.outcome === undefined ? {} : { outcome: outcome.outcome }),
         ...(outcome.code === undefined ? {} : { code: outcome.code }),
         ...(outcome.window === undefined ? {} : { window: outcome.window }),
+        ...(outcome.expectedModal === undefined ? {} : { expectedModal: outcome.expectedModal }),
         ...(outcome.screenshotPath === undefined ? {} : { screenshot: outcome.screenshotPath }),
+        ...(outcome.screenshotAfterPath === undefined
+          ? {}
+          : { screenshotAfter: outcome.screenshotAfterPath }),
+        ...(outcome.screenshotNote === undefined ? {} : { screenshotNote: outcome.screenshotNote }),
+        ...(evidence.path === null ? {} : { evidence: evidence.path }),
       },
     });
     if (!outcome.recovered) {
+      // Terminal recovery outcomes are supervision state too (#544):
+      // an unmeasured window quarantines the session and a measured
+      // human-only window parks it at needs-human, so durable readers
+      // (`ae.supervisionState()`, detached supervisors, other consumers)
+      // see the same answer the caller just got — not a stale `blocked`.
+      // The machine owns validity: a refused transition is ignored,
+      // never forced.
+      if (this.#supervision?.dispatch !== undefined) {
+        if (outcome.code !== undefined) {
+          this.#supervision.dispatch({ kind: "quarantine", reason: outcome.evidence });
+        } else if (outcome.dialogTier === "human-required") {
+          this.#supervision.dispatch({ kind: "needs-human", reason: outcome.evidence });
+        } else if (outcome.expectedModal === undefined) {
+          // The recovery was refused before it could classify the window —
+          // the console-session guard, an unserviceable AX tree, a lease it
+          // never reached. The monitor's own observation still classified
+          // what is up, so the durable blocking tiers decide the terminal
+          // phase here: an unmeasured blocking window quarantines and a
+          // human-required one parks at needs-human, instead of leaving the
+          // session in `blocked` until the deadline with nobody told why.
+          // Expected-modal refusals are excluded: that window has a
+          // registered owner and "blocked" is its honest state.
+          const report = this.#supervision.report();
+          if (report?.status === "observed") {
+            const tiers = (report.doc.blocking?.windows ?? [])
+              .filter((window) => window.blocking)
+              .map((window) => window.tier);
+            if (tiers.includes("unknown")) {
+              this.#supervision.dispatch({
+                kind: "quarantine",
+                reason:
+                  `recovery refused (${outcome.evidence}) and supervision classifies a ` +
+                  "blocking window as unmeasured; nothing may be pressed",
+              });
+            } else if (tiers.includes("human-required")) {
+              this.#supervision.dispatch({
+                kind: "needs-human",
+                reason:
+                  `recovery refused (${outcome.evidence}) and supervision classifies a ` +
+                  "blocking window as human-required",
+              });
+            }
+          }
+        }
+      }
       if (outcome.code !== undefined) {
         return { kind: "quarantined", error: new HostQuarantinedError(outcome.evidence) };
       }
-      return { kind: "unresolved", sawWindow };
+      return {
+        kind: "unresolved",
+        sawWindow,
+        ...(sawWindow
+          ? {
+              anomaly: classifyAnomaly({
+                expectedModal: outcome.expectedModal,
+                dialogTier: outcome.dialogTier,
+              }),
+            }
+          : {}),
+      };
     }
     return { kind: "recovered", sawWindow };
   }
@@ -1048,7 +2197,11 @@ export class AeDriver {
       throw attempt.error;
     }
     if (attempt.kind === "unresolved") {
-      return { kind: "unresolved", sawWindow: attempt.sawWindow };
+      return {
+        kind: "unresolved",
+        sawWindow: attempt.sawWindow,
+        ...(attempt.anomaly === undefined ? {} : { anomaly: attempt.anomaly }),
+      };
     }
     const result = await this.#awaitResult(id, method, params, this.#recoveryGraceMs, timeoutMs, false);
     if (result.status === "ok") {
@@ -1084,21 +2237,47 @@ export class AeDriver {
       if (supervision === undefined) {
         return never;
       }
-      while (!cancelled && !abort.signal.aborted) {
-        await sleep(SUPERVISION_POLL_MS);
-        if (cancelled || abort.signal.aborted) {
-          return never;
+      // Notification path (#507): a published blocking phase resolves the
+      // watch at publish time. The 1s poll below stays as the fallback for
+      // hooks without a live subscription and for publishes that raced the
+      // subscribe call.
+      let notified = false;
+      let unsubscribe: (() => void) | undefined;
+      const onPublish = new Promise<void>((resolve) => {
+        unsubscribe = supervision.subscribe?.((doc) => {
+          if (
+            !cancelled &&
+            !abort.signal.aborted &&
+            SUPERVISION_WAIT_PHASES.has(doc.phase)
+          ) {
+            notified = true;
+            abort.abort();
+            resolve();
+          }
+        });
+      });
+      try {
+        while (!cancelled && !abort.signal.aborted) {
+          await Promise.race([sleep(SUPERVISION_POLL_MS), onPublish]);
+          if (cancelled || abort.signal.aborted) {
+            return never;
+          }
+          if (notified) {
+            return "blocked";
+          }
+          const report = supervision.report();
+          if (
+            report?.status === "observed" &&
+            SUPERVISION_WAIT_PHASES.has(report.doc.phase)
+          ) {
+            abort.abort();
+            return "blocked";
+          }
         }
-        const report = supervision.report();
-        if (
-          report?.status === "observed" &&
-          SUPERVISION_WAIT_PHASES.has(report.doc.phase)
-        ) {
-          abort.abort();
-          return "blocked";
-        }
+        return never;
+      } finally {
+        unsubscribe?.();
       }
-      return never;
     })();
     return { fired, cancel: () => { cancelled = true; } };
   }
@@ -1136,6 +2315,34 @@ export class AeDriver {
     let supervisionRecoveryTried = false;
 
     for (;;) {
+      // The deadline is checked before the result probe, not after: the
+      // event loop can stall past the budget (synchronous supervision
+      // observation, #571), and a result that lands after the deadline
+      // must not be silently adopted as a plain `ok` — the timeout has
+      // to surface so recovery/grace can reconcile it explicitly.
+      if (Date.now() >= deadline) {
+        // A file that never became readable is a publication problem, not a
+        // slow host. Saying "timed out" here would send the reader looking in
+        // the wrong place entirely.
+        const cause =
+          lastUnreadable === undefined
+            ? null
+            : new ProtocolError(
+                `result file for ${method} (${id}) was never parseable: ${lastUnreadable}` +
+                  (lastUnreadableBytes === 0 ? EMPTY_RESULT_HINT : ""),
+              );
+        return {
+          status: "error",
+          error: cause ?? new TimeoutError(method, timeoutMs),
+          detail: {
+            args: { method, ...params, timeoutMs, requestId: id },
+            error:
+              cause === null
+                ? { name: "TimeoutError", message: `${method} timed out after ${timeoutMs}ms` }
+                : { name: "ProtocolError", message: cause.message },
+          },
+        };
+      }
       const probe = probeResult(this.#paths, id);
 
       if (probe.state === "unreadable") {
@@ -1151,14 +2358,14 @@ export class AeDriver {
           return {
             status: "ok",
             value,
-            detail: { args: { method, ...params }, result: summariseResult(value) },
+            detail: { args: { method, ...params, requestId: id }, result: summariseResult(value) },
           };
         }
         return {
           status: "error",
           error: new HostError(parsed.error),
           detail: {
-            args: { method, ...params },
+            args: { method, ...params, requestId: id },
             error: { name: parsed.error.name, message: parsed.error.message },
           },
         };
@@ -1183,7 +2390,7 @@ export class AeDriver {
               status: "error",
               error: attempt.error,
               detail: {
-                args: { method, ...params },
+                args: { method, ...params, requestId: id },
                 error: { name: attempt.error.name, message: attempt.error.message },
               },
             };
@@ -1192,29 +2399,6 @@ export class AeDriver {
           // still finish inside the same deadline, and the timeout path
           // remains the fallback if it does not.
         }
-      }
-      if (Date.now() >= deadline) {
-        // A file that never became readable is a publication problem, not a
-        // slow host. Saying "timed out" here would send the reader looking in
-        // the wrong place entirely.
-        const cause =
-          lastUnreadable === undefined
-            ? null
-            : new ProtocolError(
-                `result file for ${method} (${id}) was never parseable: ${lastUnreadable}` +
-                  (lastUnreadableBytes === 0 ? EMPTY_RESULT_HINT : ""),
-              );
-        return {
-          status: "error",
-          error: cause ?? new TimeoutError(method, timeoutMs),
-          detail: {
-            args: { method, ...params, timeoutMs, ...(cause === null ? {} : { requestId: id }) },
-            error:
-              cause === null
-                ? { name: "TimeoutError", message: `${method} timed out after ${timeoutMs}ms` }
-                : { name: "ProtocolError", message: cause.message },
-          },
-        };
       }
       await sleep(interval);
       interval = Math.min(interval * 1.5, REQUEST_POLL_MAX_INTERVAL_MS);

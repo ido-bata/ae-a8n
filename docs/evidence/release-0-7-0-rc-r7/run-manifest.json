@@ -1,0 +1,70 @@
+{
+ "schemaVersion": 1,
+ "kind": "ae-a8n.rc-run-manifest/v1",
+ "spec": "specs/release-acceptance/spec.md",
+ "createdAt": "2026-11-29",
+ "attempt": "re-run 7 / attempt-7 — comprehensive RC real-host acceptance re-run on the post-#482 candidate. Prior runs: run-1 docs/evidence/release-0-7-0-rc/ (environment-blocked), run-2 docs/evidence/release-0-7-0-rc-r2/ (environment-blocked), attempt-3 docs/evidence/release-0-7-0-rc-r3/ (modal-storm), attempt-4 docs/evidence/release-0-7-0-rc-r4/ (best S1 streak 3), attempt-5 docs/evidence/release-0-7-0-rc-r5/ (streak=0; #471 close ReferenceError + #472 dispatcher fake lane), attempt-6 docs/evidence/release-0-7-0-rc-r6/ (ABORTED: v26.5.3 fixture conversion-notice modal blocked app.quit past 120s on ~26 iterations; #482 landed mid-run), RC-S17 proof docs/evidence/release-0-7-0-rc-s17/.",
+ "candidate": {
+  "commit": "79030c142406317f31c8cd113c659c711b5c711e",
+  "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+  "tarballSha256": "8045955c5585e73c320ee2468eede91324ac8a29e37ef6e4533878dafdec9bf7",
+  "package": "@ido-bata/ae-a8n",
+  "version": "0.6.0",
+  "frozenFrom": "origin/release-0-7-0 HEAD at freeze (79030c1 = merge of PR #480 / issue #436 attempt-6 evidence; includes #482/#481 quit-modal fix). `npm pack` run in worktree ae-a8n.436-r7 at 79030c1; sha256 differs from attempt-6 because #481 product code changed package bytes.",
+  "deltaSinceAttempt6": "#482/#481: project-conversion notice classified auto-safe + HostQuitTimeoutError bounded quit-recovery attempt + quit-blocker evidence (guiStateReport + readings persisted). Console-session GUI press refusal remains a documented platform constraint. Plus attempt-6 evidence merge (#480)."
+ },
+ "platform": {
+  "lane": "macos",
+  "os": "macOS 27.2.1 (darwin 27)",
+  "arch": "arm64",
+  "aeInstall": "/Applications/Adobe After Effects 2027",
+  "aeVersion": "27.0x78",
+  "aeBuild": "78",
+  "note": "AE 2027: zero processes at baseline (env/baseline.txt). NO AE 2026 process was running at baseline — the attempt-6 foreign instance (pid 99801) belonged to another session and has exited. For RC-S8/RC-S12 the harness's ae2026-fixture.mjs launches its own AE 2026 instance as the foreign observation target (established runs 4-6 pattern: foreign = foreign to the session under test). BirthPrefs modal arming source swept at launch (#479). Handling contract if the modal still appears: readiness failure with census/modal evidence → public AfterEffects.terminate via #458 spawn-provenance → census-verified gone → retry as NEW attempt; each cycle ledgered as RC-S17 anomaly-handling data."
+ },
+ "fixture": {
+  "id": "fixture.aep",
+  "path": "docs/evidence/release-0-7-0-rc-r7/fixtures/fixture.aep",
+  "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+  "contents": "one composition 'A8N Acceptance' 640x480@30fps 5s — RE-CONVERTED this attempt (see fixtureConversion). The attempt-6 v26.5.3 file (sha256 84d5d911…) triggered a persistent project-conversion notice modal in AE 27 that blocked app.quit; the native AE-27 save eliminates the modal class at the source.",
+  "fixtureConversion": {
+   "method": "harness/fixture-convert.mjs: launch AE 2027 → openProject(v26.5.3 copy at /tmp/fixture-v26-src.aep) → rc436.fixtureSave extension method → app.project.save(new File(target)) — dialog-free save-as per AE scripting docs → close.",
+   "sourceSha256": "84d5d91112fcbef9d0cea461afc4e99d06a88822084e9dfb6cf59a63f96768c0",
+   "resultSha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+   "conversionSessionNote": "During conversion the project-conversion notice DID appear (supervision classified 'after-effects-project-conversion-notice', phase=blocked) and persisted through app.quit → HostQuitTimeoutError at 120s; #482's session.recover correctly REFUSED GUI recovery (console session) and wrote recovery evidence. The AE process exited later on its own; census-verified clean. This is honest attempt-6-defect reproduction data, not a fixture defect.",
+   "verify": "harness/fixture-verify.mjs fresh launch → openProject(fixture.aep): openProject 6133ms, window census at +4s shows only 'fixture.aep' (NO conversion notice), comps=['A8N Acceptance'], close 968ms — well under the 30s bar."
+  }
+ },
+ "consumer": {
+  "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API + ae-a8n CLI",
+  "installDir": "/tmp/rc436r7-consumer (npm install of packed tarball ido-bata-ae-a8n-0.6.0.tgz sha256 8045955c…; not committed)",
+  "repoSide": "Plan B GUI helpers (swift sources) are not in the packed tarball; plan-b runs repo-side from the worktree checkout at the same frozen commit, labelled repo-side (same convention as runs 1-6)."
+ },
+ "budgets": {
+  "readinessProbeMs": 180000,
+  "note": "readinessProbeMs is the spec-fixed default (180000). Representative-op budgets declared before the attempt sequence; values carry over unchanged from the run-1..6 manifest ceilings. A breach on this candidate is a finding, not a re-declaration.",
+  "ops": {
+   "session.launch": 120000,
+   "app.info": 60000,
+   "project.open": 60000,
+   "project.info": 120000,
+   "project.state": 120000,
+   "project.comps": 60000,
+   "comp.info": 120000,
+   "comp.renderFrame": 120000,
+   "session.quit": 60000,
+   "session.close": 60000
+  },
+  "opsProvenance": "Same ceiling set as run-1..6 manifests. Run-7 attempt timings measured fresh on 79030c1; budgets are NOT relaxed post-hoc. session.close ceiling stays 60s in the manifest; #482 widened the product-side quit exit budget to 120s — a manifest-budget breach caused solely by the widened internal budget is reported as a finding, not silently re-budgeted."
+ },
+ "recordingInCandidate": true,
+ "scenarios": "RC-S1..RC-S17 per specs/release-acceptance/spec.md §8; darwin-applicable rows only; others recorded not-applicable with reason",
+ "environmentNotes": [
+  "Baseline census: ZERO After Effects processes of any version (env/baseline.txt). The attempt-6 foreign AE 2026 (pid 99801) has exited. RC-S8/RC-S12 foreign target is provided by harness/ae2026-fixture.mjs `up` (public launch of the AE 2026 install into its own session root) — foreign to every scenario session under test, observation/frontmost only.",
+  "BirthPrefs modal may still appear nondeterministically (Adobe-side). Handling contract identical to runs 3-6: readiness failure with census/modal evidence → AfterEffects.terminate via spawn-provenance (#458, permit terminate-owned-host) → census-verified gone → verify AppStates sweep (#479) → retry as a NEW attempt. No SIGKILL of residue, no dialog input, no waiting for a human. Each modal-blocked cycle is ledgered and counts as RC-S17 anomaly-handling evidence.",
+  "Input source baseline: Kotoeri.RomajiTyping/Japanese + ABC layout present (env/baseline.txt). Clipboard sha256 baseline recorded (env/baseline.txt).",
+  "Harness: docs/evidence/release-0-7-0-rc-r7/harness/ (inherited from attempt-6 harness; paths retargeted rc436r6→rc436r7, candidate identity updated to 79030c1/8045955c, fixture sha256 updated to the AE-27-native d45dc18b). NEW this attempt: fixture-convert.mjs + fixture-verify.mjs (prep, unscored) and rc436.fixtureSave extension method (prep-only, not exercised by any scored scenario). rc436-host.jsx rebuilt via `ae-a8n extension build` from the packed candidate (sha256 a71c3a73…).",
+  "#476 fix carried forward: rc436-extension.mjs unmarkedAlert uses ScriptUI Window(\"dialog\") with explicit w.add(\"button\",…) + layout.layout + modal w.show(); the r5 w.okButton() call does not exist on ExtendScript Window. S5 verification on real AE 2027 is part of this run's matrix.",
+  "Supervisor-process kills inside RC-S12/RC-S15 target only the node supervisor process the harness itself spawned (the honest-death path under test); AE processes are never signalled outside the sanctioned terminate path, except the RC-S2 owned-crash simulation which SIGKILLs only the path-verified owned pid, and RC-S10 which SIGKILLs only the harness's own child node process."
+ ]
+}

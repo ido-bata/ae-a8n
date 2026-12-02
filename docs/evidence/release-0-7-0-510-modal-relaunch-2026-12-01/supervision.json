@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "recovering",
+  "observationHealth": "degraded",
+  "blocking": null,
+  "pendingRequests": [
+    {
+      "id": "9b87b9ce-1629-4ffe-b2ae-f73f2894fe55",
+      "method": "app.info",
+      "since": "2026-11-30T16:21:59.057Z",
+      "state": "unknown",
+      "transport": "script-invocation",
+      "effectScope": "target"
+    }
+  ],
+  "enteredAt": "2026-11-30T16:24:08.765Z",
+  "deadline": "2026-11-30T16:39:08.765Z",
+  "evidence": [
+    "probe-degraded: AX listing included 8 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX listing included 5 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign; AX listing included 2 window(s) no census window accounts for — excluded as unattributed; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "pid 82830 still names the recorded After Effects (started 2026-11-30T16:21:28.000Z)",
+    "no other instance of the recorded install is running in scope",
+    "graceful terminate request to pid 82830 failed: Command failed: osascript -e tell application \"/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n104:108: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n",
+    "force terminate request delivered to pid 82830",
+    "pid 82830 with the recorded start time is absent from the process list",
+    "no other instance of the recorded install is running in scope",
+    "pid 82830 is proven gone",
+    "removed stale app-state session record 65f2639a-81b1-4d1e-bcca-8e8f580a2ab4 (pid 82830) so the next launch cannot re-arm the crash-repair modal",
+    "fencing takeover: writer token fence-4873a519-5fd3-4802-9bf5-c97616999fa5 superseded by fence-ff01e045-0b85-4681-a466-dd12e9c2318e",
+    "probe-degraded: the accessibility query in rebui's session failed: ",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 7 window(s) for this pid while AX listed none attributable to it; AX listing included 6 window(s) the WindowServer attributes to other processes — the bundle-confused listing of #330; excluded as foreign; AX listing included 2 window(s) no census window accounts for — excluded as unattributed; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 82177,
+    "pidStart": null,
+    "acquiredAt": "2026-11-30T16:23:51.159Z",
+    "heartbeatAt": "2026-11-30T16:24:03.307Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-30T16:21:28.812Z",
+      "reason": "supervision started"
+    },
+    {
+      "from": "running",
+      "to": "blocked",
+      "at": "2026-11-30T16:23:50.910Z",
+      "reason": "the recorded owned After Effects process is proven gone by terminate (pid 82830 still names the recorded After Effects (started 2026-11-30T16:21:28.000Z); no other instance of the recorded install is running in scope; graceful terminate request to pid 82830 failed: Command failed: osascript -e tell application \"/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app\" to quit\n104:108: execution error: Adobe After Effects 2027でエラーが起きました: ユーザによってキャンセルされました。 (-128)\n; force terminate request delivered to pid 82830; pid 82830 with the recorded start time is absent from the process list; no other instance of the recorded install is running in scope; pid 82830 is proven gone; removed stale app-state session record 65f2639a-81b1-4d1e-bcca-8e8f580a2ab4 (pid 82830) so the next launch cannot re-arm the crash-repair modal)"
+    },
+    {
+      "from": "blocked",
+      "to": "recovering",
+      "at": "2026-11-30T16:24:08.765Z",
+      "reason": "no blocking window or host state observed"
+    }
+  ],
+  "updatedAt": "2026-11-30T16:24:08.765Z",
+  "epoch": "92fa6ac9-e39c-48cd-8721-c3ba3ef2a378",
+  "revision": 20,
+  "fencingToken": "fence-ff01e045-0b85-4681-a466-dd12e9c2318e",
+  "axes": {
+    "process-identity": {
+      "state": "ok",
+      "detail": null
+    },
+    "ownership": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "isolation": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "authorization": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "readiness-transport": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "observation": {
+      "state": "degraded",
+      "detail": "probe reported degraded evidence"
+    },
+    "hygiene": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "requests-outcomes": {
+      "state": "degraded",
+      "detail": "1 request(s) have unproven outcomes and are never resent"
+    }
+  },
+  "observationCapabilities": {
+    "census": {
+      "state": "ok",
+      "at": "2026-11-30T16:24:08.765Z"
+    },
+    "accessibility": {
+      "state": "degraded",
+      "at": "2026-11-30T16:24:08.765Z"
+    },
+    "process": {
+      "state": "ok",
+      "at": "2026-11-30T16:24:08.765Z"
+    }
+  }
+}

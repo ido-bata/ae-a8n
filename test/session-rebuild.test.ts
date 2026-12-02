@@ -117,6 +117,11 @@ function deps(overrides: Partial<RebuildDeps> = {}): RebuildDeps {
     processes: () => [],
     readGuiSession: () => AQUA,
     dispatcherChannelDir: channelDir,
+    // The #466 host-state scrub is darwin-only in production; these tests
+    // run on macOS hosts with a real AE install, so the default would
+    // exec `defaults` against the user's real domain. Neutralise it here;
+    // the scrub's own tests inject their own fake.
+    scrubSessionAppStates: () => Promise.resolve([]),
     ...overrides,
   };
 }
@@ -152,6 +157,20 @@ function readDoc(): SupervisionStateDoc {
     throw new Error(`expected supervision state, got ${read.kind}`);
   }
   return read.doc;
+}
+
+/**
+ * `recordLaunchProvenance` stamps `process.platform`, so a test that pins
+ * `deps.platform` to a different OS must rewrite the record by hand —
+ * rebuild refuses when the two disagree.
+ */
+function pinProvenancePlatform(platform: string): void {
+  const path = join(sessionRoot, "launch-provenance.json");
+  const recorded = JSON.parse(readFileSync(path, "utf-8")) as {
+    host: { platform: string };
+  };
+  recorded.host.platform = platform;
+  writeFileSync(path, `${JSON.stringify(recorded, null, 2)}\n`, "utf-8");
 }
 
 describe("openRebuiltSession", () => {
@@ -410,6 +429,80 @@ describe("openRebuiltSession", () => {
     expect(reasons).toContain("rebuild failed");
     expect(["blocked", "needs-human"]).toContain(doc.phase);
   });
+
+  it("scrubs the crashed session's AppStates record before relaunching on macOS (#466)", async () => {
+    seedCrashedSession();
+    pinProvenancePlatform("darwin");
+    const transport = fakeTransport();
+    const scrubbed: { pid: number; executable: string }[] = [];
+
+    const rebuilt = await openRebuiltSession(
+      { sessionRoot, transport },
+      deps({
+        platform: "darwin",
+        scrubSessionAppStates: (input) => {
+          scrubbed.push(input);
+          return Promise.resolve([
+            `removed stale app-state session record deadbeef-0000 (pid ${input.pid}) ` +
+              "so the next launch cannot re-arm the crash-repair modal",
+          ]);
+        },
+      }),
+    );
+
+    expect(rebuilt.rebuild.phase).toBe("resumed");
+    // The dead session's own identity — pid and executable — is what the
+    // scrub matches on; the rebuilt pid must never be scrubbed.
+    expect(scrubbed).toEqual([
+      { pid: OLD_PID, executable: AE_EXECUTABLE },
+    ]);
+    expect(readDoc().evidence.join("\n")).toContain(
+      "removed stale app-state session record deadbeef-0000",
+    );
+  });
+
+  it("records a scrub failure as evidence without failing the rebuild (#466)", async () => {
+    seedCrashedSession();
+    pinProvenancePlatform("darwin");
+    const transport = fakeTransport();
+
+    const rebuilt = await openRebuiltSession(
+      { sessionRoot, transport },
+      deps({
+        platform: "darwin",
+        scrubSessionAppStates: () =>
+          Promise.reject(new Error("defaults exploded")),
+      }),
+    );
+
+    // The host is already proven gone; a registry the scrub cannot write
+    // is evidence, never a rebuild failure.
+    expect(rebuilt.rebuild.phase).toBe("resumed");
+    expect(readDoc().evidence.join("\n")).toContain(
+      "app-state scrub failed: defaults exploded",
+    );
+  });
+
+  it("never scrubs the app-state registry off-macOS (#466)", async () => {
+    seedCrashedSession();
+    pinProvenancePlatform("linux");
+    const transport = fakeTransport();
+    let scrubCalls = 0;
+
+    const rebuilt = await openRebuiltSession(
+      { sessionRoot, transport },
+      deps({
+        platform: "linux",
+        scrubSessionAppStates: () => {
+          scrubCalls += 1;
+          return Promise.resolve([]);
+        },
+      }),
+    );
+
+    expect(rebuilt.rebuild.phase).toBe("resumed");
+    expect(scrubCalls).toBe(0);
+  });
 });
 
 describe("verifyRebuildHost on Windows scopes the census by install (#323)", () => {
@@ -420,6 +513,7 @@ describe("verifyRebuildHost on Windows scopes the census by install (#323)", () 
     recordedAt: "2026-11-01T00:00:00.000Z",
     a8nVersion: "0.0.0-test",
     transport: "script-invocation",
+    phase: "ready",
     host: {
       pid: OLD_PID,
       startedAt: OLD_STARTED_AT,

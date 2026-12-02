@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "running",
+  "observationHealth": "degraded",
+  "blocking": null,
+  "pendingRequests": [
+    {
+      "id": "51d8b55f-0f00-4cbd-a0c7-56d08f2bc274",
+      "method": "app.info",
+      "since": "2026-11-29T02:43:16.920Z",
+      "state": "in-flight",
+      "transport": "script-invocation"
+    }
+  ],
+  "enteredAt": "2026-11-29T02:43:07.373Z",
+  "deadline": null,
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 9 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 83902,
+    "pidStart": null,
+    "acquiredAt": "2026-11-29T02:43:07.370Z",
+    "heartbeatAt": "2026-11-29T02:43:30.160Z"
+  },
+  "history": [
+    {
+      "from": "init",
+      "to": "running",
+      "at": "2026-11-29T02:43:07.373Z",
+      "reason": "supervision started"
+    }
+  ],
+  "updatedAt": "2026-11-29T02:43:36.424Z"
+}

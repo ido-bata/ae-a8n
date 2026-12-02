@@ -1,0 +1,63 @@
+{
+ "schemaVersion": 1,
+ "kind": "ae-a8n.rc-run-manifest/v1",
+ "spec": "specs/release-acceptance/spec.md",
+ "createdAt": "2026-11-29",
+ "attempt": "re-run 8 / attempt-8 — TARGETED re-run of the AX-dependent scenarios attempt-7 could not verify (host-wide AX outage ~21:40 JST). Scope: RC-S3, RC-S4, RC-S5, RC-S6, plan-b-r2 panel positives, plus a 3-iteration RC-S1 sanity. Prior runs: run-1 docs/evidence/release-0-7-0-rc/, run-2 rc-r2, attempt-3 rc-r3, attempt-4 rc-r4, attempt-5 rc-r5, attempt-6 rc-r6, attempt-7 docs/evidence/release-0-7-0-rc-r7/.",
+ "candidate": {
+  "commit": "d9b60a865e2f53bbca120c3498b83ef4c8ffc501",
+  "productEquivalentTo": "79030c142406317f31c8cd113c659c711b5c711e",
+  "productEquivalenceNote": "d9b60a8 is the release-0-7-0 merge HEAD containing only the attempt-7 evidence merge (#484) on top of 79030c1. `npm pack` at d9b60a8 produced tarball sha256 8045955c5585e73c320ee2468eede91324ac8a29e37ef6e4533878dafdec9bf7 — byte-identical to the attempt-7 candidate tarball. No product code changed; this is a targeted re-verification of the same product bytes, not a new freeze.",
+  "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+  "tarballSha256": "8045955c5585e73c320ee2468eede91324ac8a29e37ef6e4533878dafdec9bf7",
+  "package": "@ido-bata/ae-a8n",
+  "version": "0.6.0",
+  "frozenFrom": "origin/release-0-7-0 HEAD at attempt-8 start (d9b60a8 = merge of PR #484 / issue #436 attempt-7 evidence)."
+ },
+ "platform": {
+  "lane": "macos",
+  "os": "macOS 27.2.1 (darwin 27)",
+  "arch": "arm64",
+  "aeInstall": "/Applications/Adobe After Effects 2027",
+  "aeVersion": "27.0x78",
+  "note": "AE 2027 driver-spawned only; AE 2026 foreign instance observed only (pid 46846 at gate time)."
+ },
+ "fixture": {
+  "id": "fixture.aep",
+  "path": "docs/evidence/release-0-7-0-rc-r8/fixtures/fixture.aep",
+  "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+  "contents": "AE-27-native fixture carried over byte-identical from attempt-7 (sha256 verified after copy)."
+ },
+ "consumer": {
+  "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API + ae-a8n CLI",
+  "installDir": "/tmp/rc436r8-consumer (npm install of packed tarball sha256 8045955c…; not committed)",
+  "repoSide": "Plan B GUI helpers resolve only from a repo checkout; a plan-b run would be labelled repo-side (same convention as runs 1-7). Not reached this attempt."
+ },
+ "budgets": {
+  "readinessProbeMs": 180000,
+  "note": "Carried over unchanged from run-1..7 manifests. No scenario ran, so no budget was exercised."
+ },
+ "recordingInCandidate": true,
+ "scenarios": "Attempt-8 scope was RC-S3/RC-S4/RC-S5/RC-S6 + plan-b-r2 + 3x RC-S1 sanity. NONE ran — the mandatory AX health gate failed and the run stopped per contract.",
+ "outcome": {
+  "verdict": "environment-blocked:ax-outage",
+  "axGate": {
+   "probe": "harness/ax-gate.mjs — System Events window counts for windowed apps + driver-spawned AE 2027 AX/CGWindowList census",
+   "result": "FAIL on both cycles (ax-gate-1.json, ax-gate-2.json)",
+   "evidence": [
+    "AE 2027 pid 63975: readiness timeout (app.info unanswered 179s); WindowServer census 7 windows / 0 on-screen / AX listed none; sample shows main thread in CEggApp::BirthPrefs -> UI_MessageBox::RunModal (BirthPrefs modal, AX-invisible). Recovered via public terminate (RC-S17 ledgered).",
+    "AE 2027 pid 48719: identical signature on retry; BirthPrefs modal again per sample. Recovered via public terminate (RC-S17 ledgered).",
+    "Control probe: TextEdit holds 3 non-miniaturized windows (app-level AppleScript count) yet System Events AX count=0, CGWindowList on-screen=0, and activate() did not make it frontmost. Only Vivaldi and Activity Monitor vend AX windows. The degradation is host-wide, not AE-specific and not limited to the modal class.",
+    "Foreign AE 2026 (pid 46846) untouched — observation only."
+   ]
+  },
+  "unverifiedCarryover": "Attempt-7's AX-blocked set (RC-S3 expected-modal press, RC-S4 human-modal, RC-S5 unknown-modal quarantine, plan-b-r2 panel identify/resize/capture positives, RC-S6 AX-invisible detection) remains UNVERIFIED. RC-S9 remains blocked (TCC grants cannot be revoked via public API — documented in attempt-7). No attempt-8 scenario verdict exists; this is an environment result, not a product verdict.",
+  "residue": "Census-verified clean: after both recoveries, `ps` shows only the foreign AE 2026 process; zero AE 2027 processes remain. Both recoveries went through the public AfterEffects.terminate path with provenance (recover-leftover.mjs, RC-S17 attempts ledgered pass)."
+ },
+ "harness": "docs/evidence/release-0-7-0-rc-r8/harness/ copied from attempt-7; retargeted rc436r7->rc436r8 paths, candidate identity updated to d9b60a8 + productEquivalentTo 79030c1, per-label ax-gate output. NEW: ax-gate.mjs (pre-scenario AX health gate, unscored). All other harness files unchanged from attempt-7.",
+ "environmentNotes": [
+  "AX outage from attempt-7 (~21:40 JST) was STILL ACTIVE at attempt-8 (~22:10-22:25 JST): System Events answers queries, but most apps' windows are neither AX-vended nor on-screen; window activation is ineffective.",
+  "BirthPrefs modal appeared on BOTH AE 2027 launches (sample-verified) — nondeterministic Adobe-side defect also seen in attempts 6-7; each cycle handled per the sanctioned contract (public terminate -> census-verified -> ledgered RC-S17) and retried once as a new gate cycle before the host-wide degradation was confirmed by the TextEdit control probe.",
+  "Sample files: /tmp/After_Effects_2026-11-29_221748_Yolg.sample.txt (pid 63975), /tmp/After_Effects_2026-11-29_222203_jHXN.sample.txt (pid 48719). Session roots: /tmp/rc436r8-sessions/ax-gate{,-2}/."
+ ]
+}

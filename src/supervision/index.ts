@@ -1,5 +1,18 @@
 export * from "./types.js";
 export {
+  NEXT_ACTION_REASON_CODES,
+  humanAction,
+  inspectAction,
+  nextAction,
+  retryAction,
+  waitAction,
+  type NextAction,
+  type NextActionInput,
+  type NextActionReason,
+  type NextActionReasonCode,
+} from "./next-actions.js";
+export { supervisionNextActions } from "./guidance.js";
+export {
   applySupervisionEvent,
   initialSupervisionDoc,
   DEFAULT_PHASE_DEADLINE_MS,
@@ -16,7 +29,9 @@ export {
   removeSupervisionState,
   supervisionReport,
   supervisionStatePath,
+  observationWriteVerdict,
   writeSupervisionState,
+  type ObservationWriteVerdict,
   type ReadStateResult,
 } from "./state.js";
 export {
@@ -26,6 +41,7 @@ export {
   acquireMonitorLease,
   decodeMonitorLease,
   inspectMonitorLease,
+  monitorLeaseHolder,
   monitorLeasePath,
   type AcquireMonitorLeaseResult,
   type MonitorLease,
@@ -37,12 +53,13 @@ export {
   defaultMonitorPidStartedAt,
 } from "./lease.js";
 export { waitForSupervisionPhase, type WaitForPhaseOptions, type WaitOutcome } from "./wait.js";
+export { deriveSupervisionAxes } from "./axes.js";
 export {
   mergeHostState,
   snapshotToBlocking,
   windowTier,
 } from "./probe.js";
-export type { GuiProbe, ProbeSnapshot } from "./probe.js";
+export type { GuiProbe, ProbeCensus, ProbeSnapshot } from "./probe.js";
 export {
   SupervisionMonitor,
   DEFAULT_MONITOR_INTERVAL_MS,

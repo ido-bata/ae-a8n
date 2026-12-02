@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "transport": "script-invocation",
+  "hostScript": "/tmp/rc436r5-consumer/ext/rc436-diag.jsx",
+  "stagedHostScript": "/tmp/rc436r5-sessions/diag-quit2/staging/rc436-diag.jsx",
+  "pid": 18610
+}

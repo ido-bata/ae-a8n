@@ -1,0 +1,120 @@
+{
+  "label": "r5-s8-a",
+  "scenarioId": "RC-S8",
+  "verdict": "fail",
+  "steps": [
+    {
+      "stepId": "launch+extension",
+      "startedAt": "2026-11-29T00:16:42.308Z",
+      "durationMs": 53620,
+      "expected": "owned launch AE 2027 + extension",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "openProject",
+      "startedAt": "2026-11-29T00:17:35.929Z",
+      "durationMs": 49226,
+      "expected": "fixture opens",
+      "actual": 1,
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "foreign-frontmost",
+      "startedAt": "2026-11-29T00:18:28.304Z",
+      "durationMs": 23240,
+      "expected": "foreign AE 2026 activated frontmost (observation only)",
+      "actual": {
+        "frontmostBefore": "After Effects",
+        "frontmostAfter": "After Effects"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "gui-observe-foreign-front",
+      "startedAt": "2026-11-29T00:18:52.570Z",
+      "durationMs": 13222,
+      "expected": "guiState/supervision observe with foreign frontmost",
+      "actual": {
+        "guiState": "{\"status\":\"observed\",\"pid\":84001,\"session\":{\"uid\":501,\"username\":\"rebui\",\"asid\":100021,\"kind\":\"Aqua\"},\"frontmost\":true,\"windows\":[],\"windowServer\":{\"available\":true,\"reason\":null,\"windowCount\":9,\"onScreenCount\":4},\"axSuspect\":true,\"axSuspectReason\":\"the AX window listing is empty while the WindowServer census lists 9 window(s) for pid 84001 — the app may not vend AX windows at all (After Effects, #406) or the listing is untrusted; only AXFocusedWindow is reachable\",\"axUnaccountedWindows\":[{\"layer\":0,\"onScreen\":true,\"name\":\"警告\",\"bounds\":{\"x\":635,\"y\":444,\"width\":440,\"height\":262}},{\"layer\":0,\"onScreen\":true,\"name\":\"\",\"bounds\":{\"x\":698,\"y\":720,\"width\":324,\"height\":708}},{\"layer\":0,\"onScreen\":true,\"name\":\"\",\"bounds\":{\"x\":100,\"y\":76,\"width\":640,\"height\":504}},{\"layer\":0,\"onScreen\":true,\"name\":\"",
+        "supervision": {
+          "phase": "running",
+          "health": "monitor-lost"
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "panel-identify-owned",
+      "startedAt": "2026-11-29T00:19:05.792Z",
+      "durationMs": 1,
+      "expected": "ae.panel identify resolves only owned windows (foreign frontmost)",
+      "actual": {
+        "capabilities": {
+          "platform": "darwin",
+          "identify": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "resolves through the window-ops AXUIElement enumeration (AXWindows/AXChildren + census attribution), the path #357 proved reaches real AE panels — the System Events enumeration this replaced returned almost nothing on AE. Requires the app to have been frontmost at least once for AX windows to vend (#406); a never-activated instance honestly reports not-found"
+          },
+          "measure": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "OS geometry readback verified on real host (#358); the in-AE channel (ScriptUI Window.size) needs a host-side extension and is not wired yet — readbackSource reports that honestly"
+          },
+          "resize": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "mutate-gui class permitted by panelMutationGate() under the #358 A-SAFETY class decision (docs/gui-supervision-safety-gates.md §panel mutation): the direct-AX `AXUIElementSetAttributeValue` vehicle via the window-ops `act` path, behind owned attribution + GUI lease + in-session identity re-verify. Verified end-to-end on owned AE 2027 (docs/evidence/realhost-2026-11-27/): resize → measure → restore on a real ScriptUI palette. Requires the AX window enumeration, which AE only vends after the app has been frontmost at least once (#406/#357)"
+          },
+          "restore": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "same mutate-gui class and vehicle as resize: permitted by panelMutationGate() under the #358 A-SAFETY class decision (docs/gui-supervision-safety-gates.md §panel mutation) — the direct-AX `AXUIElementSetAttributeValue` set back to the frame first resolved by the handle, behind owned attribution + GUI lease + in-session identity re-verify. Verified end-to-end on owned AE 2027 (docs/evidence/realhost-2026-11-27/): resize → measure → restore on a real ScriptUI palette"
+          },
+          "captureRegion": {
+            "support": "implemented",
+            "verification": "automated test",
+            "reason": "screencapture -R is wired but unverified on a real host; point-vs-pixel scale is recorded per artifact"
+          },
+          "captureWindow": {
+            "support": "implemented",
+            "verification": "automated test",
+            "reason": "screencapture -l by CGWindowID is wired but unverified on a real host"
+          },
+          "dockedRegion": {
+            "support": "partial",
+            "verification": "automated test",
+            "reason": "observe-class pane walk is implemented for macOS (#361, ae.dockedPane): bounded AX subtree walk, axPath re-resolution and row enumeration. What AE's AX tree actually exposes for docked panes is unverified on a real host; resize/capture of a docked region remain unsupported because it is not a window"
+          },
+          "inAeReadback": {
+            "support": "unsupported",
+            "verification": "implemented",
+            "reason": "requires a host-side script extension (e.g. ScriptUI Window.size); measure() reports readbackSource honestly until then"
+          }
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:19:07.695Z",
+      "durationMs": 25383,
+      "expected": "close owned",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed in After Effects: オブジェクトが無効です"
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "unverifiable",
+    "ref": "/tmp/rc436r5-sessions/r5-s8-a/teardown-43e48fec-4b1d-4384-b466-4ad41f5a607f.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s8-a"
+}

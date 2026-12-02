@@ -1,0 +1,15 @@
+{
+  "label": "err-a04",
+  "elapsedMs": 67983,
+  "closeOutcome": {
+    "ok": true,
+    "result": {
+      "quit": true,
+      "ownership": {
+        "kind": "owned",
+        "evidence": "pid 91529 is still the only instance"
+      }
+    }
+  },
+  "guiSnapshotCount": 1
+}

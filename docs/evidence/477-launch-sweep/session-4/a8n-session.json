@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "transport": "script-invocation",
+  "hostScript": "/Users/rebui/work/ae-a8n.477/host/a8n-host.js",
+  "stagedHostScript": "/Users/rebui/work/ae-a8n.477/docs/evidence/477-launch-sweep/session-4/staging/a8n-host.js",
+  "pid": 83902
+}

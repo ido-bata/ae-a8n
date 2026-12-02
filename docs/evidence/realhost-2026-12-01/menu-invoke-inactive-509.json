@@ -1,0 +1,263 @@
+{
+  "schema": "a8n.poc-menu-invoke/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-01T18:50:54.512Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "pressActivate": "finder",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T18:50:54.536Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T18:51:04.443Z",
+      "pid": 24803,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-menu-invoke-mx51z1zk",
+      "at": "2026-12-01T18:51:13.377Z"
+    },
+    {
+      "name": "bridge-baseline",
+      "at": "2026-12-01T18:51:13.503Z",
+      "result": "ok",
+      "elapsedMs": 126
+    },
+    {
+      "name": "menu-bar-list",
+      "at": "2026-12-01T18:51:13.825Z",
+      "channel": "menu-ax",
+      "menuBarItems": 11
+    },
+    {
+      "name": "toggle-candidates",
+      "at": "2026-12-01T18:51:13.825Z",
+      "count": 18,
+      "titles": [
+        "コンポジション > プレビュー > アイドル時にフレームをキャッシュ",
+        "コンポジション > プレビュー > オーディオ",
+        "ウィンドウ > ワークスペース > デフォルト",
+        "ウィンドウ > エクステンション > ty-plus dev",
+        "ウィンドウ > エクステンション > ty-plus dev panel 2",
+        "ウィンドウ > エクステンション > ty-plus dev panel 3",
+        "ウィンドウ > エクステンション > ty-plus dev panel 4",
+        "ウィンドウ > エクステンション > ty-plus dev panel 5",
+        "ウィンドウ > オーディオ",
+        "ウィンドウ > ツール"
+      ]
+    },
+    {
+      "name": "chosen-toggle",
+      "at": "2026-12-01T18:51:13.825Z",
+      "locator": {
+        "menuPath": [
+          "ウィンドウ"
+        ],
+        "itemTitle": "オーディオ"
+      },
+      "initialCheck": "checked"
+    },
+    {
+      "name": "find-resolved",
+      "at": "2026-12-01T18:51:14.012Z",
+      "path": [
+        10,
+        15
+      ],
+      "titles": [
+        "ウィンドウ",
+        "オーディオ"
+      ],
+      "shortcut": "4:0"
+    },
+    {
+      "name": "checkstate-before",
+      "at": "2026-12-01T18:51:14.201Z",
+      "check": "checked",
+      "markChar": "✓"
+    },
+    {
+      "name": "surface",
+      "at": "2026-12-01T18:51:14.201Z",
+      "menuAxPath": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-menu-helpers-d6ce60b0a66df1a1/menu-ax"
+    },
+    {
+      "name": "invoke-1",
+      "at": "2026-12-01T18:51:14.236Z",
+      "verdict": "clicked",
+      "ms": 35
+    },
+    {
+      "name": "checkstate-after-1",
+      "at": "2026-12-01T18:51:15.278Z",
+      "check": "checked",
+      "markChar": "✓"
+    },
+    {
+      "name": "invoke-2-restore",
+      "at": "2026-12-01T18:51:15.311Z",
+      "verdict": "clicked",
+      "ms": 33
+    },
+    {
+      "name": "checkstate-after-2",
+      "at": "2026-12-01T18:51:16.353Z",
+      "check": "unknown",
+      "markChar": null
+    },
+    {
+      "name": "system-events-click",
+      "at": "2026-12-01T18:51:16.542Z",
+      "result": "clicked"
+    },
+    {
+      "name": "checkstate-after-se",
+      "at": "2026-12-01T18:51:17.579Z",
+      "check": "unknown",
+      "markChar": null
+    },
+    {
+      "name": "checkstate-after-se-restore",
+      "at": "2026-12-01T18:51:18.806Z",
+      "check": "unknown"
+    },
+    {
+      "name": "system-events-chain",
+      "at": "2026-12-01T18:51:19.421Z",
+      "result": "clicked"
+    },
+    {
+      "name": "checkstate-after-chain",
+      "at": "2026-12-01T18:51:20.423Z",
+      "check": "unknown",
+      "markChar": null
+    },
+    {
+      "name": "checkstate-after-chain-restore",
+      "at": "2026-12-01T18:51:22.010Z",
+      "check": "unknown"
+    },
+    {
+      "name": "saveas-resolved",
+      "at": "2026-12-01T18:51:22.200Z",
+      "path": [
+        3,
+        10,
+        1
+      ],
+      "titles": [
+        "ファイル",
+        "別名で保存",
+        "別名で保存..."
+      ],
+      "shortcut": "S:1"
+    },
+    {
+      "name": "bridge-pre-dialog",
+      "at": "2026-12-01T18:51:22.323Z",
+      "result": "ok",
+      "elapsedMs": 123
+    },
+    {
+      "name": "census-baseline",
+      "at": "2026-12-01T18:51:22.398Z",
+      "windows": 4
+    },
+    {
+      "name": "pre-press-activate",
+      "at": "2026-12-01T18:51:23.289Z",
+      "mode": "finder",
+      "ok": true
+    },
+    {
+      "name": "invoke-saveas",
+      "at": "2026-12-01T18:51:23.329Z",
+      "verdict": "clicked",
+      "ms": 40
+    },
+    {
+      "name": "dialog-watch",
+      "at": "2026-12-01T18:51:24.104Z",
+      "opened": true,
+      "detectedBy": "census",
+      "detectedAtMs": 815,
+      "newWindows": [
+        {
+          "name": "別名で保存",
+          "layer": 0,
+          "bounds": {
+            "x": 644,
+            "y": 253,
+            "width": 421,
+            "height": 220
+          }
+        }
+      ]
+    },
+    {
+      "name": "bridge-during-dialog",
+      "at": "2026-12-01T18:51:24.104Z",
+      "result": "census-window"
+    },
+    {
+      "name": "dialog-dismiss",
+      "at": "2026-12-01T18:51:24.200Z",
+      "result": true
+    },
+    {
+      "name": "bridge-post-dialog",
+      "at": "2026-12-01T18:51:25.341Z",
+      "result": "ok",
+      "elapsedMs": 140
+    },
+    {
+      "name": "close-error",
+      "at": "2026-12-01T18:51:27.383Z",
+      "message": "After Effects did not answer app.quit within 10000ms; a modal window may be blocking After Effects; the call took 1860ms in total"
+    }
+  ],
+  "snapshotChannel": "menu-ax",
+  "result": {
+    "before": "checked",
+    "afterInvoke": "checked",
+    "afterRestore": "unknown",
+    "flipped": false,
+    "restored": false,
+    "verdicts": [
+      "clicked",
+      "clicked"
+    ]
+  },
+  "seComparison": {
+    "clickResult": "clicked",
+    "checkAfter": "unknown",
+    "flippedBySystemEvents": true,
+    "restored": false
+  },
+  "chainComparison": {
+    "clickResult": "clicked",
+    "checkAfter": "unknown",
+    "flippedByChain": true,
+    "restored": false
+  },
+  "commandPress": {
+    "verdict": "clicked",
+    "dialogOpened": true,
+    "detectedBy": "census",
+    "detectedAtMs": 815,
+    "newWindows": [
+      {
+        "name": "別名で保存",
+        "layer": 0
+      }
+    ],
+    "dismissed": true,
+    "bridgeRecovered": true,
+    "duringResult": "census-window"
+  },
+  "outcome": "pass"
+}

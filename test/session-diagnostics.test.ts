@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AfterEffects } from "../src/index.js";
 import { AfterEffectsError, contextualise } from "../src/api/errors.js";
-import { AeDriver, TimeoutError } from "../src/driver/driver.js";
+import { AeDriver, HostUnavailableError, TimeoutError } from "../src/driver/driver.js";
 import type { HostRecovery } from "../src/driver/recovery.js";
 import {
   collectSessionDiagnostics,
@@ -26,6 +26,8 @@ import { ScriptInvocationTransport } from "../src/driver/script-invocation.js";
 import type { HostOwnership, HostState, HostTransport, InvokeOptions } from "../src/driver/transport.js";
 import { FakeAfterEffectsTransport } from "../src/testing/fake-transport.js";
 import { TraceRecorder } from "../src/trace/trace.js";
+import type { SupervisionReport, SupervisionStateDoc } from "../src/supervision/types.js";
+import { SUPERVISION_SCHEMA_VERSION } from "../src/supervision/types.js";
 
 let root: string;
 
@@ -192,6 +194,153 @@ describe("timeout host classification", () => {
     };
     const error = await timeoutOf(driverFor(transport, recovery).call("app.info", {}));
     expect(error.hostCondition).toBe("modal");
+  });
+
+  it("names the classified blocking window on a modal timeout (#523)", async () => {
+    // The multi-script contention dialog: supervision reports the measured
+    // class, so the timeout carries it instead of a bare "modal".
+    const transport = new SilentTransport();
+    const doc: SupervisionStateDoc = {
+      schemaVersion: SUPERVISION_SCHEMA_VERSION,
+      sessionId: null,
+      phase: "blocked",
+      observationHealth: "ok",
+      blocking: {
+        host: "none",
+        detail: "1 blocking window(s) observed",
+        windows: [
+          {
+            title: "After Effects",
+            role: "AXWindow",
+            subrole: "AXDialog",
+            texts: ["2つめのスクリプトは実行されませんでした"],
+            buttons: ["OK"],
+            blocking: true,
+            tier: "human-required",
+            dialogClass: "after-effects-second-script",
+            code: "A8N-AE-004",
+          },
+        ],
+      },
+      pendingRequests: [],
+      enteredAt: new Date().toISOString(),
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      evidence: [],
+      monitor: null,
+      history: [],
+      updatedAt: new Date().toISOString(),
+    };
+    const report: SupervisionReport = {
+      status: "observed",
+      source: "state",
+      doc,
+      health: "ok",
+      healthDetail: null,
+      readAt: new Date().toISOString(),
+      stateFile: join(root, "supervision.json"),
+      nextActions: [],
+    };
+    const driver = new AeDriver({
+      transport,
+      sessionRoot: root,
+      trace: new TraceRecorder({ file: join(root, "trace.jsonl") }),
+      defaultTimeoutMs: 150,
+      supervision: { report: () => report },
+    });
+    const error = await timeoutOf(driver.call("app.info", {}));
+    expect(error.hostCondition).toBe("modal");
+    expect(error.blockingDialogClass).toBe("after-effects-second-script");
+  });
+
+  it("leaves blockingDialogClass absent when no classified window was seen", async () => {
+    const transport = new SilentTransport();
+    transport.hostStateKind = "alive";
+    const error = await timeoutOf(driverFor(transport).call("app.info", {}));
+    expect(error.hostCondition).toBe("unresponsive");
+    expect(error.blockingDialogClass).toBeUndefined();
+  });
+
+  it("modal timeouts carry the typed modal-blocked contract: detect, never auto-dismiss, authorized relaunch before human (#509)", () => {
+    let thrown: unknown;
+    try {
+      contextualise("app.info", new TimeoutError("app.info", 100, "modal"));
+    } catch (error) {
+      thrown = error;
+    }
+    const wrapped = thrown as AfterEffectsError;
+    expect(wrapped.hostCondition).toBe("modal");
+    const actions = wrapped.nextActions ?? [];
+    const codes = actions.map((action) => action.code);
+    expect(codes).toContain("runtime.timeout.modal");
+    // PoC-D (#498) + goal G2: an AE modal kills the process and synthetic
+    // Return does not reach it — dismiss is never contracted. The designed
+    // recovery is the authorized terminate→rebuild path on an owned
+    // session; a human is the residual for consent/data classes or
+    // unproven ownership, not the default.
+    const rebuild = actions.find((action) => action.code === "session.rebuild");
+    expect(rebuild?.kind).toBe("automatic");
+    expect(rebuild?.allowed).toBe(false);
+    expect(rebuild?.action).toContain("terminate-owned-host");
+    const human = actions.find((action) => action.kind === "human");
+    expect(human?.allowed).toBe(false);
+    expect(human?.action).toContain("consent or data decision");
+  });
+
+  it("a second-script contention timeout names the class and keeps the no-resend contract (#523)", () => {
+    let thrown: unknown;
+    try {
+      contextualise(
+        "app.info",
+        new TimeoutError("app.info", 100, "modal", 140, "after-effects-second-script"),
+      );
+    } catch (error) {
+      thrown = error;
+    }
+    const wrapped = thrown as AfterEffectsError;
+    expect(wrapped.hostCondition).toBe("modal");
+    expect(wrapped.blockingDialogClass).toBe("after-effects-second-script");
+    const actions = wrapped.nextActions ?? [];
+    const codes = actions.map((action) => action.code);
+    expect(codes).toContain("runtime.timeout.contention");
+    expect(codes).not.toContain("runtime.timeout.modal");
+    // Same safety tail as every modal timeout: authorized relaunch, never
+    // an auto-press, never a blind resend.
+    const rebuild = actions.find((action) => action.code === "session.rebuild");
+    expect(rebuild?.kind).toBe("automatic");
+    expect(rebuild?.allowed).toBe(false);
+    expect(actions.some((action) => action.kind === "human")).toBe(true);
+    const named = actions.filter((action) => action.code === "runtime.timeout.contention");
+    expect(named.some((action) => action.action.includes("after-effects-second-script"))).toBe(true);
+    expect(named.some((action) => action.action.includes("unproven"))).toBe(true);
+  });
+
+  it("a modal-blocked readiness failure carries the authorized relaunch path, human only as residual (#509)", () => {
+    const readiness = {
+      phase: "probe",
+      reason: "modal-blocked" as const,
+      code: "modal-blocked:after-effects-crash-repair",
+      detail: "1 blocking window(s) observed",
+      modal: {
+        dialogClass: "after-effects-crash-repair",
+        tier: "human-required",
+        code: "A8N-SEC-001",
+        title: "Crash Repair",
+        host: "window",
+      },
+    };
+    let thrown: unknown;
+    try {
+      contextualise("app.launch", new HostUnavailableError("no answer", readiness));
+    } catch (error) {
+      thrown = error;
+    }
+    const wrapped = thrown as AfterEffectsError;
+    const actions = wrapped.nextActions ?? [];
+    const rebuild = actions.find((action) => action.code === "session.rebuild");
+    expect(rebuild?.kind).toBe("automatic");
+    expect(rebuild?.allowed).toBe(false);
+    expect(rebuild?.action).toContain("modal-blocked:after-effects-crash-repair");
+    expect(actions.some((action) => action.kind === "human")).toBe(true);
   });
 
   it("surfaces hostCondition on the public error, with the TimeoutError as cause", () => {
@@ -430,6 +579,32 @@ describe("collectSessionDiagnostics", () => {
     expect(paths.some((p) => p.includes("Photoshop"))).toBe(false);
     expect(paths.some((p) => p.includes("creative-cloud"))).toBe(false);
     expect(paths.some((p) => p.includes("Illustrator"))).toBe(false);
+  });
+
+  it("collects AE CEP surface logs and CEPHtmlEngine crash reports (#336)", () => {
+    const home = homeWith({
+      "Library/Logs/CSXS/CEPHtmlEngine12-AEFT-27.0-com.adobe.AfterEffects.renderer.log": "cep ae\n",
+      "Library/Logs/CSXS/CEPHtmlEngine12-AEFT-27.0-com.ty-plus.ext.log": "cep ae ext\n",
+      "Library/Logs/CSXS/CEPHtmlEngine12-PPRO-25.0-com.adobe.Premiere.renderer.log": "cep pp\n",
+      "Library/Logs/CSXS/CEPHtmlEngine12-PHSP-27.0-com.adobe.Photoshop.log": "cep ps\n",
+      "Library/Logs/DiagnosticReports/CEPHtmlEngine-2026-11-26-101010.ips": "cep crash\n",
+      "Library/Logs/DiagnosticReports/After Effects-2026-11-26-101010.ips": "ae crash\n",
+    });
+    const report = collectSessionDiagnostics({
+      sessionRoot: root,
+      artifactsDir: join(root, "artifacts"),
+      host: { state: "alive", ownership: { kind: "owned", evidence: "t" }, pid: null, transport: "fake" },
+      since,
+      sources: darwinDiagnosticSources(home),
+      platform: "darwin",
+    });
+    const paths = report.logs.map((l) => l.sourcePath);
+    expect(paths.some((p) => p.includes("CEPHtmlEngine12-AEFT"))).toBe(true);
+    expect(paths.some((p) => p.includes("PPRO"))).toBe(false);
+    expect(paths.some((p) => p.includes("PHSP"))).toBe(false);
+    const crashes = report.crashReports.map((c) => c.name);
+    expect(crashes).toContain("CEPHtmlEngine-2026-11-26-101010.ips");
+    expect(crashes).toContain("After Effects-2026-11-26-101010.ips");
   });
 
   it("never follows a symbolic link out of the log tree", () => {

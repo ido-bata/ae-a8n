@@ -1,0 +1,169 @@
+{
+  "collectedAt": "2026-11-28T23:21:39.472Z",
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s1-01",
+  "artifactsDir": "/tmp/rc436r5-sessions/r5-s1-01/artifacts",
+  "bundleDir": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics",
+  "host": {
+    "state": "alive",
+    "ownership": {
+      "kind": "owned",
+      "evidence": "pid 33905 is still the only instance"
+    },
+    "pid": 33905,
+    "transport": "script-invocation"
+  },
+  "crashReports": [],
+  "logs": [
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/bd0d5e03-745e-4695-d380-aa1b8df9ef29.envelope",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/external/bd0d5e03-745e-4695-d380-aa1b8df9ef29.envelope",
+      "bytes": 311,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/__sentry-event",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/27.0/SentryIO-db/5eb7bfc2-ae36-4b2d-3982-24f9b6efdb0a.run/__sentry-event",
+      "bytes": 1682,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/4a984d41-d2b8-21b1-429f-1282e69433e7.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/4a/4a984d41-d2b8-21b1-429f-1282e69433e7.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41536,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/6f4e19f8-0262-a6ef-b011-f6d2ac2ad30a.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/6f/6f4e19f8-0262-a6ef-b011-f6d2ac2ad30a.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41536,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/8123afb1-68e9-c288-3a29-fa0168539db1.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/81/8123afb1-68e9-c288-3a29-fa0168539db1.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41536,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/c345fc02-e479-6d39-2b1f-08e2ab5f7e10.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/c3/c345fc02-e479-6d39-2b1f-08e2ab5f7e10.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41536,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/7f4be87b-275c-8e66-0f75-447ddb84ebfc.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/7f/7f4be87b-275c-8e66-0f75-447ddb84ebfc.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41520,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/05ba7323-4a2d-0740-b19f-5d2ca7baf6c9.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/05/05ba7323-4a2d-0740-b19f-5d2ca7baf6c9.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41524,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/e23facc5-3bb2-b1db-15a4-02ba7402c2c7.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/e2/e23facc5-3bb2-b1db-15a4-02ba7402c2c7.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41472,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/07796511-0c2b-57cf-18db-07f0272ff60a.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/07/07796511-0c2b-57cf-18db-07f0272ff60a.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 41588,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/2a3bd74f-ab61-e264-2192-32ba3262388b.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/2a/2a3bd74f-ab61-e264-2192-32ba3262388b.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 42404,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/06fe8245-c607-948d-3a0b-cab1b602e451.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/06/06fe8245-c607-948d-3a0b-cab1b602e451.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 43184,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/d76420c9-7f58-7b72-7503-760a0d68c1ad.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/d7/d76420c9-7f58-7b72-7503-760a0d68c1ad.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 42424,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/25b312b2-0ce7-b31f-4695-83e9af737159.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/25/25b312b2-0ce7-b31f-4695-83e9af737159.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 43480,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/b9525ffb-5539-3d7e-6a8e-a4bd687712bc.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/b9/b9525ffb-5539-3d7e-6a8e-a4bd687712bc.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 44544,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/c09dadfe-1663-f58f-74d6-01c2a7cd0fc7.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/c0/c09dadfe-1663-f58f-74d6-01c2a7cd0fc7.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 44812,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/8a0d42fc-6f7f-1fc9-e8ef-252d4a55dfd0.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/8a/8a0d42fc-6f7f-1fc9-e8ef-252d4a55dfd0.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 45996,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/a1dcd1eb-6c33-b69d-5465-b2469a3f3f96.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/a1/a1dcd1eb-6c33-b69d-5465-b2469a3f3f96.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 46620,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/da39d3d2-a4e2-b19a-0f4f-2d0db38795da.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/da/da39d3d2-a4e2-b19a-0f4f-2d0db38795da.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 47580,
+      "truncated": false,
+      "attribution": "app"
+    },
+    {
+      "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/logs/8740f920-a7d5-7f5b-995c-c78ca08679a2.ADBE_ICV.F929E09.AAAAADgEgAcC.aecache",
+      "sourcePath": "/Users/rebui/Library/Caches/Adobe/After Effects/26.5/Disk Cache - mac.noindex/87/8740f920-a7d5-7f5b-995c-c78ca08679a2.ADBE ICV.F929E09.AAAAADgEgAcC.aecache",
+      "bytes": 48004,
+      "truncated": false,
+      "attribution": "app"
+    }
+  ],
+  "trace": {
+    "sourcePath": "/tmp/rc436r5-sessions/r5-s1-01/trace.jsonl",
+    "bundlePath": "/tmp/rc436r5-sessions/r5-s1-01/artifacts/diagnostics/trace.jsonl",
+    "events": 16,
+    "truncated": false
+  },
+  "notes": [
+    "the diagnostics bundle is unsanitised: collected files can contain user names, absolute paths, project names and serial numbers. It is written only under this session's artifact directory and is never uploaded — review it before sharing.",
+    "123 more host-log file(s) touched during the session were not collected (cap 20)",
+    "no crash reports matched the After Effects binaries and the session window; a kill or a clean quit leaves none either, so an empty list is not evidence of how the host ended"
+  ]
+}

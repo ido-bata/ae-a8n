@@ -1,0 +1,39 @@
+{
+  "phase": "block",
+  "transport": "si",
+  "pid": 22005,
+  "sleepMs": 8000,
+  "dsfStartedAt": -39,
+  "heartbeatBefore": {
+    "lastTick": 1796002987791,
+    "instance": "i1a22a1ebf0f68e74f",
+    "ageMs": 182261
+  },
+  "heartbeatDuring": {
+    "lastTick": 1796002987791,
+    "instance": "i1a22a1ebf0f68e74f",
+    "ageMs": 183805
+  },
+  "censusDuring": {
+    "available": true,
+    "count": 9
+  },
+  "callDuringBlock": {
+    "tag": "during-block",
+    "ok": false,
+    "ms": 30017,
+    "error": "no After Effects process this run started could be tied to it: app.info (06d74a4f-77a7-4e2c-9bb2-e2a0ce984e6b) timed out and no host process was found"
+  },
+  "heartbeatAfter": {
+    "lastTick": 1796002987791,
+    "instance": "i1a22a1ebf0f68e74f",
+    "ageMs": 214228
+  },
+  "callAfterBlock": {
+    "tag": "after-block",
+    "ok": false,
+    "ms": 30222,
+    "error": "app.info was not sent to After Effects: the call was abandoned while it waited for the previous script to finish; it was never sent to After Effects, so nothing ran. Nothing ran."
+  },
+  "wallMs": 62150
+}

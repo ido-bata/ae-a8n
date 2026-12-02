@@ -1,0 +1,87 @@
+{
+  "label": "r5-s15-a",
+  "scenarioId": "RC-S15",
+  "verdict": "pass",
+  "steps": [
+    {
+      "stepId": "launch-owned",
+      "startedAt": "2026-11-29T00:30:40.398Z",
+      "durationMs": 22257,
+      "expected": "owned AE 2027 launch",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "spawn-detached-B",
+      "startedAt": "2026-11-29T00:31:03.071Z",
+      "durationMs": 3,
+      "expected": "detached supervisor on independent sessionDir",
+      "actual": {
+        "pid": 82642
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "both-alive",
+      "expected": "A and B both report fresh supervision of same pid",
+      "actual": {
+        "A": {
+          "status": "observed",
+          "health": "degraded"
+        },
+        "B": {
+          "status": "observed",
+          "health": "degraded"
+        }
+      },
+      "durationMs": 0
+    },
+    {
+      "stepId": "kill-B",
+      "expected": "SIGKILL supervisor pid 82642",
+      "actual": {
+        "killed": 82642
+      },
+      "durationMs": 0
+    },
+    {
+      "stepId": "post-kill-isolation",
+      "expected": "B reports monitor-lost/stale; A unaffected",
+      "actual": {
+        "B": {
+          "status": "observed",
+          "health": "monitor-lost",
+          "detail": "the monitor heartbeat is stale (last beat 2026-11-29T00:31:03.496Z, ttl 30000ms); the target's current GUI state is unknown"
+        },
+        "A": {
+          "status": "observed",
+          "health": "degraded"
+        }
+      },
+      "durationMs": 0
+    },
+    {
+      "stepId": "close-owned",
+      "startedAt": "2026-11-29T00:31:55.261Z",
+      "durationMs": 123895,
+      "expected": "close owned session",
+      "actual": {
+        "error": "AfterEffectsError",
+        "message": "session.close failed: After Effects did not exit within 120000 ms of app.quit; it was left running; the process still owns window(s): \"警告\", \"名称未設定プロジェクト\""
+      },
+      "evidenceRefs": [],
+      "error": {
+        "name": "AfterEffectsError",
+        "message": "session.close failed: After Effects did not exit within 120000 ms of app.quit; it was left running; the process still owns window(s): \"警告\", \"名称未設定プロジェクト\""
+      }
+    }
+  ],
+  "cleanup": {
+    "verdict": "residue",
+    "ref": "/tmp/rc436r5-sessions/r5-s15-a-owned/teardown-185df6ec-045e-473e-ab40-10686ebd6950.json"
+  },
+  "sessionRoots": [
+    "/tmp/rc436r5-sessions/r5-s15-a-owned",
+    "/tmp/rc436r5-sessions/r5-s15-a-supervisor"
+  ]
+}

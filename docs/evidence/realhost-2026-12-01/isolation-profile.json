@@ -1,0 +1,242 @@
+{
+  "schema": "a8n.poc-isolation-profile/v1",
+  "issue": 510,
+  "recordedAt": "2026-12-01T11:52:41.349Z",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-01T11:52:41.376Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": [],
+      "ownVersion": "27.0",
+      "otherVersionPlists": [
+        "com.Adobe.After Effects.25.0.plist",
+        "com.Adobe.After Effects.26.5.plist"
+      ],
+      "otherVersionDirs": [
+        "26.0",
+        "26.5"
+      ]
+    },
+    {
+      "name": "snapshot-before",
+      "at": "2026-12-01T11:52:41.529Z",
+      "mustNotChange": 4,
+      "otherVersion": 24,
+      "recorded": 257
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-01T11:52:52.877Z",
+      "pid": 90480,
+      "sessionRoot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-isolation-S6Pnl3"
+    },
+    {
+      "name": "close",
+      "at": "2026-12-01T11:52:55.110Z",
+      "closed": true
+    },
+    {
+      "name": "postflight",
+      "at": "2026-12-01T11:52:55.137Z",
+      "remaining": []
+    },
+    {
+      "name": "snapshot-after",
+      "at": "2026-12-01T11:52:55.298Z",
+      "diffs": {
+        "mustNotChange": {
+          "changed": 0,
+          "touched": 0
+        },
+        "otherVersion": {
+          "changed": 0,
+          "touched": 0
+        },
+        "recorded": {
+          "changed": 32,
+          "touched": 0
+        }
+      },
+      "sharedKeyDiff": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          "AppStates"
+        ],
+        "contractedOnly": true
+      },
+      "sessionResults": {
+        "info": {
+          "ok": true,
+          "version": "27.0x78"
+        },
+        "windowMove": {
+          "verdict": "performed"
+        }
+      }
+    }
+  ],
+  "outcome": "pass",
+  "remainingInstances": [],
+  "diffDetail": {
+    "mustNotChange": {
+      "changed": [],
+      "touched": []
+    },
+    "otherVersion": {
+      "changed": [],
+      "touched": []
+    },
+    "recorded": {
+      "changed": [
+        {
+          "path": "Library/Application Support/Adobe/GUDE/gude-2026-12-01.log",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/a5cac111-daee-4466-aba3-e1da5fe5215c/v1/20/meta_events/382f1924-903a-46c5-a7ce-3256f77d6c6b",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/a5cac111-daee-4466-aba3-e1da5fe5215c/v1/20/user_props/9bcad875-9dbc-4171-87ac-d870a6cce847",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/a5cac111-daee-4466-aba3-e1da5fe5215c/v1/20/user_props/manifest",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/cb7981cb-67c3-4414-a14b-9bafe188a199/v1/21/meta_events/dbb5425b-e824-44cc-8e57-13818c57fd13",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/cb7981cb-67c3-4414-a14b-9bafe188a199/v1/21/user_props/0f2b8c9b-8b2a-4b6a-8c26-f10cd8831900",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/cb7981cb-67c3-4414-a14b-9bafe188a199/v1/21/user_props/manifest",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/efa989e2-81f3-4a25-aa05-c140c2f88e94/v1/20/auth_events/6e628c6c-5bb3-4e16-8aae-7bafafbe890e",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/efa989e2-81f3-4a25-aa05-c140c2f88e94/v1/20/meta_events/219032d9-be49-4223-ae66-04e869da0f66",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/efa989e2-81f3-4a25-aa05-c140c2f88e94/v1/20/user_props/00f140fc-8766-4fc0-9bf2-e5cf51c9478d",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/efa989e2-81f3-4a25-aa05-c140c2f88e94/v1/20/user_props/manifest",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/feed641b-15a5-4a88-9f93-cdfa1d89841c/v1/20/anon_events/91fff9a5-8b6e-4bbb-9baa-5d0848d4181d",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/feed641b-15a5-4a88-9f93-cdfa1d89841c/v1/20/meta_events/c92f3081-b249-453f-8e9b-803cf25d32ea",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/feed641b-15a5-4a88-9f93-cdfa1d89841c/v1/20/user_props/217acb72-cafb-4a80-b40f-f43f32b4d20a",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/feed641b-15a5-4a88-9f93-cdfa1d89841c/v1/20/user_props/manifest",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/feedback/v1/feedback_data_efa989e2-81f3-4a25-aa05-c140c2f88e94_27.0.0.xml",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/e4c7c7ee-4d3b-40e5-17db-1760023ca9e1.run/__sentry-breadcrumb1",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/e4c7c7ee-4d3b-40e5-17db-1760023ca9e1.run/__sentry-breadcrumb2",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/e4c7c7ee-4d3b-40e5-17db-1760023ca9e1.run/__sentry-event",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/external/233b726b-ad9e-4de7-a180-e1bbe49791e5.envelope",
+          "kind": "added"
+        },
+        {
+          "path": "Library/Preferences/com.Adobe.After Effects.27.0.plist",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Preferences/Adobe/After Effects/27.0/Adobe After Effects 27.0 MC Prefs",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Preferences/Adobe/After Effects/27.0/Adobe After Effects 27.0 環境設定.txt",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Preferences/Adobe/After Effects/27.0/Debug Database.txt",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Preferences/Adobe/After Effects/27.0/SCRPriorState.json",
+          "kind": "modified"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/a5cac111-daee-4466-aba3-e1da5fe5215c/v1/20/user_props/4eaba733-61b3-480f-9673-be859bace95f",
+          "kind": "removed"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/cb7981cb-67c3-4414-a14b-9bafe188a199/v1/21/user_props/fce7ccff-045d-4c5e-9ac4-a87f4eab69dd",
+          "kind": "removed"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/efa989e2-81f3-4a25-aa05-c140c2f88e94/v1/20/user_props/e78e294e-c2ec-4d3e-bc2a-d798e87b71da",
+          "kind": "removed"
+        },
+        {
+          "path": "Library/Application Support/com.adobe.dunamis/feed641b-15a5-4a88-9f93-cdfa1d89841c/v1/20/user_props/8112ac9f-c0b6-41bb-92cd-c9e86ea44b53",
+          "kind": "removed"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/818fc803-d613-4a47-b9dd-d3e5538b68ec.run/__sentry-breadcrumb1",
+          "kind": "removed"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/818fc803-d613-4a47-b9dd-d3e5538b68ec.run/__sentry-breadcrumb2",
+          "kind": "removed"
+        },
+        {
+          "path": "Library/Caches/Adobe/After Effects/27.0/SentryIO-db/818fc803-d613-4a47-b9dd-d3e5538b68ec.run/__sentry-event",
+          "kind": "removed"
+        }
+      ],
+      "touched": []
+    }
+  },
+  "sharedKeyDiff": {
+    "added": [],
+    "removed": [],
+    "changed": [
+      "AppStates"
+    ],
+    "contractedOnly": true
+  },
+  "sessionResults": {
+    "info": {
+      "ok": true,
+      "version": "27.0x78"
+    },
+    "windowMove": {
+      "verdict": "performed"
+    }
+  }
+}

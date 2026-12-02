@@ -1,0 +1,704 @@
+{
+  "label": "r5-s9-a",
+  "scenarioId": "RC-S9",
+  "verdict": "blocked",
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:20:40.442Z",
+      "durationMs": 47817,
+      "expected": "owned launch",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "capabilities",
+      "startedAt": "2026-11-29T00:21:28.265Z",
+      "durationMs": 2665,
+      "expected": "capability surface",
+      "actual": {
+        "ownership": "owned",
+        "caps": 30,
+        "names": [
+          {
+            "id": "ae.operation.app.quit",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "execute"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.app.set-environment",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.app.version-info",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.comp.create",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.comp.get-layer",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.comp.get-time",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          },
+          {
+            "id": "ae.operation.comp.info",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.comp.list-layers",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.comp.open-in-viewer",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.effect.apply",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.effect.get-parameter",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.effect.list-parameters",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.effect.set-parameter",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.layer.add-text",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.layer.get-shape-paths",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.layer.get-transform",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          },
+          {
+            "id": "ae.operation.layer.list-effects",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.layer.select",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.layer.set-enabled",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.menu.execute-command",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "execute"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.menu.find-command",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.project.close",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          },
+          {
+            "id": "ae.operation.project.info",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.project.list-comps",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          },
+          {
+            "id": "ae.operation.project.list-items",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.project.open",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.project.snapshot",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          },
+          {
+            "id": "ae.operation.render.frame",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "write"
+            ],
+            "proofLevel": "verified-real-host",
+            "compatibility": {
+              "os": [
+                "win32",
+                "darwin"
+              ]
+            },
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "verified-real-host"
+          },
+          {
+            "id": "ae.operation.tool.get-property",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "read"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          },
+          {
+            "id": "ae.operation.ui.alert",
+            "kind": "semantic-operation",
+            "persistence": "repository",
+            "permissions": [
+              "execute"
+            ],
+            "proofLevel": "automated-test",
+            "compatibility": {},
+            "execution": {
+              "class": "extendscript",
+              "lifecycle": "AE ExtendScript host via file-envelope dispatch",
+              "adapter": "script-invocation",
+              "canRemoteInvoke": true
+            },
+            "implementation": "implemented",
+            "verification": "automated-fake"
+          }
+        ]
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "windowOps-observe",
+      "startedAt": "2026-11-29T00:21:30.932Z",
+      "durationMs": 2930,
+      "expected": "windowOps observe returns data or structured refusal",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:21:33.871Z",
+      "durationMs": 9040,
+      "expected": "close owned",
+      "actual": {
+        "quit": true,
+        "ownership": {
+          "kind": "owned",
+          "evidence": "pid 5572 is still the only instance"
+        }
+      },
+      "evidenceRefs": []
+    }
+  ],
+  "cleanup": {
+    "verdict": "clean",
+    "ref": "/tmp/rc436r5-sessions/r5-s9-a/teardown-618c23f8-893c-4db6-932f-83a5ef4e78fa.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s9-a"
+}

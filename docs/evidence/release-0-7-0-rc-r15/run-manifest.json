@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.rc-run-manifest/v1",
+  "spec": "specs/release-acceptance/spec.md",
+  "createdAt": "2026-12-01",
+  "attempt": "attempt-15 — full-matrix re-verification on the post-#563/#510/#509 freeze. Prior run: rc-r14 (candidate 5996f8f, tarball 92f7c24e…) verified the #552 ADR-0010 pixel/key press stack. This freeze adds since r14: #563 window-ops mutation gate — move/resize/minimize/restore/maximize cleared, focus still refused (PR #564); #509 census occlusion estimate wired into panels/windowops resolve (PR #566); #510 UNKNOWN-hold GUI-lane proof, request-ledger durability across restart, isolation-profile non-contact proof (PRs #567/#568/#569, evidence-only + one src change in #566); #462 dialog-perception real-host readings (PR #565, evidence-only). Harness inherited from rc-r14 with paths/candidate/labels adapted r14→r15.",
+  "candidate": {
+    "commit": "1634c0407fc3d405f780ac045b0e9579149149c2",
+    "tarball": "ido-bata-ae-a8n-0.6.0.tgz",
+    "tarballSha256": "24405af0ef1c7e202e9722e23f55df0ce6101e1958f7fc7d3fa7c4b956387030",
+    "package": "@ido-bata/ae-a8n",
+    "version": "0.6.0",
+    "frozenFrom": "origin/release-0-7-0 HEAD at attempt-15 start (1634c04 = merge of PR #569). npm pack at 1634c04; prepack rebuilt dist and vendor/darwin-{window-ops,input-helpers} via swiftc."
+  },
+  "platform": {
+    "lane": "macos",
+    "os": "macOS 27.2.1 (darwin 27, arm64)",
+    "aeInstall": "verify clone ~/.ae-a8n-verify/Adobe After Effects 2027 (original Adobe signature, ditto copy of /Applications install — user AE prefs/instances untouched)",
+    "aeVersion": "27.0x78 build 78",
+    "foreignInstances": "user AE 2026/2027 may be running (/Applications installs — observe-only, non-interference is part of the test)",
+    "session": "console session uid 501 (isolated-session scenarios remain structurally refused by design)"
+  },
+  "fixture": {
+    "id": "fixture.aep",
+    "path": "docs/evidence/release-0-7-0-rc-r15/fixtures/fixture.aep",
+    "sha256": "d45dc18b93483ccb8a247f5a1b9d7076a2a412b3e86c30c26119bf29b9c54f9e",
+    "contents": "byte-identical carry-over from attempt-8..14 (sha256 verified)"
+  },
+  "consumer": {
+    "surface": "packed-tarball consumer install + AfterEffects.launch/attach/rebuild/terminate + ae.* API",
+    "installDir": "/tmp/rc-r15-consumer (npm install of packed tarball sha256 24405af0…; not committed; vendor/darwin-{window-ops,input-helpers} present in install — #542/#555 verified at packaging level)",
+    "harness": "harness/ inherited from rc-r14, paths adapted rc-r14→rc-r15; CANDIDATE updated to 1634c04/24405af0; ext/rc436-host.jsx regenerated via `ae-a8n extension build` from this tarball (es3Validated, sha256 299b68f2…)",
+    "sessionRoots": "/tmp/rc-r15-sessions"
+  },
+  "budgets": {
+    "readinessProbeMs": 180000,
+    "opBudgets": {
+      "note": "Fixed from docs/evidence/release-0-7-0-g7-baseline-2026-12-01 proposed budgets, pre-registered before this run per spec §6 (unchanged from attempt-9..14)",
+      "lightweightInternalOp_p95_ms": 1500,
+      "lightweightInternalOp_tailAllowance_ms": 15000
+    }
+  },
+  "notes": [
+    "BirthPrefs crash-repair modal hygiene: repeated kill -9 of the verify clone during earlier measurement armed the crash-repair dialog on subsequent launches (AppStates dead records + CrashOccurred/ForceQuitOccured in com.Adobe.After Effects.27.0). Cleared by removing dead-pid AppStates records; live user sessions untouched. If the dialog reappears mid-run it is a human-required class and must be recorded honestly, not bypassed.",
+    "New since r14: window-ops move/resize/minimize/restore/maximize mutations are gate-cleared (#563). S-scenarios that previously could only observe window ops may now exercise them; focus remains refused by design. The #509 occlusion estimate changes PanelSurface.state.occluded from hardcoded unknown to a census-derived value — S13 op battery and panel scenarios may report real occlusion states.",
+    "The #552 pixel/key press channel remains armed (pixelPress:true). S6 (AX-invisible detection) and modal scenarios exercise the surrounding contract; a dedicated auto-safe AX-dead dismissal scenario is tracked under #552 residual evidence."
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "label": "r5-s11-a",
+  "scenarioId": "RC-S11",
+  "verdict": "pass",
+  "steps": [
+    {
+      "stepId": "launch",
+      "startedAt": "2026-11-29T00:23:58.739Z",
+      "durationMs": 18654,
+      "expected": "owned launch",
+      "actual": {},
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "early-windowOps-observe",
+      "startedAt": "2026-11-29T00:24:17.394Z",
+      "durationMs": 1145,
+      "expected": "windowOps state reports axSuspect/focused-only honestly",
+      "actual": {
+        "error": "WindowOpsError",
+        "message": "no window-ops helpers are available on this platform for this session — the darwin helpers need their compiled scripts/isolated-session/window-ops + input-focus binaries (auto-built from source in a repo checkout) and win32 has no window-ops vehicle in this slice"
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "panel-observe-honest",
+      "startedAt": "2026-11-29T00:24:18.539Z",
+      "durationMs": 1,
+      "expected": "panel identify reports not-found/axSuspect, never guesses",
+      "actual": {
+        "capabilities": {
+          "platform": "darwin",
+          "identify": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "resolves through the window-ops AXUIElement enumeration (AXWindows/AXChildren + census attribution), the path #357 proved reaches real AE panels — the System Events enumeration this replaced returned almost nothing on AE. Requires the app to have been frontmost at least once for AX windows to vend (#406); a never-activated instance honestly reports not-found"
+          },
+          "measure": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "OS geometry readback verified on real host (#358); the in-AE channel (ScriptUI Window.size) needs a host-side extension and is not wired yet — readbackSource reports that honestly"
+          },
+          "resize": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "mutate-gui class permitted by panelMutationGate() under the #358 A-SAFETY class decision (docs/gui-supervision-safety-gates.md §panel mutation): the direct-AX `AXUIElementSetAttributeValue` vehicle via the window-ops `act` path, behind owned attribution + GUI lease + in-session identity re-verify. Verified end-to-end on owned AE 2027 (docs/evidence/realhost-2026-11-27/): resize → measure → restore on a real ScriptUI palette. Requires the AX window enumeration, which AE only vends after the app has been frontmost at least once (#406/#357)"
+          },
+          "restore": {
+            "support": "implemented",
+            "verification": "verified on real host",
+            "reason": "same mutate-gui class and vehicle as resize: permitted by panelMutationGate() under the #358 A-SAFETY class decision (docs/gui-supervision-safety-gates.md §panel mutation) — the direct-AX `AXUIElementSetAttributeValue` set back to the frame first resolved by the handle, behind owned attribution + GUI lease + in-session identity re-verify. Verified end-to-end on owned AE 2027 (docs/evidence/realhost-2026-11-27/): resize → measure → restore on a real ScriptUI palette"
+          },
+          "captureRegion": {
+            "support": "implemented",
+            "verification": "automated test",
+            "reason": "screencapture -R is wired but unverified on a real host; point-vs-pixel scale is recorded per artifact"
+          },
+          "captureWindow": {
+            "support": "implemented",
+            "verification": "automated test",
+            "reason": "screencapture -l by CGWindowID is wired but unverified on a real host"
+          },
+          "dockedRegion": {
+            "support": "partial",
+            "verification": "automated test",
+            "reason": "observe-class pane walk is implemented for macOS (#361, ae.dockedPane): bounded AX subtree walk, axPath re-resolution and row enumeration. What AE's AX tree actually exposes for docked panes is unverified on a real host; resize/capture of a docked region remain unsupported because it is not a window"
+          },
+          "inAeReadback": {
+            "support": "unsupported",
+            "verification": "implemented",
+            "reason": "requires a host-side script extension (e.g. ScriptUI Window.size); measure() reports readbackSource honestly until then"
+          }
+        }
+      },
+      "evidenceRefs": []
+    },
+    {
+      "stepId": "close",
+      "startedAt": "2026-11-29T00:24:18.551Z",
+      "durationMs": 6319,
+      "expected": "close owned",
+      "actual": {
+        "quit": true,
+        "ownership": {
+          "kind": "owned",
+          "evidence": "pid 21152 is still the only instance"
+        }
+      },
+      "evidenceRefs": []
+    }
+  ],
+  "cleanup": {
+    "verdict": "clean",
+    "ref": "/tmp/rc436r5-sessions/r5-s11-a/teardown-aab186c1-d0d5-4036-aa6d-8ae4a6fc88d8.json"
+  },
+  "sessionRoot": "/tmp/rc436r5-sessions/r5-s11-a"
+}

@@ -1,0 +1,1653 @@
+{
+  "issue": 494,
+  "phase": "poc-a-observation-axes",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "uid": 501,
+    "at": "2026-11-30T02:00:57.226Z"
+  },
+  "axes": [
+    "census",
+    "ax-raw",
+    "ax-osa",
+    "capture",
+    "ps"
+  ],
+  "controls": {
+    "finderDir": "/tmp/poc494/finder-marker-poc494",
+    "finderOpen": true,
+    "texteditDoc": "/tmp/poc494/marker-poc494.txt",
+    "texteditOpen": true
+  },
+  "ocrLanguages": [
+    "eng",
+    "jpn",
+    "osd"
+  ],
+  "passes": [
+    {
+      "pass": 0,
+      "started": "2026-11-30T01:59:37.297Z",
+      "census": {
+        "ok": true,
+        "ms": 59,
+        "reason": null,
+        "windowTotal": 138
+      },
+      "capture": {
+        "ok": true,
+        "captureMs": 213,
+        "bytes": 886720,
+        "ocr": "ok",
+        "ocrMs": 2214,
+        "ocrChars": 849,
+        "ocrHead": ") /  / ¢"
+      },
+      "targets": [
+        {
+          "pid": 1598,
+          "owner": "CursorUIViewService",
+          "procName": "CursorUIViewService",
+          "executable": "/System/Library/PrivateFrameworks/TextInputUIMacHelper.framework/Versions/A/XPCServices/CursorUIViewService.xpc/Contents/MacOS/CursorUIViewService",
+          "census": {
+            "windowCount": 8,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 51,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 203,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1287,
+          "owner": "Rectangle",
+          "procName": "Rectangle",
+          "executable": "/Applications/Rectangle.app/Contents/MacOS/Rectangle",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 46,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 201,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 12582,
+          "owner": "AutoFill",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 41,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 216,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 11059,
+          "owner": "herdr-ui",
+          "procName": "herdr-ui",
+          "executable": "./target/debug/herdr-ui",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 1,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 112,
+            "trusted": "true",
+            "windowCount": 1,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 315,
+            "windowCount": 1,
+            "error": null
+          }
+        },
+        {
+          "pid": 60569,
+          "owner": "Open and Save Panel Service",
+          "procName": "com.apple.appkit.xpc.openAndSavePanelService",
+          "executable": "/System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 49,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 183,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 90863,
+          "owner": "ChatGPT Computer Use",
+          "procName": "SkyComputerUseService",
+          "executable": "/Users/rebui/.codex/computer-use/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+          "census": {
+            "windowCount": 3,
+            "onScreenCount": 0,
+            "named": 3
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 49,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 203,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 90756,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 47,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 236,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 87364,
+          "owner": "ChatGPT",
+          "procName": "ChatGPT",
+          "executable": "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 47,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 353,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 436,
+          "owner": "Window Server",
+          "procName": "WindowServer",
+          "executable": "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+          "census": {
+            "windowCount": 23,
+            "onScreenCount": 2,
+            "named": 16
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 82,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": false,
+            "ms": 3515,
+            "windowCount": null,
+            "error": "61:81: execution error: System Eventsでエラーが起きました: process \"WindowServer\"を取り出すことはできません。 (-1728)"
+          }
+        },
+        {
+          "pid": 775,
+          "owner": "MenuBarAgent",
+          "procName": "MenuBarAgent",
+          "executable": "/System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 253,
+            "trusted": "true",
+            "windowCount": 7,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 175,
+            "windowCount": 7,
+            "error": null
+          }
+        },
+        {
+          "pid": 736,
+          "owner": "WindowManager",
+          "procName": "WindowManager",
+          "executable": "/System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager",
+          "census": {
+            "windowCount": 13,
+            "onScreenCount": 1,
+            "named": 13
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 32,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 146,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 82124,
+          "owner": "After Effects",
+          "procName": "After Effects",
+          "executable": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects",
+          "census": {
+            "windowCount": 8,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 87,
+            "trusted": "true",
+            "windowCount": 2,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 145,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 13235,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 46,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 167,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 54202,
+          "owner": "WizTreeMac",
+          "procName": "WizTreeMac",
+          "executable": "/Applications/WizTreeMac.app/Contents/MacOS/WizTreeMac",
+          "census": {
+            "windowCount": 8,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 36,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 167,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 54387,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 50,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 167,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 792,
+          "owner": "Muse",
+          "procName": "Muse",
+          "executable": "/Applications/Muse.app/Contents/MacOS/Muse",
+          "census": {
+            "windowCount": 11,
+            "onScreenCount": 0,
+            "named": 3
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 34,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 135,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 804,
+          "owner": "Finder",
+          "procName": "Finder",
+          "executable": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+          "census": {
+            "windowCount": 9,
+            "onScreenCount": 2,
+            "named": 2
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 66,
+            "trusted": "true",
+            "windowCount": 2,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 180,
+            "windowCount": 1,
+            "error": null
+          }
+        },
+        {
+          "pid": 791,
+          "owner": "Ghostty",
+          "procName": "ghostty",
+          "executable": "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 37,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 146,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 40073,
+          "owner": "WebThumbnailExte",
+          "procName": "WebThumbnailExtension",
+          "executable": "/System/Library/ExtensionKit/Extensions/WebThumbnailExtension.appex/Contents/MacOS/WebThumbnailExtension",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 28,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": false,
+            "ms": 3181,
+            "windowCount": null,
+            "error": "70:90: execution error: System Eventsでエラーが起きました: process \"WebThumbnailExtension\"を取り出すことはできません。 (-1728)"
+          }
+        },
+        {
+          "pid": 799,
+          "owner": "コントロールセンター",
+          "procName": "ControlCenter",
+          "executable": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 30,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 113,
+            "windowCount": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "pass": 1,
+      "started": "2026-11-30T02:00:11.237Z",
+      "census": {
+        "ok": true,
+        "ms": 92,
+        "reason": null,
+        "windowTotal": 124
+      },
+      "capture": {
+        "ok": true,
+        "captureMs": 188,
+        "bytes": 941999,
+        "ocr": "ok",
+        "ocrMs": 4824,
+        "ocrChars": 1414,
+        "ocrHead": "@ ChatGPT \"ファイル 編集 表示 ウィンドウ /  / O"
+      },
+      "targets": [
+        {
+          "pid": 35418,
+          "owner": "herdr-ui",
+          "procName": "herdr-ui",
+          "executable": "./target/debug/herdr-ui",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 1,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 25,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 119,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1598,
+          "owner": "CursorUIViewService",
+          "procName": "CursorUIViewService",
+          "executable": "/System/Library/PrivateFrameworks/TextInputUIMacHelper.framework/Versions/A/XPCServices/CursorUIViewService.xpc/Contents/MacOS/CursorUIViewService",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 28,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 99,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 60569,
+          "owner": "Open and Save Panel Service",
+          "procName": "com.apple.appkit.xpc.openAndSavePanelService",
+          "executable": "/System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 100,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 90863,
+          "owner": "ChatGPT Computer Use",
+          "procName": "SkyComputerUseService",
+          "executable": "/Users/rebui/.codex/computer-use/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+          "census": {
+            "windowCount": 3,
+            "onScreenCount": 0,
+            "named": 3
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 118,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 90756,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 34,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 160,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 87364,
+          "owner": "ChatGPT",
+          "procName": "ChatGPT",
+          "executable": "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 32,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 117,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 436,
+          "owner": "Window Server",
+          "procName": "WindowServer",
+          "executable": "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+          "census": {
+            "windowCount": 22,
+            "onScreenCount": 9,
+            "named": 16
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 18,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": false,
+            "ms": 3134,
+            "windowCount": null,
+            "error": "61:81: execution error: System Eventsでエラーが起きました: process \"WindowServer\"を取り出すことはできません。 (-1728)"
+          }
+        },
+        {
+          "pid": 775,
+          "owner": "MenuBarAgent",
+          "procName": "MenuBarAgent",
+          "executable": "/System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent",
+          "census": {
+            "windowCount": 6,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 374,
+            "trusted": "true",
+            "windowCount": 6,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 123,
+            "windowCount": 6,
+            "error": null
+          }
+        },
+        {
+          "pid": 736,
+          "owner": "WindowManager",
+          "procName": "WindowManager",
+          "executable": "/System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager",
+          "census": {
+            "windowCount": 11,
+            "onScreenCount": 11,
+            "named": 11
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 25,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 98,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 82124,
+          "owner": "After Effects",
+          "procName": "After Effects",
+          "executable": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects",
+          "census": {
+            "windowCount": 8,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 69,
+            "trusted": "true",
+            "windowCount": 2,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 104,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 13235,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 125,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 792,
+          "owner": "Muse",
+          "procName": "Muse",
+          "executable": "/Applications/Muse.app/Contents/MacOS/Muse",
+          "census": {
+            "windowCount": 11,
+            "onScreenCount": 2,
+            "named": 3
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 104,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1287,
+          "owner": "Rectangle",
+          "procName": "Rectangle",
+          "executable": "/Applications/Rectangle.app/Contents/MacOS/Rectangle",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 103,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 804,
+          "owner": "Finder",
+          "procName": "Finder",
+          "executable": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+          "census": {
+            "windowCount": 9,
+            "onScreenCount": 4,
+            "named": 2
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 41,
+            "trusted": "true",
+            "windowCount": 2,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 106,
+            "windowCount": 1,
+            "error": null
+          }
+        },
+        {
+          "pid": 791,
+          "owner": "Ghostty",
+          "procName": "ghostty",
+          "executable": "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 25,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 108,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 36729,
+          "owner": "AutoFill",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 159,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 40073,
+          "owner": "WebThumbnailExte",
+          "procName": "WebThumbnailExtension",
+          "executable": "/System/Library/ExtensionKit/Extensions/WebThumbnailExtension.appex/Contents/MacOS/WebThumbnailExtension",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 23,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": false,
+            "ms": 3136,
+            "windowCount": null,
+            "error": "70:90: execution error: System Eventsでエラーが起きました: process \"WebThumbnailExtension\"を取り出すことはできません。 (-1728)"
+          }
+        },
+        {
+          "pid": 799,
+          "owner": "コントロールセンター",
+          "procName": "ControlCenter",
+          "executable": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 32,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 128,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1288,
+          "owner": "RunCat Neo",
+          "procName": "RunCatNeo",
+          "executable": "/Applications/RunCatNeo.app/Contents/MacOS/RunCatNeo",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 30,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 139,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1363,
+          "owner": "UniClipboard",
+          "procName": "uniclip-quick-panel",
+          "executable": "/Applications/UniClipboard.app/Contents/MacOS/uniclip-quick-panel",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 28,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 111,
+            "windowCount": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "pass": 2,
+      "started": "2026-11-30T02:00:45.710Z",
+      "census": {
+        "ok": true,
+        "ms": 59,
+        "reason": null,
+        "windowTotal": 123
+      },
+      "capture": {
+        "ok": true,
+        "captureMs": 160,
+        "bytes": 3176447,
+        "ocr": "ok",
+        "ocrMs": 1920,
+        "ocrChars": 3566,
+        "ocrHead": "S 11月30日(月) 11:00     @ Ghostty File Edit View Window Help                              く se (2  owes we /  / machines   a4          ュ"
+      },
+      "targets": [
+        {
+          "pid": 436,
+          "owner": "Window Server",
+          "procName": "WindowServer",
+          "executable": "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+          "census": {
+            "windowCount": 22,
+            "onScreenCount": 9,
+            "named": 16
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 14,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": false,
+            "ms": 3119,
+            "windowCount": null,
+            "error": "61:81: execution error: System Eventsでエラーが起きました: process \"WindowServer\"を取り出すことはできません。 (-1728)"
+          }
+        },
+        {
+          "pid": 1598,
+          "owner": "CursorUIViewService",
+          "procName": "CursorUIViewService",
+          "executable": "/System/Library/PrivateFrameworks/TextInputUIMacHelper.framework/Versions/A/XPCServices/CursorUIViewService.xpc/Contents/MacOS/CursorUIViewService",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 25,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 93,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 35418,
+          "owner": "herdr-ui",
+          "procName": "herdr-ui",
+          "executable": "./target/debug/herdr-ui",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 1,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 22,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 87,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 60569,
+          "owner": "Open and Save Panel Service",
+          "procName": "com.apple.appkit.xpc.openAndSavePanelService",
+          "executable": "/System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 23,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 93,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 90863,
+          "owner": "ChatGPT Computer Use",
+          "procName": "SkyComputerUseService",
+          "executable": "/Users/rebui/.codex/computer-use/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+          "census": {
+            "windowCount": 3,
+            "onScreenCount": 0,
+            "named": 3
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 25,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 93,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 90756,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 22,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 113,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 87364,
+          "owner": "ChatGPT",
+          "procName": "ChatGPT",
+          "executable": "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 94,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 775,
+          "owner": "MenuBarAgent",
+          "procName": "MenuBarAgent",
+          "executable": "/System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent",
+          "census": {
+            "windowCount": 6,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 220,
+            "trusted": "true",
+            "windowCount": 6,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 178,
+            "windowCount": 6,
+            "error": null
+          }
+        },
+        {
+          "pid": 736,
+          "owner": "WindowManager",
+          "procName": "WindowManager",
+          "executable": "/System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager",
+          "census": {
+            "windowCount": 11,
+            "onScreenCount": 11,
+            "named": 11
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 35,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 140,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 82124,
+          "owner": "After Effects",
+          "procName": "After Effects",
+          "executable": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects",
+          "census": {
+            "windowCount": 8,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 79,
+            "trusted": "true",
+            "windowCount": 2,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 136,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 13235,
+          "owner": "自動入力",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 25,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 149,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 792,
+          "owner": "Muse",
+          "procName": "Muse",
+          "executable": "/Applications/Muse.app/Contents/MacOS/Muse",
+          "census": {
+            "windowCount": 11,
+            "onScreenCount": 2,
+            "named": 3
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 28,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 107,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 804,
+          "owner": "Finder",
+          "procName": "Finder",
+          "executable": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+          "census": {
+            "windowCount": 9,
+            "onScreenCount": 4,
+            "named": 2
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 46,
+            "trusted": "true",
+            "windowCount": 2,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 108,
+            "windowCount": 1,
+            "error": null
+          }
+        },
+        {
+          "pid": 791,
+          "owner": "Ghostty",
+          "procName": "ghostty",
+          "executable": "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+          "census": {
+            "windowCount": 7,
+            "onScreenCount": 2,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 107,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 36729,
+          "owner": "AutoFill",
+          "procName": "com.apple.SafariPlatformSupport.Helper",
+          "executable": "/System/Library/PrivateFrameworks/SafariPlatformSupport.framework/Versions/A/XPCServices/com.apple.SafariPlatformSupport.Helper.xpc/Contents/MacOS/com.apple.SafariPlatformSupport.Helper",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 26,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 143,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 40073,
+          "owner": "WebThumbnailExte",
+          "procName": "WebThumbnailExtension",
+          "executable": "/System/Library/ExtensionKit/Extensions/WebThumbnailExtension.appex/Contents/MacOS/WebThumbnailExtension",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 21,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": false,
+            "ms": 3152,
+            "windowCount": null,
+            "error": "70:90: execution error: System Eventsでエラーが起きました: process \"WebThumbnailExtension\"を取り出すことはできません。 (-1728)"
+          }
+        },
+        {
+          "pid": 799,
+          "owner": "コントロールセンター",
+          "procName": "ControlCenter",
+          "executable": "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 23,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 82,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1288,
+          "owner": "RunCat Neo",
+          "procName": "RunCatNeo",
+          "executable": "/Applications/RunCatNeo.app/Contents/MacOS/RunCatNeo",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 23,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 179,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1363,
+          "owner": "UniClipboard",
+          "procName": "uniclip-quick-panel",
+          "executable": "/Applications/UniClipboard.app/Contents/MacOS/uniclip-quick-panel",
+          "census": {
+            "windowCount": 1,
+            "onScreenCount": 0,
+            "named": 1
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 30,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 134,
+            "windowCount": 0,
+            "error": null
+          }
+        },
+        {
+          "pid": 1207,
+          "owner": "AltTab",
+          "procName": "AltTab",
+          "executable": "/Applications/AltTab.app/Contents/MacOS/AltTab",
+          "census": {
+            "windowCount": 2,
+            "onScreenCount": 0,
+            "named": 0
+          },
+          "ps": true,
+          "axRaw": {
+            "ok": true,
+            "ms": 36,
+            "trusted": "true",
+            "windowCount": 0,
+            "answered": true,
+            "stderr": ""
+          },
+          "axOsa": {
+            "ok": true,
+            "ms": 273,
+            "windowCount": 0,
+            "error": null
+          }
+        }
+      ]
+    }
+  ]
+}

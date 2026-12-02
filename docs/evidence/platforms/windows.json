@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "windows",
-  "commit": "e3326782ca150f59092c7670877813fe5381dd18",
-  "tarballSha256": "f04768d18f90b1189f1a05e5cda6e764a73f553b988126bb00d28c369358e87c",
-  "recordedAt": "2026-11-18",
-  "verdict": "pass",
-  "evidence": "docs/evidence/windows-2026-11-18/ (packaged 0.3.0 local E2E 2/2 PASS on AE 2027 27.0 via herdr device-windows; scoped guarantee per owner decision — isolated T092 rows remain UNVERIFIED in #74)"
+  "commit": "5b3d461038ecd11076b3bfec90a4482ebcc5243b",
+  "tarballSha256": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
+  "recordedAt": "2026-12-03",
+  "verdict": "unverified",
+  "evidence": "no windows-lane run bound to candidate 5b3d461; attempt-18 windows lane absent (docs/evidence/release-0-7-0-rc-r18 is darwin-only per run manifest); earlier windows evidence bound older commits and does not verify this candidate's GUI/supervision/dispatcher scope; declared unverified in package description, README and CHANGELOG"
 }

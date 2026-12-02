@@ -1,0 +1,104 @@
+{
+  "schema": "a8n.poc-attach-gui-state-598/v1",
+  "at": "2026-12-02T05:14:14.097Z",
+  "checks": {
+    "launch-owned": {
+      "ok": true,
+      "detail": {
+        "pid": 88204
+      }
+    },
+    "attach-ownership": {
+      "ok": true,
+      "detail": {
+        "kind": "attached",
+        "evidence": "attached to pid 88204 (the process running since 2026-12-02T05:14:14.000Z); it was already running and is not this session's to quit in the session of rebui (uid 501, asid 105698)"
+      }
+    },
+    "observation-target-attested": {
+      "ok": true,
+      "detail": {
+        "observation": {
+          "pid": 88204
+        },
+        "ownedPid": 88204
+      }
+    },
+    "recovery-target-still-null": {
+      "ok": true,
+      "detail": "attach must never gain mutation/recovery authority"
+    },
+    "guiState-observed-before-modal": {
+      "ok": true,
+      "detail": {
+        "status": "observed",
+        "windows": 2
+      }
+    },
+    "guiState-sees-blocking-modal": {
+      "ok": true,
+      "detail": {
+        "status": "observed",
+        "blocking": [
+          {
+            "title": "Unexpected modal injected by poc-462",
+            "role": "AXLayoutArea"
+          }
+        ],
+        "windowCount": 3
+      }
+    }
+  },
+  "polls": [],
+  "outcome": "pass",
+  "ownedPid": 88204,
+  "attachedOwnership": {
+    "kind": "attached",
+    "evidence": "attached to pid 88204 (the process running since 2026-12-02T05:14:14.000Z); it was already running and is not this session's to quit in the session of rebui (uid 501, asid 105698)"
+  },
+  "observationTarget": {
+    "pid": 88204
+  },
+  "recoveryTarget": null,
+  "guiStateBefore": {
+    "status": "observed",
+    "reason": null,
+    "windowCount": 2,
+    "blockingCount": 0,
+    "windows": [
+      {
+        "title": "名称未設定プロジェクト",
+        "role": "AXLayoutArea",
+        "blocking": false
+      },
+      {
+        "title": "",
+        "role": "AXLayoutArea",
+        "blocking": false
+      }
+    ]
+  },
+  "guiStateDuring": {
+    "status": "observed",
+    "reason": null,
+    "windowCount": 3,
+    "blockingCount": 1,
+    "windows": [
+      {
+        "title": "Unexpected modal injected by poc-462",
+        "role": "AXLayoutArea",
+        "blocking": true
+      },
+      {
+        "title": "",
+        "role": "AXLayoutArea",
+        "blocking": false
+      },
+      {
+        "title": "名称未設定プロジェクト",
+        "role": "AXLayoutArea",
+        "blocking": false
+      }
+    ]
+  }
+}

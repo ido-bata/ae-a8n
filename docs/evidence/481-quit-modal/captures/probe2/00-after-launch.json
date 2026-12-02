@@ -1,0 +1,56 @@
+{
+  "status": "observed",
+  "windows": [],
+  "axSuspect": true,
+  "axSuspectReason": "the AX window listing is empty while the WindowServer census lists 7 window(s) for pid 97786 — the app may not vend AX windows at all (After Effects, #406) or the listing is untrusted; only AXFocusedWindow is reachable",
+  "assessment": {
+    "action": "none",
+    "code": null,
+    "detail": "no blocking window was observed",
+    "window": null
+  },
+  "dialogReadings": [
+    {
+      "surfaceId": "census:994",
+      "confidence": "partial",
+      "bodyText": "freee                           »\nFaYrIk =\nQ\n名前     -~ % 種類     サイズ フレ.…\nwa\nae mE? sbp 面              ーノ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:993",
+      "confidence": "partial",
+      "bodyText": "re 人@ @ 名称未設定プロジェクト                                                                                                                                                ハバ\nMyvi sti C8 OFO4T 729 8,       Manlozarr7 eX                                      デフォルト = レビュー      学習      小さい画面      標準      ととととか      > Be\nx &@ コンポジション (なし) =   エフェクトコントロール (なし)                                                     ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:997",
+      "confidence": "partial",
+      "bodyText": "iieriffecteイマンイリ幸信コンポジション マニンク ニン0ランのシドン            ベベルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:989",
+      "confidence": "unreadable",
+      "buttons": [],
+      "unreadableReason": "OCR ran but the capture held no recognizable text (blank or fully transparent surface)"
+    },
+    {
+      "surfaceId": "census:995",
+      "confidence": "partial",
+      "bodyText": "仙還SRIGGlGEス2            AVF",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:998",
+      "confidence": "partial",
+      "bodyText": "@ AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": []
+    },
+    {
+      "surfaceId": "census:996",
+      "confidence": "partial",
+      "bodyText": "@ 。 AfterEffects ファイル 編集 コンポジション レイヤー エフェクト アニメーション 表示 ウィンドウ           ヘルプ",
+      "buttons": []
+    }
+  ]
+}
