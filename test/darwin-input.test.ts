@@ -33,9 +33,11 @@ import {
   darwinImeOps,
   darwinInputOps,
   darwinInputPoster,
+  darwinSegmentedDrag,
   type DarwinInputExec,
   type DarwinInputHelper,
 } from "../src/input/darwin.js";
+import type { DragDropVerdict } from "../src/dragdrop/types.js";
 
 const SCRIPT_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -459,4 +461,129 @@ describe("isolated-session input helpers", () => {
     // needs real headroom (same reason the osacompile test carries 30s).
     300_000,
   );
+});
+
+// MARK: - darwinSegmentedDrag (#603)
+
+describe("darwinSegmentedDrag", () => {
+  const OWNED = 4242;
+  const FROM = { x: 100, y: 400 };
+  const TO = { x: 300, y: 400 };
+
+  function fakeChannels(verdict: DragDropVerdict = "performed") {
+    const calls: string[] = [];
+    const channels = {
+      press: (p: { x: number; y: number }) => {
+        calls.push(`press@${p.x},${p.y}`);
+        return verdict;
+      },
+      move: (p: { x: number; y: number }) => {
+        calls.push(`move@${p.x},${p.y}`);
+        return verdict;
+      },
+      release: (p: { x: number; y: number }) => {
+        calls.push(`release@${p.x},${p.y}`);
+        return verdict;
+      },
+    };
+    return { channels, calls };
+  }
+
+  const ownedTopmost = () => ({ pid: OWNED });
+
+  it("posts press → interpolated moves → release when the owned pid stays topmost", async () => {
+    const { channels, calls } = fakeChannels();
+    const drag = darwinSegmentedDrag({
+      channels,
+      topmostAt: ownedTopmost,
+      ownedPid: OWNED,
+      segments: 4,
+    });
+    await expect(drag(FROM, TO)).resolves.toBe(true);
+    expect(calls[0]).toBe("press@100,400");
+    expect(calls.at(-1)).toBe("release@300,400");
+    expect(calls.filter((c) => c.startsWith("move@"))).toHaveLength(4);
+    expect(calls[1]).toBe("move@150,400");
+  });
+
+  it("returns false without posting when a foreign window covers the start point", async () => {
+    const { channels, calls } = fakeChannels();
+    const drag = darwinSegmentedDrag({
+      channels,
+      topmostAt: () => ({ pid: 999 }),
+      ownedPid: OWNED,
+    });
+    await expect(drag(FROM, TO)).resolves.toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("aborts mid-drag on a foreign topmost and releases at the last verified point", async () => {
+    const { channels, calls } = fakeChannels();
+    // Owned until x=200, foreign beyond it.
+    const drag = darwinSegmentedDrag({
+      channels,
+      topmostAt: (p) => ({ pid: p.x <= 200 ? OWNED : 999 }),
+      ownedPid: OWNED,
+      segments: 4,
+    });
+    await expect(drag(FROM, TO)).rejects.toThrow(/topmost/);
+    // press + moves at x=150,200 posted; the x=250 check aborted before
+    // its move; release landed at the last verified point (200,400).
+    expect(calls).toEqual([
+      "press@100,400",
+      "move@150,400",
+      "move@200,400",
+      "release@200,400",
+    ]);
+  });
+
+  it("returns false when press reports not-performed (provable non-post)", async () => {
+    const { channels, calls } = fakeChannels("not-performed");
+    const drag = darwinSegmentedDrag({
+      channels,
+      topmostAt: ownedTopmost,
+      ownedPid: OWNED,
+    });
+    await expect(drag(FROM, TO)).resolves.toBe(false);
+    expect(calls).toEqual(["press@100,400"]);
+  });
+
+  it("throws indeterminate when a mid-drag segment reports failed", async () => {
+    let n = 0;
+    const calls: string[] = [];
+    const drag = darwinSegmentedDrag({
+      channels: {
+        press: () => "performed" as const,
+        move: () => {
+          n += 1;
+          calls.push(`move${n}`);
+          return n === 2 ? ("failed" as const) : ("performed" as const);
+        },
+        release: (p: { x: number; y: number }) => {
+          calls.push(`release@${p.x},${p.y}`);
+          return "performed" as const;
+        },
+      },
+      topmostAt: ownedTopmost,
+      ownedPid: OWNED,
+      segments: 4,
+    });
+    await expect(drag(FROM, TO)).rejects.toThrow(/verdict failed/);
+    // The failed move's point was not verified — release lands on the
+    // previous segment's point (x=150).
+    expect(calls.at(-1)).toBe("release@150,400");
+  });
+
+  it("treats a census failure before press as a provable non-post", async () => {
+    const { channels, calls } = fakeChannels();
+    const drag = darwinSegmentedDrag({
+      channels,
+      topmostAt: () => {
+        throw new Error("census unavailable");
+      },
+      ownedPid: OWNED,
+    });
+    await expect(drag(FROM, TO)).resolves.toBe(false);
+    expect(calls).toEqual([]);
+  });
 });

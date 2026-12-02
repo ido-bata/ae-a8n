@@ -16,8 +16,9 @@
  *     refuses until the A-SAFETY review
  *     (`docs/gui-supervision-safety-gates.md`) clears the class — see
  *     `timelineCapabilities()`.
- *   - `scrub` additionally needs the mouse-drag vehicle, which lands
- *     with the B-IME helpers (#372/#373); until then it reports
+ *   - `scrub`'s drag vehicle is the compiled `input-drag` helper
+ *     (#422's CGEvent segments, composed with per-segment topmost
+ *     census checks); when the helpers are not built the op reports
  *     `unsupported` at preflight even if the gate were opened.
  *   - `rows()` is observe-class and runs wherever an owned target is
  *     attested.
@@ -34,6 +35,18 @@ import {
 } from "../timeline/controller.js";
 import { timelineMutationGate } from "../timeline/gate.js";
 import {
+  darwinDragChannels,
+  darwinSegmentedDrag,
+  sessionInputExec,
+  type DarwinDragChannels,
+} from "../input/darwin.js";
+import { ensureDarwinInputHelpers } from "./input.js";
+import { runInSession } from "../driver/mac-session.js";
+import {
+  topmostWindowAtPoint,
+  windowServerCensus,
+} from "../platform/darwin/window-census.js";
+import {
   TimelineError,
   type NavigateKeyframeRequest,
   type NavigateKeyframeResult,
@@ -47,7 +60,11 @@ import {
 import type { DockedPaneRow } from "../panels/docked/index.js";
 import type { CompInfo, CompTime, LayerInfo, PropertyInfo } from "./types.js";
 import type { GuiObservationTarget } from "./gui-state.js";
-import { MacGuiRecovery, type GuiRecoveryOptions } from "../driver/gui-recovery.js";
+import {
+  censusRunnerInSession,
+  MacGuiRecovery,
+  type GuiRecoveryOptions,
+} from "../driver/gui-recovery.js";
 import type { Session } from "./session.js";
 import { observeOp, type OpTelemetry } from "../observability/telemetry.js";
 import {
@@ -173,7 +190,74 @@ export type TimelineSeams = DockedPaneSeams & {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => Date;
   readonly newOperationId?: () => string;
+  /** Compiled input-helper directory override (tests). */
+  readonly helpersDir?: string;
+  /**
+   * Drag-channel override — production composes the compiled
+   * `input-drag` helper's press/move/release segments; tests inject a
+   * fake. Unset builds the real vehicle when `helpersDir` (or the
+   * discovered helper dir) provides it, and leaves `drag` absent —
+   * `unsupported` at preflight — when it does not.
+   */
+  readonly dragChannels?: Pick<
+    DarwinDragChannels,
+    "press" | "move" | "release"
+  >;
 };
+
+/**
+ * The scrub drag vehicle (#603): the compiled `input-drag` helper's
+ * segmented press/move/release composed with a per-segment topmost
+ * census check against the owned pid — the same foreign-abort rule the
+ * drag-drop element drags follow. Absent helpers (or an explicit
+ * `dragChannels: null`-equivalent via no helpers) leave `drag` unset so
+ * the controller refuses `unsupported` rather than posting anything.
+ */
+function timelineDrag(
+  seams: TimelineSeams,
+  target: GuiObservationTarget,
+): NonNullable<TimelineMouseOps["drag"]> | null {
+  const helpersDir = seams.helpersDir ?? ensureDarwinInputHelpers();
+  const channels =
+    seams.dragChannels ??
+    (helpersDir === null
+      ? null
+      : darwinDragChannels(
+          sessionInputExec({
+            session: target.session,
+            helpersDir,
+            // A full scrub is ~12 helper invocations plus session
+            // watchdogs; match the drag-drop exec budget.
+            timeoutMs: 120_000,
+          }),
+          { tap: "session" },
+        ));
+  if (channels === null) {
+    return null;
+  }
+  const census =
+    seams.census ??
+    (() =>
+      windowServerCensus(
+        seams.censusRun ??
+          censusRunnerInSession(
+            target.session,
+            seams.runSession ?? runInSession,
+          ),
+      ));
+  return darwinSegmentedDrag({
+    channels,
+    ownedPid: target.pid,
+    topmostAt: (point) => {
+      const result = census();
+      if (!result.available) {
+        throw new Error(`window census unavailable: ${result.reason}`);
+      }
+      const top = topmostWindowAtPoint(result.windows, point);
+      return top === null ? null : { pid: top.pid };
+    },
+  });
+}
 
 /**
  * Bind the platform-neutral controller to the macOS GUI recovery and the
@@ -211,6 +295,7 @@ function macTimelineOps(
     ...guiSeams,
   };
   const mutator = new MacGuiRecovery(base);
+  const drag = timelineDrag(seams, target);
   return {
     pane: new DockedPaneObserver({
       pid: target.pid,
@@ -219,10 +304,12 @@ function macTimelineOps(
     }),
     mouse: {
       // clickAt returns false on a provable non-post; the controller
-      // maps that to `refused`. `drag` is deliberately absent: the
-      // CGEvent drag vehicle is B-IME's (#372/#373), so scrub reports
-      // `unsupported` until it lands — never a fake drag.
+      // maps that to `refused`. `drag` is the compiled `input-drag`
+      // helper's segmented vehicle (#422) composed with per-segment
+      // topmost census checks — absent helpers leave it unset so scrub
+      // reports `unsupported`, never a fake drag.
       click: (x, y) => mutator.clickAt(x, y),
+      ...(drag === null ? {} : { drag }),
     },
     readback: {
       comp: (name) =>
