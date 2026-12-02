@@ -26,9 +26,8 @@
  *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-<date>/supervision-322.json
  */
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
