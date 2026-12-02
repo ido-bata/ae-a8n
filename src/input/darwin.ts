@@ -49,6 +49,7 @@ import type { InputClipboardOps, InputImeOps } from "./runner.js";
 import type {
   ClipboardSnapshot,
   FocusHolder,
+  InputMouseEvent,
   InputPoster,
 } from "./types.js";
 import type {
@@ -220,9 +221,68 @@ export function darwinInputPoster(
       assertNameArg("input-source", mode, "ime mode");
       run(exec, "input-source", ["select", "--mode", mode]);
     },
-    // mouse is deliberately absent: drag/scroll/hover have no helper in
-    // this slice, and a missing channel makes the runner refuse
-    // `unsupported` at preflight rather than post blind.
+    mouse: darwinInputMouse(exec, { tap }),
+  };
+}
+
+/**
+ * The `InputPoster.mouse` channel (#596): session-tap CGEvent mouse
+ * delivery through the compiled `input-mouse`/`input-drag` helpers.
+ * Coordinates arrive already re-verified by the caller (census-gated
+ * frame points) — this channel posts what it is given and nothing
+ * else.
+ *
+ * - `click` → `input-mouse click` (move + press + release).
+ * - `drag` → `input-drag press` + interpolated `move`s + `release`,
+ *   the same vehicle `ae.dragDrop()` uses; a non-`performed` segment
+ *   verdict throws so the runner records an honest failure.
+ * - `scroll`/`hover` have no helper in this slice — they throw
+ *   `DarwinInputError` rather than posting blind; the op fails
+ *   honestly instead of silently dropping the event.
+ */
+export function darwinInputMouse(
+  exec: DarwinInputExec,
+  options: { readonly tap?: "hid" | "session" | undefined } = {},
+): (event: InputMouseEvent) => void {
+  const tap = options.tap ?? "session";
+  const click = darwinMouseClick(exec, { tap });
+  const drag = darwinDragChannels(exec, { tap });
+  const DRAG_SEGMENTS = 24;
+  const requirePerformed = (verdict: DragDropVerdict, what: string) => {
+    if (verdict !== "performed") {
+      throw new DarwinInputError(
+        "input-drag",
+        1,
+        `${what} reported verdict "${verdict}" — the drag may be partial`,
+      );
+    }
+  };
+  return (event) => {
+    if (event.type === "click") {
+      click({ x: event.x, y: event.y, button: event.button });
+      return;
+    }
+    if (event.type === "drag") {
+      requirePerformed(drag.press(event.from), "drag press");
+      for (let i = 1; i <= DRAG_SEGMENTS; i += 1) {
+        const t = i / DRAG_SEGMENTS;
+        requirePerformed(
+          drag.move({
+            x: event.from.x + (event.to.x - event.from.x) * t,
+            y: event.from.y + (event.to.y - event.from.y) * t,
+          }),
+          `drag move ${i}/${DRAG_SEGMENTS}`,
+        );
+      }
+      requirePerformed(drag.release(event.to), "drag release");
+      return;
+    }
+    throw new DarwinInputError(
+      "input-mouse",
+      2,
+      `mouse ${event.type} has no delivery helper in this slice — ` +
+        "refusing rather than posting blind (scroll/hover stay unsupported)",
+    );
   };
 }
 

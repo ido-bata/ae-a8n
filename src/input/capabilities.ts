@@ -255,9 +255,11 @@ function inputCapabilitiesBase(
       verification: "automated test",
       gate: "closed",
       reason:
-        "click delivery exists for dialog recovery but drag/scroll/hover " +
-        "are new and unverified; coordinates must come from the " +
-        "re-verified element frame, never remembered positions",
+        "click and drag delivery are wired through the session-tap " +
+        "input-mouse/input-drag helpers (#596); scroll/hover have no " +
+        "helper and refuse honestly. Coordinates must come from the " +
+        "re-verified element frame, never remembered positions; the " +
+        "class stays gate-closed pending A-SAFETY and real-host proof",
     },
     imeMode: gated(
       "unverified",

@@ -57,6 +57,7 @@ import {
   inputForTarget,
   inputSessionKind,
 } from "./input.js";
+import type { GlobalInputAuthorization } from "../input/types.js";
 import type { InputCapabilities } from "../input/capabilities.js";
 import {
   type FileDialog,
@@ -1159,9 +1160,24 @@ export class AfterEffects {
    * owned target is attested or the platform cannot resolve targets.
    *
    * `locator` names the surface exactly as `ae.panel(locator)` does.
+   *
+   * `options.authorization` is the caller-supplied `GlobalInputAuthorization`
+   * grant (spec §5.4, #596): a `"session"` grant names a dedicated session
+   * id, a `"target"` grant names pid + surface key + operation classes.
+   * The grant is verified per operation by `inputAuthorizationVerdict` —
+   * a mismatched or absent grant still refuses honestly. Supplying a
+   * grant never bypasses `inputMutationGate()`: today every mutation
+   * class stays refused until the A-SAFETY audit clears it.
    */
-  input(locator: PanelLocator): Input {
-    return inputForTarget(this.recoveryTarget(), locator, {}, this.#session.telemetry);
+  input(
+    locator: PanelLocator,
+    options: { authorization?: GlobalInputAuthorization } = {},
+  ): Input {
+    const seams =
+      options.authorization === undefined
+        ? {}
+        : { authorization: options.authorization };
+    return inputForTarget(this.recoveryTarget(), locator, seams, this.#session.telemetry);
   }
 
   /**

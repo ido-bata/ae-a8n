@@ -128,10 +128,73 @@ describe("darwinInputPoster argv construction", () => {
     });
   });
 
-  it("exposes no mouse channel — unimplemented helpers refuse at preflight", () => {
-    const { exec } = fakeExec();
+  it("routes mouse click through input-mouse with the session tap", () => {
+    const { exec, calls } = fakeExec();
     const poster = darwinInputPoster(exec);
-    expect("mouse" in poster).toBe(false);
+    poster.mouse!({ type: "click", x: 640.4, y: 480.6, button: "right" });
+    expect(calls).toEqual([
+      {
+        helper: "input-mouse",
+        args: ["click", "--x", "640", "--y", "481", "--button", "right", "--tap", "session"],
+      },
+    ]);
+  });
+
+  it("routes mouse drag through input-drag press/move/release", () => {
+    const { exec, calls } = fakeExec((_helper, args) =>
+      okJson(
+        `{"ok":true,"action":"${args[0]}","verdict":"performed","x":0,"y":0,"channel":"session"}`,
+      ),
+    );
+    const poster = darwinInputPoster(exec);
+    poster.mouse!({
+      type: "drag",
+      from: { x: 100, y: 100 },
+      to: { x: 200, y: 148 },
+    });
+    // press + 24 interpolated moves + release = 26 calls, in order.
+    expect(calls).toHaveLength(26);
+    expect(calls[0]).toEqual({
+      helper: "input-drag",
+      args: ["press", "--x", "100", "--y", "100", "--tap", "session"],
+    });
+    expect(calls[1]?.args.slice(0, 2)).toEqual(["move", "--x"]);
+    expect(calls[24]?.args.slice(0, 2)).toEqual(["move", "--x"]);
+    expect(calls[25]).toEqual({
+      helper: "input-drag",
+      args: ["release", "--x", "200", "--y", "148", "--tap", "session"],
+    });
+    // The last move lands on the destination before release.
+    expect(calls[24]?.args).toContain("200");
+    expect(calls[24]?.args).toContain("148");
+  });
+
+  it("refuses scroll/hover honestly — no helper exists", () => {
+    const { exec, calls } = fakeExec();
+    const poster = darwinInputPoster(exec);
+    expect(() =>
+      poster.mouse!({ type: "scroll", x: 1, y: 2, dx: 0, dy: -3 }),
+    ).toThrow(DarwinInputError);
+    expect(() => poster.mouse!({ type: "hover", x: 1, y: 2 })).toThrow(
+      DarwinInputError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("throws when a drag segment reports a non-performed verdict", () => {
+    const { exec } = fakeExec((_helper, args) =>
+      args[0] === "press"
+        ? okJson('{"ok":true,"action":"press","verdict":"performed"}')
+        : okJson('{"ok":true,"action":"move","verdict":"not-performed","reason":"x"}'),
+    );
+    const poster = darwinInputPoster(exec);
+    expect(() =>
+      poster.mouse!({
+        type: "drag",
+        from: { x: 0, y: 0 },
+        to: { x: 10, y: 10 },
+      }),
+    ).toThrow(DarwinInputError);
   });
 });
 
