@@ -314,6 +314,26 @@ async function main() {
     const frame = main.frame;
     evidence.windowFrame = frame;
 
+    // The census sees every Space; a target window parked on a
+    // non-visible Space can never receive the tap. Bail before burning
+    // a sweep — and before any event could land on the visible Space's
+    // foreign windows.
+    const targetVisible = (() => {
+      const c = censusFn();
+      if (!c.available) return null;
+      return c.windows.some(
+        (w) => w.pid === target.pid && w.onScreen === true && w.bounds !== null &&
+          w.bounds.width >= frame.width * 0.9,
+      );
+    })();
+    step("target-visibility", { onScreen: targetVisible });
+    if (targetVisible === false) {
+      evidence.outcome = "interfered-foreign-window";
+      evidence.reason = "target window is not on the visible Space";
+      emit(evidence, outPath);
+      return;
+    }
+
     const tNow = async () => {
       const t = await comp.time();
       return { seconds: t.time, frame: t.frame };
@@ -335,6 +355,11 @@ async function main() {
       const c = censusFn();
       const rs = c.available ? c.windows : [];
       for (const w of rs) {
+        // Census lists windows on every Space (optionAll). Only
+        // on-screen rows can be hit-test targets for a session tap —
+        // an off-Space AE window would otherwise mask the foreign
+        // window actually under the point and defeat the yield check.
+        if (w.onScreen === false || (w.layer ?? 0) < 0) continue;
         const b = w.bounds;
         if (b === null) continue;
         if (x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height) {
