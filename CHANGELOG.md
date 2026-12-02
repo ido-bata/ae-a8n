@@ -15,6 +15,13 @@ machine-readable guarantee boundary is
 most GUI ops are `automated test` verified — real-host reach is
 recorded per row, never assumed.
 
+Publication scope: the release is staged under `next` and promoted to
+`latest` through the managed evidence gate. `latest` carries an
+owner-approved scoped guarantee — macOS real-host acceptance is bound
+to the candidate, the GUI surface stays experimental, and Windows
+real-host evidence for this candidate is unverified and declared rather
+than claimed.
+
 ### Added
 
 - **Operation contract and execution store** (#507,
@@ -119,9 +126,10 @@ recorded per row, never assumed.
 - **Windows lane.** Supervision observation is implemented for
   Windows, but no Windows dialog class is measured safe to press,
   helper/invisible windows can still false-block (#329, open), and
-  Windows real-host evidence for the 0.7.0 GUI surface is absent —
-  the `next` dist-tag scope stated in the package description and
-  README applies.
+  Windows real-host evidence for the 0.7.0 GUI surface is absent. The
+  gap is declared in the package description, README and this
+  changelog; `latest` promotion is allowed only through that declared
+  scoped guarantee.
 - **Modal coverage is bounded.** Auto-press covers measured
   auto-safe classes only; consent/data classes and unproven
   ownership escalate to typed `needs-human`/refusal by design.

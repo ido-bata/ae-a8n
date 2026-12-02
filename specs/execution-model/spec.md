@@ -52,6 +52,6 @@ changes, automatic installs, or fake green.
 2. **Library #99**: Normal-user install/reconnect succeeds twice on macOS and Windows. Session ownership, wrong-target refusal, intentional error, trace, frame output and exit cleanup are verified. No fixed UID, local checkout or terminal brand.
 3. **Remote #99**: Dedicated-host unattended command succeeds from a different controller; host refuses wrong signed agent/job; no console disturbance, duplicated execution or unauthorized writes; disconnect/quarantine measured.
 4. **Consumer #99**: ae-test #19 and Aulymo #332/#333 use the same published bytes and exercise an actual static extension operation; both success and failure are observed.
-5. **Release gate**: No `latest` promotion without exact build/host evidence and #63/#75 gates. Unsupported or experimental paths remain documented and disabled by default.
+5. **Release gate**: No `latest` promotion without the managed evidence gate (#63/#75) bound to the exact candidate. Unsupported or experimental paths remain documented and disabled by default; declared-unverified platform scope stays inside the owner-approved guarantee boundary.
 
 Existing [isolated AE spec](../isolated-ae/spec.md) remains the record of the original same-machine test-user requirement. ADR-0003 supersedes its *default execution assumption*, **not** the requirement for proven non-interference or the need to investigate optional same-machine isolation.

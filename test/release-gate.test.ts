@@ -3,10 +3,10 @@
  *
  * `latest` promotion is fail-closed: every supported platform needs a
  * current real-host record bound to the exact candidate commit and tarball.
- * `next` staging may carry Windows as `unverified`, and only while the
- * package description and README still declare the gap. The fixtures here
- * stand in for `docs/evidence/platforms/<platform>.json`; the real records
- * are written by the human release step from acceptance runs.
+ * macOS must pass; Windows may stay `unverified` on either tag only while
+ * the package description and README still declare the gap. The fixtures
+ * here stand in for `docs/evidence/platforms/<platform>.json`; the real
+ * records are written by the human release step from acceptance runs.
  */
 
 import { execFileSync } from "node:child_process";
@@ -99,11 +99,27 @@ describe("evaluateEvidenceGate", () => {
     expect(verdict.reasons).toContain("stale-evidence:windows:tarball");
   });
 
-  it("denies latest on an unverified verdict even when current", () => {
+  it("allows latest with Windows unverified while README and description declare it", () => {
     const verdict = evaluate({
       records: records({ windows: record("windows", { verdict: "unverified" }) }),
     });
-    expect(verdict.reasons).toContain("not-passed:windows:unverified");
+    expect(verdict.action).toBe("allow");
+    expect(verdict.notes.join(" ")).toContain("UNVERIFIED");
+  });
+
+  it("denies latest with Windows unverified once the declaration is gone", () => {
+    const verdict = evaluate({
+      records: records({ windows: record("windows", { verdict: "unverified" }) }),
+      declarations: UNDECLARED,
+    });
+    expect(verdict.reasons).toContain("unverified-undeclared:windows");
+  });
+
+  it("denies latest when macOS is unverified — the carve-out is Windows only", () => {
+    const verdict = evaluate({
+      records: records({ macos: record("macos", { verdict: "unverified" }) }),
+    });
+    expect(verdict.reasons).toContain("not-passed:macos:unverified");
   });
 
   it("denies any failed verdict", () => {
