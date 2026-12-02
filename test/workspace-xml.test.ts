@@ -382,6 +382,13 @@ describe("workspace-xml reader", () => {
       ).toEqual(["A & B"]);
     });
 
+    it("falls back to prop.map UserName entries (real AE 2027 layout)", () => {
+      const xml = `<prop.map version='4'><prop.list>
+<prop.pair><key>UserName</key><ustring>デフォルト</ustring></prop.pair>
+</prop.list></prop.map>`;
+      expect(extractWorkspaceNames(xml)).toEqual(["デフォルト"]);
+    });
+
     it("returns an empty list for unrelated XML", () => {
       expect(extractWorkspaceNames(`<root><a>1</a></root>`)).toEqual([]);
     });
