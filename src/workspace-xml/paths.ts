@@ -228,7 +228,10 @@ function storePathsFor(
   let entries: string[];
   try {
     entries = readdirSync(preferencesDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() || entry.isFile())
+      .filter(
+        (entry) =>
+          entry.isDirectory() || entry.isFile() || entry.isSymbolicLink(),
+      )
       .map((entry) => entry.name);
   } catch {
     return [];
