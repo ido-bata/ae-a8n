@@ -71,6 +71,40 @@ await comp.addTextLayer({ name: "hold-BBB", text: "BBB" });
 await comp.openInViewer();
 console.log(`COMP ${compName} ready; holding ${Math.round(opt.holdMs / 1000)}s`);
 
+// Reset to the デフォルト workspace first — a restored workspace may
+// not dock the Timeline panel at all (see poc-timeline-calibrate).
+try {
+  execFileSync("/usr/bin/osascript", ["-e", `
+    tell application "System Events"
+      tell (first process whose unix id is ${target?.pid ?? -1})
+        set frontmost to true
+        delay 0.4
+        set wsItem to missing value
+        set items_ to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+        repeat with n in items_
+          if n starts with "ワークスペース" then
+            set wsItem to menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            exit repeat
+          end if
+        end repeat
+        if wsItem is not missing value then
+          set subNames to name of every menu item of menu 1 of wsItem
+          repeat with n in subNames
+            if n is "デフォルト" then
+              click menu item n of menu 1 of wsItem
+              exit repeat
+            end if
+          end repeat
+        end if
+      end tell
+    end tell
+  `], { timeout: 30_000 });
+  console.log("workspace-reset: Window>ワークスペース>デフォルト clicked");
+} catch (e) {
+  console.log(`workspace-reset error: ${e?.message ?? e}`);
+}
+await new Promise((r) => setTimeout(r, 800));
+
 // Bind the Timeline panel to this comp — measured requirement on AE
 // 2027: the panel can be open yet bound to "(なし)", in which case
 // comp.time never responds to ruler gestures.

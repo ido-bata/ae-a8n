@@ -326,6 +326,44 @@ async function main() {
       step("open-in-viewer-error", { error: String(error?.message ?? error).slice(0, 200) });
     }
 
+    // Reset to the デフォルト workspace first: a fresh launch restores
+    // whatever workspace the install last used, which may not dock the
+    // Timeline panel at all (calibrate run evidence: bottom group showed
+    // only 整列/オーディオ/エフェクト&プリセット). Same fix as
+    // poc-timeline-calibrate.
+    try {
+      const ws = execFileSync("/usr/bin/osascript", ["-e", `
+        tell application "System Events"
+          tell (first process whose unix id is ${target.pid})
+            set frontmost to true
+            delay 0.4
+            set wsItem to missing value
+            set items_ to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            repeat with n in items_
+              if n starts with "ワークスペース" then
+                set wsItem to menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+                exit repeat
+              end if
+            end repeat
+            if wsItem is missing value then return "no-workspace-menu"
+            set subNames to name of every menu item of menu 1 of wsItem
+            repeat with n in subNames
+              if n is "デフォルト" then
+                click menu item n of menu 1 of wsItem
+                exit repeat
+              end if
+            end repeat
+            delay 1.2
+            return subNames as text
+          end tell
+        end tell
+      `], { timeout: 30_000 });
+      step("workspace-reset", { items: String(ws).slice(0, 300) });
+    } catch (error) {
+      step("workspace-reset-error", { error: String(error?.message ?? error).slice(0, 200) });
+    }
+    await sleep(800);
+
     // Bind the Timeline panel to THIS comp. Measured on real AE 2027:
     // the panel can be open yet bound to "(なし)" — Window > タイムライン
     // re-binds it to the active comp, which is what makes comp.time
