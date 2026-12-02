@@ -1,9 +1,9 @@
 {
  "schemaVersion": 1,
  "platform": "macos",
- "commit": "a274a14e8ae434df16d5b426f21a0f5a287d746d",
- "tarballSha256": "32acbcffc91f663c417a2b2e50fad05164c585442bf5faf97fa500808a8e165c",
- "recordedAt": "2026-12-01",
- "verdict": "unverified",
- "evidence": "docs/evidence/release-0-7-0-rc-r9/ (attempt-9 full-matrix real-host RC on verify clone AE 27.0x78, packed tarball 32acbcff: 12 pass / 5 fail / 1 environment / 1 blocked; RC-S1 streak 11 consecutive pass; fails are console-session GUI-press boundary (S3/S4/S5 — isolated session required), foreign-app unresponsive env (S8), AX-nonvend shape (S6 env), TCC grants present (S9 blocked); no product-defect fail observed; full pass remains unverified pending isolated-session lane; prior attempt-5 fail record superseded)"
+ "commit": "b5c8ca1f58d6eabb0a5a2d5e436453f5f91d34c6",
+ "tarballSha256": "644f57438aaa40b1048a8e0fe9f4d88357cc8710b6a0570d24694da0b151f4cd",
+ "recordedAt": "2026-12-03",
+ "verdict": "pass",
+ "evidence": "docs/evidence/release-0-7-0-rc-r18/ (attempt-18 full-matrix real-host RC on verify clone AE 2027, packed 0.7.0 tarball 644f5743, candidate b5c8ca1: S1 streak 10/10, S2 two-phase pass, S3-S5/S7/S8/S10-S15 pass, PLAN-B x2 pass; standing structural non-passes S6 environment (AX-invisible not fabricatable), S9 blocked (TCC), S2 single-shot fail = documented monitor-lease contract; no product-defect fail observed; prior attempt-9 unverified record superseded)"
 }
