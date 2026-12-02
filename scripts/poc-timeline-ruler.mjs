@@ -32,6 +32,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { workspaceTimelineRect } from "./poc-workspace-dock.mjs";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const distIndex = resolve(root, "dist", "index.js");
@@ -547,12 +549,30 @@ async function main() {
     const phaseB = [];
     const bottom = probeFrame.y + probeFrame.height;
     const sweep = [];
+    // Workspace-XML dock tree bounds the sweep to the visible Timeline
+    // panel group when the file resolves — in すべてのパネル the strip
+    // sits mid-window (~y380-670), outside the old bottom-anchored band.
+    // Fractions apply to the client area, so expand asymmetrically
+    // (chrome pushes content down) and keep the comp.time oracle.
+    const xmlRect = workspaceTimelineRect("すべてのパネル", probeFrame);
+    let bandTop = probeFrame.y + probeFrame.height * 0.55;
+    let bandBottom = bottom - 8;
+    if (xmlRect !== null) {
+      const expanded = { y: xmlRect.y - 24, height: xmlRect.height + 88 };
+      const xmlTop = Math.max(probeFrame.y + 8, expanded.y - 6);
+      const xmlBottom = Math.min(bottom - 8, expanded.y + expanded.height + 6);
+      if (xmlTop < xmlBottom) {
+        bandTop = xmlTop;
+        bandBottom = xmlBottom;
+      }
+      step("phaseB-band-from-workspace-xml", { xmlRect, bandTop, bandBottom });
+    }
     // Measured on real AE 2027 (poc-hold comp, 1710x1073 window parked at
     // 80,60): the ruler's comp.time-active strip is ~10pt tall near the
     // bottom panel group, and its time axis starts right of the ~700pt
     // layer-name column. A 12pt y-step can step clean over it, so sweep
     // at 8pt and drag well inside the measured active x-range.
-    for (let y = bottom - 8; y >= probeFrame.y + probeFrame.height * 0.55; y -= 8) {
+    for (let y = bandBottom; y >= bandTop; y -= 8) {
       sweep.push(y);
     }
     step("phaseB-sweep-plan", { rows: sweep.length, yMin: sweep[sweep.length - 1], yMax: sweep[0], xFrom: 800, xTo: 1300 });
