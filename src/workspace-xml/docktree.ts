@@ -133,6 +133,18 @@ export type DockFractionRect = {
   readonly height: number;
 };
 
+/**
+ * A rect in points on the host's screen coordinate space — structurally
+ * identical to `PanelFrame`, declared here so this module stays free of
+ * a panels dependency.
+ */
+export type DockPointRect = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
 /** One docked panel group (a tab group rendered as one rect). */
 export type DockLeaf = {
   /** Sub1/Sub2 choices from the top-level frame to this leaf. */
@@ -244,4 +256,23 @@ export function findVisiblePanelLeaf(
   return (
     tree.leaves.find((l) => l.visible && l.tabIDs.includes(panelId)) ?? null
   );
+}
+
+/**
+ * Projects a leaf's fractional rect onto the window's client area,
+ * expressed in points. `clientArea` is the caller-measured client rect
+ * (window frame minus title/tab chrome); the XML fractions were verified
+ * against AE 2027's client area, so the caller owns the chrome offset —
+ * this function only applies the split fractions.
+ */
+export function dockLeafFrame(
+  leaf: DockLeaf,
+  clientArea: DockPointRect,
+): DockPointRect {
+  return {
+    x: clientArea.x + leaf.rect.x * clientArea.width,
+    y: clientArea.y + leaf.rect.y * clientArea.height,
+    width: leaf.rect.width * clientArea.width,
+    height: leaf.rect.height * clientArea.height,
+  };
 }

@@ -74,6 +74,11 @@ export type {
   TimelineVerdict,
 } from "../timeline/types.js";
 export { TimelineError } from "../timeline/types.js";
+export {
+  compFrameAtX,
+  rulerGeometryForRect,
+  type TimelineRulerAxis,
+} from "../timeline/ruler-geometry.js";
 export type { TimelineMutationGate, TimelineOperation, TimelinePostcondition };
 
 /** Per-capability honesty record for `ae.timelineCapabilities()`. */

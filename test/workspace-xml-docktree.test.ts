@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dockLeafFrame,
   findVisiblePanelLeaf,
   parseWorkspaceDockTree,
 } from "../src/workspace-xml/docktree.js";
@@ -132,6 +133,22 @@ ${pair(
     expect(timeline?.rect.x).toBeCloseTo(0);
     expect(timeline?.rect.width).toBeCloseTo(0.25);
     expect(timeline?.rect.height).toBeCloseTo(1);
+  });
+
+  it("projects a leaf's fractional rect onto a point client area", () => {
+    const tree = parseWorkspaceDockTree(workspaceXml());
+    const timeline = findVisiblePanelLeaf(tree, "AE Timeline");
+    expect(timeline).not.toBeNull();
+    const frame = dockLeafFrame(timeline!, {
+      x: 80,
+      y: 100,
+      width: 1710,
+      height: 900,
+    });
+    expect(frame.x).toBeCloseTo(80);
+    expect(frame.y).toBeCloseTo(100 + 0.35 * 900);
+    expect(frame.width).toBeCloseTo(1710);
+    expect(frame.height).toBeCloseTo(0.15 * 900);
   });
 
   it("returns empty leaves for XML without a TopLevelFrame-0 dock tree", () => {
