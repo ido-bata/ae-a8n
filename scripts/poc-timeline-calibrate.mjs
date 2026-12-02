@@ -755,7 +755,11 @@ async function main() {
     const xmlRect = workspaceTimelineRect("すべてのパネル", frame);
     if (xmlRect !== null) {
       const { file, ...rect } = xmlRect;
-      const expanded = { ...rect, y: rect.y - 48, height: rect.height + 96 };
+      // Chrome pushes the client area DOWN relative to the frame, so
+      // expand asymmetrically — probing far above the strip would land
+      // on the neighbouring panel group (tab bars there can start a
+      // tab drag).
+      const expanded = { ...rect, y: rect.y - 24, height: rect.height + 88 };
       step("panel-rect-from-workspace-xml", { xmlRect: rect, file, expanded });
       panelRect = expanded;
     } else {
