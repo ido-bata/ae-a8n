@@ -1,0 +1,3437 @@
+{
+  "schema": "a8n.poc-timeline-sky/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T06:44:09.734Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T06:44:09.764Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "sky-helper",
+      "at": "2026-12-02T06:44:09.764Z",
+      "path": "/tmp/ae-a8n-poc-input-sky"
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-02T06:44:09.764Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "post-helper",
+      "at": "2026-12-02T06:44:09.764Z",
+      "path": "/tmp/ae-a8n-poc-input-post"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-02T06:44:23.220Z",
+      "pid": 35621,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "open-project",
+      "at": "2026-12-02T06:44:29.410Z",
+      "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep"
+    },
+    {
+      "name": "poc-scrub-mx5rgbtc",
+      "at": "2026-12-02T06:44:29.636Z"
+    },
+    {
+      "name": "poc-scrub-mx5rgbtc",
+      "at": "2026-12-02T06:44:29.741Z",
+      "width": 320,
+      "height": 240,
+      "duration": 10,
+      "frameRate": 30,
+      "layerCount": 0
+    },
+    {
+      "name": "poc-scrub-mx5rgbtc",
+      "at": "2026-12-02T06:44:29.851Z"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-02T06:44:32.949Z",
+      "title": "fixture.aep *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-02T06:44:33.290Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "main-window-number",
+      "at": "2026-12-02T06:44:33.322Z",
+      "windowNumber": 914
+    },
+    {
+      "name": "timeline-pane-unresolved",
+      "at": "2026-12-02T06:44:33.721Z",
+      "error": "the docked-pane walk of pid 35621 reported \"no-root\": no window-shaped AX element matches the parent frame",
+      "note": "System Events UI-elements walk cannot see AE's window tree (#406-class); probe falls back to census geometry"
+    },
+    {
+      "name": "probe-region",
+      "at": "2026-12-02T06:44:33.721Z",
+      "paneFrame": null,
+      "probeRegion": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "window-capture",
+      "at": "2026-12-02T06:44:33.833Z",
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/timeline-sky-window.png"
+    },
+    {
+      "name": "comp-time-before",
+      "at": "2026-12-02T06:44:34.004Z",
+      "seconds": 0,
+      "frame": 0
+    },
+    {
+      "name": "window-origin",
+      "at": "2026-12-02T06:44:34.939Z",
+      "fallbackOrigin": {
+        "x": 80,
+        "y": 60
+      },
+      "mainWindowNumber": 914,
+      "probeFrame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "probe-zone",
+      "at": "2026-12-02T06:44:34.939Z",
+      "probeRegion": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "probeZone": {
+        "x": 80,
+        "y": 725.26,
+        "width": 1710,
+        "height": 407.74
+      }
+    },
+    {
+      "name": "owned-census",
+      "at": "2026-12-02T06:44:34.971Z",
+      "windows": [
+        {
+          "windowNumber": 920,
+          "name": "",
+          "owner": "After Effects",
+          "layer": 0,
+          "onScreen": false,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "windowNumber": 915,
+          "name": "",
+          "owner": "After Effects",
+          "layer": 3,
+          "onScreen": true,
+          "bounds": {
+            "x": 698,
+            "y": 720,
+            "width": 250,
+            "height": 600
+          }
+        },
+        {
+          "windowNumber": 914,
+          "name": "fixture.aep *",
+          "owner": "After Effects",
+          "layer": 0,
+          "onScreen": true,
+          "bounds": {
+            "x": 80,
+            "y": 60,
+            "width": 1710,
+            "height": 1073
+          }
+        },
+        {
+          "windowNumber": 911,
+          "name": "",
+          "owner": "After Effects",
+          "layer": 0,
+          "onScreen": false,
+          "bounds": {
+            "x": 0,
+            "y": 612,
+            "width": 500,
+            "height": 500
+          }
+        },
+        {
+          "windowNumber": 922,
+          "name": "",
+          "owner": "After Effects",
+          "layer": 0,
+          "onScreen": false,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "windowNumber": 921,
+          "name": "",
+          "owner": "After Effects",
+          "layer": 0,
+          "onScreen": false,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        },
+        {
+          "windowNumber": 919,
+          "name": "",
+          "owner": "After Effects",
+          "layer": 0,
+          "onScreen": false,
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1710,
+            "height": 38
+          }
+        }
+      ]
+    },
+    {
+      "name": "probe-sky-focus-band0",
+      "at": "2026-12-02T06:44:37.385Z",
+      "y": 751,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band1",
+      "at": "2026-12-02T06:44:39.820Z",
+      "y": 802,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band2",
+      "at": "2026-12-02T06:44:42.189Z",
+      "y": 853,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band3",
+      "at": "2026-12-02T06:44:44.714Z",
+      "y": 904,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band4",
+      "at": "2026-12-02T06:44:47.102Z",
+      "y": 955,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band5",
+      "at": "2026-12-02T06:44:49.484Z",
+      "y": 1006,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band6",
+      "at": "2026-12-02T06:44:51.885Z",
+      "y": 1057,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-focus-band7",
+      "at": "2026-12-02T06:44:54.291Z",
+      "y": 1108,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": true
+    },
+    {
+      "name": "probe-sky-band0",
+      "at": "2026-12-02T06:44:56.567Z",
+      "y": 751,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band1",
+      "at": "2026-12-02T06:44:58.849Z",
+      "y": 802,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band2",
+      "at": "2026-12-02T06:45:01.061Z",
+      "y": 853,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band3",
+      "at": "2026-12-02T06:45:03.489Z",
+      "y": 904,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band4",
+      "at": "2026-12-02T06:45:05.883Z",
+      "y": 955,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band5",
+      "at": "2026-12-02T06:45:08.325Z",
+      "y": 1006,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band6",
+      "at": "2026-12-02T06:45:10.769Z",
+      "y": 1057,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-sky-band7",
+      "at": "2026-12-02T06:45:13.254Z",
+      "y": 1108,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band0",
+      "at": "2026-12-02T06:45:15.674Z",
+      "y": 751,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band1",
+      "at": "2026-12-02T06:45:18.050Z",
+      "y": 802,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band2",
+      "at": "2026-12-02T06:45:20.512Z",
+      "y": 853,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band3",
+      "at": "2026-12-02T06:45:22.856Z",
+      "y": 904,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band4",
+      "at": "2026-12-02T06:45:25.553Z",
+      "y": 955,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band5",
+      "at": "2026-12-02T06:45:27.835Z",
+      "y": 1006,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band6",
+      "at": "2026-12-02T06:45:30.143Z",
+      "y": 1057,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-public-stamped-band7",
+      "at": "2026-12-02T06:45:32.411Z",
+      "y": 1108,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": true,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band0",
+      "at": "2026-12-02T06:45:34.413Z",
+      "y": 751,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band1",
+      "at": "2026-12-02T06:45:36.961Z",
+      "y": 802,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band2",
+      "at": "2026-12-02T06:45:40.312Z",
+      "y": 853,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band3",
+      "at": "2026-12-02T06:45:42.597Z",
+      "y": 904,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band4",
+      "at": "2026-12-02T06:45:44.818Z",
+      "y": 955,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band5",
+      "at": "2026-12-02T06:45:47.169Z",
+      "y": 1006,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band6",
+      "at": "2026-12-02T06:45:49.437Z",
+      "y": 1057,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-hid-tap-band7",
+      "at": "2026-12-02T06:45:51.589Z",
+      "y": 1108,
+      "clickDeltaFrames": 0,
+      "deltaFrames": 0,
+      "skyAvailable": null,
+      "focusRecord": null
+    },
+    {
+      "name": "probe-summary",
+      "at": "2026-12-02T06:45:51.589Z",
+      "sky-focus": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": true
+      },
+      "sky": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      },
+      "public-stamped": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      },
+      "hid-tap": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      }
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-02T06:45:52.610Z"
+    }
+  ],
+  "probeAbort": null,
+  "probes": [
+    {
+      "variant": "sky-focus",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band0-click.png",
+        "changed": true
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band0-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band1-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band1-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band2-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band2-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band3-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band3-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band4-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band4-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band5-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band5-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band6-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band6-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky-focus",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band7-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": true
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-focus-band7-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band0-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band0-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band1-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band1-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band2-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band2-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band3-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band3-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band4-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band4-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band5-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band5-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band6-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band6-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "sky",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band7-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "sky",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-sky-band7-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band0-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band0-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band1-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band1-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band2-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band2-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band3-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band3-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band4-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band4-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band5-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band5-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band6-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band6-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "public-stamped",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "click",
+        "posted": 5,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band7-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "ok": true,
+        "verdict": "performed",
+        "mode": "drag",
+        "posted": 17,
+        "route": "public",
+        "skyAvailable": true,
+        "focusRecord": null
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-public-stamped-band7-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band0-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band0-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band1-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band1-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band2-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band2-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band3-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band3-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band4-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band4-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band5-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band5-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band6-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band6-drag.png",
+        "changed": false
+      }
+    },
+    {
+      "variant": "hid-tap",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 914
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 915
+        }
+      ],
+      "from": {
+        "x": 1012.8000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "topTo": {
+        "pid": 35621,
+        "windowNumber": 914,
+        "layer": 0,
+        "onScreen": true,
+        "name": "fixture.aep *",
+        "owner": "After Effects"
+      },
+      "ownedAtEndpoints": true,
+      "gestureWindow": {
+        "windowNumber": 914,
+        "origin": {
+          "x": 80,
+          "y": 60
+        },
+        "bounds": {
+          "x": 80,
+          "y": 60,
+          "width": 1710,
+          "height": 1073
+        }
+      },
+      "clickReceipt": {
+        "channel": "hid-tap"
+      },
+      "timeAfterClick": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "clickDeltaFrames": 0,
+      "pixelsAfterClick": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band7-click.png",
+        "changed": false
+      },
+      "dragReceipt": {
+        "channel": "hid-tap",
+        "steps": 8
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "pixelsAfterDrag": {
+        "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/probe-hid-tap-band7-drag.png",
+        "changed": false
+      }
+    }
+  ],
+  "channelSummary": {
+    "sky-focus": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": true
+    },
+    "sky": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    },
+    "public-stamped": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    },
+    "hid-tap": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    }
+  },
+  "scrub": null,
+  "outcome": "mechanism-absent",
+  "winningVariant": null,
+  "reason": "no channel variant (sky+focus / sky / public-stamped / hid-tap) moved comp.time on any probed band; pixel-change flags are recorded per probe.",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

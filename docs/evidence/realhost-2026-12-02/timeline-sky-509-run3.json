@@ -1,0 +1,1471 @@
+{
+  "schema": "a8n.poc-timeline-sky/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T06:33:40.982Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T06:33:41.094Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "sky-helper",
+      "at": "2026-12-02T06:33:41.095Z",
+      "path": "/tmp/ae-a8n-poc-input-sky"
+    },
+    {
+      "name": "post-helper",
+      "at": "2026-12-02T06:33:41.095Z",
+      "path": "/tmp/ae-a8n-poc-input-post"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-02T06:36:30.091Z",
+      "pid": 46965,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "open-project",
+      "at": "2026-12-02T06:36:37.371Z",
+      "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep"
+    },
+    {
+      "name": "poc-scrub-mx5r67mt",
+      "at": "2026-12-02T06:36:37.734Z"
+    },
+    {
+      "name": "poc-scrub-mx5r67mt",
+      "at": "2026-12-02T06:36:37.906Z",
+      "width": 320,
+      "height": 240,
+      "duration": 10,
+      "frameRate": 30,
+      "layerCount": 0
+    },
+    {
+      "name": "poc-scrub-mx5r67mt",
+      "at": "2026-12-02T06:36:38.097Z"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-02T06:36:45.402Z",
+      "title": "fixture.aep *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-02T06:36:47.965Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "main-window-number",
+      "at": "2026-12-02T06:36:48.107Z",
+      "windowNumber": 739
+    },
+    {
+      "name": "timeline-pane-unresolved",
+      "at": "2026-12-02T06:36:50.323Z",
+      "error": "the docked-pane walk of pid 46965 reported \"no-root\": no window-shaped AX element matches the parent frame",
+      "note": "System Events UI-elements walk cannot see AE's window tree (#406-class); probe falls back to census geometry"
+    },
+    {
+      "name": "probe-region",
+      "at": "2026-12-02T06:36:50.323Z",
+      "paneFrame": null,
+      "probeRegion": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "window-capture",
+      "at": "2026-12-02T06:36:50.940Z",
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-02/timeline-sky-window.png"
+    },
+    {
+      "name": "comp-time-before",
+      "at": "2026-12-02T06:36:52.315Z",
+      "seconds": 0,
+      "frame": 0
+    },
+    {
+      "name": "window-origin",
+      "at": "2026-12-02T06:36:58.336Z",
+      "fallbackOrigin": {
+        "x": 80,
+        "y": 60
+      },
+      "mainWindowNumber": 739,
+      "probeFrame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "probe-zone",
+      "at": "2026-12-02T06:36:58.336Z",
+      "probeRegion": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "probeZone": {
+        "x": 80,
+        "y": 725.26,
+        "width": 1710,
+        "height": 407.74
+      }
+    },
+    {
+      "name": "probe-summary",
+      "at": "2026-12-02T06:37:05.450Z",
+      "sky-focus": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      },
+      "sky": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      },
+      "public-stamped": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      },
+      "sky-origin0": {
+        "probes": 8,
+        "workingCount": 0,
+        "workingBands": [],
+        "clickWorkingCount": 0,
+        "clickWorkingBands": [],
+        "anyPixelChange": false
+      }
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-02T06:37:07.456Z"
+    }
+  ],
+  "probeAbort": null,
+  "probes": [
+    {
+      "variant": "sky-focus",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-focus",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "public-stamped",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 0,
+      "y": 750.74375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 750.74375
+      },
+      "to": {
+        "x": 1764,
+        "y": 750.74375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 1,
+      "y": 801.71125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 801.71125
+      },
+      "to": {
+        "x": 1764,
+        "y": 801.71125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 2,
+      "y": 852.67875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 852.67875
+      },
+      "to": {
+        "x": 1764,
+        "y": 852.67875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 3,
+      "y": 903.64625,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 903.64625
+      },
+      "to": {
+        "x": 1764,
+        "y": 903.64625
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 4,
+      "y": 954.61375,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 954.61375
+      },
+      "to": {
+        "x": 1764,
+        "y": 954.61375
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 5,
+      "y": 1005.58125,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1005.58125
+      },
+      "to": {
+        "x": 1764,
+        "y": 1005.58125
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 6,
+      "y": 1056.54875,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1056.54875
+      },
+      "to": {
+        "x": 1764,
+        "y": 1056.54875
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    },
+    {
+      "variant": "sky-origin0",
+      "band": 7,
+      "y": 1107.5162500000001,
+      "runs": [
+        {
+          "x0": 80,
+          "x1": 1776,
+          "windowNumber": 739
+        },
+        {
+          "x0": 704,
+          "x1": 944,
+          "windowNumber": 742
+        }
+      ],
+      "from": {
+        "x": 758.4000000000001,
+        "y": 1107.5162500000001
+      },
+      "to": {
+        "x": 1764,
+        "y": 1107.5162500000001
+      },
+      "topFrom": {
+        "pid": 46965,
+        "windowNumber": 742,
+        "layer": 3,
+        "onScreen": true
+      },
+      "topTo": {
+        "pid": 46965,
+        "windowNumber": 739,
+        "layer": 0,
+        "onScreen": true
+      },
+      "ownedAtEndpoints": false,
+      "skipped": "endpoints not topmost-owned; probe refused"
+    }
+  ],
+  "channelSummary": {
+    "sky-focus": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    },
+    "sky": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    },
+    "public-stamped": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    },
+    "sky-origin0": {
+      "probes": 8,
+      "workingCount": 0,
+      "workingBands": [],
+      "clickWorkingCount": 0,
+      "clickWorkingBands": [],
+      "anyPixelChange": false
+    }
+  },
+  "scrub": null,
+  "outcome": "mechanism-absent",
+  "winningVariant": null,
+  "reason": "no SkyLight-channel variant (sky+focus / sky / public-stamped / sky-origin0) moved comp.time on any probed band; pixel-change flags are recorded per probe.",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}
