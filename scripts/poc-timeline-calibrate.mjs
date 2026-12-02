@@ -628,6 +628,16 @@ async function main() {
     // If the toggle-diff localized the panel group, restrict the sweep
     // to it — unless the diff spans most of the window, which means
     // sibling reflow noise rather than the panel itself.
+    // Sanity: the diff rect must actually overlap the AE window — a
+    // capture of a different display would produce plausible-looking
+    // garbage otherwise.
+    const rectOverlapsWindow = panelRect !== null &&
+      panelRect.x < frame.x + frame.width && panelRect.x + panelRect.width > frame.x &&
+      panelRect.y < frame.y + frame.height && panelRect.y + panelRect.height > frame.y;
+    if (panelRect !== null && !rectOverlapsWindow) {
+      step("panel-rect-rejected", { panelRect, reason: "no overlap with window frame" });
+      panelRect = null;
+    }
     if (panelRect !== null && panelRect.height < frame.height * 0.6 && panelRect.width > 200) {
       yTop = Math.max(frame.y + 4, panelRect.y - 6);
       yBottom = Math.min(frame.y + frame.height - 4, panelRect.y + panelRect.height + 6);
