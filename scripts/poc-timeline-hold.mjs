@@ -71,6 +71,30 @@ await comp.addTextLayer({ name: "hold-BBB", text: "BBB" });
 await comp.openInViewer();
 console.log(`COMP ${compName} ready; holding ${Math.round(opt.holdMs / 1000)}s`);
 
+// Bind the Timeline panel to this comp — measured requirement on AE
+// 2027: the panel can be open yet bound to "(なし)", in which case
+// comp.time never responds to ruler gestures.
+try {
+  execFileSync("/usr/bin/osascript", ["-e", `
+    tell application "System Events"
+      tell (first process whose unix id is ${target?.pid ?? -1})
+        set frontmost to true
+        delay 0.4
+        set items_ to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+        repeat with n in items_
+          if n starts with "タイムライン" then
+            click menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            exit repeat
+          end if
+        end repeat
+      end tell
+    end tell
+  `], { timeout: 30_000 });
+  console.log("timeline-bind: Window>タイムライン clicked");
+} catch (e) {
+  console.log(`timeline-bind error: ${e?.message ?? e}`);
+}
+
 // Park the window at a known position via windowOps.
 try {
   const wops = ae.windowOps({ role: "AXLayoutArea", subrole: "AXDialog" });

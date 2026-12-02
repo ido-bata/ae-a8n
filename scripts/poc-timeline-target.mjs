@@ -58,6 +58,7 @@ if (opt.noGesture) {
   console.log(JSON.stringify({ before, after: before, note: "read-only" }));
   process.exit(0);
 }
+const tGesture0 = Date.now();
 // press -> stepped moves -> release, all session-tap at global points
 const x0 = Math.round(opt.x), y0 = Math.round(opt.y);
 execFileSync(drag, ["press", "--x", String(x0), "--y", String(y0), "--tap", opt.tap], { timeout: 15_000 });
@@ -69,7 +70,11 @@ for (let i = 1; i <= opt.steps; i += 1) {
 }
 await sleep(opt.holdMs);
 execFileSync(drag, ["release", "--x", String(Math.round(x0 + opt.dx)), "--y", String(y0), "--tap", opt.tap], { timeout: 15_000 });
+const tGesture1 = Date.now();
 await sleep(600);
 const after = await compTime();
-console.log(JSON.stringify({ before, after, dx: opt.dx, x: x0, y: y0, tap: opt.tap }));
+console.log(JSON.stringify({
+  before, after, dx: opt.dx, x: x0, y: y0, tap: opt.tap,
+  perf: { gestureMs: tGesture1 - tGesture0, settleMs: 600 },
+}));
 process.exit(0);
