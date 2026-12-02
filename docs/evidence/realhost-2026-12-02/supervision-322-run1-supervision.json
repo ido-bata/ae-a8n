@@ -1,0 +1,382 @@
+{
+  "schemaVersion": "ae-a8n.supervision/v1",
+  "sessionId": null,
+  "phase": "blocked",
+  "observationHealth": "degraded",
+  "blocking": {
+    "host": "process-gone",
+    "windows": [],
+    "detail": "host state: process-gone"
+  },
+  "pendingRequests": [],
+  "enteredAt": "2026-12-02T01:08:24.341Z",
+  "deadline": "2026-12-02T01:23:24.341Z",
+  "evidence": [
+    "probe-degraded: AX tree unserviceable: WindowServer reports 1 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 2 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: AX tree unserviceable: WindowServer reports 7 window(s) for this pid while AX listed none attributable to it; AX tree unserviceable but the process is within its 5min startup grace (launch-transient emptiness, #322); blocking evidence deferred",
+    "probe-degraded: the After Effects process 8935 is no longer the one this run started (A8N-AE-004); no GUI action was taken.",
+    "probe-degraded: target pid is not alive"
+  ],
+  "monitor": {
+    "ownerId": "ae-a8n-session",
+    "pid": 8180,
+    "pidStart": null,
+    "acquiredAt": "2026-12-02T01:04:11.258Z",
+    "heartbeatAt": "2026-12-02T01:08:24.275Z"
+  },
+  "history": [
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:43.654Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:45.689Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:47.725Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:49.760Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:51.795Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:53.829Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:55.863Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:57.904Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:06:59.938Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:01.973Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:04.010Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:06.085Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:08.130Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:10.177Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:12.252Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:14.305Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:16.347Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:18.391Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:20.434Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:22.479Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:24.531Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:26.570Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:28.624Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:30.671Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:32.728Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:34.767Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:36.804Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:38.850Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:40.895Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:42.947Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:45.042Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:47.092Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:49.141Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:51.194Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:53.270Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:55.343Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:57.412Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:07:59.472Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:01.547Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:03.611Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:05.676Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:07.726Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:09.778Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:11.829Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:13.885Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:15.942Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:18.014Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:20.182Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:22.273Z",
+      "reason": "host state: process-gone"
+    },
+    {
+      "from": "blocked",
+      "to": "blocked",
+      "at": "2026-12-02T01:08:24.341Z",
+      "reason": "host state: process-gone"
+    }
+  ],
+  "updatedAt": "2026-12-02T01:08:24.341Z",
+  "epoch": "f403d454-0ea3-4268-befb-9268e64d7253",
+  "revision": 87,
+  "fencingToken": "fence-55f70de9-fd90-4da1-a6d4-1c72ed752070",
+  "axes": {
+    "process-identity": {
+      "state": "unavailable",
+      "detail": "the target process is proven gone"
+    },
+    "ownership": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "isolation": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "authorization": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "readiness-transport": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "observation": {
+      "state": "degraded",
+      "detail": "probe reported degraded evidence"
+    },
+    "hygiene": {
+      "state": "unknown",
+      "detail": "axis owner not yet wired (IMPL-1 follow-up)"
+    },
+    "requests-outcomes": {
+      "state": "ok",
+      "detail": null
+    }
+  },
+  "observationCapabilities": {
+    "census": {
+      "state": "ok",
+      "at": "2026-12-02T01:06:22.949Z"
+    },
+    "accessibility": {
+      "state": "ok",
+      "at": "2026-12-02T01:06:22.949Z"
+    },
+    "process": {
+      "state": "ok",
+      "at": "2026-12-02T01:06:22.949Z"
+    }
+  }
+}
