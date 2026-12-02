@@ -1,7 +1,7 @@
 {
   "name": "@ido-bata/ae-a8n",
   "version": "0.7.0",
-  "description": "Drive Adobe After Effects from Node: open projects, apply effects, set parameters, render frames, supervise and recover blocked sessions. Core automation is verified on real hosts (macOS AE 26.5/27 and Windows AE 2027); the GUI automation surface (panels/workspace/timeline/input/recording) is experimental with per-capability verification levels, and the opt-in in-AE dispatcher and isolated backend have partial real-host evidence.",
+  "description": "Drive Adobe After Effects from Node: open projects, apply effects, set parameters, render frames, supervise and recover blocked sessions. Core automation has real-host evidence on macOS AE 26.5/27 and earlier Windows AE 2027 runs; the GUI automation surface (panels/workspace/timeline/input/recording) is experimental with per-capability verification levels; Windows real-host evidence is unverified for the 0.7.0 candidate; the opt-in in-AE dispatcher and isolated backend have partial real-host evidence.",
   "type": "module",
   "license": "MIT",
   "engines": {

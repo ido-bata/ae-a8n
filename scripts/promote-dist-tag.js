@@ -7,7 +7,7 @@
  * npm under `next`, and this script only re-points the tag — but only after
  * `scripts/evidence-gate.js` allows it for `latest`, which means every
  * supported platform has a current real-host evidence record bound to the
- * exact candidate.
+ * exact candidate — macOS `pass`, Windows `pass` or declared `unverified`.
  *
  * The candidate is proven three ways before the gate runs:
  *
@@ -55,9 +55,10 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
  *   gitHead: string | null,
  *   tarballSha256: string,
  *   records: Record<string, unknown>,
+ *   declarations?: { description: string, readme: string },
  * }} input
  */
-export function evaluatePromotion({ version, commit, tagCommit, gitHead, tarballSha256, records }) {
+export function evaluatePromotion({ version, commit, tagCommit, gitHead, tarballSha256, records, declarations }) {
   /** @type {string[]} */
   const reasons = [];
   /** @type {string[]} */
@@ -89,9 +90,10 @@ export function evaluatePromotion({ version, commit, tagCommit, gitHead, tarball
     candidateCommit: commit,
     tarballSha256,
     records,
-    // `latest` never accepts `unverified`, so the Windows-gap declarations
-    // cannot influence the verdict; empty strings keep the input honest.
-    declarations: { description: "", readme: "" },
+    // `latest` accepts a declared-unverified Windows record under the same
+    // scoped-guarantee rule as `next`; the declarations must be supplied by
+    // the caller so the gate checks the candidate's own words.
+    declarations: declarations ?? { description: "", readme: "" },
   });
   reasons.push(...gate.reasons);
   notes.push(...gate.notes);
@@ -107,6 +109,7 @@ export function evaluatePromotion({ version, commit, tagCommit, gitHead, tarball
  *   version: string,
  *   commit: string,
  *   dryRun: boolean,
+ *   declarations?: { description: string, readme: string },
  *   probes: {
  *     tagCommit: () => string | null,
  *     gitHead: () => string | null,
@@ -116,7 +119,7 @@ export function evaluatePromotion({ version, commit, tagCommit, gitHead, tarball
  *   },
  * }} input
  */
-export function promoteDistTag({ version, commit, dryRun, probes }) {
+export function promoteDistTag({ version, commit, dryRun, declarations, probes }) {
   const verdict = evaluatePromotion({
     version,
     commit,
@@ -124,6 +127,7 @@ export function promoteDistTag({ version, commit, dryRun, probes }) {
     gitHead: probes.gitHead(),
     tarballSha256: probes.tarballSha256(),
     records: probes.records(),
+    declarations,
   });
   if (verdict.action !== "allow") {
     return { action: "deny", verdict, applied: false };
@@ -195,13 +199,38 @@ function main() {
     process.exit(2);
   }
 
-  const name = JSON.parse(readFileSync(join(root, "package.json"), "utf-8")).name;
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf-8"));
+  const name = manifest.name;
   const spec = `${name}@${version}`;
+
+  // The gate's Windows-gap declarations must be the candidate's own words.
+  // Evidence records may be committed after the candidate, so this checkout
+  // can be ahead of --commit; refuse if package.json/README drifted since it.
+  let declarationDrift = "";
+  if (SHA1.test(commit)) {
+    try {
+      declarationDrift = git(["diff", "--name-only", commit, "HEAD", "--", "package.json", "README.md"]);
+    } catch {
+      declarationDrift = "__unverifiable__";
+    }
+  }
+  if (declarationDrift !== "") {
+    console.error(`::error::promote-gate: declaration-drift:${declarationDrift}`);
+    process.exit(1);
+  }
+  let readme = "";
+  try {
+    readme = readFileSync(join(root, "README.md"), "utf-8");
+  } catch {
+    // An unreadable README simply fails the gate's declaration check.
+  }
+  const declarations = { description: manifest.description ?? "", readme };
 
   const outcome = promoteDistTag({
     version,
     commit,
     dryRun,
+    declarations,
     probes: {
       tagCommit: () => {
         try {
