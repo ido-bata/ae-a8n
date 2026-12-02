@@ -1,5 +1,141 @@
 # Changelog
 
+## 0.7.0
+
+Feature release on the `release-0-7-0` train: Resilient Execution
+(Program #337, Plan A) — per-operation contracts with declared effect
+scope, durable supervision with independent observation axes, UNKNOWN
+non-resend enforcement, a bounded modal-recovery ladder, and a gated
+GUI surface covering panels, workspace, timeline, menus, input and
+recording. The GUI surface ships experimental: every capability
+reports its own support and verification level through a
+`*Capabilities()` report, and mutations pass fail-closed gates. The
+machine-readable guarantee boundary is
+[`docs/evidence/guarantee-boundary-matrix.json`](https://github.com/ido-bata/ae-a8n/blob/main/docs/evidence/guarantee-boundary-matrix.json);
+most GUI ops are `automated test` verified — real-host reach is
+recorded per row, never assumed.
+
+### Added
+
+- **Operation contract and execution store** (#507,
+  `src/operations/`): operations declare purpose, required
+  capabilities, candidate paths, effect class and scope
+  (`target`/`session`/`shared-resource`), target, authorization,
+  result oracle and budgets. An `unknown` outcome holds mutations in
+  its scope until the consumer dispositions it via
+  `ae.acknowledgeUnknown()` (`A8N-UNK-001`); reads and `app.quit` are
+  never held. Execution facts live in a separate request store joined
+  to supervision state by session epoch and request ID.
+- **Supervision independent axes** (#507): the durable
+  `ae-a8n.supervision/v1` document now carries per-capability axes —
+  process identity, ownership, isolation, authorization,
+  readiness/transport, observation, hygiene and requests — alongside
+  the phase enum, plus a monotonic `revision`, session `epoch` and
+  monitor `fencingToken`. Stale writers are refused; readers never
+  mutate.
+- **In-execution supervision notification** (#507): blocking evidence
+  reaches in-flight calls during the invoke and result waits instead
+  of only surfacing at timeout.
+- **Per-path readiness** (#508, `src/operations/readiness.ts`):
+  process identity, GUI observation, bootstrap injection, transport
+  handshake and workload prerequisites are evaluated separately;
+  GUI-free operations no longer require an AE window.
+- **Modal recovery ladder** (#510): a launch-time `modal-blocked`
+  result on a host with spawn provenance autonomously runs one bounded
+  terminate → rebuild (AppStates scrubbed) and re-verifies ownership;
+  consent/data classes and unproven ownership return typed failures
+  whose `nextActions` name the authorized path. Key-injection
+  auto-dismiss is not part of the contract.
+- **AX-invisible dialog press — bounded pixel press** (#552,
+  [ADR-0010](https://github.com/ido-bata/ae-a8n/blob/main/docs/adr/0010-console-session-pixel-press.md)):
+  OCR word boxes are mapped through the census frame to display
+  points and pressed via `CGEventPostToPid` — no focus steal, no
+  cursor move, no session tap. The gate requires a measured
+  auto-safe class, an OCR candidate uniquely matching an allowed
+  label, `owned` census attribution, in-lease frame revalidation, a
+  single click and post-action re-observation.
+- **Dialog perception substrate** (#462): dialog surfaces are read
+  as the union of AX, the WindowServer census and OCR, including
+  census-only windows AX cannot see; unreadable surfaces are recorded
+  honestly rather than guessed.
+- **GUI surface (experimental, capability-gated)**: `ae.panels()`,
+  `ae.windowOps()`, `ae.workspace()`, `ae.menuBar()`,
+  `ae.dockedPane()`, `ae.timeline()`, `ae.effectControls()`,
+  `ae.renderQueue()`, `ae.contextMenu()`, `ae.fileDialog()`,
+  `ae.projectDialog()`, `ae.compView()`, `ae.dragDrop()`,
+  `ae.input()`, and `ae.record`/`ae.evidence()`. Each exposes a
+  `*Capabilities()` report; mutations pass fail-closed gates
+  (census/AX attribution, ownership, UNKNOWN-scope hold, per-class
+  input authorization). See specs
+  `panel-interaction` / `workspace-editing` / `ime-input` /
+  `gui-evidence` for the contracts.
+- **Input authorization** (#596): callers can now supply
+  `GlobalInputAuthorization` (`session` or `target` kind) so
+  session-stream and shared-state input ops that previously refused
+  unconditionally become reachable through the public path; the
+  darwin `InputPoster` gained the mouse channel.
+- **Attach GUI observation** (#598): attach sessions get a
+  read-only GUI observation target.
+- **Menu-bar vehicle** (#578–#580): a compiled menu-AX observe/invoke
+  path with a scoped top-level menu allowlist.
+- **Recording and render evidence** (#346): `ae.record` screen /
+  display / window recording (ScreenCaptureKit on macOS), stills,
+  render-frame artifacts, and same-run join of render and recording
+  channels, with requested-vs-achieved fps and measured overhead
+  reported honestly (`degraded` with numbers on breach).
+- **Acceptance observability** (#433/#434, `src/observability/`):
+  attempt ledger, teardown verdict and telemetry records used by the
+  release-candidate acceptance runs.
+
+### Fixed
+
+- **Supervision correctness on real AE**: AX window enumeration under
+  `UI elements` (#304), re-blocking on new evidence while `recovering`
+  (#309), AX-invisible modal detection through consecutive
+  unaccounted census windows (#321), startup AX grace for transiently
+  empty AX trees (#322), per-pid census attribution under
+  multi-install AE (#330/#332), transport re-staging after verified
+  rebuild (#313), Windows install-scoped census (#323) and bounded
+  probe timeouts with honest `unknown` (#324).
+- **Result-timeout ordering** (#571): a genuine result landing after
+  the caller's deadline now surfaces `TimeoutError` and reconciles
+  explicitly during the grace window instead of being silently
+  adopted; `timeoutMs` is a real latency bound.
+- **Quit and lifecycle blockers**: fail-fast quit on unsaved changes
+  (#443), untitled-project window residue (#464), invalid-object
+  guard on AE 27 (#471), and quit-blocking modal classification with
+  bounded dialog reading (#481).
+- **Attach-only transport**: refused attach/adoption no longer leaves
+  the transport "launched", and GUI observation for attach sessions
+  is read-only (#598).
+
+### Known limitations
+
+- **GUI surface verification is per-capability.** Most GUI ops are
+  `automated test` verified against the in-repo fake host; rows
+  marked `verified on real host` in the guarantee-boundary matrix are
+  the proven subset. Treat unverified ops as experimental — do not
+  build unattended automation on them yet.
+- **Windows lane.** Supervision observation is implemented for
+  Windows, but no Windows dialog class is measured safe to press,
+  helper/invisible windows can still false-block (#329, open), and
+  Windows real-host evidence for the 0.7.0 GUI surface is absent —
+  the `next` dist-tag scope stated in the package description and
+  README applies.
+- **Modal coverage is bounded.** Auto-press covers measured
+  auto-safe classes only; consent/data classes and unproven
+  ownership escalate to typed `needs-human`/refusal by design.
+  AX-invisible end-to-end recovery and OS permission-denial
+  scenarios remain environment-structural non-passes in RC
+  acceptance; the pixel-press components are individually verified
+  (#552 evidence) but organic composite firing is unproven.
+- **Deferred to the next train.** Timeline ruler productization and
+  remaining #509/#603 GUI-input work are not in this release.
+- **Observation gaps that fail closed, not wrong.** win32 dispatcher
+  sessions, native-channel sessions (both OS) and the win32 detached
+  supervisor report supervision `unavailable` rather than guessing;
+  macOS detached supervisor real-host continuity is unverified.
+
 ## 0.6.0
 
 Feature release on the `release-0-6-0` train: GUI Supervision (Epic #278)
