@@ -224,7 +224,10 @@ naming any other commit or hash is stale and denies. `verdict` is `pass`,
 `unverified` or `fail`. The record is written by the human release step
 from the acceptance run (`docs/evidence/` directories hold the underlying
 evidence); the gate only enforces that the record exists, parses, is
-current and says what it claims.
+current and says what it claims. The records may be committed after the
+candidate: `--commit` is the commit `v<version>` will point to, while the
+checkout that runs the gate can be a later release-branch head that
+carries the records.
 
 Run it against the packed candidate tarball:
 
