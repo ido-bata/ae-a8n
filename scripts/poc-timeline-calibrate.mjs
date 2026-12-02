@@ -21,7 +21,8 @@
  *     --out docs/evidence/realhost-2026-12-02/timeline-calibrate-509.json
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -112,6 +113,70 @@ function pickMainWindow(windows) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// --- BMP capture + diff ---------------------------------------------
+// Panel localization without AX (#406): toggle the Timeline panel via
+// its Window-menu item, capture before/after, and diff pixels. The
+// changed region IS the panel's rendered rect — ruler included.
+
+function captureBmp(path) {
+  execFileSync("/usr/sbin/screencapture", ["-x", "-t", "bmp", path], { timeout: 15_000 });
+}
+
+/** Decode an uncompressed BMP (BI_RGB) to {width,height,data(BGRA)}. */
+function decodeBmp(buf) {
+  if (buf.toString("ascii", 0, 2) !== "BM") throw new Error("not a BMP");
+  const pixelOffset = buf.readUInt32LE(10);
+  const dibSize = buf.readUInt32LE(14);
+  const width = buf.readInt32LE(18);
+  const rawHeight = buf.readInt32LE(22);
+  const height = Math.abs(rawHeight);
+  const topDown = rawHeight < 0;
+  const bpp = buf.readUInt16LE(28);
+  const compression = buf.readUInt32LE(30);
+  // screencapture emits 32bpp BI_BITFIELDS (3) with a V4 header; for a
+  // same-format pixel diff the exact channel masks don't matter.
+  if (bpp !== 32 || (compression !== 0 && compression !== 3)) {
+    throw new Error(`unsupported BMP: bpp=${bpp} compression=${compression}`);
+  }
+  void dibSize;
+  const stride = Math.ceil((width * 4) / 4) * 4;
+  const data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const srcY = topDown ? y : height - 1 - y;
+    buf.copy(data, y * width * 4, pixelOffset + srcY * stride, pixelOffset + srcY * stride + width * 4);
+  }
+  return { width, height, data };
+}
+
+/** Bounding box of pixels differing beyond `threshold` per channel sum. */
+function bmpDiffBounds(aPath, bPath, threshold = 60) {
+  const a = decodeBmp(readFileSync(aPath));
+  const b = decodeBmp(readFileSync(bPath));
+  if (a.width !== b.width || a.height !== b.height) {
+    return { error: `size mismatch ${a.width}x${a.height} vs ${b.width}x${b.height}` };
+  }
+  let minX = a.width, minY = a.height, maxX = -1, maxY = -1, changed = 0;
+  for (let y = 0; y < a.height; y += 1) {
+    for (let x = 0; x < a.width; x += 1) {
+      const i = (y * a.width + x) * 4;
+      const d = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) +
+        Math.abs(a.data[i + 2] - b.data[i + 2]);
+      if (d > threshold) {
+        changed += 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return { changed: 0, captureWidth: a.width, captureHeight: a.height };
+  return {
+    changed, x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1,
+    captureWidth: a.width, captureHeight: a.height,
+  };
+}
 
 function ensureDragHelper() {
   if (existsSync(DRAG_HELPER)) return DRAG_HELPER;
@@ -484,6 +549,69 @@ async function main() {
       step("pre-sweep-capture", { path: shotPath });
     } catch (error) {
       step("pre-sweep-capture-error", { error: String(error?.message ?? error).slice(0, 160) });
+    }
+
+    // Panel localization by toggle-diff: close the Timeline panel via
+    // its Window-menu item, capture, reopen, capture, diff. The changed
+    // bbox is the panel's rendered rect in pixels — the ruler strip
+    // lives inside it. This is the AX-free answer to "where is the
+    // docked timeline" (#406).
+    try {
+      // BMPs are ~30MB intermediates — keep them out of the evidence
+      // dir; the diff bbox is the artifact that matters.
+      const bmpA = join(tmpdir(), `ae-cal-panelA-${process.pid}.bmp`);
+      const bmpB = join(tmpdir(), `ae-cal-panelB-${process.pid}.bmp`);
+      const toggleTl = `
+        tell application "System Events"
+          tell (first process whose unix id is ${target.pid})
+            set frontmost to true
+            delay 0.4
+            set items_ to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            repeat with n in items_
+              if n starts with "タイムライン" then
+                click menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+                return n
+              end if
+            end repeat
+            return "none"
+          end tell
+        end tell`;
+      captureBmp(bmpA);
+      const closedName = execFileSync("/usr/bin/osascript", ["-e", toggleTl], { timeout: 30_000 });
+      await sleep(1200);
+      captureBmp(bmpB);
+      const reopenedName = execFileSync("/usr/bin/osascript", ["-e", toggleTl], { timeout: 30_000 });
+      await sleep(1200);
+      const diff = bmpDiffBounds(bmpA, bmpB);
+      // BMP pixels are device pixels; census/frame coords are points.
+      // Derive the scale from the capture width vs the logical desktop
+      // width (Finder desktop bounds), not a hardcoded retina factor.
+      let desktopW = null;
+      try {
+        const b = execFileSync("/usr/bin/osascript", ["-e",
+          'tell application "Finder" to get (item 3 of (bounds of window of desktop)) - (item 1 of (bounds of window of desktop))'],
+          { timeout: 15_000 });
+        desktopW = Number(String(b).trim());
+      } catch { /* scale stays unknown — record px only */ }
+      const pxPerPt = desktopW !== null && diff.captureWidth !== undefined
+        ? diff.captureWidth / desktopW : null;
+      step("panel-toggle-diff", {
+        closedItem: String(closedName).trim().slice(0, 120),
+        reopenedItem: String(reopenedName).trim().slice(0, 120),
+        diffPx: diff,
+        diffPt: pxPerPt !== null && diff.changed !== undefined && diff.changed > 0
+          ? {
+              x: diff.x / pxPerPt, y: diff.y / pxPerPt,
+              width: diff.width / pxPerPt, height: diff.height / pxPerPt,
+            }
+          : null,
+        pxPerPt,
+      });
+      for (const p of [bmpA, bmpB]) {
+        try { rmSync(p, { force: true }); } catch { /* best effort */ }
+      }
+    } catch (error) {
+      step("panel-toggle-diff-error", { error: String(error?.message ?? error).slice(0, 200) });
     }
 
     const yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
