@@ -360,7 +360,17 @@ async function main() {
     // --- Phase 1: find the comp.time-active y -------------------------
     const hits = [];
     const probes = [];
+    const CONSECUTIVE_YIELD_ABORT = 8;
+    let consecutiveYields = 0;
     for (const y of band) {
+      if (consecutiveYields >= CONSECUTIVE_YIELD_ABORT) {
+        step("y-sweep-abort", {
+          reason: "foreign-window-topmost on consecutive probes",
+          consecutiveYields,
+          probedRows: probes.length,
+        });
+        break;
+      }
       const fm = ensureFrontmost();
       const before = await tNow();
       const midX = (SWEEP_DRAG.fromX + SWEEP_DRAG.toX) / 2;
@@ -369,9 +379,11 @@ async function main() {
       if (top !== null && top.pid !== target.pid) {
         rec.yielded = "foreign-window-topmost";
         probes.push(rec);
+        consecutiveYields += 1;
         step(`probe-y${Math.round(y)}-yield`, rec);
         continue;
       }
+      consecutiveYields = 0;
       try {
         sessionDrag(target.session, { x: SWEEP_DRAG.fromX, y }, { x: SWEEP_DRAG.toX, y }, 8);
         await sleep(400);
