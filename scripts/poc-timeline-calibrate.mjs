@@ -556,6 +556,7 @@ async function main() {
     // bbox is the panel's rendered rect in pixels — the ruler strip
     // lives inside it. This is the AX-free answer to "where is the
     // docked timeline" (#406).
+    let panelRect = null;
     try {
       // BMPs are ~30MB intermediates — keep them out of the evidence
       // dir; the diff bbox is the artifact that matters.
@@ -595,6 +596,12 @@ async function main() {
       } catch { /* scale stays unknown — record px only */ }
       const pxPerPt = desktopW !== null && diff.captureWidth !== undefined
         ? diff.captureWidth / desktopW : null;
+      if (pxPerPt !== null && diff.changed !== undefined && diff.changed > 0) {
+        panelRect = {
+          x: diff.x / pxPerPt, y: diff.y / pxPerPt,
+          width: diff.width / pxPerPt, height: diff.height / pxPerPt,
+        };
+      }
       step("panel-toggle-diff", {
         closedItem: String(closedName).trim().slice(0, 120),
         reopenedItem: String(reopenedName).trim().slice(0, 120),
@@ -614,8 +621,21 @@ async function main() {
       step("panel-toggle-diff-error", { error: String(error?.message ?? error).slice(0, 200) });
     }
 
-    const yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
-    const yBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
+    let yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
+    let yBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
+    let sweepFromX = SWEEP_DRAG.fromX;
+    let sweepToX = SWEEP_DRAG.toX;
+    // If the toggle-diff localized the panel group, restrict the sweep
+    // to it — unless the diff spans most of the window, which means
+    // sibling reflow noise rather than the panel itself.
+    if (panelRect !== null && panelRect.height < frame.height * 0.6 && panelRect.width > 200) {
+      yTop = Math.max(frame.y + 4, panelRect.y - 6);
+      yBottom = Math.min(frame.y + frame.height - 4, panelRect.y + panelRect.height + 6);
+      const cx = panelRect.x + panelRect.width / 2;
+      sweepFromX = Math.min(Math.max(cx - 100, frame.x + 8), frame.x + frame.width - 208);
+      sweepToX = sweepFromX + 200;
+      step("sweep-region-from-diff", { panelRect, yTop, yBottom, sweepFromX, sweepToX });
+    }
     // Sweep top-down within the band (smallest y first): foreign windows
     // commonly cover the bottom strip, and probing the likely-clear
     // upper rows first finds hits before reaching the covered region.
@@ -640,7 +660,7 @@ async function main() {
       }
       const fm = ensureFrontmost();
       const before = await tNow();
-      const midX = (SWEEP_DRAG.fromX + SWEEP_DRAG.toX) / 2;
+      const midX = (sweepFromX + sweepToX) / 2;
       const top = freshTopmostAt(midX, y);
       const rec = { y: Math.round(y), frontmostAttested: fm.attested, topAtMid: top, timeBefore: before };
       if (top !== null && top.pid !== target.pid) {
@@ -652,7 +672,7 @@ async function main() {
       }
       consecutiveYields = 0;
       try {
-        sessionDrag(target.session, { x: SWEEP_DRAG.fromX, y }, { x: SWEEP_DRAG.toX, y }, 8);
+        sessionDrag(target.session, { x: sweepFromX, y }, { x: sweepToX, y }, 8);
         await sleep(400);
         const after = await tNow();
         rec.timeAfter = after;
