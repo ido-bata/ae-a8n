@@ -317,6 +317,22 @@ async function main() {
     } catch (error) {
       step("project-state-error", { error: String(error?.message ?? error).slice(0, 160) });
     }
+    // Raise the Timeline panel through AE's own command dispatch —
+    // the Window-menu click binds the panel but the docked group can
+    // keep a sibling tab in front, leaving the ruler unrendered.
+    for (const cmdName of ["タイムライン", "Timeline"]) {
+      try {
+        const cmd = await ae.menuCommand(cmdName);
+        const res = await cmd.execute();
+        step("timeline-raise", { name: cmdName, durationMs: res.durationMs });
+        break;
+      } catch (error) {
+        step("timeline-raise-miss", {
+          name: cmdName,
+          error: String(error?.message ?? error).slice(0, 160),
+        });
+      }
+    }
     await sleep(1500);
 
     const woHelpersDir = ensureDarwinWindowOpsHelpers();
