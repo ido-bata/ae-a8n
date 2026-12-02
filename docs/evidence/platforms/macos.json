@@ -1,9 +1,9 @@
 {
- "schemaVersion": 1,
- "platform": "macos",
- "commit": "b5c8ca1f58d6eabb0a5a2d5e436453f5f91d34c6",
- "tarballSha256": "644f57438aaa40b1048a8e0fe9f4d88357cc8710b6a0570d24694da0b151f4cd",
- "recordedAt": "2026-12-03",
- "verdict": "pass",
- "evidence": "docs/evidence/release-0-7-0-rc-r18/ (attempt-18 full-matrix real-host RC on verify clone AE 2027, packed 0.7.0 tarball 644f5743, candidate b5c8ca1: S1 streak 10/10, S2 two-phase pass, S3-S5/S7/S8/S10-S15 pass, PLAN-B x2 pass; standing structural non-passes S6 environment (AX-invisible not fabricatable), S9 blocked (TCC), S2 single-shot fail = documented monitor-lease contract; no product-defect fail observed; prior attempt-9 unverified record superseded)"
+  "schemaVersion": 1,
+  "platform": "macos",
+  "commit": "5b3d461038ecd11076b3bfec90a4482ebcc5243b",
+  "tarballSha256": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
+  "recordedAt": "2026-12-03",
+  "verdict": "pass",
+  "evidence": "docs/evidence/release-0-7-0-rc-r18/ attempt-18 full-matrix real-host RC on packed candidate b5c8ca1 (tarball 644f5743): S1 streak 10/10, S2 two-phase pass, S3-S5/S7/S8/S10-S15 pass, PLAN-B x2 pass; standing structural non-passes S6(environment)/S9(blocked), S2 single-shot = monitor-lease contract; runtime payload proven byte-identical to final candidate 5b3d461 (tarball e26bb07d) by latest-channel-delta.md (only package.json/CHANGELOG.md/README.md differ)"
 }
