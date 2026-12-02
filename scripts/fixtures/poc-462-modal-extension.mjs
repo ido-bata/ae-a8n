@@ -13,5 +13,17 @@ export default {
         " w.text = \"Unexpected modal injected by poc-462\";" +
         " w.okButtonText = \"OK\"; w.show(); return \"shown\"; }",
     },
+    {
+      // ExtendScript `confirm()` — earlier measured `AXWindow:<unobservable>`
+      // in the ae-devtools S3 PoC, but on AE 2027 / macOS 27.2.1 it vends
+      // a full AX dialog (`AXWindow/AXDialog "通知" [No, Yes]`, buttons
+      // readable, `source:"ax"`). Kept as the strict-variant probe: the
+      // PoC asserts `source != "ax"` so a future AX-invisible confirm is
+      // caught, and an AX-visible one is recorded as an honest negative.
+      name: "poc.modalNative",
+      source:
+        "function (params) { confirm(\"poc-462 native AX-invisible modal — Unexpected modal injected by poc-462\");" +
+        " return \"dismissed\"; }",
+    },
   ],
 };

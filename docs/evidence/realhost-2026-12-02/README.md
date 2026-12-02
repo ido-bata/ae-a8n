@@ -122,3 +122,16 @@ did not occur. All pixel-press components remain individually
 verified (PostToPid key delivery, census→OCR→classify→frontmost gate,
 refused-fallback); the organic co-occurrence is the residual gap.
 The harness is reusable for future attempts.
+
+## dialog-readings-462-native.json — #462 strict AX-invisible variant attempt
+
+`scripts/poc-dialog-readings-462.mjs --variant native` fires
+`poc.modalNative` (ExtendScript `confirm()`). On AE 2027 / macOS
+27.2.1 the dialog vendored **full AX** (`source:"ax"`, `confidence:
+"high"`, buttons No/Yes readable, title `通知`) — the earlier
+`AXWindow:<unobservable>` measurement does not reproduce here. The
+reading pipeline captured it correctly and supervision stayed
+`quarantined`/`degraded` (no false green); recovery refused the
+unmeasured class verbatim (`A8N-SEC-001`, no press). The strict
+AX-invisible modal variant remains unreproduced — recorded honestly
+as `partial` with `non-ax-reading-source: FAIL`.
