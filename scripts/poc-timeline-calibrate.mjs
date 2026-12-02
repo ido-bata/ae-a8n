@@ -716,6 +716,24 @@ async function main() {
     const rulerY = Math.round((Math.min(...hitYs) + Math.max(...hitYs)) / 2);
     step("ruler-y", { rulerY, hitYs });
 
+    // Phase 2/3 x coordinates follow the localized panel rect when the
+    // diff produced one — a right/left-docked timeline leaves the fixed
+    // SLOPE_DRAG/CLICK_X constants outside the ruler.
+    let axisFromX = SLOPE_DRAG.fromX;
+    let axisToX = SLOPE_DRAG.toX;
+    let clickX = CLICK_X;
+    if (panelRect !== null && panelRect.width > 240) {
+      axisFromX = Math.max(panelRect.x + 24, frame.x + 8);
+      axisToX = Math.min(panelRect.x + panelRect.width - 24, frame.x + frame.width - 8);
+      if (axisToX - axisFromX > 100) {
+        clickX = Math.round((axisFromX + axisToX) / 2);
+      } else {
+        axisFromX = SLOPE_DRAG.fromX;
+        axisToX = SLOPE_DRAG.toX;
+      }
+    }
+    step("axis-x-range", { axisFromX, axisToX, clickX, panelRect });
+
     // --- Phase 2: frames-per-px slope at rulerY ------------------------
     const slopeProbe = async (x0, x1) => {
       ensureFrontmost();
@@ -730,9 +748,9 @@ async function main() {
       const after = await tNow();
       return { before, after, deltaFrames: after.frame - before.frame, deltaPx: x1 - x0 };
     };
-    const slope1 = await slopeProbe(SLOPE_DRAG.fromX, SLOPE_DRAG.toX);
+    const slope1 = await slopeProbe(axisFromX, axisToX);
     step("slope-probe-1", slope1);
-    const slope2 = await slopeProbe(SLOPE_DRAG.toX, SLOPE_DRAG.fromX);
+    const slope2 = await slopeProbe(axisToX, axisFromX);
     step("slope-probe-2", slope2);
     const slopes = [slope1, slope2]
       .filter((s) => s.deltaFrames !== undefined && s.deltaFrames !== 0)
@@ -746,15 +764,15 @@ async function main() {
     const framesPerPx = slopes.reduce((a, b) => a + b, 0) / slopes.length;
 
     // --- Phase 3: click at known x → absolute frame → origin x --------
-    const clickRec = { x: CLICK_X, y: rulerY };
+    const clickRec = { x: clickX, y: rulerY };
     ensureFrontmost();
-    const topClick = freshTopmostAt(CLICK_X, rulerY);
+    const topClick = freshTopmostAt(clickX, rulerY);
     if (topClick !== null && topClick.pid !== target.pid) {
       clickRec.yielded = "foreign-window-topmost";
       clickRec.top = topClick;
     } else {
       clickRec.before = await tNow();
-      sessionClick(target.session, CLICK_X, rulerY);
+      sessionClick(target.session, clickX, rulerY);
       await sleep(400);
       clickRec.after = await tNow();
       // A click that did not move the CTI cannot anchor the origin —
@@ -766,7 +784,7 @@ async function main() {
     let rulerFrame = null;
     if (clickRec.after !== undefined && clickRec.moved === true && framesPerPx !== 0) {
       const fAtClick = clickRec.after.frame;
-      const originX = CLICK_X - fAtClick / framesPerPx;
+      const originX = clickX - fAtClick / framesPerPx;
       const durationFrames = compInfo.duration * compInfo.frameRate;
       const axisWidth = durationFrames / Math.abs(framesPerPx);
       rulerFrame = {
@@ -779,7 +797,7 @@ async function main() {
         framesPerPx,
         slopes,
         frameAtClickX: fAtClick,
-        clickX: CLICK_X,
+        clickX,
         originX: rulerFrame.x,
         durationFrames,
       };
