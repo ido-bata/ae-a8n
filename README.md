@@ -259,6 +259,24 @@ Not in this release: saving, layers other than text, keyframe writes (keyframe
 *readback* is available via `layer.property`/`effect.parameter().info()`),
 expressions, render-queue output modules.
 
+### GUI automation surface (experimental)
+
+0.7.0 adds a gated GUI surface — `ae.panels()`, `ae.windowOps()`,
+`ae.workspace()`, `ae.menuBar()`, `ae.dockedPane()`, `ae.timeline()`,
+`ae.effectControls()`, `ae.renderQueue()`, `ae.contextMenu()`,
+`ae.fileDialog()`, `ae.projectDialog()`, `ae.compView()`,
+`ae.dragDrop()`, `ae.input()`, and `ae.record`/`ae.evidence()` — plus
+operation-level contracts (`src/operations/`), UNKNOWN-scope holds
+(`ae.acknowledgeUnknown`), expected-modal registration
+(`ae.expectModal`) and per-path readiness. Every surface exposes a
+`*Capabilities()` report stating support and verification level per
+operation; mutations are fail-closed (attribution, ownership,
+UNKNOWN-scope and input-authorization gates). Most GUI ops are
+`automated test` verified only — the proven subset is the
+`verified on real host` rows of
+[`docs/evidence/guarantee-boundary-matrix.json`](docs/evidence/guarantee-boundary-matrix.json).
+Do not build unattended automation on unverified ops.
+
 ### Driving a plugin's menu command
 
 ```ts
