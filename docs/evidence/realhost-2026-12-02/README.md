@@ -74,3 +74,29 @@ Verification level: `verified on real host` for the grace mechanism —
 both directions observed live: deferral inside grace, fail-closed
 block after grace expiry, and correct `process-gone` blocking on real
 host death.
+
+## dialog-readings-462-modal.json — real modal dialog reading (#462 residual)
+
+`scripts/poc-dialog-readings-462.mjs` + `scripts/fixtures/poc-462-modal-extension.mjs`:
+a purpose-built host-script extension method (`poc.modal`) raises a
+ScriptUI `Window("dialog")` on the owned instance, then
+`ae.guiState({ readings: true })` runs while the modal persists.
+
+- The modal WAS read: `surfaceId:"ax:1"`, `source:"ax"`,
+  `modality:"modal"`, `confidence:"partial"`, title
+  "Unexpected modal injected by poc-462" — the perception substrate
+  captured a real modal dialog end-to-end. This instance was
+  AX-visible; ScriptUI dialog AX-visibility varies per launch (the S3
+  eval runs measured AX-empty trees), so the AX-invisible variant
+  remains unreproduced — recorded in the file's `notes`.
+- 8 surfaces total: 3 AX + 5 census-only `pixels` readings, matching
+  the PR #565 union coverage.
+- Supervision reported `quarantined` during the modal window — the
+  #321 false-green invariant held on a real injected modal.
+- Teardown: graceful `close` abandoned under the modal (expected —
+  the script channel is wedged); `AfterEffects.terminate`
+  (`terminate-owned-host` permit + force) ended pid 4672.
+
+Verification level: `verified on real host` for modal-dialog reading
+capture; the strictly-AX-invisible modal reading remains an open
+reproduction gap (same status as before, now with a reusable harness).
