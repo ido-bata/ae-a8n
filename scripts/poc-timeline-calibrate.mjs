@@ -21,8 +21,8 @@
  *     --out docs/evidence/realhost-2026-12-02/timeline-calibrate-509.json
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,6 +55,131 @@ const RULER_BAND = { yTopFrac: 0.60, yBottomFrac: 0.92, step: 4 };
 const SWEEP_DRAG = { fromX: 780, toX: 980 };
 const SLOPE_DRAG = { fromX: 800, toX: 1000 };
 const CLICK_X = 1100;
+
+// --- Workspace XML dock-tree locator (issue #603 finding) -------------
+// AE persists each workspace's dock tree under
+// ~/Library/Preferences/Adobe/After Effects/<ver>/ModifiedWorkspaces-J/
+// UserWorkspace*.xml as prop.map XML. Splitter nodes carry
+// Orient/Place fractions plus Sub1/Sub2 with *Vis flags (false =
+// collapsed branch); leaves carry Frame/FrameProxy {CurrTab, TabIDs}.
+// The デフォルト workspace keeps the Render Queue+Timeline group
+// collapsed — the root cause of the mechanism-absent sweeps — while
+// すべてのパネル docks Timeline as a visible strip. Rects are computed
+// as window frame × split fractions; title/tab chrome makes the result
+// approximate, so callers expand it and let the comp.time sweep stay
+// the oracle.
+const PROP_PAIR_TOKEN = /<prop\.pair>|<\/prop\.pair>/g;
+const PROP_KEY = /<prop\.pair>\s*<key>([^<]*)<\/key>/g;
+
+function parsePropPairs(text) {
+  const out = [];
+  PROP_KEY.lastIndex = 0;
+  let m;
+  while ((m = PROP_KEY.exec(text))) {
+    const key = m[1];
+    const valueStart = m.index + m[0].length;
+    let depth = 0;
+    let end = -1;
+    PROP_PAIR_TOKEN.lastIndex = valueStart;
+    let tok;
+    while ((tok = PROP_PAIR_TOKEN.exec(text))) {
+      if (tok[0] === "<prop.pair>") depth += 1;
+      else if (depth === 0) { end = tok.index; break; }
+      else depth -= 1;
+    }
+    if (end === -1) break;
+    out.push([key, text.slice(valueStart, end)]);
+    PROP_KEY.lastIndex = end + "</prop.pair>".length;
+  }
+  return out;
+}
+
+function unescapeXmlEntities(s) {
+  return s.replace(/&(lt|gt|apos|quot|amp);/g, (whole, name) => ({
+    lt: "<", gt: ">", apos: "'", quot: '"', amp: "&",
+  })[name] ?? whole);
+}
+
+function parsePropValue(v) {
+  v = v.trim();
+  if (v.startsWith("<prop.list>")) {
+    const inner = v.slice("<prop.list>".length);
+    const cut = inner.lastIndexOf("</prop.list>");
+    return parsePropMap(cut >= 0 ? inner.slice(0, cut) : inner);
+  }
+  const strMatch = v.match(/^<(string|ustring)>([\s\S]*)<\/\1>$/);
+  if (strMatch) {
+    const inner = strMatch[2];
+    if (inner.startsWith("&lt;")) {
+      const un = unescapeXmlEntities(inner);
+      return un.includes("<prop.pair>") ? parsePropMap(un) : un;
+    }
+    return inner;
+  }
+  const numMatch = v.match(/^<(?:int|float)[^>]*>([-\d.eE+]+)<\//);
+  if (numMatch) return Number(numMatch[1]);
+  if (v.startsWith("<true/>")) return true;
+  if (v.startsWith("<false/>")) return false;
+  if (v.startsWith("<array>")) {
+    return [...v.matchAll(/<string>([^<]*)<\/string>/g)].map((x) => x[1]);
+  }
+  return v.slice(0, 60);
+}
+
+function parsePropMap(text) {
+  const obj = {};
+  for (const [k, x] of parsePropPairs(text)) obj[k] = parsePropValue(x);
+  return obj;
+}
+
+function findTimelineLeaf(node, rect) {
+  if (node === null || typeof node !== "object") return null;
+  const sp = node.Splitter;
+  if (sp !== null && typeof sp === "object") {
+    const orient = sp.Orient === true;
+    const place = typeof sp.Place === "number" ? sp.Place : 0.5;
+    const [x, y, w, h] = rect;
+    const halves = orient
+      ? [[x, y, w * place, h], [x + w * place, y, w * (1 - place), h]]
+      : [[x, y, w, h * place], [x, y + h * place, w, h * (1 - place)]];
+    for (const [idx, sub] of ["Sub1", "Sub2"].entries()) {
+      if (!(sub in sp)) continue;
+      if (sp[`${sub}Vis`] === false) continue;
+      const hit = findTimelineLeaf(sp[sub], halves[idx]);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  const frame = node.Frame ?? node.FrameProxy;
+  if (frame !== null && typeof frame === "object" &&
+      Array.isArray(frame.TabIDs) && frame.TabIDs.includes("AE Timeline")) {
+    return rect;
+  }
+  return null;
+}
+
+function workspaceTimelineRect(workspaceName, frame) {
+  const prefsBase = join(homedir(), "Library", "Preferences", "Adobe", "After Effects");
+  let versionDirs = [];
+  try { versionDirs = readdirSync(prefsBase); } catch { return null; }
+  for (const ver of versionDirs) {
+    const dir = join(prefsBase, ver, "ModifiedWorkspaces-J");
+    let files = [];
+    try { files = readdirSync(dir).filter((f) => f.endsWith(".xml")); } catch { continue; }
+    for (const file of files) {
+      let top;
+      try { top = parsePropMap(readFileSync(join(dir, file), "utf8")); } catch { continue; }
+      if (top.UserName !== workspaceName) continue;
+      const tlf = top["TopLevelFrame-0"];
+      if (tlf === null || typeof tlf !== "object") continue;
+      const r = findTimelineLeaf(tlf, [frame.x, frame.y, frame.width, frame.height]);
+      if (r !== null) {
+        return { x: r[0], y: r[1], width: r[2], height: r[3], file };
+      }
+    }
+  }
+  return null;
+}
 
 function fail(message) {
   console.error(`poc-timeline-calibrate: ${message}`);
@@ -620,6 +745,21 @@ async function main() {
       }
     } catch (error) {
       step("panel-toggle-diff-error", { error: String(error?.message ?? error).slice(0, 200) });
+    }
+
+    // Workspace-XML dock-tree locator: deterministic panel rect for the
+    // workspace just applied via the menu (すべてのパネル). Preferred
+    // over the toggle-diff estimate — it cannot be fooled by sibling
+    // reflow — but expanded vertically because split fractions apply
+    // to the client area while `frame` includes the title/tab chrome.
+    const xmlRect = workspaceTimelineRect("すべてのパネル", frame);
+    if (xmlRect !== null) {
+      const { file, ...rect } = xmlRect;
+      const expanded = { ...rect, y: rect.y - 48, height: rect.height + 96 };
+      step("panel-rect-from-workspace-xml", { xmlRect: rect, file, expanded });
+      panelRect = expanded;
+    } else {
+      step("panel-rect-from-workspace-xml", { xmlRect: null });
     }
 
     let yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
