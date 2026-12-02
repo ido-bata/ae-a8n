@@ -19,7 +19,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const api = await import(resolve(root, "dist", "index.js"));
 const { AfterEffects } = api;
-const { resolveInstall } = await import(resolve(root, "dist", "driver", "install-path.js"));
 
 const argv = process.argv.slice(2);
 const opt = {
@@ -42,7 +41,6 @@ for (let i = 0; i < argv.length; i += 1) {
 }
 if (!opt.install || !opt.comp) { console.error("need --install --comp"); process.exit(2); }
 
-const install = resolveInstall(process.platform, { installDir: opt.install });
 const drag = "/tmp/ae-a8n-poc-input-drag";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sessionRoot = `/tmp/ae-a8n-scan-${process.pid}`;
@@ -90,7 +88,7 @@ for (let y = opt.y0; y <= opt.y1; y += opt.stepY) {
     if (moved) hits.push({ x, y, before: before.f, after: after.f });
     // restore CTI near start so hits stay comparable
     if (Math.abs(after.f - baseline.f) > 1) {
-      try { await comp.setTime?.(0); } catch {}
+      try { await comp.setTime?.(0); } catch { /* restore is best-effort */ }
     }
   }
 }

@@ -12,8 +12,7 @@
  *     [--project fixture.aep] [--hold-ms 1800000]
  */
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +57,7 @@ await new Promise((r) => setTimeout(r, 5000));
 const appPath = install.executable.replace(/\/Contents\/MacOS\/.*/, "");
 try {
   execFileSync("/usr/bin/osascript", ["-e", `tell application "${appPath}" to activate`], { timeout: 15_000 });
-} catch {}
+} catch { /* activation is best-effort */ }
 
 if (opt.project !== undefined) {
   await ae.openProject(resolve(opt.project), { unsavedChanges: "discard" });

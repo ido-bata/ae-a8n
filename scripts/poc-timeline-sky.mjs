@@ -145,24 +145,6 @@ function ensurePostHelper() {
   return POST_HELPER;
 }
 
-/** One input-post segment inside the target GUI session; JSON receipt. */
-function postKey(session, helper, pid, keyName, mods = "") {
-  const args = [
-    "to-pid", String(pid),
-    "key", "press", "--key", keyName,
-  ];
-  if (mods !== "") args.push("--mods", mods);
-  const result = runInSession(session, helper, args, { timeoutMs: 15_000 });
-  if (result.status !== 0) {
-    throw new Error(`input-post key exit ${result.status}: ${(result.stderr || result.stdout).slice(0, 200)}`);
-  }
-  try {
-    return JSON.parse(result.stdout);
-  } catch {
-    return { raw: result.stdout.slice(0, 200) };
-  }
-}
-
 /** One input-sky gesture inside the target GUI session; JSON receipt. */
 function skyRun(session, helper, pid, windowId, origin, args) {
   const result = runInSession(session, helper, [
@@ -726,8 +708,6 @@ async function main() {
         // Widest x-run at this y where the topmost window belongs to the
         // owned pid — same census-verified geometry as the scrub PoC.
         const runs = [];
-        let runStart = null;
-        let lastOwnedX = null;
         // Runs are per census window, not per pid: AE tiles its panels
         // as separate CGWindows (measured: the Timeline strip sits on a
         // layer-3 child window, not the layer-0 main window). A drag
@@ -837,7 +817,7 @@ async function main() {
     } catch (error) {
       probeAbort = String(error?.message ?? error).slice(0, 400);
       step("probe-abort", { error: probeAbort });
-      try { await observeDialogs("probe-abort"); } catch {}
+      try { await observeDialogs("probe-abort"); } catch { /* dialog poll is best-effort */ }
     }
     evidence.probeAbort = probeAbort;
     evidence.probes = probes;

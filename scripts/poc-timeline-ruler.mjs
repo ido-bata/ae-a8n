@@ -201,7 +201,6 @@ async function main() {
   };
   if (options.sessionRoot !== undefined) launchOptions.sessionRoot = options.sessionRoot;
 
-  const appPath = install.executable.replace(/\/Contents\/MacOS\/.*/, "");
   const activateApp = () => {
     try {
       execFileSync("/usr/bin/osascript", [

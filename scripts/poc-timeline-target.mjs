@@ -18,7 +18,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const api = await import(resolve(root, "dist", "index.js"));
 const { AfterEffects } = api;
-const { resolveInstall } = await import(resolve(root, "dist", "driver", "install-path.js"));
 
 const argv = process.argv.slice(2);
 const opt = { install: undefined, pid: undefined, comp: undefined, x: undefined, y: undefined, dx: 120, tap: "session", steps: 12, holdMs: 400 };
@@ -41,7 +40,6 @@ if (!opt.install || !opt.pid || !opt.comp || opt.x === undefined || opt.y === un
   process.exit(2);
 }
 
-const install = resolveInstall(process.platform, { installDir: opt.install });
 const drag = "/tmp/ae-a8n-poc-input-drag";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
