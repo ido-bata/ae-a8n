@@ -47,8 +47,10 @@ const DRAG_SWIFT = join(here, "isolated-session", "input-drag.swift");
 
 // The comp.time-active strip measured ~10pt tall at ~75% of the window
 // height on the 1710x1073 docked layout (y≈860 screen at window y=60;
-// see timeline-channel-matrix-509-manual.json). Band covers ±8% around it.
-const RULER_BAND = { yTopFrac: 0.66, yBottomFrac: 0.86, step: 4 };
+// see timeline-channel-matrix-509-manual.json). Band spans 60–92% so
+// alternate dock layouts (taller/shorter bottom panel group) still
+// cover the strip; the yield-abort keeps a fully-covered sweep cheap.
+const RULER_BAND = { yTopFrac: 0.60, yBottomFrac: 0.92, step: 4 };
 const SWEEP_DRAG = { fromX: 780, toX: 980 };
 const SLOPE_DRAG = { fromX: 800, toX: 1000 };
 const CLICK_X = 1100;
