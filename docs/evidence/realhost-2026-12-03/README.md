@@ -71,3 +71,29 @@ operations it evidences, per spec §11:
 - Verdict: no measurable op-latency regression; frame-drop budget
   judged on fps ratio since `droppedFrames` is unreported. Segment
   playable, `coversOperations: true`, `recorderResidue: "none"`.
+
+## evidence-346-stills.json — stills evidence binding (#346/#380)
+
+`scripts/poc-evidence-stills.mjs` drives `panel().identify()` →
+`panel().capture()` → `ae.evidence.document()`/`joinOperation()` on the
+production surfaces. Outcome `pass` 6/6:
+
+- `capture()` returned `kind: "original"`, `vehicle: "window"`
+  (`screencapture -l <CGWindowID>`), real PNG 419 KB with sha256.
+- Index gained a `screen-still` artifact (path/sha256/bytes/session
+  pid+startIdentity/sessionKind/scope recorded) whose `operationIds`
+  bind both the evidence envelope requestId and the capture operationId.
+- `operations[]` row `panel.capture` with `coverage: "screen"` and
+  `evidenceRefs` → the still; the evidence trace row carries
+  `result.evidenceId` (its own `requestId` field stays null — the
+  envelope id lives on the index row, correlation is via evidenceId).
+- `joinOperation(envelopeRequestId)` returns the still on the screen
+  channel; `sameRun.verified` is honestly `false` — only the
+  render-channel check fails, correct for a non-render op.
+
+Real-host flakes observed (both handled honestly by the harness):
+- `attribution: "unmatched"` when the user's AE 2026 window sits at an
+  identical frame — census twin ambiguity; resolved on retry /
+  `windowNumber` locator.
+- #406 non-vending AX shape (0 AX windows while census lists them) —
+  recovered by the frontmost+`open` activation dance.

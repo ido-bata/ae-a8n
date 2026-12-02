@@ -320,7 +320,7 @@ Decision: **WGC is the contract target, ffmpeg the declared-external fallback, e
 - Correlation math: dual-clock join, `coversOperations` computation, `uncovered` gap detection — pure functions, automated test.
 - Capability matrix emission with honest verification levels per OS — automated test.
 - Helper *code*: `screen-record.swift` argument validation + `osacompile` precedent; WGC helper script compilation — `implemented` only.
-- Still-artifact binding: given a fake capture result, correct `EvidenceArtifact`/`CaptureArtifact` records and index entries — automated test.
+- Still-artifact binding: given a fake capture result, correct `EvidenceArtifact`/`CaptureArtifact` records and index entries — automated test; **also `verified on real host`** via `panel().capture()` → `screen-still` artifact + `panel.capture` operation row (`coverage: "screen"`) + `joinOperation` screen channel (`docs/evidence/realhost-2026-12-03/evidence-346-stills.json`).
 
 **Requires real host (owned AE launch; blocked same class as #339):**
 
