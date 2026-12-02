@@ -559,7 +559,16 @@ async function main() {
     // bbox is the panel's rendered rect in pixels — the ruler strip
     // lives inside it. This is the AX-free answer to "where is the
     // docked timeline" (#406).
+    //
+    // Workspace-XML dock-tree locator runs FIRST: when it resolves the
+    // panel rect, the toggle-diff is skipped entirely — it is redundant
+    // then, and an interrupted close/reopen cycle can persist a
+    // collapsed (Sub*Vis=false) Timeline group into the workspace file,
+    // which is exactly the state that produced the mechanism-absent
+    // sweeps.
+    const xmlRect = workspaceTimelineRect("すべてのパネル", frame);
     let panelRect = null;
+    if (xmlRect === null) {
     try {
       // BMPs are ~30MB intermediates — keep them out of the evidence
       // dir; the diff bbox is the artifact that matters.
@@ -623,13 +632,14 @@ async function main() {
     } catch (error) {
       step("panel-toggle-diff-error", { error: String(error?.message ?? error).slice(0, 200) });
     }
+    } else {
+      step("panel-toggle-diff-skipped", { reason: "workspace-xml rect resolved" });
+    }
 
-    // Workspace-XML dock-tree locator: deterministic panel rect for the
-    // workspace just applied via the menu (すべてのパネル). Preferred
-    // over the toggle-diff estimate — it cannot be fooled by sibling
-    // reflow — but expanded vertically because split fractions apply
-    // to the client area while `frame` includes the title/tab chrome.
-    const xmlRect = workspaceTimelineRect("すべてのパネル", frame);
+    // Preferred over the toggle-diff estimate — it cannot be fooled by
+    // sibling reflow — but expanded vertically because split fractions
+    // apply to the client area while `frame` includes the title/tab
+    // chrome.
     if (xmlRect !== null) {
       const { file, ...rect } = xmlRect;
       // Chrome pushes the client area DOWN relative to the frame, so
