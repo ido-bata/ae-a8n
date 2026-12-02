@@ -1,0 +1,504 @@
+#!/usr/bin/env node
+/**
+ * Issue #509 timeline-geometry calibrator: derive the ruler frame
+ * (`ScrubRequest.ruler.frame` for `src/timeline/controller.ts`) from
+ * measured comp.time response, without relying on AE's AX tree (#406)
+ * or the workspace XML layout format.
+ *
+ * Method (all gestures are session-tap `input-drag`, oracle is
+ * `comp.time` readback):
+ *   1. Launch owned AE + fixture comp, bind Timeline via Window menu.
+ *   2. Locate the comp.time-active y: sweep a band at the bottom of the
+ *      main window with short horizontal drags; a hit is |delta| > 0.
+ *   3. Solve the x mapping at the hit y: one drag of known dx gives
+ *      frames-per-px; one click at a known x plus the absolute
+ *      post-click frame gives the time-origin x.
+ *   4. Emit `ruler.frame` plus the calibration evidence.
+ *
+ * Requires `npm run build` first. Usage:
+ *   node scripts/poc-timeline-calibrate.mjs \
+ *     --install "/path/to/Adobe After Effects 2027" \
+ *     --out docs/evidence/realhost-2026-12-02/timeline-calibrate-509.json
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "..");
+const distIndex = resolve(root, "dist", "index.js");
+const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
+const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
+const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
+const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
+const distMacSession = resolve(root, "dist", "driver", "mac-session.js");
+
+const api = await import(distIndex);
+const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
+const { psProcesses } = await import(distHostProcesses);
+const { resolveInstall } = await import(distInstallPath);
+const { darwinWindowOpsOps, sessionWindowOpsExec } = await import(distWindowOps);
+const { ensureDarwinWindowOpsHelpers } = await import(distWindowOpsApi);
+const { runInSession } = await import(distMacSession);
+
+const DRAG_HELPER = "/tmp/ae-a8n-poc-input-drag";
+const DRAG_SWIFT = join(here, "isolated-session", "input-drag.swift");
+
+// The comp.time-active strip measured ~10pt tall at ~75% of the window
+// height on the 1710x1073 docked layout (y≈860 screen at window y=60;
+// see timeline-channel-matrix-509-manual.json). Band covers ±8% around it.
+const RULER_BAND = { yTopFrac: 0.66, yBottomFrac: 0.86, step: 4 };
+const SWEEP_DRAG = { fromX: 780, toX: 980 };
+const SLOPE_DRAG = { fromX: 800, toX: 1000 };
+const CLICK_X = 1100;
+
+function fail(message) {
+  console.error(`poc-timeline-calibrate: ${message}`);
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const options = {
+    install: undefined,
+    project: undefined,
+    out: undefined,
+    sessionRoot: undefined,
+    timeoutMs: 300_000,
+    readinessTimeoutMs: 120_000,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--") break;
+    if (arg === "--install") options.install = argv[++i];
+    else if (arg === "--project") options.project = argv[++i];
+    else if (arg === "--out") options.out = argv[++i];
+    else if (arg === "--session-root") options.sessionRoot = argv[++i];
+    else if (arg === "--timeout-ms") options.timeoutMs = Number(argv[++i]);
+    else if (arg === "--readiness-timeout-ms") options.readinessTimeoutMs = Number(argv[++i]);
+    else fail(`unknown argument ${JSON.stringify(arg)}`);
+  }
+  if (options.install === undefined) fail("--install <dir> is required");
+  if (options.out === undefined) fail("--out <file.json> is required");
+  return options;
+}
+
+function inScopeAEPids(install) {
+  return psProcesses()
+    .filter((p) => p.executable === install.executable)
+    .map((p) => p.pid);
+}
+
+function emit(evidence, outPath) {
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, `${JSON.stringify(evidence, null, 2)}\n`);
+  console.log(`evidence written: ${outPath}`);
+}
+
+function pickMainWindow(windows) {
+  let best = null;
+  let bestArea = -1;
+  for (const w of windows) {
+    if (w.frame == null) continue;
+    const area = w.frame.width * w.frame.height;
+    if (area > bestArea) {
+      bestArea = area;
+      best = w;
+    }
+  }
+  return best;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function ensureDragHelper() {
+  if (existsSync(DRAG_HELPER)) return DRAG_HELPER;
+  execFileSync("swiftc", ["-O", DRAG_SWIFT, "-o", DRAG_HELPER], { timeout: 180_000 });
+  return DRAG_HELPER;
+}
+
+function tapSegment(session, action, x, y) {
+  const result = runInSession(session, DRAG_HELPER, [
+    action, "--x", String(Math.round(x)), "--y", String(Math.round(y)), "--tap", "session",
+  ], { timeoutMs: 15_000 });
+  if (result.status !== 0) {
+    throw new Error(`input-drag ${action} exit ${result.status}: ${(result.stderr || result.stdout).slice(0, 200)}`);
+  }
+  try {
+    return JSON.parse(result.stdout);
+  } catch {
+    return { raw: result.stdout.slice(0, 200) };
+  }
+}
+
+function sessionDrag(session, from, to, steps = 8) {
+  tapSegment(session, "press", from.x, from.y);
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    tapSegment(session, "move", from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+  }
+  tapSegment(session, "release", to.x, to.y);
+}
+
+function sessionClick(session, x, y) {
+  tapSegment(session, "press", x, y);
+  tapSegment(session, "release", x, y);
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const install = resolveInstall(process.platform, { installDir: options.install });
+  const outPath = resolve(options.out);
+  const evidence = {
+    schema: "a8n.poc-timeline-calibrate/v1",
+    issue: 509,
+    recordedAt: new Date().toISOString(),
+    install: options.install,
+    steps: [],
+  };
+  const step = (name, data) => {
+    evidence.steps.push({ name, at: new Date().toISOString(), ...data });
+    console.log(`step ${name}: ${JSON.stringify(data).slice(0, 300)}`);
+  };
+
+  const preexisting = inScopeAEPids(install);
+  step("preflight", { install: install.executable, preexisting });
+  if (preexisting.length > 0) {
+    evidence.outcome = "refused";
+    evidence.reason = `in-scope AE already running: ${preexisting.join(",")}`;
+    emit(evidence, outPath);
+    return;
+  }
+  ensureDragHelper();
+  step("drag-helper", { path: DRAG_HELPER });
+
+  const transport = new api.ScriptInvocationTransport({ install });
+  const launchOptions = {
+    transport,
+    timeoutMs: options.timeoutMs,
+    readinessTimeoutMs: options.readinessTimeoutMs,
+  };
+  if (options.sessionRoot !== undefined) launchOptions.sessionRoot = options.sessionRoot;
+
+  let ae = null;
+  let target = null;
+  try {
+    ae = await AfterEffects.launch(launchOptions);
+    target = ae.recoveryTarget();
+    if (target === null) {
+      evidence.outcome = "failed";
+      evidence.reason = "recoveryTarget() is null";
+      emit(evidence, outPath);
+      return;
+    }
+    step("launch", { pid: target.pid, sessionKind: target.session.kind });
+    await sleep(5000);
+
+    if (options.project !== undefined) {
+      await ae.openProject(resolve(options.project), { unsavedChanges: "discard" });
+      step("open-project", { path: options.project });
+    }
+    const project = await ae.project();
+    const compName = `poc-cal-${Date.now().toString(36)}`;
+    const comp = await project.createComp({
+      name: compName, width: 320, height: 240, duration: 10, frameRate: 30,
+    });
+    const compInfo = await comp.info();
+    step("create-comp", { name: compName, duration: compInfo.duration, frameRate: compInfo.frameRate });
+    try {
+      await comp.addTextLayer({ name: "cal-AAA", text: "AAA" });
+      await comp.openInViewer();
+    } catch (error) {
+      step("setup-warning", { error: String(error?.message ?? error).slice(0, 160) });
+    }
+
+    // Bind Timeline to this comp — measured requirement on AE 2027:
+    // the panel can be open yet bound to "(なし)".
+    try {
+      execFileSync("/usr/bin/osascript", ["-e", `
+        tell application "System Events"
+          tell (first process whose unix id is ${target.pid})
+            set frontmost to true
+            delay 0.4
+            set items_ to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            repeat with n in items_
+              if n starts with "タイムライン" then
+                click menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+                exit repeat
+              end if
+            end repeat
+          end tell
+        end tell
+      `], { timeout: 30_000 });
+      step("timeline-bind", {});
+    } catch (error) {
+      step("timeline-bind-error", { error: String(error?.message ?? error).slice(0, 200) });
+    }
+    await sleep(1500);
+
+    const woHelpersDir = ensureDarwinWindowOpsHelpers();
+    const censusFn = () => windowServerCensus(execFileCensusRunner());
+    const surfaceOps = woHelpersDir === null ? null : darwinWindowOpsOps({
+      pid: target.pid,
+      exec: sessionWindowOpsExec({
+        session: target.session,
+        helpersDir: woHelpersDir,
+        timeoutMs: 30_000,
+      }),
+    });
+    if (surfaceOps === null) {
+      evidence.outcome = "failed";
+      evidence.reason = "window-ops helpers unavailable";
+      emit(evidence, outPath);
+      return;
+    }
+
+    let main = null;
+    const listDeadline = Date.now() + 120_000;
+    while (Date.now() < listDeadline) {
+      try {
+        const listing = surfaceOps.observeWindows();
+        const census = censusFn();
+        const rows = census.available ? census.windows : [];
+        const infos = [...listing.windows];
+        const fw = listing.focusedWindow;
+        if (
+          fw !== null &&
+          !infos.some((w) =>
+            w.title === fw.title && w.subrole === fw.subrole &&
+            w.frame !== null && fw.frame !== null &&
+            w.frame.x === fw.frame.x && w.frame.y === fw.frame.y &&
+            w.frame.width === fw.frame.width && w.frame.height === fw.frame.height)
+        ) {
+          infos.push({ ...fw, index: 0 });
+        }
+        const mapped = infos.map((info) => {
+          let attribution = "unmatched";
+          if (info.frame !== null && rows.length > 0) {
+            const f = info.frame;
+            const mine = rows.filter((ws) =>
+              ws.pid === target.pid && ws.bounds !== null &&
+              Math.abs(ws.bounds.x - f.x) <= 4 && Math.abs(ws.bounds.y - f.y) <= 4 &&
+              Math.abs(ws.bounds.width - f.width) <= 4 && Math.abs(ws.bounds.height - f.height) <= 4);
+            if (mine.length === 1) attribution = "owned";
+          }
+          return { ...info, attribution };
+        });
+        const owned = mapped.filter((r) => r.attribution === "owned");
+        main = pickMainWindow(owned.length > 0 ? owned : mapped);
+        if (main !== null && main.frame != null) break;
+      } catch (error) {
+        step("observe-poll-error", { error: String(error?.message ?? error).slice(0, 200) });
+      }
+      await sleep(3000);
+    }
+    if (main === null || main.frame == null) {
+      evidence.outcome = "failed";
+      evidence.reason = "no framed owned window";
+      emit(evidence, outPath);
+      return;
+    }
+    step("main-window", { title: main.title, frame: main.frame, attribution: main.attribution });
+
+    try {
+      const wops = ae.windowOps({ role: "AXLayoutArea", subrole: "AXDialog" });
+      const moved = await wops.move({ x: 80, y: 60 });
+      const afterFrame = moved?.after?.window?.frame ?? null;
+      step("window-park", { verdict: moved?.verdict ?? null, frame: afterFrame });
+      if (afterFrame !== null) main = { ...main, frame: afterFrame };
+    } catch (error) {
+      step("window-park-error", { error: String(error?.message ?? error).slice(0, 200) });
+    }
+    const frame = main.frame;
+    evidence.windowFrame = frame;
+
+    const tNow = async () => {
+      const t = await comp.time();
+      return { seconds: t.time, frame: t.frame };
+    };
+
+    const activateApp = () => {
+      try {
+        execFileSync("/usr/bin/osascript", [
+          "-e",
+          `tell application "System Events" to set frontmost of ` +
+            `(first application process whose unix id is ${target.pid}) to true`,
+        ], { timeout: 15_000 });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const freshTopmostAt = (x, y) => {
+      const c = censusFn();
+      const rs = c.available ? c.windows : [];
+      for (const w of rs) {
+        const b = w.bounds;
+        if (b === null) continue;
+        if (x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height) {
+          return { pid: w.pid, name: w.name ?? null };
+        }
+      }
+      return null;
+    };
+    const ensureFrontmost = () => {
+      activateApp();
+      try {
+        const listing = surfaceOps.observeWindows();
+        return { frontmostPid: listing.frontmostPid ?? null, attested: listing.frontmostPid === target.pid };
+      } catch (error) {
+        return { frontmostPid: null, attested: false, error: String(error?.message ?? error).slice(0, 160) };
+      }
+    };
+
+    const yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
+    const yBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
+    const band = [];
+    for (let y = yBottom; y >= yTop; y -= RULER_BAND.step) band.push(y);
+    step("ruler-band-plan", { yTop: Math.round(yTop), yBottom: Math.round(yBottom), step: RULER_BAND.step, rows: band.length });
+
+    // --- Phase 1: find the comp.time-active y -------------------------
+    const hits = [];
+    const probes = [];
+    for (const y of band) {
+      const fm = ensureFrontmost();
+      const before = await tNow();
+      const midX = (SWEEP_DRAG.fromX + SWEEP_DRAG.toX) / 2;
+      const top = freshTopmostAt(midX, y);
+      const rec = { y: Math.round(y), frontmostAttested: fm.attested, topAtMid: top, timeBefore: before };
+      if (top !== null && top.pid !== target.pid) {
+        rec.yielded = "foreign-window-topmost";
+        probes.push(rec);
+        step(`probe-y${Math.round(y)}-yield`, rec);
+        continue;
+      }
+      try {
+        sessionDrag(target.session, { x: SWEEP_DRAG.fromX, y }, { x: SWEEP_DRAG.toX, y }, 8);
+        await sleep(400);
+        const after = await tNow();
+        rec.timeAfter = after;
+        rec.deltaFrames = after.frame - before.frame;
+      } catch (error) {
+        rec.error = String(error?.message ?? error).slice(0, 200);
+      }
+      probes.push(rec);
+      if (rec.deltaFrames !== undefined && rec.deltaFrames !== 0) {
+        hits.push(rec);
+        step(`probe-y${Math.round(y)}-hit`, { y: rec.y, deltaFrames: rec.deltaFrames });
+      }
+    }
+    evidence.ySweep = probes;
+    step("y-sweep-summary", {
+      rows: probes.length,
+      hits: hits.map((h) => ({ y: h.y, deltaFrames: h.deltaFrames })),
+      yielded: probes.filter((p) => p.yielded).length,
+    });
+    if (hits.length === 0) {
+      evidence.outcome = probes.some((p) => p.yielded === "foreign-window-topmost")
+        ? "interfered-foreign-window"
+        : "mechanism-absent";
+      evidence.reason = "no probed y moved comp.time";
+      emit(evidence, outPath);
+      return;
+    }
+
+    // The ruler strip is ~10pt tall; use the hit-band centre as ruler y.
+    const hitYs = hits.map((h) => h.y);
+    const rulerY = Math.round((Math.min(...hitYs) + Math.max(...hitYs)) / 2);
+    step("ruler-y", { rulerY, hitYs });
+
+    // --- Phase 2: frames-per-px slope at rulerY ------------------------
+    const slopeProbe = async (x0, x1) => {
+      ensureFrontmost();
+      const midX = (x0 + x1) / 2;
+      const top = freshTopmostAt(midX, rulerY);
+      if (top !== null && top.pid !== target.pid) {
+        return { yielded: "foreign-window-topmost", top };
+      }
+      const before = await tNow();
+      sessionDrag(target.session, { x: x0, y: rulerY }, { x: x1, y: rulerY }, 10);
+      await sleep(400);
+      const after = await tNow();
+      return { before, after, deltaFrames: after.frame - before.frame, deltaPx: x1 - x0 };
+    };
+    const slope1 = await slopeProbe(SLOPE_DRAG.fromX, SLOPE_DRAG.toX);
+    step("slope-probe-1", slope1);
+    const slope2 = await slopeProbe(SLOPE_DRAG.toX, SLOPE_DRAG.fromX);
+    step("slope-probe-2", slope2);
+    const slopes = [slope1, slope2]
+      .filter((s) => s.deltaFrames !== undefined && s.deltaFrames !== 0)
+      .map((s) => s.deltaFrames / s.deltaPx);
+    if (slopes.length === 0) {
+      evidence.outcome = "mechanism-absent";
+      evidence.reason = "slope probes produced no comp.time delta at ruler y";
+      emit(evidence, outPath);
+      return;
+    }
+    const framesPerPx = slopes.reduce((a, b) => a + b, 0) / slopes.length;
+
+    // --- Phase 3: click at known x → absolute frame → origin x --------
+    const clickRec = { x: CLICK_X, y: rulerY };
+    ensureFrontmost();
+    const topClick = freshTopmostAt(CLICK_X, rulerY);
+    if (topClick !== null && topClick.pid !== target.pid) {
+      clickRec.yielded = "foreign-window-topmost";
+      clickRec.top = topClick;
+    } else {
+      clickRec.before = await tNow();
+      sessionClick(target.session, CLICK_X, rulerY);
+      await sleep(400);
+      clickRec.after = await tNow();
+      // A click that did not move the CTI cannot anchor the origin —
+      // the post-click frame would just be the stale position.
+      clickRec.moved = clickRec.after.frame !== clickRec.before.frame;
+    }
+    step("click-probe", clickRec);
+
+    let rulerFrame = null;
+    if (clickRec.after !== undefined && clickRec.moved === true && framesPerPx !== 0) {
+      const fAtClick = clickRec.after.frame;
+      const originX = CLICK_X - fAtClick / framesPerPx;
+      const durationFrames = compInfo.duration * compInfo.frameRate;
+      const axisWidth = durationFrames / Math.abs(framesPerPx);
+      rulerFrame = {
+        x: Math.round(originX * 10) / 10,
+        y: rulerY,
+        width: Math.round(axisWidth * 10) / 10,
+        height: 10,
+      };
+      evidence.calibration = {
+        framesPerPx,
+        slopes,
+        frameAtClickX: fAtClick,
+        clickX: CLICK_X,
+        originX: rulerFrame.x,
+        durationFrames,
+      };
+    }
+    evidence.rulerFrame = rulerFrame;
+    evidence.outcome = rulerFrame !== null ? "calibrated" : "mechanism-absent";
+    evidence.reason = rulerFrame !== null
+      ? `ruler frame resolved at y=${rulerY} via comp.time-guided calibration`
+      : "click probe did not resolve the time origin";
+  } catch (error) {
+    evidence.outcome = "failed";
+    evidence.reason = String(error?.message ?? error).slice(0, 400);
+  } finally {
+    if (ae !== null) {
+      try {
+        await ae.close({ unsavedChanges: "discard" });
+        step("closed", {});
+      } catch (error) {
+        step("close-error", { error: String(error?.message ?? error).slice(0, 300) });
+      }
+    }
+  }
+  evidence.postflight = { remainingInScopePids: inScopeAEPids(install) };
+  emit(evidence, outPath);
+  console.log(`outcome: ${evidence.outcome}`);
+}
+
+main().catch((error) => {
+  console.error(`poc-timeline-calibrate: ${error?.stack ?? error}`);
+  process.exit(1);
+});
