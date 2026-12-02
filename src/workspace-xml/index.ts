@@ -14,6 +14,14 @@ export {
 } from "./paths.js";
 
 export {
+  findVisiblePanelLeaf,
+  parseWorkspaceDockTree,
+  type DockFractionRect,
+  type DockLeaf,
+  type WorkspaceDockTree,
+} from "./docktree.js";
+
+export {
   extractWorkspaceNames,
   inspectWorkspaceXml,
   snapshotWorkspaceStore,

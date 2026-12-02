@@ -279,6 +279,20 @@ describe("workspace-xml reader", () => {
       ]);
     });
 
+    it("discovers locale-suffixed store names (ModifiedWorkspaces-J)", () => {
+      const jaDir = join(prefsDir, "ModifiedWorkspaces-J");
+      mkdirSync(jaDir, { recursive: true });
+      writeFileSync(join(jaDir, "UserWorkspace.xml"), WORKSPACE_XML, "utf-8");
+
+      const discovery = discoverWorkspaceXml({ preferencesDir: prefsDir });
+
+      expect(discovery.files.map((f) => f.fileName)).toEqual([
+        "UserWorkspace.xml",
+      ]);
+      expect(discovery.files[0]?.path).toContain("ModifiedWorkspaces-J");
+      expect(discovery.missingStores.map((s) => s.kind)).toEqual(["original"]);
+    });
+
     it("tolerates a store that is a single XML file", () => {
       mkdirSync(prefsDir, { recursive: true });
       const filePath = join(prefsDir, WORKSPACE_STORE_NAMES.modified);
