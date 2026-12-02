@@ -135,3 +135,21 @@ reading pipeline captured it correctly and supervision stayed
 unmeasured class verbatim (`A8N-SEC-001`, no press). The strict
 AX-invisible modal variant remains unreproduced — recorded honestly
 as `partial` with `non-ax-reading-source: FAIL`.
+
+## drag-focus-yield-509.json — #509 Foreign Focus Yield 負例（drag channel）
+
+`scripts/poc-drag-focus-yield.mjs`: owned AE 2027 で `project-item`
+element-drag（100 segments × 70ms）を発火し、mid-flight（+3.5s）で
+Finder を activate して front window を drag path 全体に resize。
+
+- **abort**: segment 22/100 で topmost pid 66413（Finder、`ps` で実測確認）
+  を検出し `DragDropError("indeterminate")` — "aborted mid-sequence …
+  not the owned surface"。最後に検証済みの点で button release（contract 経路）
+- **typed result**: code `indeterminate` + foreign pid/window number 入り message
+- **無断再前面化 0**: drag 後の frontmost = **Finder**（AE は二度と前面化されない）
+- **後続継続**: `project.comps()` readback が abort 後も応答（3 comps、順序不変）
+- outcome `pass`（3/3 checks）、clean teardown
+
+未カバー（正直な記録）: keystroke/IME の session-stream channel は
+public `GlobalInputAuthorization` grant 未公開 + darwin `InputPoster`
+に mouse channel なしのため public path から到達不可 — drag channel のみの実証。
