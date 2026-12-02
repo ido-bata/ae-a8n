@@ -1,0 +1,1545 @@
+{
+  "schema": "a8n.poc-timeline-calibrate/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T11:35:45.038Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T11:35:45.064Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-02T11:35:45.064Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-02T11:35:54.926Z",
+      "pid": 88918,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-cal-mx61v7pi",
+      "at": "2026-12-02T11:36:00.490Z",
+      "duration": 10,
+      "frameRate": 30
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-02T11:36:01.502Z"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-02T11:36:03.083Z",
+      "title": "名称未設定プロジェクト *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-02T11:36:03.495Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "ruler-band-plan",
+      "at": "2026-12-02T11:36:03.495Z",
+      "yTop": 704,
+      "yBottom": 1047,
+      "step": 4,
+      "rows": 86
+    },
+    {
+      "name": "y-sweep-summary",
+      "at": "2026-12-02T11:37:44.147Z",
+      "rows": 86,
+      "hits": [],
+      "yielded": 0
+    }
+  ],
+  "windowFrame": {
+    "x": 80,
+    "y": 60,
+    "width": 1710,
+    "height": 1073
+  },
+  "ySweep": [
+    {
+      "y": 1047,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1043,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1039,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1035,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1031,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1027,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1023,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1019,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1015,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1011,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1007,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1003,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 999,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 995,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 991,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 987,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 983,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 979,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 975,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 971,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 967,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 963,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 959,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 955,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 951,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 947,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 943,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 939,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 935,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 931,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 927,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 923,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 919,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 915,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 911,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 907,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 903,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 899,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 895,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 891,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 887,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 883,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 879,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 875,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 871,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 867,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 863,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 859,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 855,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 851,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 847,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 843,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 839,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 835,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 831,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 827,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 823,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 819,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 815,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 811,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 807,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 803,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 799,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 795,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 791,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 787,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 783,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 779,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 775,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 771,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 767,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 763,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 759,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 755,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 751,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 747,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 743,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 739,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 735,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 731,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 727,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 723,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 719,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 715,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 711,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 707,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 88918,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    }
+  ],
+  "outcome": "mechanism-absent",
+  "reason": "no probed y moved comp.time"
+}

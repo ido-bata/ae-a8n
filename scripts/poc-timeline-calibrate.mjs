@@ -353,6 +353,17 @@ async function main() {
       }
     };
 
+    // Diagnostic capture: when the sweep finds no comp.time-active y we
+    // need the real panel layout, not just probe deltas (AX cannot see
+    // inside the AE window — #406). One full-screen PNG before sweeping.
+    const shotPath = outPath.replace(/\.json$/, "-presweep.png");
+    try {
+      execFileSync("/usr/sbin/screencapture", ["-x", shotPath], { timeout: 15_000 });
+      step("pre-sweep-capture", { path: shotPath });
+    } catch (error) {
+      step("pre-sweep-capture-error", { error: String(error?.message ?? error).slice(0, 160) });
+    }
+
     const yTop = frame.y + frame.height * RULER_BAND.yTopFrac;
     const yBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
     const band = [];
