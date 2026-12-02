@@ -267,8 +267,18 @@ async function main() {
             set tl to "none"
             repeat with n in items_
               if n starts with "タイムライン" then
-                click menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
-                set tl to n
+                set mi to menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+                try
+                  set mk to value of attribute "AXMenuItemMarkChar" of mi
+                on error
+                  set mk to ""
+                end try
+                if mk is "" or mk is missing value then
+                  click mi
+                  set tl to n & "|clicked-open"
+                else
+                  set tl to n & "|already-open:" & mk
+                end if
                 exit repeat
               end if
             end repeat
