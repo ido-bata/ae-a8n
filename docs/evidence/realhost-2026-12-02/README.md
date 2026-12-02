@@ -100,3 +100,25 @@ ScriptUI `Window("dialog")` on the owned instance, then
 Verification level: `verified on real host` for modal-dialog reading
 capture; the strictly-AX-invisible modal reading remains an open
 reproduction gap (same status as before, now with a reusable harness).
+
+## pixel-press-552-run{1,2}.json — ADR-0010 pixel press repro attempts (#552)
+
+`scripts/poc-pixel-press-552.mjs` launches an owned AE 2027 WITHOUT the
+frontmost/open activation dance (to keep the AX tree unserviceable),
+waits for `axSuspect`, then fires `ae.showModalDialog` so the
+timeout-recovery path must dismiss an auto-safe dialog.
+
+- **run1** (pid 71305): AX populated immediately (`axWin=2`) — the
+  AX-dead window did not reproduce. `ui.alert` was dismissed via the
+  AX press path (`session.recover` outcome `dismissed`,
+  `AXWindow/AXDialog "通知" [OK]`). Continuation check was flawed
+  (`ae.call` is extension-methods-only) — fixed to `ae.version()`.
+- **run2** (pid 61950): same — AX serviceable, AX-path dismissal,
+  then `version()` = `27.0x78` proving post-recovery continuation.
+
+Both runs are honest negatives for the PIXEL channel specifically:
+the compound state (AX unserviceable AND auto-safe dialog frontmost)
+did not occur. All pixel-press components remain individually
+verified (PostToPid key delivery, census→OCR→classify→frontmost gate,
+refused-fallback); the organic co-occurrence is the residual gap.
+The harness is reusable for future attempts.
