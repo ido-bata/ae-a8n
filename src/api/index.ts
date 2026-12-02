@@ -1009,6 +1009,20 @@ export class AfterEffects {
   }
 
   /**
+   * The GUI-observation target for sessions without an owned recovery
+   * target (#598): an attach session can re-prove which census-selected
+   * process it talks to, which is enough for read-only window
+   * observation (`guiState`) but never for recovery or mutation —
+   * those stay on `recoveryTarget()`, which remains owned-only.
+   */
+  observationTarget(): { pid: number; session: MacSession } | null {
+    if (this.#closed) {
+      return null;
+    }
+    return this.#session.driver.observationTarget();
+  }
+
+  /**
    * Activates the in-AE dispatcher inside the After Effects this session
    * owns, so other sessions can `AfterEffects.attach` to it through the
    * dispatcher channel (issue #276).
@@ -1070,9 +1084,12 @@ export class AfterEffects {
    * owns the AE instance; when that session cannot be entered the report is
    * `unavailable` with the reason, never an empty window list.
    *
-   * `status: "unavailable"` is also the answer when no owned target is
-   * attested — an attached or unknown host has no proven pid/session, so
-   * there is no honest window list to report.
+   * `status: "unavailable"` is also the answer when no observation
+   * target is attested. Owned sessions attest through `recoveryTarget()`;
+   * attach sessions attest the census-selected process through
+   * `observationTarget()` (#598) — read-only window census needs a
+   * proven pid, not mutation authority. Transports that can name
+   * neither still get `unavailable`, never an empty window list.
    *
    * `options.readings: true` additionally runs the dialog-perception
    * pipeline (#462): every AX∪census surface gets a `DialogReading`,
@@ -1089,7 +1106,10 @@ export class AfterEffects {
     // session; `readings: true` adds the bounded dialog-perception pass
     // (window capture + OCR, #462) — still one traced op, still read-only.
     return observeOp(this.#session.telemetry, "guiState", undefined, () =>
-      guiStateReport(this.recoveryTarget(), undefined, {}, options ?? {}),
+      // Owned sessions observe through the recovery target; attach
+      // sessions fall back to the read-only observation target (#598) —
+      // window census needs a proven pid, not mutation authority.
+      guiStateReport(this.recoveryTarget() ?? this.observationTarget(), undefined, {}, options ?? {}),
     );
   }
 

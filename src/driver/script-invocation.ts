@@ -951,6 +951,34 @@ export class ScriptInvocationTransport implements HostTransport {
   }
 
   /**
+   * The pid an attach-only session may *observe* — the read-only GUI
+   * census target (#598). Unlike `recoveryTargetPid()` this never
+   * confers mutation or recovery authority: it exists so `guiState()`
+   * can list the attached host's windows. The census target the
+   * attach selected is re-proven on every call with the same
+   * discipline as the owned path — same process identity and still
+   * the only in-scope instance, or null. A reused pid or a second
+   * instance is ambiguity, and ambiguity fails closed.
+   */
+  observationTargetPid(): number | null {
+    if (this.#attach === null) {
+      return null;
+    }
+    const attached = this.#attached;
+    if (attached === null) {
+      return null;
+    }
+    let now: HostProcess[];
+    try {
+      now = this.#hostProcesses();
+    } catch {
+      return null;
+    }
+    const same = now.filter((p) => sameProcess(this.#platform, p, attached));
+    return same.length === 1 && now.length === 1 ? attached.pid : null;
+  }
+
+  /**
    * The process this transport started but whose ownership the probe never
    * proved, with the start time the process list first reported for its pid.
    *

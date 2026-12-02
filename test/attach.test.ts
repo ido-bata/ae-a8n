@@ -529,3 +529,53 @@ describe("attach through the real driver (fake host script)", () => {
     expect(transport.ownership()).toMatchObject({ kind: "attached" });
   });
 });
+
+describe("observationTargetPid (Issue #598)", () => {
+  it("returns the re-proven attached pid while it stays the only in-scope instance", async () => {
+    const { transport } = attachTransport([[ae(7)], [ae(7)], [ae(7)]]);
+    await transport.launch();
+    transport.confirmLaunched();
+    expect(transport.ownership()).toMatchObject({ kind: "attached" });
+    expect(transport.observationTargetPid()).toBe(7);
+    // Read-only observation never confers the recovery target.
+    expect(transport.recoveryTargetPid()).toBeNull();
+  });
+
+  it("fails closed when a second in-scope instance appears", async () => {
+    const { transport } = attachTransport([[ae(7)], [ae(7)], [ae(7), ae(8)]]);
+    await transport.launch();
+    transport.confirmLaunched();
+    expect(transport.observationTargetPid()).toBeNull();
+  });
+
+  it("fails closed when the attached process is replaced under the same pid", async () => {
+    const { transport } = attachTransport([
+      [ae(7)],
+      [ae(7)],
+      [ae(7, T0 - 30_000)],
+    ]);
+    await transport.launch();
+    transport.confirmLaunched();
+    expect(transport.observationTargetPid()).toBeNull();
+  });
+
+  it("fails closed when the attached process is gone", async () => {
+    const { transport } = attachTransport([[ae(7)], [ae(7)], []]);
+    await transport.launch();
+    transport.confirmLaunched();
+    expect(transport.observationTargetPid()).toBeNull();
+  });
+
+  it("is null for a transport that was not built attach-only", () => {
+    const transport = new ScriptInvocationTransport({
+      platform: "darwin",
+      install: INSTALL,
+      now: () => T0,
+      sessionUid: 501,
+      processes: () => [ae(7)],
+      ...spawnSpies().seams,
+    });
+    expect(transport.attachOnly).toBe(false);
+    expect(transport.observationTargetPid()).toBeNull();
+  });
+});
