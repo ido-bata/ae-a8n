@@ -629,6 +629,27 @@ export class AeDriver {
   }
 
   /**
+   * The GUI-observation target for sessions that cannot name an owned
+   * recovery target — today only attach-only script sessions (#598).
+   * Read-only by contract: callers must use this for observation such
+   * as `guiState`, never for recovery or mutation authorization, which
+   * stays on `recoveryTarget()`. Same fail-closed rule: null means no
+   * attested target.
+   */
+  observationTarget(): { pid: number; session: MacSession } | null {
+    const transport = this.#transport;
+    if (!(transport instanceof ScriptInvocationTransport)) {
+      return null;
+    }
+    const pid = transport.observationTargetPid();
+    const session = transport.targetSession;
+    if (pid === null || session === null) {
+      return null;
+    }
+    return { pid, session };
+  }
+
+  /**
    * The script-invocation transport, when this session uses one — the only
    * transport that can deliver the dispatcher activation script to a host
    * it owns (`AfterFX.exe -r`, issue #276). Null for every other
