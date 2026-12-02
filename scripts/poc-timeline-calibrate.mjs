@@ -283,7 +283,11 @@ async function main() {
               end if
             end repeat
             delay 0.6
-            return tl
+            set items3 to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            repeat with n in items3
+              if n starts with "タイムライン" then return tl & "=>" & n
+            end repeat
+            return tl & "=>gone"
           end tell
         end tell
       `], { timeout: 30_000 });
@@ -307,6 +311,11 @@ async function main() {
       step("window-menu-dump", { items: String(menuDump).slice(0, 800) });
     } catch (error) {
       step("window-menu-dump-error", { error: String(error?.message ?? error).slice(0, 160) });
+    }
+    try {
+      step("project-state", await project.state());
+    } catch (error) {
+      step("project-state-error", { error: String(error?.message ?? error).slice(0, 160) });
     }
     await sleep(1500);
 
