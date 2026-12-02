@@ -254,26 +254,49 @@ async function main() {
     await sleep(800);
 
     // Bind Timeline to this comp — measured requirement on AE 2027:
-    // the panel can be open yet bound to "(なし)".
+    // the panel can be open yet bound to "(なし)". The osascript
+    // returns the matched menu-item name (or "none") so a silent
+    // no-match is visible in evidence instead of a bare {}.
     try {
-      execFileSync("/usr/bin/osascript", ["-e", `
+      const tlName = execFileSync("/usr/bin/osascript", ["-e", `
         tell application "System Events"
           tell (first process whose unix id is ${target.pid})
             set frontmost to true
             delay 0.4
             set items_ to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            set tl to "none"
             repeat with n in items_
               if n starts with "タイムライン" then
                 click menu item n of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+                set tl to n
                 exit repeat
               end if
             end repeat
+            delay 0.6
+            return tl
           end tell
         end tell
       `], { timeout: 30_000 });
-      step("timeline-bind", {});
+      step("timeline-bind", { item: String(tlName).trim().slice(0, 120) });
     } catch (error) {
       step("timeline-bind-error", { error: String(error?.message ?? error).slice(0, 200) });
+    }
+    // Dump the full Window menu once — panel names reveal which dock
+    // groups the restored workspace actually has (e.g. whether a
+    // タイムライン entry exists at all).
+    try {
+      const menuDump = execFileSync("/usr/bin/osascript", ["-e", `
+        tell application "System Events"
+          tell (first process whose unix id is ${target.pid})
+            set frontmost to true
+            delay 0.3
+            return name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1 as text
+          end tell
+        end tell
+      `], { timeout: 30_000 });
+      step("window-menu-dump", { items: String(menuDump).slice(0, 800) });
+    } catch (error) {
+      step("window-menu-dump-error", { error: String(error?.message ?? error).slice(0, 160) });
     }
     await sleep(1500);
 
