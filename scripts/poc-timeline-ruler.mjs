@@ -326,10 +326,9 @@ async function main() {
       step("open-in-viewer-error", { error: String(error?.message ?? error).slice(0, 200) });
     }
 
-    // Reset to the デフォルト workspace first: a fresh launch restores
-    // whatever workspace the install last used, which may not dock the
-    // Timeline panel at all (calibrate run evidence: bottom group showed
-    // only 整列/オーディオ/エフェクト&プリセット). Same fix as
+    // Reset to the すべてのパネル workspace first: the デフォルト
+    // workspace XML shows the Render Queue+Timeline dock group
+    // collapsed (Sub2Vis=false) — bound yet unreachable. Same fix as
     // poc-timeline-calibrate.
     try {
       const ws = execFileSync("/usr/bin/osascript", ["-e", `
@@ -348,7 +347,7 @@ async function main() {
             if wsItem is missing value then return "no-workspace-menu"
             set subNames to name of every menu item of menu 1 of wsItem
             repeat with n in subNames
-              if n is "デフォルト" then
+              if n is "すべてのパネル" then
                 click menu item n of menu 1 of wsItem
                 exit repeat
               end if

@@ -279,12 +279,13 @@ async function main() {
       step("setup-warning", { error: String(error?.message ?? error).slice(0, 160) });
     }
 
-    // Reset to the デフォルト workspace first: a fresh launch restores
-    // whatever workspace the install last used, which may not dock the
-    // Timeline panel at all (observed: bottom group showed only
-    // 整列/オーディオ/エフェクト&プリセット — no タイムライン tab, so
-    // the whole y-band sweep was guaranteed negative). The menu re-read
-    // records what the workspace menu actually offered.
+    // Reset to the すべてのパネル workspace first: a fresh launch
+    // restores whatever workspace the install last used, and the
+    // デフォルト workspace XML shows the Render Queue+Timeline dock
+    // group collapsed (Sub2Vis=false, CurrTab unset) — the panel is
+    // bound yet unreachable, which produced 20+ mechanism-absent
+    // sweeps. すべてのパネル docks Timeline as a visible full-width
+    // strip. The menu re-read records what was offered.
     try {
       const ws = execFileSync("/usr/bin/osascript", ["-e", `
         tell application "System Events"
@@ -302,7 +303,7 @@ async function main() {
             if wsItem is missing value then return "no-workspace-menu"
             set subNames to name of every menu item of menu 1 of wsItem
             repeat with n in subNames
-              if n is "デフォルト" then
+              if n is "すべてのパネル" then
                 click menu item n of menu 1 of wsItem
                 exit repeat
               end if

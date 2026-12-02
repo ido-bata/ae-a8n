@@ -71,8 +71,9 @@ await comp.addTextLayer({ name: "hold-BBB", text: "BBB" });
 await comp.openInViewer();
 console.log(`COMP ${compName} ready; holding ${Math.round(opt.holdMs / 1000)}s`);
 
-// Reset to the デフォルト workspace first — a restored workspace may
-// not dock the Timeline panel at all (see poc-timeline-calibrate).
+// Reset to the すべてのパネル workspace first — the デフォルト
+// workspace XML shows the Render Queue+Timeline dock group collapsed
+// (Sub2Vis=false); see poc-timeline-calibrate.
 try {
   execFileSync("/usr/bin/osascript", ["-e", `
     tell application "System Events"
@@ -90,7 +91,7 @@ try {
         if wsItem is not missing value then
           set subNames to name of every menu item of menu 1 of wsItem
           repeat with n in subNames
-            if n is "デフォルト" then
+            if n is "すべてのパネル" then
               click menu item n of menu 1 of wsItem
               exit repeat
             end if
@@ -99,7 +100,7 @@ try {
       end tell
     end tell
   `], { timeout: 30_000 });
-  console.log("workspace-reset: Window>ワークスペース>デフォルト clicked");
+  console.log("workspace-reset: Window>ワークスペース>すべてのパネル clicked");
 } catch (e) {
   console.log(`workspace-reset error: ${e?.message ?? e}`);
 }
