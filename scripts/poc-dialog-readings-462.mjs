@@ -11,6 +11,13 @@
  * (`poc.modal`), then reads `guiState({ readings: true })` while the
  * modal is up.
  *
+ * `--variant native` instead fires `poc.modalNative` — an ExtendScript
+ * `confirm()`. Earlier measured `AXWindow:<unobservable>` in the
+ * ae-devtools S3 PoC, but on AE 2027 / macOS 27.2.1 it vends a full AX
+ * dialog — the strict AX-invisible variant is still unreproduced and
+ * this run records that honestly (the `non-ax-reading-source` check
+ * fails rather than pretending).
+ *
  * Assertions (all on the real host):
  *   - the modal surfaces in `dialogReadings` with its injected marker
  *     text — whichever channel (ax/pixels) the surface took is recorded
@@ -54,6 +61,7 @@ function parseArgs(argv) {
     timeoutMs: 300_000,
     readinessTimeoutMs: 120_000,
     readingsTimeoutMs: 45_000,
+    variant: "ax",
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -65,7 +73,11 @@ function parseArgs(argv) {
       options.readinessTimeoutMs = Number(argv[++i]);
     else if (arg === "--readings-timeout-ms")
       options.readingsTimeoutMs = Number(argv[++i]);
+    else if (arg === "--variant") options.variant = argv[++i];
     else fail(`unknown argument ${JSON.stringify(arg)}`);
+  }
+  if (options.variant !== "ax" && options.variant !== "native") {
+    fail(`--variant must be "ax" or "native", got ${JSON.stringify(options.variant)}`);
   }
   if (options.install === undefined) fail("--install <dir> is required");
   if (options.out === undefined) fail("--out <file.json> is required");
@@ -98,7 +110,8 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const outPath = resolve(options.out);
   const evidence = {
-    schema: "a8n.poc-dialog-readings-462/v1",
+    schema: `a8n.poc-dialog-readings-462/v1-${options.variant}`,
+    variant: options.variant,
     issue: 462,
     recordedAt: new Date().toISOString(),
     install: options.install,
@@ -162,7 +175,7 @@ async function main() {
     // Fire the modal — the call blocks AE's script engine until the
     // dialog is dismissed, so it is fire-and-forget by design.
     const modalCall = ae
-      .call("poc.modal", {}, { timeoutMs: 5_000 })
+      .call(options.variant === "native" ? "poc.modalNative" : "poc.modal", {}, { timeoutMs: 5_000 })
       .then((r) => ({ ok: true, result: r }))
       .catch((e) => ({ ok: false, error: String(e?.message ?? e).slice(0, 300) }));
     await sleep(3_000); // let the dialog appear
@@ -242,6 +255,24 @@ async function main() {
             confidence: matchedReading.confidence,
           },
     );
+
+    // Strict AX-invisible variant probe: earlier runs measured
+    // `confirm()` as `AXWindow:<unobservable>`, but on this host it
+    // vendored full AX — the check fails honestly rather than
+    // pretending, and a future AX-invisible confirm is caught.
+    if (options.variant === "native") {
+      check(
+        "non-ax-reading-source",
+        matchedReading !== null && matchedReading.source !== "ax",
+        matchedReading === null
+          ? { note: "no matched reading — see modal-reading-captured" }
+          : {
+              source: matchedReading.source,
+              confidence: matchedReading.confidence,
+              buttons: (matchedReading.buttons ?? []).length,
+            },
+      );
+    }
 
     // #321 bonus invariant: while the AX-invisible modal persists,
     // supervision must not sit at a clean running/ok — record the worst
