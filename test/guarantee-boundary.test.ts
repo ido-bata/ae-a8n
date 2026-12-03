@@ -193,10 +193,16 @@ describe("guarantee-boundary matrix: agreement with documented levels", () => {
     expect(invoke.refuseConditions).toContain("mutation-gate-refused");
 
     const timeline = find(
-      (r) => r.capability === "timeline" && r.op === "scrub" && r.platforms.includes("macos"),
+      (r) => r.capability === "timeline" && r.op === "selectRow" && r.platforms.includes("macos"),
     );
     expect(timeline.gate).toBe("timelineMutationGate");
     expect(timeline.gateProbe?.allowed).toBe(false);
+
+    const scrub = find(
+      (r) => r.capability === "timeline" && r.op === "scrub" && r.platforms.includes("macos"),
+    );
+    expect(scrub.gate).toBe("timelineMutationGate");
+    expect(scrub.gateProbe?.allowed).toBe(true);
   });
 
   it("supervision and next-action contracts are present with honest levels", () => {
