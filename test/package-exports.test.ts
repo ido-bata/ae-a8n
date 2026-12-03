@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { vendoredHelpers } from "../scripts/build-darwin-window-ops.mjs";
 import { describe, expect, it } from "vitest";
 
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -119,8 +120,23 @@ describe("package exports", () => {
       expect(manifest.scripts[script]).toBeUndefined();
     }
     expect(manifest.scripts["prepack"]).toBe(
-      "npm run build && node scripts/build-darwin-window-ops.mjs",
+      "npm run build && node scripts/build-darwin-window-ops.mjs --check",
     );
+  });
+
+  it("ships every vendored darwin helper directory the build script emits", () => {
+    // #615/#580: `files` once named only two of the three vendor dirs, so
+    // `menu-ax` never reached the tarball and packaged consumers silently
+    // fell back to the osascript vehicle. The dirs are derived from the
+    // build script's own group list, not a second hand-kept copy.
+    const vendorDirs = new Set(vendoredHelpers().map((helper) => helper.vendorPath.split("/").slice(0, 2).join("/")));
+    for (const dir of vendorDirs) {
+      expect(manifest.files).toContain(dir);
+    }
+    // The freshness manifest is repo-internal: it binds binaries to
+    // sources for --check, and shipping it would leak build metadata.
+    expect(manifest.files).not.toContain("vendor/darwin-helpers.manifest.json");
+    expect(manifest.files.some((entry) => entry === "vendor")).toBe(false);
   });
 
   it("ships the host scripts, which the runtime needs and the build does not produce", () => {
