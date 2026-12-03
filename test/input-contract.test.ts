@@ -19,6 +19,7 @@ import {
   type InputOperationKind,
 } from "../src/input/types.js";
 import {
+  experimentalInputGate,
   inputAuthorizationVerdict,
   inputMutationGate,
   panelTargetSurfaceKey,
@@ -219,6 +220,42 @@ describe("input mutation gate (fail-closed)", () => {
         expect(verdict.reason).toContain("gui-supervision-safety-gates.md");
       }
     }
+  });
+});
+
+describe("experimental input gate (run-scoped, #596)", () => {
+  const permit = {
+    permitId: "exp-2026-12-03-ffy",
+    pairs: [{ class: "mutate-gui" as const, scope: "session-stream" }],
+  };
+
+  it("allows only the listed (class, scope) pairs", () => {
+    const gate = experimentalInputGate(permit);
+    expect(gate("mutate-gui", "session-stream")).toEqual({ allowed: true });
+    for (const scope of ["shared-state", "target"] as const) {
+      const verdict = gate("mutate-gui", scope);
+      expect(verdict.allowed).toBe(false);
+      if (!verdict.allowed) {
+        expect(verdict.reason).toContain("exp-2026-12-03-ffy");
+        expect(verdict.reason).toContain("not an A-SAFETY disposition");
+      }
+    }
+    expect(gate("observe", "session-stream").allowed).toBe(false);
+  });
+
+  it("refuses everything for a permit covering a different pair", () => {
+    const gate = experimentalInputGate({
+      permitId: "exp-other",
+      pairs: [{ class: "mutate-gui", scope: "shared-state" }],
+    });
+    expect(gate("mutate-gui", "session-stream").allowed).toBe(false);
+    expect(gate("mutate-gui", "shared-state")).toEqual({ allowed: true });
+  });
+
+  it("rejects an empty permit at construction", () => {
+    expect(() =>
+      experimentalInputGate({ permitId: "exp-empty", pairs: [] }),
+    ).toThrow(TypeError);
   });
 });
 

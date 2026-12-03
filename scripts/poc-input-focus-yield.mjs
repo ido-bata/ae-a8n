@@ -30,6 +30,12 @@
  * disposition clears a session-stream class. The FFY assertions only
  * hold once the gate permits; the script reports which world it is in.
  *
+ * Experimental authorization (#596): `--experimental <permitId>` runs
+ * the same plan through `inputForTarget` with `experimentalInputGate` —
+ * a run-scoped permit covering only `mutate-gui@session-stream`, never
+ * a permanent A-SAFETY disposition. Without the flag the production
+ * gate stays closed and the run records `gate-closed` as before.
+ *
  * Requires `npm run build` first. Usage:
  *   node scripts/poc-input-focus-yield.mjs \
  *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
@@ -47,6 +53,8 @@ const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
 const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
 const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
 const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
+const distApiInput = resolve(root, "dist", "api", "input.js");
+const distInputGate = resolve(root, "dist", "input", "gate.js");
 
 const api = await import(distIndex);
 const { AfterEffects, TERMINATE_PERMIT, windowServerCensus, execFileCensusRunner } = api;
@@ -68,6 +76,7 @@ function parseArgs(argv) {
     readinessTimeoutMs: 120_000,
     yieldAfterMs: 2_500,
     textLen: 240,
+    experimental: undefined,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -78,6 +87,7 @@ function parseArgs(argv) {
     else if (arg === "--readiness-timeout-ms") options.readinessTimeoutMs = Number(argv[++i]);
     else if (arg === "--yield-after-ms") options.yieldAfterMs = Number(argv[++i]);
     else if (arg === "--text-len") options.textLen = Number(argv[++i]);
+    else if (arg === "--experimental") options.experimental = argv[++i];
     else fail(`unknown argument ${JSON.stringify(arg)}`);
   }
   if (options.install === undefined) fail("--install <dir> is required");
@@ -362,7 +372,29 @@ async function main() {
       classes: ["mutate-gui"],
       tokenRef: `poc-input-ffy-${Date.now()}`,
     };
-    const handle = ae.input(locator, { authorization: grant });
+    // Experimental authorization (#596): with `--experimental`, the
+    // handle is built through `inputForTarget` with a run-scoped
+    // `experimentalInputGate` covering only `mutate-gui@session-stream`.
+    // This is NOT the permanent A-SAFETY permit — `ae.input()` and
+    // `inputMutationGate()` are untouched, and every other class/scope
+    // still refuses. The permit id lands in the evidence.
+    let handle;
+    if (options.experimental !== undefined) {
+      const { inputForTarget } = await import(distApiInput);
+      const { experimentalInputGate } = await import(distInputGate);
+      const experimentalPermit = {
+        permitId: options.experimental,
+        pairs: [{ class: "mutate-gui", scope: "session-stream" }],
+      };
+      evidence.experimentalPermit = experimentalPermit;
+      handle = inputForTarget(ae.recoveryTarget(), locator, {
+        authorization: grant,
+        authorizeMutation: experimentalInputGate(experimentalPermit),
+      });
+      step("experimental-permit", { permitId: options.experimental, pairs: experimentalPermit.pairs });
+    } else {
+      handle = ae.input(locator, { authorization: grant });
+    }
     check("authorization-grant", true, { grant });
 
     const caps = ae.inputCapabilities?.() ?? null;
@@ -431,8 +463,14 @@ async function main() {
     const gateRefusal =
       verdict === "refused" &&
       typeof rec?.refusal?.reason === "string" &&
-      /A-SAFETY|mutation gate|not enabled/i.test(rec.refusal.reason);
-    evidence.gateState = gateRefusal ? "closed" : "open-or-other";
+      /A-SAFETY|mutation gate|not enabled/i.test(rec.refusal.reason) &&
+      !/experimental permit/i.test(rec.refusal.reason);
+    evidence.gateState =
+      options.experimental !== undefined
+        ? "experimental"
+        : gateRefusal
+          ? "closed"
+          : "open-or-other";
     check(
       "typed-result",
       verdict !== null || opOutcome.ok === false,
