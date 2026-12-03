@@ -79,3 +79,32 @@ bundle (`SkyComputerUseService`, `SkyComputerUseClient`,
 Conclusion: the focus-free mechanism that exists on macOS is the
 **Accessibility action surface** — element-scoped verbs, never pixel
 input. It cannot express a drag on a custom-drawn control.
+
+## Follow-up: pid-posted keyboard vs real AE (same date)
+
+`scripts/poc-keyboard-timeline.mjs` +
+`scripts/poc-keyboard-timeline-extension.mjs` +
+`scripts/isolated-session/cursor-pos.swift` asked whether the
+pid-directed keyboard channel that works on a plain probe window also
+drives real After Effects UI. Evidence:
+`../keyboard-timeline-509.json`.
+
+On owned AE 2027 (comp open in viewer, 3 layers selected, app
+frontmost, workspace すべてのパネル, timeline panel live):
+
+- Tab×0–10 then Right: zero `comp.time` deltas at every depth —
+  keyboard focus could not be reached by Tab cycling.
+- right/left/pageup/pagedown/up/down/home/end: zero frame deltas and
+  zero layer-selection deltas.
+- Escape: did not deselect (canary).
+- Cmd+S: no Save dialog appeared (census window count unchanged) —
+  even app-level menu chords do not arrive.
+- Cursor unmoved and frontmost stable across every probe, in both
+  AE-frontmost and foreign-frontmost phases — the channel is
+  non-interfering precisely because it delivers nothing to AE.
+
+Verdict: `CGEventPostToPid` keyboard reaches plain AppKit windows but
+is **mechanism-absent for AE's normal responder chain** (modal
+key-window delivery, e.g. Return on a dialog, remains the sole
+exception). No non-interfering keyboard route to timeline operations
+exists; session/HID tap stays the only proven input channel there.

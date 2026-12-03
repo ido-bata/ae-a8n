@@ -87,7 +87,7 @@ shared-input-under-authorization. Full probe sources and raw readings:
 | Channel | Cursor | Focus | User input stream | Reaches |
 | --- | --- | --- | --- | --- |
 | AX actions (`AXUIElementPerformAction`, attribute sets) | unmoved | unmoved | untouched | AX-exposed elements only; cannot express pixel drags on custom-drawn UI |
-| `CGEventPostToPid` keyboard | unmoved | unmoved | untouched | target pid's key window — verified reaching an app window on a virtual display (`keyDown 'a'` delivered, zero side effects) |
+| `CGEventPostToPid` keyboard | unmoved | unmoved | untouched | target pid's key window — verified reaching a plain probe window on a virtual display (`keyDown 'a'` delivered); **does NOT reach AE's normal responder chain** (see below) |
 | `CGEventPostToPid` mouse | unmoved | unmoved | untouched | **mechanism-absent** — no delivery to AppKit buttons or plain windows, reconfirmed on virtual display |
 | Session/HID-tap `CGEvent` | **moves real cursor** | can activate target | shares HID stream | everything topmost at the point — only proven channel for held drags (timeline ruler) |
 | Virtual display + session/HID tap | moves cursor onto invisible display | unmoved (measured) | n/a — no delivery | **nothing** — window received zero events |
@@ -113,8 +113,25 @@ non-visible Spaces report that space's arrangement, not the active one.
   and pid-directed keyboard measurably leave cursor, focus, and the
   user's input stream untouched — including on the virtual display.
   Neither can express the timeline ruler drag: the ruler is
-  custom-drawn, AX-invisible (#406), and pid-posted mouse is
-  mechanism-absent.
+  custom-drawn, AX-invisible (#406), pid-posted mouse is
+  mechanism-absent, and — measured next — pid-posted *keyboard* does
+  not reach AE's normal UI either.
+- **Pid-posted keyboard is mechanism-absent for AE's normal UI
+  (measured 2026-12-03, `scripts/poc-keyboard-timeline.mjs`,
+  evidence `docs/evidence/realhost-2026-12-03/keyboard-timeline-509.json`).**
+  On owned AE 2027 with a comp open in the viewer, 3 layers selected,
+  and the app frontmost: `input-post to-pid` presses of Tab×0–10
+  followed by Right produced zero `comp.time` deltas; all of
+  right/left/pageup/pagedown/up/down/home/end produced zero frame and
+  zero layer-selection deltas; Escape did not deselect; and a Cmd+S
+  chord opened no Save dialog (census window count unchanged). The
+  same channel previously dismissed an AE *modal* with Return —
+  modal key-window delivery works, normal responder-chain delivery
+  does not. This matches the menu-channel finding (to-pid Cmd+Shift+S
+  never opened the dialog) and closes the last hypothesized
+  non-interfering route to timeline operations: **no keyboard path
+  exists**; the shared-input session/HID tap remains the only proven
+  channel for held drags and discrete timeline keys.
 - **Virtual display is rejected as an input-isolation mechanism at
   this SPI level.** It supplies geometry, a managed space, and a place
   for windows — but no pointer routing: HID/session-tap clicks moved
