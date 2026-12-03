@@ -12,9 +12,11 @@
  *   - No owned, attested target → construction throws `TimelineError`
  *     `unavailable`; there is no honest pane to act on.
  *   - macOS only in this slice. Windows reports `unsupported`.
- *   - Every act is `mutate-gui` and stays gated: the production gate
- *     refuses until the A-SAFETY review
- *     (`docs/gui-supervision-safety-gates.md`) clears the class — see
+ *   - `scrub` is a permitted `mutate-gui` class under the scoped
+ *     2026-12-03 A-SAFETY disposition
+ *     (`docs/gui-supervision-safety-gates.md`, timeline mutation
+ *     section); `selectRow`/`navigateKeyframe` stay gated until their
+ *     DOM oracles have real-host verification — see
  *     `timelineCapabilities()`.
  *   - `scrub`'s drag vehicle is the compiled `input-drag` helper
  *     (#422's CGEvent segments, composed with per-segment topmost
@@ -124,9 +126,11 @@ const VERIFICATION: TimelineCapability["verification"] = "automated test";
 /**
  * What this build supports for timeline ops on `platform`. Windows is
  * deliberately all-unsupported; on macOS the observe surface is
- * implemented while every mutate-gui act reports `unavailable` behind
- * the A-SAFETY gate (and `scrub` is additionally `partial`-blocked on
- * the not-yet-landed drag vehicle).
+ * implemented, `scrub` is permitted under the scoped A-SAFETY
+ * disposition (real-host channel proof exists at PoC level; the
+ * production-path e2e is still outstanding), and `selectRow` /
+ * `navigateKeyframe` report `unavailable` behind the still-closed
+ * gate.
  */
 export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabilities {
   if (platform !== "darwin") {
@@ -155,29 +159,37 @@ export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabil
         "real-host AX fidelity of timeline rows is unverified (spec §11)",
     },
     scrub: {
-      support: "unavailable",
+      support: "implemented",
       verification: VERIFICATION,
       reason:
-        "mutate-gui class gated off by timelineMutationGate() per the " +
-        "A-SAFETY audit; additionally the mouse-drag vehicle lands with " +
-        "B-IME (#372/#373) and comp.time tracking a real GUI scrub is an " +
-        "unverified real-host assumption (spec §11)",
+        "mutate-gui class permitted for scrub only by the scoped " +
+        "2026-12-03 A-SAFETY disposition " +
+        "(docs/gui-supervision-safety-gates.md §timeline mutation): " +
+        "session/hid-tap CGEvent drag moved comp.time on real AE 2027 " +
+        "in both the manual channel matrix and the automated " +
+        "calibrate run (outcome=calibrated). The production-path " +
+        "real-host e2e is still outstanding, so verification stays " +
+        "automated test; the drag vehicle is the compiled input-drag " +
+        "helper's segmented CGEvent path with per-segment topmost " +
+        "census abort",
     },
     selectRow: {
       support: "unavailable",
       verification: VERIFICATION,
       reason:
-        "mutate-gui class gated off by timelineMutationGate() per the " +
-        "A-SAFETY audit; the click vehicle exists (MacGuiRecovery.clickAt) " +
-        "but row geometry fidelity on AE's timeline is unverified",
+        "mutate-gui class still gated off by timelineMutationGate() — " +
+        "the 2026-12-03 A-SAFETY disposition permitted scrub only; " +
+        "select-row awaits real-host verification of its DOM selection " +
+        "oracle (spec §11, issue #603)",
     },
     navigateKeyframe: {
       support: "unavailable",
       verification: VERIFICATION,
       reason:
-        "mutate-gui class gated off by timelineMutationGate() per the " +
-        "A-SAFETY audit; keyframe diamond/navigator AX fidelity is " +
-        "unverified on a real host",
+        "mutate-gui class still gated off by timelineMutationGate() — " +
+        "the 2026-12-03 A-SAFETY disposition permitted scrub only; " +
+        "navigate-keyframe awaits real-host verification of its " +
+        "keyframe-landing oracle (spec §11, issue #603)",
     },
   };
 }
