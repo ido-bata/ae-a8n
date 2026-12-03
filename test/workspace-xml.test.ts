@@ -279,6 +279,20 @@ describe("workspace-xml reader", () => {
       ]);
     });
 
+    it("discovers locale-suffixed store names (ModifiedWorkspaces-J)", () => {
+      const jaDir = join(prefsDir, "ModifiedWorkspaces-J");
+      mkdirSync(jaDir, { recursive: true });
+      writeFileSync(join(jaDir, "UserWorkspace.xml"), WORKSPACE_XML, "utf-8");
+
+      const discovery = discoverWorkspaceXml({ preferencesDir: prefsDir });
+
+      expect(discovery.files.map((f) => f.fileName)).toEqual([
+        "UserWorkspace.xml",
+      ]);
+      expect(discovery.files[0]?.path).toContain("ModifiedWorkspaces-J");
+      expect(discovery.missingStores.map((s) => s.kind)).toEqual(["original"]);
+    });
+
     it("tolerates a store that is a single XML file", () => {
       mkdirSync(prefsDir, { recursive: true });
       const filePath = join(prefsDir, WORKSPACE_STORE_NAMES.modified);
@@ -366,6 +380,13 @@ describe("workspace-xml reader", () => {
       expect(
         extractWorkspaceNames(`<Workspace name="A &amp; B"/>`),
       ).toEqual(["A & B"]);
+    });
+
+    it("falls back to prop.map UserName entries (real AE 2027 layout)", () => {
+      const xml = `<prop.map version='4'><prop.list>
+<prop.pair><key>UserName</key><ustring>デフォルト</ustring></prop.pair>
+</prop.list></prop.map>`;
+      expect(extractWorkspaceNames(xml)).toEqual(["デフォルト"]);
     });
 
     it("returns an empty list for unrelated XML", () => {

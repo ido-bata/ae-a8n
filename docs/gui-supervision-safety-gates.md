@@ -189,6 +189,20 @@ PoC が新たに明らかにした事実（contract 設計に影響）:
 - 検証レベル: vehicle dispatch は verified on real host。workspace switch の real-host e2e は `docs/evidence/realhost-2026-12-01/workspace-switch-509.json` を参照。
 - 解除条件（さらなる scope）: workspace submenu 内の `新規ワークスペース…`/`ワークスペースをリセット` 等の command item は switchTo の name 一致対象に含まれ得るが、menu invoke class としては同一 cleared scope — dialog を開く item の実行は caller の選択であり、AE が modal を出した場合は既存の dialog supervision が引き継ぐ。
 
+### timeline mutation（#509 / #603 / B-WORKSPACE）— **refuse 継続・証跡収集中**（mutate-gui、session/hid-tap CGEvent mouse vehicle）
+
+- 対象: `ae.timeline()` の `scrub`/`selectRow`/`navigateKeyframe`（`src/timeline/` + `src/api/timeline.ts`、契約は `specs/workspace-editing/spec.md` §3 W2）。vehicle は session-tap / HID-tap の CGEvent mouse（drag・click）。
+- 現状: **`timelineMutationGate()`（`src/timeline/gate.ts`）は全 op を refuse**。さらに `TimelineMouseOps.drag` は production 未配線のため、gate が反転しても mouse channel preflight が `unsupported` で止める二重の fail-closed。
+- cleared 済み class との差分（本 class 判定の核心）: これまで解除した vehicle は全て「cursor を動かさず app を activate しない」target-scoped channel（AXPress・CGEventPostToPid click）だった。session/hid-tap mouse は **ユーザーの実 cursor を対象座標へ動かし、gesture ごとに対象 window の topmost/frontmost を要求する** — ADR-0010 amendment（2026-12-02）の channel matrix で `CGEventPostToPid`/SkyLight `SLEventPostToPid` の mouse post が mechanism-absent と実測されたため、timeline の docked custom-drawn UI に対する唯一の実証済み channel が cursor-motion を伴う class になった。これは `allowConsoleSession` opt-in（`src/driver/gui-recovery.ts`）が扱う「console session で cursor が動く」リスクと同種であり、menu-ax の cleared scope には含まれない — **cursor-motion を許容する operation class の契約化が解除の前提**。
+- real-host 証跡（現時点・判定入力）:
+  - `docs/evidence/realhost-2026-12-02/timeline-channel-matrix-509-manual.json` — 手動 session で session-tap / hid-tap の drag が `comp.time` を実際に移動（0→156→299）、click が CTI を移動。**channel の verified on real host**（手動経路）。
+  - `scripts/poc-timeline-calibrate.mjs` の自動 sweep は 20+ 回の `mechanism-absent` を記録したが、根本原因は入力方式ではなく **対象 UI の不在** — デフォルト workspace で Timeline を含む dock group が `Sub2Vis=false` に collapse 永続化されていた（workspace XML `prop.map` dock tree で診断・`src/workspace-xml/docktree.ts` に parser 実装済み）。workspace を `すべてのパネル` へ reset し XML 由来の panel rect で sweep を bounded にする修正後も、foreign fullscreen window による環境干渉で clean automated `calibrated` は未取得。
+  - FFY 契約は維持: probe 点の topmost が foreign pid なら yield（`interfered-foreign-window`）、census は `onScreen` window のみ評価（別 Space の foreign window を誤って「topmost でない」と読んで注入する hole を修正済み）、frontmost attestation は gesture ごとに再検証。
+- 多層防御（実装済み・gate とは独立）: census 帰属 `"owned"` 必須、GUI lease + audit、pane/row/ruler geometry の毎回再解決（`stale-locator` で再校正要求・座標の記憶 fallback なし）、postcondition は `comp.time`/selection DOM readback の bounded wait、`indeterminate` で never resend。
+- 未了（permit 判定の前に必要なもの）: (a) clean automated positive — production-shaped 経路で `comp.time` ±1 frame 着地の実機証跡、(b) selectRow / layer-reorder の DOM oracle 実機一致、(c) production mouse vehicle の配線（B-IME helper 系または同等品 — PoC helper は証跡用で製品経路ではない）、(d) cursor-motion 認可 class の spec/contract 定義（#603）、(e) A-SAFETY class 判定そのもの。
+- 推奨: **keep-closed 継続**。channel の実証は揃いつつあるが、cursor-motion class の認可枠組みと clean automated 証跡が未整備のため、現時点での permit 材料は不十分。本節は判定入力であり、gate 反転の根拠ではない。
+- 検証レベル: channel 応答は **verified on real host**（manual）。ruler geometry 導出（`src/timeline/ruler-geometry.ts`）は **automated test**。production path の real-host e2e は未取得。
+
 ## 未確認事項（unverified として明記）
 
 - #321/#322/#323/#324/#330 の各修正は実機で**発見**された defect への修正であり、修正後の実機再検証は #288（Windows 11 + macOS AE 2026/2027 matrix、freeze 後受入）に委譲されている。現時点の検証レベルは `automated test`（fake host）+ 実機発見時の観測証跡。
