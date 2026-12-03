@@ -61,6 +61,15 @@ describe("checkHelpers", () => {
     expect(result.problems.join("\n")).toContain(MANIFEST_RELPATH);
   });
 
+  it("accepts CRLF swift sources — a Windows checkout must verify the same tree", () => {
+    // core.autocrlf rewrites .swift to CRLF on Windows; the manifest hash
+    // normalizes line endings so prepack --check does not fail there.
+    const root = fixtureRoot();
+    const source = join(root, "scripts/isolated-session/menu-ax.swift");
+    writeFileSync(source, "// fixture scripts/isolated-session/menu-ax.swift\r\n", "utf-8");
+    expect(checkHelpers(root)).toEqual({ ok: true, problems: [] });
+  });
+
   it("fails when a swift source changed after the helpers were built", () => {
     const root = fixtureRoot();
     const source = join(root, "scripts/isolated-session/window-ops.swift");

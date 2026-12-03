@@ -121,6 +121,21 @@ function sha256File(path) {
 }
 
 /**
+ * Source hashes normalize CRLF to LF before hashing: a Windows checkout
+ * (core.autocrlf) rewrites `.swift` files to CRLF, and the manifest must
+ * verify identically on every platform or `prepack --check` fails on
+ * Windows for a tree that is byte-identical in git. Binaries are hashed
+ * raw — git never converts them, so their bytes are already identical.
+ */
+function sha256SourceFile(path) {
+  const content = readFileSync(path);
+  const normalized = content.includes(0)
+    ? content
+    : Buffer.from(content.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
+  return createHash("sha256").update(normalized).digest("hex");
+}
+
+/**
  * Compute the manifest content for the helpers currently on disk: each
  * entry binds the binary's sha256 to the sha256 of the swift source it
  * must have been compiled from. `--build` writes this after compiling;
@@ -135,7 +150,7 @@ export function manifestFor(root) {
   for (const helper of vendoredHelpers()) {
     helpers[helper.vendorPath] = {
       source: helper.sourcePath,
-      sourceSha256: sha256File(join(root, helper.sourcePath)),
+      sourceSha256: sha256SourceFile(join(root, helper.sourcePath)),
       binarySha256: sha256File(join(root, helper.vendorPath)),
     };
   }
@@ -200,7 +215,7 @@ export function checkHelpers(root = repoRoot) {
     const sourceAbs = join(root, helper.sourcePath);
     if (!existsSync(sourceAbs)) {
       problems.push(`${helper.sourcePath}: source file is missing`);
-    } else if (sha256File(sourceAbs) !== entry.sourceSha256) {
+    } else if (sha256SourceFile(sourceAbs) !== entry.sourceSha256) {
       problems.push(
         `${helper.sourcePath} changed since the helpers were built — ` +
           "run `npm run build:darwin-helpers` on macOS and commit vendor/",
