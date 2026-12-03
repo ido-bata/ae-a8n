@@ -141,6 +141,13 @@ export function workspaceTimelineRect(workspaceName, frame) {
         }
       } catch { /* unreadable — skip */ }
     }
+    // AE rewrites only the active workspace's file on quit, so sibling
+    // files go stale — a weeks-old file can still claim the same
+    // UserName and describe a layout that no longer exists. Freshest
+    // match wins.
+    files.sort((a, b) => {
+      try { return statSync(b).mtimeMs - statSync(a).mtimeMs; } catch { return 0; }
+    });
     for (const filePath of files) {
       let top;
       try { top = parsePropMap(readFileSync(filePath, "utf8")); } catch { continue; }

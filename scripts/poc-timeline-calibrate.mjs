@@ -276,7 +276,6 @@ async function main() {
     step("create-comp", { name: compName, duration: compInfo.duration, frameRate: compInfo.frameRate });
     try {
       await comp.addTextLayer({ name: "cal-AAA", text: "AAA" });
-      await comp.openInViewer();
     } catch (error) {
       step("setup-warning", { error: String(error?.message ?? error).slice(0, 160) });
     }
@@ -304,14 +303,31 @@ async function main() {
             end repeat
             if wsItem is missing value then return "no-workspace-menu"
             set subNames to name of every menu item of menu 1 of wsItem
-            repeat with n in subNames
-              if n is "すべてのパネル" then
-                click menu item n of menu 1 of wsItem
+            set AppleScript's text item delimiters to "|"
+            set subText to subNames as text
+            set AppleScript's text item delimiters to ""
+            set clicked to "not-found"
+            repeat with i from 1 to count of subNames
+              set n to item i of subNames
+              if n starts with "すべてのパネル" then
+                click menu item i of menu 1 of wsItem
+                set clicked to n
                 exit repeat
               end if
             end repeat
             delay 1.2
-            return subNames as text
+            -- Verify: the Window-menu workspace item names the active
+            -- workspace (ワークスペース「標準」). A click that did not
+            -- take must be visible in evidence, not a silent no-op.
+            set items2 to name of every menu item of menu 1 of menu bar item "ウィンドウ" of menu bar 1
+            set activeName to "unknown"
+            repeat with n in items2
+              if n starts with "ワークスペース" and n contains "「" then
+                set activeName to n
+                exit repeat
+              end if
+            end repeat
+            return "clicked=" & clicked & " active=" & activeName & " offered=" & subText
           end tell
         end tell
       `], { timeout: 30_000 });
@@ -341,11 +357,15 @@ async function main() {
                 on error
                   set mk to ""
                 end try
+                -- Always click: an already-marked entry can still be
+                -- bound to "(なし)", and only the click performs the
+                -- comp bind (measured on AE 2027, same as
+                -- poc-timeline-hold.mjs).
+                click mi
                 if mk is "" or mk is missing value then
-                  click mi
                   set tl to n & "|clicked-open"
                 else
-                  set tl to n & "|already-open:" & mk
+                  set tl to n & "|clicked-marked:" & mk
                 end if
                 exit repeat
               end if
@@ -363,6 +383,18 @@ async function main() {
     } catch (error) {
       step("timeline-bind-error", { error: String(error?.message ?? error).slice(0, 200) });
     }
+    // Open the comp in its viewer AFTER the workspace switch and panel
+    // bind: switching workspaces can close the comp viewer opened at
+    // create time (observed: project.state.activeItem went null after
+    // the すべてのパネル switch), leaving the timeline bound but the
+    // comp without an active viewer context.
+    try {
+      await comp.openInViewer();
+      step("open-in-viewer", { name: compName });
+    } catch (error) {
+      step("open-in-viewer-error", { error: String(error?.message ?? error).slice(0, 160) });
+    }
+    await sleep(1500);
     // Dump the full Window menu once — panel names reveal which dock
     // groups the restored workspace actually has (e.g. whether a
     // タイムライン entry exists at all).
@@ -657,6 +689,8 @@ async function main() {
     let yBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
     let sweepFromX = SWEEP_DRAG.fromX;
     let sweepToX = SWEEP_DRAG.toX;
+    const fallbackSweepFromX = frame.x + frame.width * 0.40;
+    const fallbackSweepToX = frame.x + frame.width * 0.90;
     // If the toggle-diff localized the panel group, restrict the sweep
     // to it — unless the diff spans most of the window, which means
     // sibling reflow noise rather than the panel itself.
@@ -682,15 +716,49 @@ async function main() {
     // commonly cover the bottom strip, and probing the likely-clear
     // upper rows first finds hits before reaching the covered region.
     // The consecutive-yield abort still bounds a fully-covered sweep.
-    const band = [];
-    for (let y = yTop; y <= yBottom; y += RULER_BAND.step) band.push(y);
-    step("ruler-band-plan", { yTop: Math.round(yTop), yBottom: Math.round(yBottom), step: RULER_BAND.step, rows: band.length });
+    const bandOf = (top, bottom) => {
+      const out = [];
+      for (let y = top; y <= bottom; y += RULER_BAND.step) out.push(y);
+      return out;
+    };
+    const primaryBand = bandOf(yTop, yBottom);
+    // Fallback: a stale or mis-parsed workspace-XML rect can narrow the
+    // sweep to a band that never contains the ruler (observed: XML rect
+    // at y≈380–660 while the docked strip sits at y≈860). When the
+    // localized band finds nothing, sweep the full window-fraction band
+    // once before declaring mechanism-absent.
+    const fullYTop = frame.y + frame.height * RULER_BAND.yTopFrac;
+    const fullYBottom = frame.y + frame.height * RULER_BAND.yBottomFrac;
+    const bandsToSweep = [primaryBand];
+    const fullBand = bandOf(fullYTop, fullYBottom);
+    if (fullBand.length !== primaryBand.length ||
+        fullBand[0] !== primaryBand[0] || fullBand[fullBand.length - 1] !== primaryBand[primaryBand.length - 1]) {
+      bandsToSweep.push(fullBand);
+    }
+    step("ruler-band-plan", {
+      yTop: Math.round(yTop), yBottom: Math.round(yBottom),
+      step: RULER_BAND.step, rows: primaryBand.length,
+      fallbackRows: bandsToSweep.length > 1 ? fullBand.length : 0,
+    });
 
     // --- Phase 1: find the comp.time-active y -------------------------
     const hits = [];
     const probes = [];
     const CONSECUTIVE_YIELD_ABORT = 8;
+    for (const [bandIndex, band] of bandsToSweep.entries()) {
     let consecutiveYields = 0;
+    // Fallback probes widen x as well as y: a mis-localized panel rect
+    // can leave the drag inside the layer-name column, where horizontal
+    // movement selects layers instead of scrubbing the ruler.
+    const bandFromX = bandIndex === 0 ? sweepFromX : fallbackSweepFromX;
+    const bandToX = bandIndex === 0 ? sweepToX : fallbackSweepToX;
+    if (bandIndex > 0) {
+      step("y-sweep-fallback", {
+        reason: "localized band produced no hits; sweeping full window band",
+        bandRows: band.length,
+        sweepFromX: Math.round(bandFromX), sweepToX: Math.round(bandToX),
+      });
+    }
     for (const y of band) {
       if (consecutiveYields >= CONSECUTIVE_YIELD_ABORT) {
         step("y-sweep-abort", {
@@ -702,7 +770,7 @@ async function main() {
       }
       const fm = ensureFrontmost();
       const before = await tNow();
-      const midX = (sweepFromX + sweepToX) / 2;
+      const midX = (bandFromX + bandToX) / 2;
       const top = freshTopmostAt(midX, y);
       const rec = { y: Math.round(y), frontmostAttested: fm.attested, topAtMid: top, timeBefore: before };
       if (top !== null && top.pid !== target.pid) {
@@ -714,7 +782,7 @@ async function main() {
       }
       consecutiveYields = 0;
       try {
-        sessionDrag(target.session, { x: sweepFromX, y }, { x: sweepToX, y }, 8);
+        sessionDrag(target.session, { x: bandFromX, y }, { x: bandToX, y }, 8);
         await sleep(400);
         const after = await tNow();
         rec.timeAfter = after;
@@ -727,6 +795,8 @@ async function main() {
         hits.push(rec);
         step(`probe-y${Math.round(y)}-hit`, { y: rec.y, deltaFrames: rec.deltaFrames });
       }
+    }
+    if (hits.length > 0) break;
     }
     evidence.ySweep = probes;
     step("y-sweep-summary", {
