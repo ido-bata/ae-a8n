@@ -1,0 +1,41 @@
+=== r18-s1-01 (streak=0) 01:05:10 ===
+RC-S1 r18-s1-01: pass (12735ms) cleanup=clean
+recover r18-s1-01: indeterminate recovered=[] censusAfter=1
+--- r18-s1-01 rc=0 streak=1 01:05:23 ---
+=== r18-s1-02 (streak=1) 01:05:23 ===
+RC-S1 r18-s1-02: pass (7655ms) cleanup=clean
+recover r18-s1-02: indeterminate recovered=[] censusAfter=1
+--- r18-s1-02 rc=0 streak=2 01:05:31 ---
+=== r18-s1-03 (streak=2) 01:05:31 ===
+RC-S1 r18-s1-03: pass (7694ms) cleanup=clean
+recover r18-s1-03: indeterminate recovered=[] censusAfter=1
+--- r18-s1-03 rc=0 streak=3 01:05:39 ---
+=== r18-s1-04 (streak=3) 01:05:39 ===
+RC-S1 r18-s1-04: pass (9094ms) cleanup=clean
+recover r18-s1-04: indeterminate recovered=[] censusAfter=1
+--- r18-s1-04 rc=0 streak=4 01:05:48 ---
+=== r18-s1-05 (streak=4) 01:05:48 ===
+RC-S1 r18-s1-05: pass (7832ms) cleanup=clean
+recover r18-s1-05: indeterminate recovered=[] censusAfter=1
+--- r18-s1-05 rc=0 streak=5 01:05:56 ---
+=== r18-s1-06 (streak=5) 01:05:56 ===
+RC-S1 r18-s1-06: pass (7759ms) cleanup=clean
+recover r18-s1-06: indeterminate recovered=[] censusAfter=1
+--- r18-s1-06 rc=0 streak=6 01:06:04 ---
+=== r18-s1-07 (streak=6) 01:06:04 ===
+RC-S1 r18-s1-07: pass (7797ms) cleanup=clean
+recover r18-s1-07: indeterminate recovered=[] censusAfter=1
+--- r18-s1-07 rc=0 streak=7 01:06:12 ---
+=== r18-s1-08 (streak=7) 01:06:12 ===
+RC-S1 r18-s1-08: pass (7788ms) cleanup=clean
+recover r18-s1-08: indeterminate recovered=[] censusAfter=1
+--- r18-s1-08 rc=0 streak=8 01:06:20 ---
+=== r18-s1-09 (streak=8) 01:06:20 ===
+RC-S1 r18-s1-09: pass (7777ms) cleanup=clean
+recover r18-s1-09: indeterminate recovered=[] censusAfter=1
+--- r18-s1-09 rc=0 streak=9 01:06:28 ---
+=== r18-s1-10 (streak=9) 01:06:28 ===
+RC-S1 r18-s1-10: pass (7742ms) cleanup=clean
+recover r18-s1-10: indeterminate recovered=[] censusAfter=1
+--- r18-s1-10 rc=0 streak=10 01:06:36 ---
+S1 streak result: streak=10 attempts=10

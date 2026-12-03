@@ -14,6 +14,11 @@
  *   ModifiedWorkspaces     user-customized / saved workspaces
  *   OriginalUserWorkspaces factory workspaces
  *
+ * Localized installs suffix the store names with a locale tag — observed
+ * on a real AE 2027 Japanese install as `ModifiedWorkspaces-J` /
+ * `OriginalUserWorkspaces-J` (verified on real host 2026-12-02). Discovery
+ * therefore matches the base name plus any `-<tag>` variant.
+ *
  * This module performs no writes. It only stats and lists.
  */
 
@@ -210,10 +215,39 @@ function listStoreFiles(
 const STORE_KIND_ORDER: readonly WorkspaceStoreKind[] = ["modified", "original"];
 
 /**
+ * Resolves every store path for `kind`: the documented base name plus
+ * locale-suffixed variants (`ModifiedWorkspaces-J` etc.). Returns an
+ * empty list when the preferences directory cannot be listed — the
+ * caller reports that as a missing store, same as an absent name.
+ */
+function storePathsFor(
+  preferencesDir: string,
+  kind: WorkspaceStoreKind,
+): string[] {
+  const base = WORKSPACE_STORE_NAMES[kind];
+  let entries: string[];
+  try {
+    entries = readdirSync(preferencesDir, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() || entry.isFile() || entry.isSymbolicLink(),
+      )
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((name) => name === base || name.startsWith(`${base}-`))
+    .sort()
+    .map((name) => join(preferencesDir, name));
+}
+
+/**
  * Resolves the preferences directory and enumerates every workspace XML
- * file under `ModifiedWorkspaces` / `OriginalUserWorkspaces`. Absent
- * stores are reported in `missingStores`, not thrown — a store that was
- * never written is data, not an error.
+ * file under `ModifiedWorkspaces` / `OriginalUserWorkspaces` (including
+ * locale-suffixed variants). Absent stores are reported in
+ * `missingStores`, not thrown — a store that was never written is data,
+ * not an error.
  */
 export function discoverWorkspaceXml(
   options: DiscoverOptions = {},
@@ -223,15 +257,20 @@ export function discoverWorkspaceXml(
   const files: WorkspaceXmlFile[] = [];
   const missingStores: MissingWorkspaceStore[] = [];
   for (const kind of STORE_KIND_ORDER) {
-    const storePath = join(
-      resolved.preferencesDir,
-      WORKSPACE_STORE_NAMES[kind],
-    );
-    if (!existsSync(storePath)) {
-      missingStores.push({ kind, expectedPath: storePath });
+    const storePaths = storePathsFor(resolved.preferencesDir, kind);
+    if (storePaths.length === 0) {
+      missingStores.push({
+        kind,
+        expectedPath: join(
+          resolved.preferencesDir,
+          WORKSPACE_STORE_NAMES[kind],
+        ),
+      });
       continue;
     }
-    files.push(...listStoreFiles(kind, storePath));
+    for (const storePath of storePaths) {
+      files.push(...listStoreFiles(kind, storePath));
+    }
   }
   files.sort((a, b) =>
     a.kind === b.kind ? a.path.localeCompare(b.path) : a.kind.localeCompare(b.kind),

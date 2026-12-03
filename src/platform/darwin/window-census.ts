@@ -264,6 +264,31 @@ export function censusWindowOcclusion(
   return intersects ? "partial" : "none";
 }
 
+/**
+ * The z-order answer at a global point: CGWindowListCopy WindowInfo
+ * reports front-to-back, so the FIRST on-screen app window (layer >= 0)
+ * whose bounds contain the point is the topmost — the #411 `topmostAt`
+ * gate shared by drag-drop and the timeline mouse vehicle (#603).
+ */
+export function topmostWindowAtPoint(
+  rows: readonly WindowServerWindow[],
+  point: { readonly x: number; readonly y: number },
+): WindowServerWindow | null {
+  for (const w of rows) {
+    if (!w.onScreen || w.layer < 0 || w.bounds === null) continue;
+    const b = w.bounds;
+    if (
+      point.x >= b.x &&
+      point.x <= b.x + b.width &&
+      point.y >= b.y &&
+      point.y <= b.y + b.height
+    ) {
+      return w;
+    }
+  }
+  return null;
+}
+
 export type CensusRunner = (program: string, args: readonly string[]) => string;
 
 /**

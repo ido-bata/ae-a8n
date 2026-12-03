@@ -1,0 +1,101 @@
+=== r18-s2 (s2-crash-rebuild.mjs) 01:06:55 ===
+RC-S2 r18-s2: fail cleanup=residue
+recover sweep-r18-s2: indeterminate recovered=[] censusAfter=1
+--- r18-s2 rc=1 01:07:04 ---
+=== r18-s3 (s3-expected-modal.mjs) 01:07:04 ===
+RC-S3 r18-s3: pass cleanup=clean
+recover sweep-r18-s3: indeterminate recovered=[] censusAfter=1
+--- r18-s3 rc=0 01:07:44 ---
+=== r18-s4 (s4-human-modal.mjs) 01:07:44 ===
+RC-S4 r18-s4: pass cleanup=unverifiable
+recover sweep-r18-s4: indeterminate recovered=[] censusAfter=1
+--- r18-s4 rc=0 01:08:15 ---
+=== r18-s5 (s5-unknown-modal.mjs) 01:08:15 ===
+RC-S5 r18-s5: pass cleanup=unverifiable
+recover sweep-r18-s5: indeterminate recovered=[] censusAfter=1
+--- r18-s5 rc=0 01:08:39 ---
+=== r18-s6 (s6-ax-invisible.mjs) 01:08:39 ===
+RC-S6 r18-s6: environment cleanup=clean
+recover sweep-r18-s6: indeterminate recovered=[] censusAfter=1
+--- r18-s6 rc=1 01:09:16 ---
+=== r18-s7 (s7-unknown-nonresend.mjs) 01:09:16 ===
+RC-S7 r18-s7: pass cleanup=clean
+recover sweep-r18-s7: indeterminate recovered=[] censusAfter=1
+--- r18-s7 rc=0 01:09:45 ---
+=== r18-s8 (s8-wrong-focus.mjs) 01:09:45 ===
+RC-S8 r18-s8: pass cleanup=clean
+recover sweep-r18-s8: indeterminate recovered=[] censusAfter=1
+--- r18-s8 rc=0 01:09:56 ---
+=== r18-s9 (s9-permission.mjs) 01:09:56 ===
+RC-S9 r18-s9: blocked cleanup=clean
+recover sweep-r18-s9: indeterminate recovered=[] censusAfter=1
+--- r18-s9 rc=1 01:10:02 ---
+=== r18-s10 (s10-midop-abort.mjs) 01:10:02 ===
+RC-S10 r18-s10: pass cleanup=unverifiable
+recover sweep-r18-s10: indeterminate recovered=[] censusAfter=1
+--- r18-s10 rc=0 01:11:22 ---
+=== r18-s11 (s11-ax-nonvend.mjs) 01:11:22 ===
+RC-S11 r18-s11: pass cleanup=clean
+recover sweep-r18-s11: indeterminate recovered=[] censusAfter=1
+--- r18-s11 rc=0 01:11:29 ---
+=== r18-s12 (s12-monitor-loss.mjs) 01:11:29 ===
+RC-S12 r18-s12: pass
+recover sweep-r18-s12: indeterminate recovered=[] censusAfter=1
+--- r18-s12 rc=0 01:12:08 ---
+=== r18-s13 (s13-op-battery.mjs) 01:12:08 ===
+RC-S13 r18-s13: pass cleanup=clean
+recover sweep-r18-s13: indeterminate recovered=[] censusAfter=1
+--- r18-s13 rc=0 01:12:19 ---
+=== r18-s14 (s14-recording.mjs) 01:12:19 ===
+RC-S14 r18-s14: pass cleanup=clean
+recover sweep-r18-s14: indeterminate recovered=[] censusAfter=1
+--- r18-s14 rc=0 01:12:28 ---
+=== r18-s15 (s15-multi-instance.mjs) 01:12:28 ===
+RC-S15 r18-s15: pass cleanup=clean
+recover sweep-r18-s15: indeterminate recovered=[] censusAfter=1
+--- r18-s15 rc=0 01:13:13 ---
+=== r18-planb (plan-b-gui.mjs, repo-side) 01:13:13 ===
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ido-bata/ae-a8n' imported from /private/tmp/rc-r18-evidence/harness/plan-b-gui.mjs
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.22.1
+recover sweep-r18-planb: indeterminate recovered=[] censusAfter=1
+--- r18-planb rc=1 01:13:13 ---
+=== r18-planb-r2 (plan-b-gui-r2.mjs, repo-side) 01:13:13 ===
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ido-bata/ae-a8n' imported from /private/tmp/rc-r18-evidence/harness/plan-b-gui-r2.mjs
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.22.1
+recover sweep-r18-planb-r2: indeterminate recovered=[] censusAfter=1
+--- r18-planb-r2 rc=1 01:13:13 ---
+MATRIX DONE 01:13:13

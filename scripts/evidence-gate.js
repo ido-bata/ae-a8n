@@ -6,9 +6,10 @@
  *
  * `latest` is a promotion, not a publish: it may only happen when every
  * supported platform has a current real-host evidence record bound to the
- * exact candidate commit and tarball. `next` staging may proceed with
- * Windows marked `unverified`, and only while the package description and
- * README still say so — the declaration is checked, not trusted.
+ * exact candidate commit and tarball. macOS must be `pass`; Windows may be
+ * `unverified` under the same owner-approved scoped guarantee as `next`,
+ * and only while the package description and README still say so — the
+ * declaration is checked, not trusted.
  *
  * One record per platform lives at
  * `docs/evidence/platforms/<platform>.json`:
@@ -170,21 +171,18 @@ export function evaluateEvidenceGate({ distTag, candidateCommit, tarballSha256, 
     }
     if (r.verdict === "fail") {
       reasons.push(`failed-evidence:${platform}`);
-    }
-    if (distTag === "latest" && r.verdict !== "pass") {
-      reasons.push(`not-passed:${platform}:${String(r.verdict)}`);
-    }
-    if (distTag === "next" && r.verdict === "unverified") {
-      if (platform !== "windows") {
-        reasons.push(`unverified-not-allowed:${platform}`);
-      } else if (!windowsDeclared) {
-        reasons.push("unverified-undeclared:windows");
-      } else {
+    } else if (r.verdict === "unverified") {
+      if (platform === "windows" && windowsDeclared) {
         notes.push("windows evidence is UNVERIFIED; README and package description declare it");
+      } else if (distTag === "latest" && platform !== "windows") {
+        reasons.push(`not-passed:${platform}:unverified`);
+      } else if (platform !== "windows") {
+        reasons.push(`unverified-not-allowed:${platform}`);
+      } else {
+        reasons.push("unverified-undeclared:windows");
       }
-    }
-    if (distTag === "next" && r.verdict === "fail") {
-      // already reported as failed-evidence; nothing further
+    } else if (distTag === "latest" && r.verdict !== "pass") {
+      reasons.push(`not-passed:${platform}:${String(r.verdict)}`);
     }
   }
 

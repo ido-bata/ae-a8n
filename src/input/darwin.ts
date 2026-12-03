@@ -635,6 +635,122 @@ export function darwinDragChannels(
   };
 }
 
+// MARK: - Atomic segmented drag (timeline scrub, #603)
+
+export type SegmentedDragPoint = { readonly x: number; readonly y: number };
+
+/**
+ * The topmost-window probe the segmented drag re-checks between
+ * segments — same contract as the drag-drop `topmostAt` gate: the
+ * z-order answer at a global point, `null` when nothing covers it,
+ * throw when the census cannot answer (fail-closed).
+ */
+export type SegmentedDragTopmost = (
+  point: SegmentedDragPoint,
+) => { readonly pid: number } | null;
+
+/**
+ * Composes the segmented `input-drag` channels into one atomic drag —
+ * press, interpolated moves, release — for callers whose contract is a
+ * single `drag(from, to)` (the timeline scrub vehicle, #603). The
+ * safety shape mirrors the drag-drop element drags (spec §10): the
+ * topmost census window at every segment point must belong to the
+ * owned pid, and a foreign topmost aborts the gesture.
+ *
+ * Verdict contract for the caller:
+ *   - resolves `true` — every segment posted (`performed` receipts);
+ *   - resolves `false` — provable non-post: the pre-press census check
+ *     failed or `press` reported `not-performed`; nothing was dragged;
+ *   - throws — the outcome is unknown or the gesture was aborted
+ *     mid-drag (a best-effort release at the last verified point is
+ *     attempted first). Callers must treat a throw as `indeterminate`
+ *     and never resend blindly.
+ */
+export function darwinSegmentedDrag(options: {
+  readonly channels: Pick<DarwinDragChannels, "press" | "move" | "release">;
+  readonly topmostAt: SegmentedDragTopmost;
+  readonly ownedPid: number;
+  /** Interpolated move segments between press and release. Default 10. */
+  readonly segments?: number;
+}): (from: SegmentedDragPoint, to: SegmentedDragPoint) => Promise<boolean> {
+  const { channels, topmostAt, ownedPid } = options;
+  const segments = Math.max(1, Math.floor(options.segments ?? 10));
+
+  const topmostPid = (point: SegmentedDragPoint): number | null | "error" => {
+    try {
+      return topmostAt(point)?.pid ?? null;
+    } catch {
+      return "error";
+    }
+  };
+
+  const requireOwnedTopmost = (point: SegmentedDragPoint, phase: string): void => {
+    const pid = topmostPid(point);
+    if (pid === "error" || pid === null || pid !== ownedPid) {
+      throw new Error(
+        `segmented drag ${phase} at ${point.x},${point.y}: topmost window is ` +
+          `${pid === "error" ? "unverifiable (census failed)" : `pid ${pid ?? "none"}`}, ` +
+          `not the owned pid ${ownedPid}`,
+      );
+    }
+  };
+
+  const verdict = async (
+    action: "move" | "release",
+    point: SegmentedDragPoint,
+  ): Promise<void> => {
+    const v = await Promise.resolve(channels[action](point));
+    if (v !== "performed") {
+      throw new Error(`input-drag ${action} verdict ${v} at ${point.x},${point.y}`);
+    }
+  };
+
+  return async (from, to) => {
+    // Pre-press: a failed census check or foreign topmost is a provable
+    // non-post — nothing has been dragged yet, so `false` (refused) is
+    // honest and retryable.
+    const pre = topmostPid(from);
+    if (pre === "error" || pre === null || pre !== ownedPid) {
+      return false;
+    }
+
+    let lastVerified = from;
+    try {
+      // `press` reporting not-performed means the drag session never
+      // began — a provable non-post even inside the try.
+      const pressed = await Promise.resolve(channels.press(from));
+      if (pressed === "not-performed") {
+        return false;
+      }
+      if (pressed !== "performed") {
+        throw new Error(`input-drag press verdict ${pressed} at ${from.x},${from.y}`);
+      }
+      for (let i = 1; i <= segments; i += 1) {
+        const t = i / segments;
+        const point = {
+          x: from.x + (to.x - from.x) * t,
+          y: from.y + (to.y - from.y) * t,
+        };
+        requireOwnedTopmost(point, `segment ${i}`);
+        await verdict("move", point);
+        lastVerified = point;
+      }
+      requireOwnedTopmost(to, "release");
+      await verdict("release", to);
+      return true;
+    } catch (error) {
+      // The button may still be down — release at the last verified
+      // owned point so no drag is left hanging, then report unknown.
+      try {
+        await Promise.resolve(channels.release(lastVerified));
+      } catch {
+        // Release failure is folded into the indeterminate report.
+      }
+      throw error;
+    }
+  };
+}
+
 // MARK: - Bundle
 
 /** Everything `runInputPlan` needs from the darwin helpers, in one call. */

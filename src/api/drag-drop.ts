@@ -44,6 +44,7 @@ import {
 import { defaultGuiLeaseRoot, type GuiLease } from "../platform/darwin/gui-lease.js";
 import { runInSession } from "../driver/mac-session.js";
 import {
+  topmostWindowAtPoint,
   windowServerCensus,
   type WindowCensus,
 } from "../platform/darwin/window-census.js";
@@ -250,24 +251,9 @@ function guiOptions(
   };
 }
 
-/** Does `bounds` contain `point` (inclusive edges, points space)? */
-function boundsContain(
-  bounds: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
-  point: DragDropPoint,
-): boolean {
-  return (
-    point.x >= bounds.x &&
-    point.x <= bounds.x + bounds.width &&
-    point.y >= bounds.y &&
-    point.y <= bounds.y + bounds.height
-  );
-}
-
 /**
- * The WindowServer z-order answer at a global point: CGWindowListCopy
- * WindowInfo reports front-to-back, so the FIRST on-screen app window
- * (layer >= 0) whose bounds contain the point is the topmost — exactly
- * the #411 `topmostAt` gate. An unavailable census throws: fail-closed,
+ * The WindowServer z-order answer at a global point — the #411
+ * `topmostAt` gate. An unavailable census throws: fail-closed,
  * never "no window".
  */
 function censusTopmostAt(
@@ -278,17 +264,16 @@ function censusTopmostAt(
   if (!result.available) {
     throw new Error(`window census unavailable: ${result.reason}`);
   }
-  for (const w of result.windows) {
-    if (!w.onScreen || w.layer < 0 || w.bounds === null) continue;
-    if (!boundsContain(w.bounds, point)) continue;
-    return {
-      pid: w.pid,
-      windowNumber: w.windowNumber ?? null,
-      layer: w.layer,
-      bounds: w.bounds,
-    };
+  const w = topmostWindowAtPoint(result.windows, point);
+  if (w === null || w.bounds === null) {
+    return null;
   }
-  return null;
+  return {
+    pid: w.pid,
+    windowNumber: w.windowNumber ?? null,
+    layer: w.layer,
+    bounds: w.bounds,
+  };
 }
 
 /**

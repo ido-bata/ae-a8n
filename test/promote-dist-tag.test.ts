@@ -20,6 +20,7 @@ const promote = (await import(pathToFileURL(scriptPath).href)) as {
     gitHead: string | null;
     tarballSha256: string;
     records: Record<string, unknown>;
+    declarations?: { description: string; readme: string };
   }) => { action: "allow" | "deny"; reasons: string[]; notes: string[] };
   promoteDistTag: (input: {
     version: string;
@@ -39,6 +40,10 @@ const COMMIT = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const TARBALL = "c".repeat(64);
 const VERSION = "0.2.0";
+const DECLARED = {
+  description: "Early 0.x release; Windows real-host evidence is missing.",
+  readme: "Windows real-host evidence for the candidate is unverified.",
+};
 
 function record(platform: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -109,7 +114,19 @@ describe("evaluatePromotion", () => {
         windows: record("windows", { verdict: "unverified" }),
       },
     });
-    expect(unverified.reasons).toContain("not-passed:windows:unverified");
+    expect(unverified.reasons).toContain("unverified-undeclared:windows");
+  });
+
+  it("allows latest with Windows unverified when the declarations are supplied", () => {
+    const verdict = evaluate({
+      records: {
+        macos: record("macos"),
+        windows: record("windows", { verdict: "unverified" }),
+      },
+      declarations: DECLARED,
+    });
+    expect(verdict.action).toBe("allow");
+    expect(verdict.notes.join(" ")).toContain("UNVERIFIED");
   });
 });
 

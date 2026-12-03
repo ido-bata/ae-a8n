@@ -1,26 +1,33 @@
 # Releasing to npm
 
-`@ido-bata/ae-a8n` is published under the `next` dist-tag. The first version
-(`0.1.0-alpha.0`) is published by a person with 2FA. From `0.1.0-alpha.2` on,
-the `publish` workflow *stages* each version with npm Trusted Publishing
-(OIDC) and a person approves it with 2FA; no npm token exists anywhere.
+Staged releases of `@ido-bata/ae-a8n` are published under the `next`
+dist-tag; `latest` is moved only by the managed promotion below. The
+first version (`0.1.0-alpha.0`) was published by a person with 2FA. From
+`0.1.0-alpha.2` on, the `publish` workflow *stages* each version with npm
+Trusted Publishing (OIDC) and a person approves it with 2FA; no npm token
+exists anywhere.
 
 `0.1.0-alpha.1` is a spent number: its tag `v0.1.0-alpha.1` points at an older
 commit and the version was never published. Versions are immutable, so the
 first staged release is `0.1.0-alpha.2` and `alpha.1` is not reused.
 
 **Next vs latest.** Everything this document stages goes to the `next`
-dist-tag — that is a publish, not a promotion. Moving `latest` is a separate
-act that requires the cross-platform real-host evidence gate (#75, T093):
-both platforms' evidence files tied to the exact candidate commit and
-tarball. A `0.x` version is an early-development release: its unverified
-scope is stated in README, CHANGELOG, the package description and the
-evidence record rather than encoded in a prerelease suffix
-(`docs/consumer-acceptance.md` §4). `scripts/check-release.js` enforces the
-`next`-only publish config (`tag`, `provenance`, `access`) and the tag =
-`v<version>` precondition. `scripts/evidence-gate.js` (below) enforces the
-cross-platform evidence contract mechanically; whether the evidence behind
-a record is sufficient remains the human release judgement.
+dist-tag — that is a publish, not a promotion. Moving `latest` is a
+separate act that runs the cross-platform real-host evidence gate (#75,
+T093): every platform needs a current record bound to the exact candidate
+commit and tarball, macOS must be `pass`, and Windows may be `unverified`
+only while the package description and README declare that gap. A `0.x`
+version is an early-development release: its unverified scope is stated
+in README, CHANGELOG, the package description and the evidence record
+rather than encoded in a prerelease suffix
+(`docs/consumer-acceptance.md` §4). `scripts/check-release.js` enforces
+the `next`-only publish config (`tag`, `provenance`, `access`) and the
+tag = `v<version>` precondition. `scripts/evidence-gate.js` (below)
+enforces the cross-platform evidence contract mechanically; whether the
+evidence behind a record is sufficient remains the human release
+judgement. `0.7.0` uses this path: Windows real-host evidence for the
+candidate is unverified and declared, and the GUI surface stays
+experimental.
 
 ## What stops an accidental or double publish
 
@@ -190,11 +197,12 @@ waits (npm's documentation does not say).
 ## Promoting `latest`: the cross-platform evidence gate (#75)
 
 Staging under `next` is a publish; moving the `latest` dist-tag is a
-promotion and needs real-host evidence on **both** supported platforms.
-`scripts/evidence-gate.js` is that gate. It is a manual release step — it
-runs on the maintainer's machine against the exact candidate, not inside
-the publish workflow — and it fails closed: a missing, malformed, stale or
-failed record denies with a named reason.
+promotion and needs current real-host evidence records on the supported
+platforms, bound to the exact candidate. `scripts/evidence-gate.js` is
+that gate. It is a manual release step — it runs on the maintainer's
+machine against the exact candidate, not inside the publish workflow —
+and it fails closed: a missing, malformed, stale or failed record denies
+with a named reason.
 
 One record per platform lives at `docs/evidence/platforms/<platform>.json`
 (`macos`, `windows`):
@@ -216,7 +224,10 @@ naming any other commit or hash is stale and denies. `verdict` is `pass`,
 `unverified` or `fail`. The record is written by the human release step
 from the acceptance run (`docs/evidence/` directories hold the underlying
 evidence); the gate only enforces that the record exists, parses, is
-current and says what it claims.
+current and says what it claims. The records may be committed after the
+candidate: `--commit` is the commit `v<version>` will point to, while the
+checkout that runs the gate can be a later release-branch head that
+carries the records.
 
 Run it against the packed candidate tarball:
 
@@ -229,19 +240,20 @@ node scripts/evidence-gate.js --dist-tag next \
 
 Rules (`scripts/evidence-gate.js`, tested in `test/release-gate.test.ts`):
 
-- `latest`: every platform record must be present, well-formed, bound to
-  the candidate commit and tarball, and `verdict: "pass"`. Anything less
-  denies.
+- `latest`: every platform record must be present, well-formed and bound
+  to the candidate commit and tarball. macOS must be `verdict: "pass"`;
+  Windows may be `verdict: "unverified"` only while the package
+  description **and** README still declare that Windows real-host
+  evidence is missing. `fail` is never accepted, and an undeclared
+  `unverified` denies.
+- `next`: the same currency, integrity and verdict rules as `latest`;
+  the only difference is which dist-tag is being moved.
 - The declarations are read from the checkout, so the CLI refuses when
   `git rev-parse HEAD` there differs from `--commit`: the README and
   package description that excuse an `unverified` Windows record must be
-  the candidate's own words, not a later checkout's.
-- `next`: the same currency and integrity requirements hold, but Windows
-  may be `verdict: "unverified"` — and only while the package description
-  **and** README still declare that Windows real-host evidence is
-  missing. The gate checks the declaration itself; removing it while the
-  record stays `unverified` denies. `unverified` is not accepted for
-  macOS, and `fail` is never accepted.
+  the candidate's own words, not a later checkout's. The gate checks the
+  declaration itself; removing it while the record stays `unverified`
+  denies.
 - The published tarball's SHA-256 is the one the records were written
   against: the gate hashes the `.tgz` it is given, and `stage-publish.js`
   separately refuses a tarball whose sha1 differs from the one the gate
@@ -265,7 +277,9 @@ recorded one — equals `--commit` (staged tarball publishes never carry
 registry tarball bound to the evidence records is the substantive
 proof), and the hashed tarball is the one
 `npm pack <pkg>@<version>` downloads from the registry — not a locally
-rebuilt file. Only on `allow` does it run
+rebuilt file. It also reads the Windows-gap declarations from this
+checkout's `package.json`/`README.md` and refuses if either file drifted
+from `--commit` since the candidate. Only on `allow` does it run
 `npm dist-tag add <pkg>@<version> latest` (your npm credentials, your
 2FA — the authorization boundary is unchanged). `test/promote-dist-tag.test.ts`
 pins that a deny never reaches the dist-tag call.

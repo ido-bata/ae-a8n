@@ -1,0 +1,19 @@
+{
+  "attempt": "release-0-7-0-rc-r18",
+  "date": "2026-12-03",
+  "lane": "macos arm64 console session",
+  "candidate": {
+    "commit": "b5c8ca1f58d6eabb0a5a2d5e436453f5f91d34c6",
+    "version": "0.7.0",
+    "tarball": "ido-bata-ae-a8n-0.7.0.tgz",
+    "tarballSha256": "644f57438aaa40b1048a8e0fe9f4d88357cc8710b6a0570d24694da0b151f4cd"
+  },
+  "consumer": "/tmp/rc-r18-consumer (npm install of packed tarball; ext/rc436-host.jsx rebuilt via ae-a8n extension build, es3Validated)",
+  "repoCheckout": "/tmp/ae-a8n-rc18 @ b5c8ca1 (plan-b repo-side runs)",
+  "ae": {
+    "owned": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+    "foreign": "AE 2026 pid 14825 (user session)"
+  },
+  "harness": "inherited from rc-r16; paths adapted rc-r16→rc-r18; CANDIDATE updated to b5c8ca1/644f5743/0.7.0; FOREIGN_AE_2026_PID updated to 14825",
+  "scope": "full matrix re-run — product delta vs r16/r17 candidates is large (menus vehicle, window-ops gate, attach GUI obs, input grant+mouse, workspace/menu/evidence src changes, 0.7.0 version prep)"
+}

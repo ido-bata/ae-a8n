@@ -6,7 +6,7 @@
 
 ## The principle
 
-**Tests are not their execution schedule.** Keep cheap source-level evidence near code creation; require expensive end-to-end/native/package evidence at the release candidate where it protects the actual artifact. Never infer success from a skipped check. A release branch is not continuously release-ready.
+**Tests are not their execution schedule.** Keep cheap source-level evidence near code creation; require expensive end-to-end/native/package evidence at the release candidate where it protects the actual artifact. Never infer success from a skipped check. A release branch is not continuously release-ready. For debug execution route selection, including background Computer Use and modal/alert surfaces, use the installed `debug-execution` skill when applicable; it does not change required evidence or stage.
 
 Every required check states `property`, `stage`, `trigger`, `cost`, `candidate SHA / artifact / environment identity`, and `failure semantics`. A required check is blocking *at its stage*, not at every earlier stage.
 
