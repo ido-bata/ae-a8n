@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-03",
+  "issue": 509,
+  "question": "Does an AX action (AXUIElementPerformAction AXPress) on a background app's button leave cursor, frontmost focus, and the user input stream untouched while still delivering the action?",
+  "setup": {
+    "host": "scripts/isolated-session/ax-host.swift compiled to /tmp/ae-a8n-ax-host — NSWindow + NSButton 'AXProbeButton', no activate() call, orderFrontRegardless only",
+    "driver": "scripts/isolated-session/ax-press.swift compiled to /tmp/ae-a8n-ax-press — depth-first AX tree walk, AXUIElementPerformAction(kAXPressAction)",
+    "witness": "scripts/isolated-session/focus-watch.swift compiled to /tmp/ae-a8n-focus-watch — 0.2s samples of frontmost app, cursor position, and listen-only CGEventTap key counters (total, programmatic)",
+    "session": "console session of the operator's macOS user; host app ran as a background (non-frontmost) process"
+  },
+  "measurements": {
+    "hostPid": 40979,
+    "frontmostBefore": "Finder",
+    "frontmostAfter": "Finder",
+    "cursorBefore": { "x": 927.03125, "y": 742.4375 },
+    "cursorAfter": { "x": 927.03125, "y": 742.4375 },
+    "pressesIssued": 3,
+    "pressReceipts": ["PRESSED", "PRESSED", "PRESSED"],
+    "buttonActionCount": 3,
+    "focusWatchSamples": 55,
+    "focusWatchUniqueStates": 1,
+    "focusWatchFrontmostValues": ["Finder"],
+    "focusWatchCursorValues": ["927,742"],
+    "keyEventsTotal": 0,
+    "keyEventsProgrammatic": 0,
+    "keyTapState": "watched"
+  },
+  "verdict": "AXPress delivered 3/3 to a background app's button (host log PRESS 1..3) while every focus-watch sample — spanning the presses — showed identical frontmost (Finder), identical cursor (927,742), and zero key events of either origin. AX actions are measured non-interfering on this host, consistent with the Codex Computer Use channel analysis.",
+  "limits": [
+    "Single button class (NSButton AXPress); attribute sets and other roles share the mechanism but were not separately measured here",
+    "User-input independence is shown as 'no synthetic events injected and no stream disturbance observable'; a concurrently typing user's experience was not simulated",
+    "Coverage limit stands: AX cannot express pixel drags on custom-drawn UI (#406)"
+  ]
+}
