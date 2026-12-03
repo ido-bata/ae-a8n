@@ -108,3 +108,24 @@ is **mechanism-absent for AE's normal responder chain** (modal
 key-window delivery, e.g. Return on a dialog, remains the sole
 exception). No non-interfering keyboard route to timeline operations
 exists; session/HID tap stays the only proven input channel there.
+
+## Follow-up: AX action independence, measured (same date)
+
+The matrix's AX row previously rested on the Codex channel analysis
+above. `ax-independence-509.json` (+ `ax-focus-watch.log`,
+`ax-host-presses.log`) is the dedicated real-host measurement:
+
+- Host: `ax-host.swift` — an NSWindow + NSButton probe app that never
+  calls `activate()`, so it runs as a background process.
+- Driver: `ax-press.swift` — depth-first AX walk +
+  `AXUIElementPerformAction(kAXPressAction)`.
+- Witness: `focus-watch.swift` — 0.2 s samples of frontmost app,
+  cursor position, and a listen-only key-event tap (total and
+  programmatic counters).
+
+Result: 3/3 presses delivered to the background app (host logged
+`PRESS 1..3`) while all 55 witness samples were identical — frontmost
+Finder, cursor `(927,742)`, zero key events of either origin. AX
+actions are measured non-interfering on this host; the coverage
+limit (AX-exposed elements only, no pixel drags on custom-drawn UI)
+is unchanged.

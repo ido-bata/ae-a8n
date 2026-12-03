@@ -86,7 +86,7 @@ shared-input-under-authorization. Full probe sources and raw readings:
 
 | Channel | Cursor | Focus | User input stream | Reaches |
 | --- | --- | --- | --- | --- |
-| AX actions (`AXUIElementPerformAction`, attribute sets) | unmoved | unmoved | untouched | AX-exposed elements only; cannot express pixel drags on custom-drawn UI |
+| AX actions (`AXUIElementPerformAction`, attribute sets) | unmoved (measured: 3× `AXPress` on a background app's button, cursor bit-identical) | unmoved (frontmost stayed Finder throughout) | untouched (focus-watch key tap: 0 events, 0 programmatic, 55/55 identical samples) | AX-exposed elements only; cannot express pixel drags on custom-drawn UI |
 | `CGEventPostToPid` keyboard | unmoved | unmoved | untouched | target pid's key window — verified reaching a plain probe window on a virtual display (`keyDown 'a'` delivered); **does NOT reach AE's normal responder chain** (see below) |
 | `CGEventPostToPid` mouse | unmoved | unmoved | untouched | **mechanism-absent** — no delivery to AppKit buttons or plain windows, reconfirmed on virtual display |
 | Session/HID-tap `CGEvent` | **moves real cursor** | can activate target | shares HID stream | everything topmost at the point — only proven channel for held drags (timeline ruler) |
@@ -112,7 +112,13 @@ non-visible Spaces report that space's arrangement, not the active one.
 - **Non-interfering paths exist but are coverage-limited.** AX actions
   and pid-directed keyboard measurably leave cursor, focus, and the
   user's input stream untouched — including on the virtual display.
-  Neither can express the timeline ruler drag: the ruler is
+  The AX row is now backed by a dedicated real-host probe
+  (`ax-independence-509.json`): three `AXPress` actions on a
+  deliberately backgrounded probe app all delivered (host logged
+  `PRESS 1..3`) while a 0.2 s focus-watch witness recorded 55/55
+  identical samples — frontmost Finder, cursor `(927,742)`, zero key
+  events of either origin. Neither channel can express the timeline
+  ruler drag: the ruler is
   custom-drawn, AX-invisible (#406), pid-posted mouse is
   mechanism-absent, and — measured next — pid-posted *keyboard* does
   not reach AE's normal UI either.
