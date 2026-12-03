@@ -1,0 +1,314 @@
+{
+  "schema": "a8n.poc-timeline-calibrate/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T10:55:08.458Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T10:55:08.481Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-02T10:55:08.482Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-02T10:55:17.592Z",
+      "pid": 32753,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-cal-mx60eyxn",
+      "at": "2026-12-02T10:55:22.952Z",
+      "duration": 10,
+      "frameRate": 30
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-02T10:55:23.881Z"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-02T10:55:25.455Z",
+      "title": "名称未設定プロジェクト *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-02T10:55:25.802Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "ruler-band-plan",
+      "at": "2026-12-02T10:55:25.802Z",
+      "yTop": 704,
+      "yBottom": 1047,
+      "step": 4,
+      "rows": 86
+    },
+    {
+      "name": "probe-y1047-yield",
+      "at": "2026-12-02T10:55:26.094Z",
+      "y": 1047,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1043-yield",
+      "at": "2026-12-02T10:55:26.382Z",
+      "y": 1043,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1039-yield",
+      "at": "2026-12-02T10:55:26.677Z",
+      "y": 1039,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1035-yield",
+      "at": "2026-12-02T10:55:27.010Z",
+      "y": 1035,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1031-yield",
+      "at": "2026-12-02T10:55:27.307Z",
+      "y": 1031,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1027-yield",
+      "at": "2026-12-02T10:55:27.609Z",
+      "y": 1027,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1023-yield",
+      "at": "2026-12-02T10:55:27.913Z",
+      "y": 1023,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y1019-yield",
+      "at": "2026-12-02T10:55:28.203Z",
+      "y": 1019,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "y-sweep-abort",
+      "at": "2026-12-02T10:55:28.203Z",
+      "reason": "foreign-window-topmost on consecutive probes",
+      "consecutiveYields": 8,
+      "probedRows": 8
+    },
+    {
+      "name": "y-sweep-summary",
+      "at": "2026-12-02T10:55:28.203Z",
+      "rows": 8,
+      "hits": [],
+      "yielded": 8
+    }
+  ],
+  "windowFrame": {
+    "x": 80,
+    "y": 60,
+    "width": 1710,
+    "height": 1073
+  },
+  "ySweep": [
+    {
+      "y": 1047,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1043,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1039,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1035,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1031,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1027,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1023,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 1019,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 89546,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    }
+  ],
+  "outcome": "interfered-foreign-window",
+  "reason": "no probed y moved comp.time"
+}
