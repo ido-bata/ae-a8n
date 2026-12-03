@@ -259,11 +259,23 @@ async function main() {
     if (target === null) {
       evidence.outcome = "failed";
       evidence.reason = "recoveryTarget() is null";
-      emit(evidence, outPath);
       return;
     }
     step("launch", { pid: target.pid, sessionKind: target.session.kind });
     await sleep(5000);
+
+    const activateApp = () => {
+      try {
+        execFileSync("/usr/bin/osascript", [
+          "-e",
+          `tell application "System Events" to set frontmost of ` +
+            `(first application process whose unix id is ${target.pid}) to true`,
+        ], { timeout: 15_000 });
+        return true;
+      } catch {
+        return false;
+      }
+    };
 
     if (options.project !== undefined) {
       await ae.openProject(resolve(options.project), { unsavedChanges: "discard" });
@@ -450,13 +462,16 @@ async function main() {
     if (surfaceOps === null) {
       evidence.outcome = "failed";
       evidence.reason = "window-ops helpers unavailable";
-      emit(evidence, outPath);
       return;
     }
 
     let main = null;
     const listDeadline = Date.now() + 120_000;
     while (Date.now() < listDeadline) {
+      // Nudge frontmost each poll: AX window vending follows sustained
+      // activation, and a cold launch can sit unvended for tens of
+      // seconds (observed run5 — 120s of empty listings, no error).
+      activateApp();
       try {
         const listing = surfaceOps.observeWindows();
         const census = censusFn();
@@ -496,23 +511,9 @@ async function main() {
     if (main === null || main.frame == null) {
       evidence.outcome = "failed";
       evidence.reason = "no framed owned window";
-      emit(evidence, outPath);
       return;
     }
     step("main-window", { title: main.title, frame: main.frame, attribution: main.attribution });
-
-    const activateApp = () => {
-      try {
-        execFileSync("/usr/bin/osascript", [
-          "-e",
-          `tell application "System Events" to set frontmost of ` +
-            `(first application process whose unix id is ${target.pid}) to true`,
-        ], { timeout: 15_000 });
-        return true;
-      } catch {
-        return false;
-      }
-    };
 
     // AE vends its AX window list only after sustained frontmost
     // activation (#406-class non-vend — the same host fact ae-test's
@@ -566,7 +567,6 @@ async function main() {
     if (targetVisible === false) {
       evidence.outcome = "interfered-foreign-window";
       evidence.reason = "target window is not on the visible Space";
-      emit(evidence, outPath);
       return;
     }
 
@@ -836,7 +836,6 @@ async function main() {
         ? "interfered-foreign-window"
         : "mechanism-absent";
       evidence.reason = "no probed y moved comp.time";
-      emit(evidence, outPath);
       return;
     }
 
@@ -887,7 +886,6 @@ async function main() {
     if (slopes.length === 0) {
       evidence.outcome = "mechanism-absent";
       evidence.reason = "slope probes produced no comp.time delta at ruler y";
-      emit(evidence, outPath);
       return;
     }
     const framesPerPx = slopes.reduce((a, b) => a + b, 0) / slopes.length;
@@ -1034,10 +1032,13 @@ async function main() {
         step("close-error", { error: String(error?.message ?? error).slice(0, 300) });
       }
     }
+    // Postflight + emit live in finally: early `return`s inside try
+    // still record the residual-process census (run5 emitted without
+    // it when "no framed owned window" returned early).
+    evidence.postflight = { remainingInScopePids: inScopeAEPids(install) };
+    emit(evidence, outPath);
+    console.log(`outcome: ${evidence.outcome}`);
   }
-  evidence.postflight = { remainingInScopePids: inScopeAEPids(install) };
-  emit(evidence, outPath);
-  console.log(`outcome: ${evidence.outcome}`);
 }
 
 main().catch((error) => {

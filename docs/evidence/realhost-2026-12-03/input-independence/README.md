@@ -1,0 +1,81 @@
+# Input-independence measurements — 2026-12-03
+
+Host: MacBook Pro arm64, macOS 27.2.1, single built-in Liquid Retina
+display (logical 1710x1112 pt). All probes ran in the console GUI
+session of user `rebui`; no second GUI session, no isolated user.
+
+Probe sources in this directory:
+
+- `vtest.m` — creates an `SLVirtualDisplay` (private SkyLight SPI),
+  places a logging `NSWindow` on it plus a second window, logs every
+  event the app actually receives (`sendEvent`, `mouseDown`, `keyDown`).
+- `drive.swift` — samples frontmost app (first layer-0 onscreen
+  CGWindow owner) and cursor position, posts HID-tap / pid-post mouse
+  and pid-post key events.
+- `slvdisp5.m` — minimal `SLVirtualDisplay` bring-up used for the
+  first geometry-only probe.
+
+## Virtual display bring-up (measured)
+
+`SLVirtualDisplay` + `SLVirtualDisplayConfiguration` +
+`SLVirtualDisplayMode` + `SLVirtualDisplaySettings` via dlopen'd
+SkyLight:
+
+- `initWithName:vendorID:productID:serialNumber:sizeInMillimeters:
+  maximumSizeInPixels:chromaticities:error:` — `sizeInMillimeters`
+  is `{float,float}` (not `CGSize` doubles; wrong layout fails with
+  "Invalid size in millimeters").
+- `applySettings:error:` → `displayID` assigned, `CGDisplayIsActive/
+  Online` = 1, bounds `{{1710,0},{1920,1080}}` (right of main display).
+- `SLSCopyManagedDisplays` lists both displays; the virtual display
+  owns its own managed space (`ManagedSpaceID 48`, current).
+- `system_profiler SPDisplaysDataType` shows `vtest-virtual`
+  1920x1080 as a real display.
+- Lifetime is bound to the creator process (`destroy`/dealloc).
+
+## Delivery measurements (vtest pid, window on virtual display)
+
+Window `VTEST` at CG bounds `{2310,380,500x400}` on display
+`{{1710,0},{1920,1080}}`, `onscreen=1`. Baseline before each probe:
+frontmost = user's app (Tarn), cursor on main display.
+
+| Probe | cursor after | frontmost after | window events |
+| --- | --- | --- | --- |
+| HID-tap click+drag at window center | moved to `(2590,580)` — onto the invisible display | unchanged | **none** (no `sendEvent`, no `mouseDown`) |
+| `CGEventPostToPid` mouse click+drag | unchanged `(901,714)` | unchanged | **none** |
+| `CGEventPostToPid` key `a` down/up | unchanged | unchanged | **`EVT keyDown chars=a`, `win=VTEST`** |
+
+Reproduced twice (display ids 8 and 9). The app's key window is the
+virtual-display window, so pid-directed keyboard reaches it with zero
+cursor/focus/user-stream interference.
+
+## Coordinate-space note
+
+`CGWindowListCopyWindowInfo` bounds are reported per-space: windows on
+non-visible Spaces returned origins at negative x (e.g. `{-3456,732}`,
+`{-1762,38}`) that match no current `CGDisplayBounds`. Input probes
+must use the active space's arrangement; stale/foreign-space bounds
+are meaningless for posting.
+
+## Codex Computer Use binary survey (same date)
+
+`~/.codex/computer-use/Codex Computer Use.app` — every Mach-O in the
+bundle (`SkyComputerUseService`, `SkyComputerUseClient`,
+`CUALockScreenGuardian`, installer plugin) inspected via `nm -u` and
+`strings`:
+
+- No `CGEventPost*`, `CGEventCreateMouse/Keyboard`,
+  `CGWarpMouseCursorPosition`, or `IOHIDPost*` import anywhere.
+- Action surface: `AXUIElementPerformAction`, Apple Events
+  (`com.apple.security.automation.apple-events` entitlement),
+  `AXUIElementSetAttributeValue`-class attributes.
+- Perception: ScreenCaptureKit (`SCStream`, `SCShareableContent`,
+  `SCDisplay`), `CGWindowList*`, AX tree walks.
+- `CGEventTap*` appears only for *recording* the user's own input
+  (RecordAndReplay feature), not injection.
+- Ships `CodexComputerUseAuthorizationPlugin` (SecurityAgentPlugins)
+  so it can operate through the lock screen.
+
+Conclusion: the focus-free mechanism that exists on macOS is the
+**Accessibility action surface** — element-scoped verbs, never pixel
+input. It cannot express a drag on a custom-drawn control.
