@@ -33,6 +33,7 @@ const root = resolve(here, "..");
 const distIndex = resolve(root, "dist", "index.js");
 const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
 const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
+const distDispatcherTransport = resolve(root, "dist", "driver", "dispatcher-transport.js");
 const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
 const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
 const distMacSession = resolve(root, "dist", "driver", "mac-session.js");
@@ -41,6 +42,7 @@ const api = await import(distIndex);
 const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
 const { psProcesses } = await import(distHostProcesses);
 const { resolveInstall } = await import(distInstallPath);
+const { aeVersionFromInstallDir, aeScriptsVersion } = await import(distDispatcherTransport);
 const { darwinWindowOpsOps, sessionWindowOpsExec } = await import(distWindowOps);
 const { ensureDarwinWindowOpsHelpers } = await import(distWindowOpsApi);
 const { runInSession } = await import(distMacSession);
@@ -217,6 +219,7 @@ function sessionClick(session, x, y) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const install = resolveInstall(process.platform, { installDir: options.install });
+  const workspaceVersionDir = aeScriptsVersion(aeVersionFromInstallDir(process.platform, options.install));
   const outPath = resolve(options.out);
   const evidence = {
     schema: "a8n.poc-timeline-calibrate/v1",
@@ -598,7 +601,7 @@ async function main() {
     // collapsed (Sub*Vis=false) Timeline group into the workspace file,
     // which is exactly the state that produced the mechanism-absent
     // sweeps.
-    const xmlRect = workspaceTimelineRect("すべてのパネル", frame);
+    const xmlRect = workspaceTimelineRect("すべてのパネル", frame, { versionDir: workspaceVersionDir });
     let panelRect = null;
     if (xmlRect === null) {
     try {

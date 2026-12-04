@@ -34,6 +34,7 @@ const root = resolve(here, "..");
 const distIndex = resolve(root, "dist", "index.js");
 const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
 const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
+const distDispatcherTransport = resolve(root, "dist", "driver", "dispatcher-transport.js");
 const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
 const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
 const distMacSession = resolve(root, "dist", "driver", "mac-session.js");
@@ -43,6 +44,7 @@ const api = await import(distIndex);
 const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
 const { psProcesses } = await import(distHostProcesses);
 const { resolveInstall } = await import(distInstallPath);
+const { aeVersionFromInstallDir, aeScriptsVersion } = await import(distDispatcherTransport);
 const { darwinWindowOpsOps, sessionWindowOpsExec } = await import(distWindowOps);
 const { ensureDarwinWindowOpsHelpers } = await import(distWindowOpsApi);
 const { runInSession } = await import(distMacSession);
@@ -219,6 +221,7 @@ function sessionClick(session, x, y) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const install = resolveInstall(process.platform, { installDir: options.install });
+  const workspaceVersionDir = aeScriptsVersion(aeVersionFromInstallDir(process.platform, options.install));
   const outPath = resolve(options.out);
   const evidence = {
     schema: "a8n.poc-timeline-scrub-e2e/v1",
@@ -625,7 +628,7 @@ async function main() {
     // collapsed (Sub*Vis=false) Timeline group into the workspace file,
     // which is exactly the state that produced the mechanism-absent
     // sweeps.
-    const xmlRect = workspaceTimelineRect("すべてのパネル", frame);
+    const xmlRect = workspaceTimelineRect("すべてのパネル", frame, { versionDir: workspaceVersionDir });
     let panelRect = null;
     if (xmlRect === null) {
     try {
@@ -771,9 +774,15 @@ async function main() {
     // --- Phase 1: find the comp.time-active y -------------------------
     const hits = [];
     const probes = [];
+    // Live reference: a mid-sweep throw must not lose the probes already
+    // recorded (run6 died on a comp.time timeout with ySweep=null).
+    evidence.ySweep = probes;
     const CONSECUTIVE_YIELD_ABORT = 8;
+    const CONSECUTIVE_PROBE_ERROR_ABORT = 2;
+    let sweepErrorAbort = null;
     for (const [bandIndex, band] of bandsToSweep.entries()) {
     let consecutiveYields = 0;
+    let consecutiveProbeErrors = 0;
     // Fallback probes widen x as well as y: a mis-localized panel rect
     // can leave the drag inside the layer-name column, where horizontal
     // movement selects layers instead of scrubbing the ruler.
@@ -796,10 +805,9 @@ async function main() {
         break;
       }
       const fm = ensureFrontmost();
-      const before = await tNow();
       const midX = (bandFromX + bandToX) / 2;
       const top = freshTopmostAt(midX, y);
-      const rec = { y: Math.round(y), frontmostAttested: fm.attested, topAtMid: top, timeBefore: before };
+      const rec = { y: Math.round(y), frontmostAttested: fm.attested, topAtMid: top };
       if (top !== null && top.pid !== target.pid) {
         rec.yielded = "foreign-window-topmost";
         probes.push(rec);
@@ -809,23 +817,46 @@ async function main() {
       }
       consecutiveYields = 0;
       try {
+        const before = await tNow();
+        rec.timeBefore = before;
         sessionDrag(target.session, { x: bandFromX, y }, { x: bandToX, y }, 8);
         await sleep(400);
         const after = await tNow();
         rec.timeAfter = after;
         rec.deltaFrames = after.frame - before.frame;
+        consecutiveProbeErrors = 0;
       } catch (error) {
         rec.error = String(error?.message ?? error).slice(0, 200);
+        consecutiveProbeErrors += 1;
       }
       probes.push(rec);
       if (rec.deltaFrames !== undefined && rec.deltaFrames !== 0) {
         hits.push(rec);
         step(`probe-y${Math.round(y)}-hit`, { y: rec.y, deltaFrames: rec.deltaFrames });
       }
+      if (consecutiveProbeErrors >= CONSECUTIVE_PROBE_ERROR_ABORT) {
+        sweepErrorAbort = `comp.time unresponsive after ${consecutiveProbeErrors} probes: ${rec.error}`;
+        step("y-sweep-abort", {
+          reason: "comp.time probe errors on consecutive rows",
+          consecutiveProbeErrors,
+          probedRows: probes.length,
+          lastError: rec.error,
+        });
+        break;
+      }
     }
-    if (hits.length > 0) break;
+    if (hits.length > 0 || sweepErrorAbort !== null) break;
     }
-    evidence.ySweep = probes;
+    if (sweepErrorAbort !== null) {
+      evidence.outcome = "failed";
+      evidence.reason = sweepErrorAbort.slice(0, 400);
+      try {
+        const failShot = outPath.replace(/\.json$/, "-failure.png");
+        execFileSync("/usr/sbin/screencapture", ["-x", failShot], { timeout: 15_000 });
+        step("failure-capture", { path: failShot });
+      } catch { /* best effort */ }
+      return;
+    }
     step("y-sweep-summary", {
       rows: probes.length,
       hits: hits.map((h) => ({ y: h.y, deltaFrames: h.deltaFrames })),
@@ -1023,6 +1054,13 @@ async function main() {
   } catch (error) {
     evidence.outcome = "failed";
     evidence.reason = String(error?.message ?? error).slice(0, 400);
+    // A "modal window may be blocking" failure is undiagnosable after
+    // the fact — capture the screen while the modal (if any) is still up.
+    try {
+      const failShot = outPath.replace(/\.json$/, "-failure.png");
+      execFileSync("/usr/sbin/screencapture", ["-x", failShot], { timeout: 15_000 });
+      step("failure-capture", { path: failShot });
+    } catch { /* best effort */ }
   } finally {
     if (ae !== null) {
       try {
