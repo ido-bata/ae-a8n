@@ -39,6 +39,7 @@ const root = resolve(here, "..");
 const distIndex = resolve(root, "dist", "index.js");
 const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
 const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
+const distDispatcherTransport = resolve(root, "dist", "driver", "dispatcher-transport.js");
 const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
 const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
 const distMacSession = resolve(root, "dist", "driver", "mac-session.js");
@@ -47,6 +48,7 @@ const api = await import(distIndex);
 const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
 const { psProcesses } = await import(distHostProcesses);
 const { resolveInstall } = await import(distInstallPath);
+const { aeVersionFromInstallDir, aeScriptsVersion } = await import(distDispatcherTransport);
 const { darwinWindowOpsOps, sessionWindowOpsExec } = await import(distWindowOps);
 const { ensureDarwinWindowOpsHelpers } = await import(distWindowOpsApi);
 const { runInSession } = await import(distMacSession);
@@ -181,6 +183,7 @@ async function main() {
   };
 
   const install = resolveInstall(process.platform, { installDir: options.install });
+  const workspaceVersionDir = aeScriptsVersion(aeVersionFromInstallDir(process.platform, options.install));
   const preexisting = inScopeAEPids(install);
   step("preflight", { install: install.executable, preexisting });
   if (preexisting.length > 0) {
@@ -554,7 +557,7 @@ async function main() {
     // sits mid-window (~y380-670), outside the old bottom-anchored band.
     // Fractions apply to the client area, so expand asymmetrically
     // (chrome pushes content down) and keep the comp.time oracle.
-    const xmlRect = workspaceTimelineRect("すべてのパネル", probeFrame);
+    const xmlRect = workspaceTimelineRect("すべてのパネル", probeFrame, { versionDir: workspaceVersionDir });
     let bandTop = probeFrame.y + probeFrame.height * 0.55;
     let bandBottom = bottom - 8;
     if (xmlRect !== null) {

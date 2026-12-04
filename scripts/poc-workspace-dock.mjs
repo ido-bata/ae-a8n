@@ -114,13 +114,24 @@ function findTimelineLeaf(node, rect) {
  * collapsed. Fractions apply to the window client area, so the result is
  * approximate — callers expand it and let the comp.time sweep stay the
  * oracle.
+ *
+ * `options.versionDir` scopes the scan to one AE preferences version
+ * directory (e.g. "27.0"); `options.preferencesDir` names that directory
+ * explicitly. One of them is required — scanning every installed AE
+ * version lets a fresher workspace file from a different AE satisfy the
+ * lookup and produce a stale rect.
  */
-export function workspaceTimelineRect(workspaceName, frame) {
+export function workspaceTimelineRect(workspaceName, frame, options = {}) {
   const prefsBase = join(homedir(), "Library", "Preferences", "Adobe", "After Effects");
-  let versionDirs = [];
-  try { versionDirs = readdirSync(prefsBase); } catch { return null; }
-  for (const ver of versionDirs) {
-    const verDir = join(prefsBase, ver);
+  let prefsDirs = [];
+  if (options.preferencesDir !== undefined) {
+    prefsDirs = [options.preferencesDir];
+  } else if (options.versionDir !== undefined) {
+    prefsDirs = [join(prefsBase, options.versionDir)];
+  } else {
+    throw new Error("workspaceTimelineRect requires options.versionDir or options.preferencesDir");
+  }
+  for (const verDir of prefsDirs) {
     // Store names carry a locale suffix on real installs
     // (ModifiedWorkspaces-J observed on AE 2027 ja).
     let storeDirs = [];
