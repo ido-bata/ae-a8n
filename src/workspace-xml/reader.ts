@@ -39,6 +39,11 @@ const ATTRIBUTE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const NAME_ELEMENT =
   /<\s*(?:[\w.-]*:)?(?:name|workspaceName)\s*>([^<]+)<\s*\/\s*(?:[\w.-]*:)?(?:name|workspaceName)\s*>/gi;
 
+// prop.map variant verified on a real AE 2027 install (ja locale,
+// 2026-12-02): `<key>UserName</key><ustring>デフォルト</ustring>`.
+const PROP_MAP_USER_NAME =
+  /<key>\s*UserName\s*<\/key>\s*<(?:ustring|string)>([^<]+)<\//g;
+
 function localTagName(tag: string): string {
   const colon = tag.lastIndexOf(":");
   return (colon === -1 ? tag : tag.slice(colon + 1)).toLowerCase();
@@ -92,6 +97,14 @@ export function extractWorkspaceNames(xml: string): string[] {
     let element: RegExpExecArray | null;
     while ((element = NAME_ELEMENT.exec(xml)) !== null) {
       pushUnique(names, element[1] ?? "");
+    }
+  }
+
+  if (names.length === 0) {
+    PROP_MAP_USER_NAME.lastIndex = 0;
+    let entry: RegExpExecArray | null;
+    while ((entry = PROP_MAP_USER_NAME.exec(xml)) !== null) {
+      pushUnique(names, decodeXmlEntities(entry[1] ?? ""));
     }
   }
 

@@ -3602,11 +3602,11 @@
       "refuseConditions": [
         "mutation-gate-refused"
       ],
-      "reason": "mutate-gui class gated off by timelineMutationGate() per the A-SAFETY audit; keyframe diamond/navigator AX fidelity is unverified on a real host",
+      "reason": "mutate-gui class still gated off by timelineMutationGate() — the 2026-12-03 A-SAFETY disposition permitted scrub only; navigate-keyframe awaits real-host verification of its keyframe-landing oracle (spec §11, issue #603)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline scrub/selection/keyframe navigation is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; additionally the B-IME mouse-drag vehicle and real-host proof that comp.time tracks a GUI scrub are still outstanding (spec §11)"
+        "reason": "timeline navigate-keyframe remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
       }
     },
     {
@@ -3628,7 +3628,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline scrub/selection/keyframe navigation is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; additionally the B-IME mouse-drag vehicle and real-host proof that comp.time tracks a GUI scrub are still outstanding (spec §11)"
+        "reason": "timeline navigate-keyframe remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
       }
     },
     {
@@ -3669,19 +3669,16 @@
       "platforms": [
         "macos"
       ],
-      "support": "partial",
-      "supportRaw": "unavailable",
+      "support": "supported",
+      "supportRaw": "implemented",
       "verificationLevel": "automated test",
       "verificationRaw": "automated test",
       "gate": "timelineMutationGate",
-      "refuseConditions": [
-        "mutation-gate-refused"
-      ],
-      "reason": "mutate-gui class gated off by timelineMutationGate() per the A-SAFETY audit; additionally the mouse-drag vehicle lands with B-IME (#372/#373) and comp.time tracking a real GUI scrub is an unverified real-host assumption (spec §11)",
+      "refuseConditions": [],
+      "reason": "mutate-gui class permitted for scrub only by the scoped 2026-12-03 A-SAFETY disposition (docs/gui-supervision-safety-gates.md §timeline mutation): session/hid-tap CGEvent drag moved comp.time on real AE 2027 in both the manual channel matrix and the automated calibrate run (outcome=calibrated). The production-path real-host e2e is still outstanding, so verification stays automated test; the drag vehicle is the compiled input-drag helper's segmented CGEvent path with per-segment topmost census abort",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "timeline scrub/selection/keyframe navigation is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; additionally the B-IME mouse-drag vehicle and real-host proof that comp.time tracks a GUI scrub are still outstanding (spec §11)"
+        "allowed": true
       }
     },
     {
@@ -3696,14 +3693,12 @@
       "verificationRaw": "implemented",
       "gate": "timelineMutationGate",
       "refuseConditions": [
-        "mutation-gate-refused",
         "unsupported:windows"
       ],
       "reason": "timeline operations are implemented for macOS only in this slice; no Windows timeline vehicle exists or is verified",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
-        "allowed": false,
-        "reason": "timeline scrub/selection/keyframe navigation is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; additionally the B-IME mouse-drag vehicle and real-host proof that comp.time tracks a GUI scrub are still outstanding (spec §11)"
+        "allowed": true
       }
     },
     {
@@ -3720,11 +3715,11 @@
       "refuseConditions": [
         "mutation-gate-refused"
       ],
-      "reason": "mutate-gui class gated off by timelineMutationGate() per the A-SAFETY audit; the click vehicle exists (MacGuiRecovery.clickAt) but row geometry fidelity on AE's timeline is unverified",
+      "reason": "mutate-gui class still gated off by timelineMutationGate() — the 2026-12-03 A-SAFETY disposition permitted scrub only; select-row awaits real-host verification of its DOM selection oracle (spec §11, issue #603)",
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline scrub/selection/keyframe navigation is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; additionally the B-IME mouse-drag vehicle and real-host proof that comp.time tracks a GUI scrub are still outstanding (spec §11)"
+        "reason": "timeline select-row remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
       }
     },
     {
@@ -3746,7 +3741,7 @@
       "evidenceRef": "specs/workspace-editing/spec.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline scrub/selection/keyframe navigation is a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not enabled and the workspace-editing spec (§13) keeps gated pending that clearance; additionally the B-IME mouse-drag vehicle and real-host proof that comp.time tracks a GUI scrub are still outstanding (spec §11)"
+        "reason": "timeline select-row remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
       }
     },
     {

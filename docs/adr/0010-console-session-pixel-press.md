@@ -63,3 +63,112 @@ The first real-host runs (#552) measured the delivery assumption in decision 3 a
 Decision refinement: a dialog class may now declare `defaultKey` — the key that activates its measured safe button as the dialog default (`return` for both current auto-safe classes). The press gate is unchanged (auto-safe class, exactly one allowed-button candidate, census re-verify inside the lease, post-press re-observation); only the delivery verb differs — `input-post to-pid … key press` instead of `input-mouse to-pid … click`. The pixel click remains implemented as the channel for any future auto-safe class without a measured default, but no current class relies on it.
 
 The same runs exposed a targeting hazard the coordinate press did not have: a key press reaches the app's *key window*, not the verified surface — with a second dialog stacked in front (the script-contention notice sat above the alert on real host), Return would have activated the wrong, possibly human-required, window. The press gate therefore additionally requires the verified surface to be the **frontmost on-screen census row** (CGWindowList order is front-to-back); a covered surface refuses rather than press whatever happens to be key.
+
+## Amendment 2026-12-02 — timeline-class mouse: session/HID tap works, PostToPid stays absent
+
+Follow-up measurement for G3 timeline input (#509, evidence `docs/evidence/realhost-2026-12-02/timeline-channel-matrix-509-manual.json`) on a docked AE 2027 Timeline in a normal GUI session, oracle `comp.time`:
+
+- **`CGEventPostToPid` mouse remains mechanism-absent** — SkyLight `SLEventPostToPid` and public `CGEvent.postToPid` drags *and* clicks at the measured ruler strip produced no `comp.time` change, with and without window stamping and SLPS focus records. PR #574's verdict stands for the pid-directed mouse channel.
+- **Session-tap and HID-tap `CGEvent` drags/clicks DO reach the Timeline.** Press→move→release at the ruler moved `comp.time` monotonically (e.g. frame 0→156, 156→192); a ruler click jumped the CTI to the clicked x. Both taps inject at the hardware/session event stream — they move the real cursor and land on whatever window is topmost at the point, so they carry the same frontmost-census-row requirement as the key-press path, plus the cursor-motion cost this ADR originally avoided.
+- **Earlier all-channel "mechanism-absent" was a targeting failure, not delivery failure.** The Timeline panel can be open yet bound to `(なし)` — `Window > タイムライン` must bind it to the active comp — and the comp.time-active ruler strip is ~10pt tall inside the bottom panel group, which coarse probe bands missed.
+
+Decision refinement: the channel ladder is now measured per surface class. PostToPid stays the channel for key-window keyboard and any future pixel press without cursor motion; session/HID tap is the *only* proven mouse channel for held timeline drags and is admissible only where the operation contract already authorizes real cursor movement (the #368 context-menu precedent) and the target window is attested topmost at every posted point — foreign-window topmost yields, never posts (Foreign Focus Yield). Timeline pane geometry itself still needs a product-grade locator: AX cannot see inside the AE window (#406), so candidates are workspace-XML splitter-fraction resolution plus a bounded comp.time-guided calibration probe.
+
+## Amendment 2026-12-03 — input-independence verification; channel classes fixed
+
+Question driving this amendment (#509/#596/#603 continuation): can real
+GUI operations run with cursor, focus, and concurrent user input left
+independent — and if not, which paths are non-interfering versus
+shared-input-under-authorization. Full probe sources and raw readings:
+`docs/evidence/realhost-2026-12-03/input-independence/`.
+
+### Measured channel × interference matrix (this host, console session)
+
+| Channel | Cursor | Focus | User input stream | Reaches |
+| --- | --- | --- | --- | --- |
+| AX actions (`AXUIElementPerformAction`, attribute sets) | unmoved (measured: 3× `AXPress` on a background app's button, cursor bit-identical) | unmoved (frontmost stayed Finder throughout) | untouched (focus-watch key tap: 0 events, 0 programmatic, 55/55 identical samples) | AX-exposed elements only; cannot express pixel drags on custom-drawn UI |
+| `CGEventPostToPid` keyboard | unmoved | unmoved | untouched | target pid's key window — verified reaching a plain probe window on a virtual display (`keyDown 'a'` delivered); **does NOT reach AE's normal responder chain** (see below) |
+| `CGEventPostToPid` mouse | unmoved | unmoved | untouched | **mechanism-absent** — no delivery to AppKit buttons or plain windows, reconfirmed on virtual display |
+| Session/HID-tap `CGEvent` | **moves real cursor** | can activate target | shares HID stream | everything topmost at the point — only proven channel for held drags (timeline ruler) |
+| Virtual display + session/HID tap | moves cursor onto invisible display | unmoved (measured) | n/a — no delivery | **nothing** — window received zero events |
+| Virtual display + `CGEventPostToPid` key | unmoved | unmoved | untouched | target pid's key window on that display |
+
+### `SLVirtualDisplay` bring-up (private SkyLight SPI, measured)
+
+`CGVirtualDisplay` never came online in earlier probes; the parallel
+SkyLight classes do: `SLVirtualDisplayConfiguration` →
+`SLVirtualDisplayMode` → `SLVirtualDisplaySettings` →
+`SLVirtualDisplay initWithConfiguration:error:` →
+`applySettings:error:`. Result: a managed display (`displayID` assigned,
+`CGDisplayIsActive/Online` = 1, `SLSCopyManagedDisplays` lists it, its
+own managed space `id 48`) at `{{1710,0},{1920,1080}}`, lifetime bound
+to the creator process. `system_profiler` reports it as a real
+display. Two SPI traps recorded: `sizeInMillimeters` is `{float,float}`
+(not `CGSize`), and `CGWindowList` bounds are per-space — windows on
+non-visible Spaces report that space's arrangement, not the active one.
+
+### Verdicts
+
+- **Non-interfering paths exist but are coverage-limited.** AX actions
+  and pid-directed keyboard measurably leave cursor, focus, and the
+  user's input stream untouched — including on the virtual display.
+  The AX row is now backed by a dedicated real-host probe
+  (`ax-independence-509.json`): three `AXPress` actions on a
+  deliberately backgrounded probe app all delivered (host logged
+  `PRESS 1..3`) while a 0.2 s focus-watch witness recorded 55/55
+  identical samples — frontmost Finder, cursor `(927,742)`, zero key
+  events of either origin. Neither channel can express the timeline
+  ruler drag: the ruler is
+  custom-drawn, AX-invisible (#406), pid-posted mouse is
+  mechanism-absent, and — measured next — pid-posted *keyboard* does
+  not reach AE's normal UI either.
+- **Pid-posted keyboard is mechanism-absent for AE's normal UI
+  (measured 2026-12-03, `scripts/poc-keyboard-timeline.mjs`,
+  evidence `docs/evidence/realhost-2026-12-03/keyboard-timeline-509.json`).**
+  On owned AE 2027 with a comp open in the viewer, 3 layers selected,
+  and the app frontmost: `input-post to-pid` presses of Tab×0–10
+  followed by Right produced zero `comp.time` deltas; all of
+  right/left/pageup/pagedown/up/down/home/end produced zero frame and
+  zero layer-selection deltas; Escape did not deselect; and a Cmd+S
+  chord opened no Save dialog (census window count unchanged). The
+  same channel previously dismissed an AE *modal* with Return —
+  modal key-window delivery works, normal responder-chain delivery
+  does not. This matches the menu-channel finding (to-pid Cmd+Shift+S
+  never opened the dialog) and closes the last hypothesized
+  non-interfering route to timeline operations: **no keyboard path
+  exists**; the shared-input session/HID tap remains the only proven
+  channel for held drags and discrete timeline keys.
+- **Virtual display is rejected as an input-isolation mechanism at
+  this SPI level.** It supplies geometry, a managed space, and a place
+  for windows — but no pointer routing: HID/session-tap clicks moved
+  the global cursor onto it and delivered nothing, and pid-posted
+  mouse delivered nothing. Making it input-live likely requires
+  vendoring framebuffer/backend content and activating its space —
+  unresolved, BetterDisplay-scale effort. It is not adopted as a
+  dependency; the finding is recorded so the option is not re-derived.
+- **The shared-input path stays exactly as scoped.** Session/HID-tap
+  remains the only proven channel for held timeline drags, admissible
+  only under the existing disposition: per-op-class authorization,
+  frontmost-census attestation at every posted point, Foreign Focus
+  Yield, honest cursor-motion cost. Its interference is inherent —
+  the cursor leaves the user's screen and the target may activate —
+  so runs of it are explicit-authorized events, not background work.
+- **Codex Computer Use survey (binary-level).** The reference
+  "focus-free" implementation injects no OS input at all: no
+  `CGEventPost*`/warp/`IOHIDPost` import in any of its binaries.
+  Actions are `AXUIElementPerformAction` + Apple Events; perception is
+  ScreenCaptureKit + window census; its event tap only *records* user
+  input. This confirms the platform truth the matrix shows: macOS
+  offers element-scoped action channels that never touch the input
+  stream, and pixel-level input only through the shared HID/session
+  stream.
+
+### Consequence for #603
+
+The production-path real-host proof of `timeline.scrub` cannot be made
+non-interfering with any currently measured channel. It proceeds either
+as an explicitly authorized shared-input run (bounded cursor excursion
+on the console session, Foreign Focus Yield active) or waits on further
+virtual-display SPI research that is out of scope here. The
+disposition's verification level stays `automated test` until one of
+those lands a `verified` run.

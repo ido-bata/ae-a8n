@@ -7,9 +7,7 @@
  * `mutate-gui` acts delivered as real mouse input. The audit cleared
  * exactly one GUI mutation — the macOS `ae-a8n ui.alert` press — and the
  * workspace spec keeps every `mutate-gui` op behind the lease+audit+gate
- * chain pending A-SAFETY clearance. Until a timeline-mutation class is
- * cleared, every op refuses — fail-closed, with the refusal naming the
- * governing documents so the reason is traceable.
+ * chain pending A-SAFETY clearance.
  *
  * This function is the single flip point: when the audit clears a
  * timeline mutation class, the permit is added here — not ad-hoc at call
@@ -19,21 +17,42 @@
  * readback) is gate-independent by design.
  */
 
-import type { TimelineMutationGate } from "./controller.js";
+import type { TimelineMutationGate, TimelineOperation } from "./controller.js";
 
 /**
- * The production mutation gate for timeline ops. Always refuses today;
- * the reason cites the audit so a caller can find the unblock conditions.
+ * Ops the 2026-12-03 A-SAFETY disposition permits. `scrub` only: its
+ * postcondition oracle (`comp.time` within ±1 frame) is the exact
+ * signal the real-host evidence moved — session/hid-tap CGEvent drags
+ * landed comp.time in both the manual channel matrix
+ * (`docs/evidence/realhost-2026-12-02/timeline-channel-matrix-509-manual.json`)
+ * and the automated calibrate run
+ * (`docs/evidence/realhost-2026-12-02/timeline-calibrate-509-auto.json`,
+ * outcome `calibrated`). `select-row` and `navigate-keyframe` stay
+ * refused: their DOM oracles (selection readback, keyframe landing)
+ * have no real-host verification yet.
+ */
+const PERMITTED_OPS: ReadonlySet<TimelineOperation> = new Set(["scrub"]);
+
+/**
+ * The production mutation gate for timeline ops. Permits `scrub` under
+ * the scoped A-SAFETY disposition recorded in
+ * `docs/gui-supervision-safety-gates.md` (timeline mutation section);
+ * every other op refuses with the audit citation so the reason stays
+ * traceable.
  */
 export function timelineMutationGate(): TimelineMutationGate {
-  return () => ({
-    allowed: false,
-    reason:
-      "timeline scrub/selection/keyframe navigation is a mutate-gui class " +
-      "the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has not " +
-      "enabled and the workspace-editing spec (§13) keeps gated pending " +
-      "that clearance; additionally the B-IME mouse-drag vehicle and " +
-      "real-host proof that comp.time tracks a GUI scrub are still " +
-      "outstanding (spec §11)",
-  });
+  return (op) => {
+    if (PERMITTED_OPS.has(op)) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason:
+        `timeline ${op} remains a mutate-gui class the A-SAFETY audit ` +
+        "(docs/gui-supervision-safety-gates.md, timeline mutation section) " +
+        "has not cleared: only scrub was permitted by the 2026-12-03 " +
+        "disposition; select-row/navigate-keyframe await real-host " +
+        "verification of their DOM oracles (spec §11, issue #603)",
+    };
+  };
 }

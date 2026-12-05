@@ -1,0 +1,1917 @@
+{
+  "schema": "a8n.poc-timeline-ruler/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T09:30:40.085Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T09:30:40.111Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-02T09:30:40.112Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "dialog-launch-poll",
+      "at": "2026-12-02T09:31:49.362Z",
+      "recovered": false,
+      "outcome": "refused",
+      "code": null,
+      "dialogTier": "human-required",
+      "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"%\""
+    },
+    {
+      "name": "dialog-launch-poll",
+      "at": "2026-12-02T09:32:16.130Z",
+      "recovered": false,
+      "outcome": "refused",
+      "code": null,
+      "dialogTier": "human-required",
+      "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"%\""
+    },
+    {
+      "name": "dialog-launch-poll",
+      "at": "2026-12-02T09:32:29.819Z",
+      "recovered": false,
+      "outcome": "refused",
+      "code": null,
+      "dialogTier": "human-required",
+      "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"%\""
+    },
+    {
+      "name": "dialog-launch-poll",
+      "at": "2026-12-02T09:32:51.084Z",
+      "recovered": false,
+      "outcome": "refused",
+      "code": null,
+      "dialogTier": "human-required",
+      "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"%\""
+    },
+    {
+      "name": "dialog-launch-poll",
+      "at": "2026-12-02T09:33:24.705Z",
+      "recovered": false,
+      "outcome": "refused",
+      "code": null,
+      "dialogTier": "human-required",
+      "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"%\""
+    },
+    {
+      "name": "dialog-launch-poll",
+      "at": "2026-12-02T09:33:45.741Z",
+      "recovered": false,
+      "outcome": "refused",
+      "code": null,
+      "dialogTier": "human-required",
+      "window": "AXLayoutArea/AXDialog \"名称未設定プロジェクト\" [missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value, missing value] says \"%\""
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-02T09:33:46.082Z",
+      "pid": 78052,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "open-project",
+      "at": "2026-12-02T09:33:52.899Z",
+      "path": "docs/evidence/release-0-7-0-rc-r16/fixtures/fixture.aep"
+    },
+    {
+      "name": "poc-ruler-mx5xi63c",
+      "at": "2026-12-02T09:33:53.320Z"
+    },
+    {
+      "name": "layers-added",
+      "at": "2026-12-02T09:33:53.868Z",
+      "names": [
+        "ruler-AAA",
+        "ruler-BBB"
+      ]
+    },
+    {
+      "name": "poc-ruler-mx5xi63c",
+      "at": "2026-12-02T09:33:54.087Z"
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-02T09:33:55.622Z",
+      "note": "Window>タイムライン clicked; binding verified via menu re-read"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-02T09:34:00.412Z",
+      "title": "fixture.aep *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-02T09:34:00.851Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "probe-frame",
+      "at": "2026-12-02T09:34:00.851Z",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "phaseA-layers-before",
+      "at": "2026-12-02T09:34:01.091Z",
+      "order": [
+        "ruler-BBB",
+        "ruler-AAA"
+      ]
+    },
+    {
+      "name": "phaseA-attempt0",
+      "at": "2026-12-02T09:34:02.586Z",
+      "attempt": 0,
+      "from": {
+        "x": 250,
+        "y": 840
+      },
+      "to": {
+        "x": 250,
+        "y": 900
+      },
+      "frontmost": {
+        "attempted": true,
+        "frontmostPid": 78052,
+        "attested": true
+      },
+      "topFrom": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "orderAfter": [
+        "ruler-BBB",
+        "ruler-AAA"
+      ],
+      "orderChanged": false
+    },
+    {
+      "name": "phaseA-attempt1",
+      "at": "2026-12-02T09:34:04.151Z",
+      "attempt": 1,
+      "from": {
+        "x": 250,
+        "y": 870
+      },
+      "to": {
+        "x": 250,
+        "y": 930
+      },
+      "frontmost": {
+        "attempted": true,
+        "frontmostPid": 78052,
+        "attested": true
+      },
+      "topFrom": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "orderAfter": [
+        "ruler-BBB",
+        "ruler-AAA"
+      ],
+      "orderChanged": false
+    },
+    {
+      "name": "phaseA-attempt2",
+      "at": "2026-12-02T09:34:05.895Z",
+      "attempt": 2,
+      "from": {
+        "x": 250,
+        "y": 900
+      },
+      "to": {
+        "x": 250,
+        "y": 960
+      },
+      "frontmost": {
+        "attempted": true,
+        "frontmostPid": 78052,
+        "attested": true
+      },
+      "topFrom": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "orderAfter": [
+        "ruler-BBB",
+        "ruler-AAA"
+      ],
+      "orderChanged": false
+    },
+    {
+      "name": "phaseA-attempt3",
+      "at": "2026-12-02T09:34:07.439Z",
+      "attempt": 3,
+      "from": {
+        "x": 250,
+        "y": 930
+      },
+      "to": {
+        "x": 250,
+        "y": 990
+      },
+      "frontmost": {
+        "attempted": true,
+        "frontmostPid": 78052,
+        "attested": true
+      },
+      "topFrom": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "orderAfter": [
+        "ruler-BBB",
+        "ruler-AAA"
+      ],
+      "orderChanged": false
+    },
+    {
+      "name": "phaseB-sweep-plan",
+      "at": "2026-12-02T09:34:07.439Z",
+      "rows": 60,
+      "yMin": 653,
+      "yMax": 1125,
+      "xFrom": 800,
+      "xTo": 1300
+    },
+    {
+      "name": "phaseB-summary",
+      "at": "2026-12-02T09:35:23.958Z",
+      "rows": 60,
+      "hits": [],
+      "phaseAOrderChanged": false
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-02T09:35:25.351Z"
+    }
+  ],
+  "phaseA": {
+    "attempts": [
+      {
+        "attempt": 0,
+        "from": {
+          "x": 250,
+          "y": 840
+        },
+        "to": {
+          "x": 250,
+          "y": 900
+        },
+        "frontmost": {
+          "attempted": true,
+          "frontmostPid": 78052,
+          "attested": true
+        },
+        "topFrom": {
+          "pid": 86412,
+          "windowNumber": 1868,
+          "layer": 0,
+          "onScreen": true,
+          "name": "名称未設定プロジェクト",
+          "owner": "After Effects"
+        },
+        "orderAfter": [
+          "ruler-BBB",
+          "ruler-AAA"
+        ],
+        "orderChanged": false
+      },
+      {
+        "attempt": 1,
+        "from": {
+          "x": 250,
+          "y": 870
+        },
+        "to": {
+          "x": 250,
+          "y": 930
+        },
+        "frontmost": {
+          "attempted": true,
+          "frontmostPid": 78052,
+          "attested": true
+        },
+        "topFrom": {
+          "pid": 86412,
+          "windowNumber": 1868,
+          "layer": 0,
+          "onScreen": true,
+          "name": "名称未設定プロジェクト",
+          "owner": "After Effects"
+        },
+        "orderAfter": [
+          "ruler-BBB",
+          "ruler-AAA"
+        ],
+        "orderChanged": false
+      },
+      {
+        "attempt": 2,
+        "from": {
+          "x": 250,
+          "y": 900
+        },
+        "to": {
+          "x": 250,
+          "y": 960
+        },
+        "frontmost": {
+          "attempted": true,
+          "frontmostPid": 78052,
+          "attested": true
+        },
+        "topFrom": {
+          "pid": 86412,
+          "windowNumber": 1868,
+          "layer": 0,
+          "onScreen": true,
+          "name": "名称未設定プロジェクト",
+          "owner": "After Effects"
+        },
+        "orderAfter": [
+          "ruler-BBB",
+          "ruler-AAA"
+        ],
+        "orderChanged": false
+      },
+      {
+        "attempt": 3,
+        "from": {
+          "x": 250,
+          "y": 930
+        },
+        "to": {
+          "x": 250,
+          "y": 990
+        },
+        "frontmost": {
+          "attempted": true,
+          "frontmostPid": 78052,
+          "attested": true
+        },
+        "topFrom": {
+          "pid": 86412,
+          "windowNumber": 1868,
+          "layer": 0,
+          "onScreen": true,
+          "name": "名称未設定プロジェクト",
+          "owner": "After Effects"
+        },
+        "orderAfter": [
+          "ruler-BBB",
+          "ruler-AAA"
+        ],
+        "orderChanged": false
+      }
+    ]
+  },
+  "phaseB": [
+    {
+      "y": 1125,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1117,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1109,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1101,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1093,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1085,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1077,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1069,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1061,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1053,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1045,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1037,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1029,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1021,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1013,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 1005,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 997,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 989,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 981,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 973,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 965,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 957,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 949,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 941,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 933,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 925,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 917,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 909,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 901,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 893,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 885,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 877,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 869,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 861,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 853,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 845,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 837,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 829,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 821,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 813,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 805,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 797,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 789,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 781,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 773,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 765,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 757,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 749,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 741,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 733,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 725,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 717,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 709,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 701,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 693,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 685,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 677,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 669,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 661,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    },
+    {
+      "y": 653,
+      "xFrom": 800,
+      "xTo": 1300,
+      "frontmostAttested": true,
+      "frontmostPid": 78052,
+      "topAtMid": {
+        "pid": 86412,
+        "windowNumber": 1868,
+        "layer": 0,
+        "onScreen": true,
+        "name": "名称未設定プロジェクト",
+        "owner": "After Effects"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0,
+      "deltaSeconds": 0
+    }
+  ],
+  "outcome": "mechanism-absent",
+  "reason": "session-tap produced no observable effect on layer order or comp.time in this session",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

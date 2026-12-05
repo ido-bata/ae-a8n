@@ -281,10 +281,10 @@ function build(over: {
 }
 
 describe("timelineCapabilities", () => {
-  it("reports mutate-gui ops unavailable on macOS and unsupported elsewhere", () => {
+  it("reports scrub implemented and the other mutate-gui ops unavailable on macOS, unsupported elsewhere", () => {
     const mac = timelineCapabilities("darwin");
     expect(mac.rows.support).toBe("implemented");
-    expect(mac.scrub.support).toBe("unavailable");
+    expect(mac.scrub.support).toBe("implemented");
     expect(mac.selectRow.support).toBe("unavailable");
     expect(mac.navigateKeyframe.support).toBe("unavailable");
     const win = timelineCapabilities("win32");

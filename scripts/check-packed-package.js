@@ -34,6 +34,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { npmCommand } from "./npm-cli.js";
+import { vendoredHelpers } from "./build-darwin-window-ops.mjs";
 
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -58,6 +59,15 @@ const REQUIRED_FILES = [
   "dist/platform/darwin/adapter.js",
   "dist/platform/windows/runner.js",
 ];
+
+/**
+ * The committed darwin helper binaries (#615). They are release artifacts,
+ * not pack-time output, so every host's tarball must carry them — the 0.7.0
+ * recurrence was an ubuntu pack shipping zero vendor files and this check
+ * passing anyway. The list comes from the build script itself so the two
+ * cannot drift.
+ */
+const REQUIRED_VENDOR_FILES = vendoredHelpers().map((helper) => helper.vendorPath);
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, { encoding: "utf-8", ...options });
@@ -127,6 +137,23 @@ try {
     }
   }
   console.log(`installed package contains ${REQUIRED_FILES.join(", ")}`);
+
+  // 2b. The vendored darwin helpers must survive packing on every host.
+  //     Existence and size are asserted everywhere; the exec bit only
+  //     where the platform has one (same rule as the bin check below).
+  for (const required of REQUIRED_VENDOR_FILES) {
+    const path = join(installed, required);
+    if (!existsSync(path)) {
+      fail(`${required} is missing from the installed package — the committed vendor helpers must ship (#615)`);
+    }
+    if (statSync(path).size === 0) {
+      fail(`${required} is empty in the installed package`);
+    }
+    if (process.platform !== "win32" && (statSync(path).mode & 0o111) === 0) {
+      fail(`${required} is not executable after install`);
+    }
+  }
+  console.log(`installed package contains ${REQUIRED_VENDOR_FILES.length} vendored darwin helpers`);
 
   // 3. The installed bin is the documented entry point and can be executed.
   //    A `bin` that points at a file the build does not emit, or that lost its
