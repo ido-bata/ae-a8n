@@ -43,6 +43,7 @@ import {
 import {
   HostQuitTimeoutError,
   READINESS_TIMEOUT_MS,
+  ScriptInvocationError,
   ScriptInvocationTransport,
 } from "./script-invocation.js";
 import type {
@@ -382,6 +383,11 @@ export type DriverOptions = {
   /** Budget for the post-launch readiness probe; a cold AE start is slow. */
   readonly readinessTimeoutMs?: number;
   /**
+   * Interval between probe retries while the host is still becoming
+   * scriptable (#631). Mainly a test seam; the default suits real launches.
+   */
+  readonly probeRetryPollMs?: number;
+  /**
    * What to do when an operation times out and the host may be blocked by a
    * dialog. Optional; a driver without one reports the timeout as it is.
    */
@@ -473,6 +479,24 @@ const SUPERVISION_WAIT_PHASES: ReadonlySet<SupervisionPhase> = new Set([
 const SUPERVISION_POLL_MS = 1_000;
 /** Least time the probe gets once the host has said it is ready. */
 const PROBE_AFTER_READY_MS = 10_000;
+/**
+ * Interval between readiness probe retries when delivery fails transiently
+ * (#631). Short enough that a cold-starting host is caught soon after its
+ * Apple Event interface registers, long enough not to flood it.
+ */
+const PROBE_RETRY_POLL_MS = 2_000;
+/**
+ * Apple Event delivery failures that mean "the target process is there but
+ * not scriptable yet" on a cold start (#631): `-600` (application isn't
+ * running — seen while the process exists but has not registered with
+ * Apple Events) and `-609` (connection is invalid — the event interface is
+ * not up, or the target is mid-launch). The numeric markers are stable
+ * across locales; the message text around them is not (observed Japanese
+ * on AE 27.0: 「接続が無効です。 (-609)」). Anything else — a denial
+ * (-1743), a script error, a missing file — is a real refusal and is never
+ * retried, because the same event would be refused again.
+ */
+const TRANSIENT_DELIVERY_ERROR = /\(-60[09]\)/;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
@@ -516,6 +540,7 @@ export class AeDriver {
   readonly #trace: TraceRecorder;
   readonly #defaultTimeoutMs: number;
   readonly #readinessTimeoutMs: number;
+  readonly #probeRetryPollMs: number;
   readonly #recovery: HostRecovery | undefined;
   readonly #recoveryGraceMs: number;
   readonly #supervision:
@@ -562,6 +587,7 @@ export class AeDriver {
     // A cold After Effects start is slow. Sharing the per-operation budget with
     // the probe would report a healthy-but-slow host as a broken install.
     this.#readinessTimeoutMs = options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS;
+    this.#probeRetryPollMs = options.probeRetryPollMs ?? PROBE_RETRY_POLL_MS;
     this.#recovery = options.recovery;
     this.#recoveryGraceMs = options.recoveryGraceMs ?? 60_000;
     this.#supervision = options.supervision;
@@ -815,20 +841,59 @@ export class AeDriver {
       // the caller issued; naming them keeps the trace readable without
       // dropping the record.
       readinessPhase = "extendscript-response";
-      const info = (await timeReadinessPhase("extendscript-response", () =>
-        this.#call("app.info", {}, {
-          // Waiting for the host to be ready has used some of the budget, but
-          // the probe itself only needs the answer time of one script.
-          timeoutMs: this.#transport.awaitScriptable === undefined
-            ? this.#readinessTimeoutMs
-            : Math.max(Math.min(PROBE_AFTER_READY_MS, this.#readinessTimeoutMs), this.#readinessTimeoutMs - (Date.now() - began)),
-          opName: "session.probe",
-          ...(this.#transport.verifiesDestination === true ? { marker: "adopt" as const } : {}),
-        }),
-      )) as {
-        version: string;
-        build?: string;
-      };
+      // Probe retry (#631): a cold-starting host's Apple Event interface
+      // registers after the scripting plugin image is already mapped, so
+      // the first DoScriptFile can be refused with -600/-609 while the
+      // process is alive and progressing. That class is retried inside the
+      // remaining readiness budget — the refusal is transient by
+      // construction — while a host proven gone stops the wait immediately
+      // (a crash is not cured by waiting) and any other error is a real
+      // refusal the same event would meet again. Every attempt lands in
+      // the step timings, and each retry decision records the host state
+      // it was made from, so a failed wait distinguishes "process gone"
+      // from "alive but never scriptable" without guessing.
+      const probeDeadline = began + this.#readinessTimeoutMs;
+      let info: { version: string; build?: string } | null = null;
+      let probeAttempt = 0;
+      while (info === null) {
+        probeAttempt += 1;
+        try {
+          info = (await timeReadinessPhase("extendscript-response", () =>
+            this.#call("app.info", {}, {
+              // Waiting for the host to be ready has used some of the budget, but
+              // the probe itself only needs the answer time of one script.
+              timeoutMs: this.#transport.awaitScriptable === undefined
+                ? this.#readinessTimeoutMs
+                : Math.max(Math.min(PROBE_AFTER_READY_MS, this.#readinessTimeoutMs), this.#readinessTimeoutMs - (Date.now() - began)),
+              opName: "session.probe",
+              ...(this.#transport.verifiesDestination === true ? { marker: "adopt" as const } : {}),
+            }),
+          )) as {
+            version: string;
+            build?: string;
+          };
+        } catch (error) {
+          const transient =
+            error instanceof ScriptInvocationError &&
+            (TRANSIENT_DELIVERY_ERROR.test(error.stderr) ||
+              TRANSIENT_DELIVERY_ERROR.test(error.message));
+          const hostState = this.#transport.hostState?.() ?? "unknown";
+          if (!transient || hostState === "gone" || Date.now() >= probeDeadline) {
+            throw error;
+          }
+          readiness.push({
+            stepId: "extendscript-response-retry",
+            startedAt: new Date().toISOString(),
+            durationMs: 0,
+            actual: {
+              attempt: probeAttempt,
+              hostState,
+              error: nameOf(error),
+            },
+          });
+          await sleep(this.#probeRetryPollMs);
+        }
+      }
       readinessPhase = "handshake";
       await timeReadinessPhase("handshake", () => {
         this.#started = true;
