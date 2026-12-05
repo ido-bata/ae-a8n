@@ -44,15 +44,51 @@ also refuses if a required check did not run, from GitHub Actions, on the
 latest pull request. It matches rulesets by name and target, so a second run
 changes nothing. Other rulesets are left alone.
 
-## Actions event policy (pull_request_target, required before 2026-12-02)
+## Actions event policy (pull_request_target exception)
 
 GitHub blocks `pull_request_target` by default in public repositories
-starting 2026-12-02 (evaluate mode until then). This repository has **no**
-Actions event policies (`gh api repos/ido-bata/ae-a8n/actions/policies`
-returns none), so `release-gate.yml` would stop running at enforcement.
+since 2026-12-02. This repository runs exactly **one** repository-scoped
+Actions event policy as a narrow exception, created 2026-12-05 (#629):
 
-Owner action required — create a repository-scoped policy that allows the
-event for exactly this workflow file, nothing broader:
+| Policy | Workflow files | Allowed events | Enforcement |
+| --- | --- | --- | --- |
+| `allow-release-gate-pull-request-target` | `.github/workflows/release-gate.yml` only | `pull_request_target` only | active |
+
+Without it `release-gate.yml` never starts: every run ends in
+`startup_failure` with zero jobs (observed 2026-12-03 until the policy was
+created; the first run after creation passed).
+
+### Exception scope and safety contract
+
+The exception is safe exactly because of what `release-gate.yml` is, and
+it must stay that way:
+
+- The workflow definition always comes from `main` (`pull_request_target`
+  semantics), so no pull request can weaken the gate by editing workflow
+  files in its head.
+- The workflow **never checks out or executes code from the pull
+  request**. It reads only PR metadata, repository variables and branch
+  refs, passed through environment variables into one shell script.
+- Its only permission is `contents: read`; `GITHUB_TOKEN` is otherwise
+  read-only at the repository default.
+- The event rules are an allowlist: listing only `pull_request_target`
+  means no other event is permitted for this file either. Every other
+  workflow in the repository keeps the default protection — the policy's
+  `workflow_path` must never be widened, and no second workflow may be
+  added to it.
+
+Any change to `release-gate.yml` that would make it execute, check out or
+evaluate pull-request-controlled content voids this contract: the policy
+must then be removed or re-reviewed before the change merges.
+
+### Verify or repair
+
+```bash
+gh api repos/ido-bata/ae-a8n/actions/policies --jq '.policies[] | {name, enforcement, conditions, rules}'
+```
+
+If the policy is missing or drifted, delete the drifted one and recreate
+exactly:
 
 ```bash
 gh api repos/ido-bata/ae-a8n/actions/policies --method POST --input - <<'JSON'
@@ -68,10 +104,8 @@ gh api repos/ido-bata/ae-a8n/actions/policies --method POST --input - <<'JSON'
 JSON
 ```
 
-Verify with `gh api repos/ido-bata/ae-a8n/actions/policies` and confirm
-via Policy insights that only `release-gate.yml` runs are affected.
-Do not widen `workflow_path` or add other events; every other workflow
-keeps the default protections.
+Confirm via Policy insights that only `release-gate.yml` runs are
+affected.
 
 ## Release-only integration gate
 
