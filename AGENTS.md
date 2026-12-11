@@ -3,7 +3,7 @@
 Programmatic automation runtime and API for Adobe After Effects.
 
 Scope authority: `README.md` and `docs/vision.md`.
-Delivery policy: [`rebuildup/project-init`](https://github.com/rebuildup/project-init) Constitution + current release-driven profile.
+Delivery policy: [`rebuildup/aude-skills`](https://github.com/rebuildup/aude-skills) Constitution + current release-driven profile.
 
 ## Canonical sources
 
@@ -50,6 +50,15 @@ The series is `ae-a8n → ae-test → ae-farm`. Do not introduce a dependency th
 Package manager は **npm**（`package-lock.json`、CI は `npm ci`）。組織共通ルールの Bun 既定からの deviation であり、移行する場合は lockfile・CI・docs をまとめて変更する別 ticket とする。
 
 Worktree を使う場合、作成・削除は必ず `mise run worktree:setup` / `mise run worktree:teardown` を通す（`.config/wt.toml` が Worktrunk hook として配線済み。plain `git worktree` でも同じ入口を手で呼ぶ）。詳細は `worktree-workflow` Skill と `docs/development.md`。
+
+## Native debug admission（必須）
+
+ネイティブ実機の起動・観測・操作・検証に着手する前に、最新正式 [aude-skills](https://github.com/rebuildup/aude-skills/releases/latest) の `debug-execution` と該当 platform / hard-timeout references を読む。正式導入・lock・実行境界の受入条件は [#636](https://github.com/ido-bata/ae-a8n/issues/636) を正本とする。
+
+- 等価な CLI/API/局所テスト/headless を優先。native GUI の既定は macOS Cua Driver、その他の指定 backend (agent-desktop) の qualified project entrypoint のみ。資格・独立期限・非逸脱 containment が証明されない経路は起動前 BLOCKED。
+- 非標準 GUI、raw API/OS input、activation/focus、clipboard、権限付与は現在 interaction の方法・対象・scope・時間別の明示認可が必要。過去認可、idle、必須検証、release approval、製品 permit、委譲は代替しない。無認可 watcher/runner を起動・再 arm しない。foreground fallback 禁止。
+- 既存ユーザー AE/ウィンドウ/プロセスを変更・終了しない。PID+start identity、独立 deadline T/D と非逸脱境界、保護状態非干渉、owned 残存ゼロを別々に確認。未知・残存は quarantine。実機未実施は BLOCKED/NOT_RUN とし、独立作業を継続する。
+- 製品の API/GUI 機能契約と開発時の操作認可は別。被験製品による実入力も認可・資格化の対象。通常 ticket に包括 GUI gate を追加せず、必須の release gate は維持する。
 
 ## Verification taxonomy and evidence levels
 
