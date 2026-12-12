@@ -80,9 +80,17 @@
 
 fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）と `test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
 
+## D04 実機入口の境界接続（実施済み範囲）
+
+実機へ遷移しうる orchestrator 3 本（`run.mjs` / `runner-agent.mjs` / `dispatch.mjs`）を `scripts/admission.mjs` 経由で `RouteGate` に接続した。helper は `dist/admission/` を動的 import し、gate が無い・record が未資格なら **fail-closed で拒否**する（`npm run build` が remedy）。実測: `node scripts/isolated-session/dispatch.mjs --uid 501 -- echo hi` は route の `blockedReason` を表示して exit 1 — 実作業前に BLOCKED されることを確認済み。配線は `test/admission/wiring.test.ts` が pin する。
+
+`status` / `prune` 等の local-only inspect 経路は admission 対象外（実機に触れない）。`scripts/poc/**` の個別入口は `native-raw-poc` route（unqualified）で既に BLOCKED 状態 — 個別 route 分割と wrapper 適用は各 route の資格化とセットで行う。#603/#596/#552 由来の実機入口（`input/press-552.mjs`, `input/focus-yield.mjs`, `session/*`）はこの record の対象内にあり、qualified route が発行されるまで起動不可。
+
+**NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。現時点で qualified な real-host route は存在しないため、これらは構造的に実行不能 — 実施にはまず enforceable containment（macOS では qualified-isolated-executor 相当）と独立 oracle が必要。
+
 ## D02 残作業
 
-1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。各 `unverified` 入口の個別 route 分割と、実際の launch 経路への gate 配線は D04 以降。
+1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。残りは `scripts/poc/**` 個別入口の route 分割（各 route の資格化とセット）。
 2. `watcher`/`orchestrator` 系（`isolated-session/run.mjs`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*.mjs`, `focus-watch.swift`）の現存稼働を実測し、owned のみ停止。
 3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
 4. `inprocess/proof.mjs` / `probe/*.mjs` が CI・ローカル双方で実機を必要としないことを確認し、必要とするなら opt-in gate を明示。

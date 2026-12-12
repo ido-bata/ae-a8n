@@ -34,6 +34,7 @@ import {
   sharedDirStillUsable,
   jobFileIsTrusted,
 } from "./rules.mjs";
+import { admitRouteOrBlock } from "../admission.mjs";
 
 const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 const POLL_MS = 500;
@@ -80,6 +81,10 @@ function readSession() {
 
 async function main() {
   const { root, allowUid } = parseArgs(process.argv.slice(2));
+  // Debug-route admission (#641 D04): the agent executes job commands
+  // that can reach a real host; it must hold a qualified route record
+  // before polling for work. Currently unqualified -> refuses (BLOCKED).
+  await admitRouteOrBlock({ routeId: "isolated-session-orchestrator" });
   const jobs = join(root, "jobs");
   const results = join(root, "results");
   const logs = join(root, "logs");

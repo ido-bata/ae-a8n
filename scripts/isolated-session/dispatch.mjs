@@ -33,6 +33,7 @@ import {
   targetSessionFrom,
 } from "./rules.mjs";
 import { randomUUID } from "node:crypto";
+import { admitRouteOrBlock } from "../admission.mjs";
 
 const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 /**
@@ -195,8 +196,12 @@ export function cancelJob(jobs, id) {
   }
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
+  // Debug-route admission (#641 D04): dispatching a job can reach a
+  // real-host route; it must hold a qualified route record first.
+  // Currently unqualified -> refuses (BLOCKED).
+  await admitRouteOrBlock({ routeId: "isolated-session-orchestrator" });
   if (options.uid === undefined || !Number.isInteger(options.uid)) {
     throw new Error("pass --uid <the test user's uid>");
   }
@@ -341,7 +346,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch (error) {
     process.stderr.write(`ae-a8n dispatch refused: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
