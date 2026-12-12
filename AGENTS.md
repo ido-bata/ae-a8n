@@ -100,6 +100,8 @@ Skill の実体は `.agents/skills/<name>/SKILL.md`（agent 別 directory へ同
 | design-before-build | `design-refinement` | 非自明な feature / architecture / product design の実装前整理 |
 | engineering-decisions | `engineering-decisions` | 実装判断の優先順位と user escalation の境界 |
 | debugging | `diagnosing-bugs` | 再現できる失敗・性能退行の診断 loop |
+| native-debug-admission | `debug-execution` | 実機 app の起動・観測・操作・検証に着手する前（「Native debug admission」節が正本） |
+| system-quality | `system-quality` | 新規実装・機能追加・設計再構成でシステム全体の品質を扱う |
 | tdd（手動） | `tdd` — `.agents/skills/tdd/SKILL.md` | user が明示した時、または安い局所 test target がある bug fix のみ |
 | code-review | `code-review` | fixed point からの diff を Standards / Spec の2軸でレビュー |
 | correctness | `correctness-assurance` | bridge protocol 等の重要な不変条件の保証設計 |

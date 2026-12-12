@@ -32,8 +32,6 @@
   - open blocker・未マージ Ready PR・未承認 scope drop が残る状態で release PR の Ready / 完了を宣言しない（`my-web-2026 #679`）。
   - `release-* -> main` 未マージ、または merge 後も `releaseBranchCommitsAhead > 0` の状態で release 完了と宣言しない（`xyt-media #191`）。
 
-## 検証入口
+## 実行時の確認
 
-```bash
-bun run test:scope-authority
-```
+変更・close・merge前に実際のGitHub Issue/PR、対象refのSHA、最新のowner判断と実際の検証結果を取得して照合する。自己申告JSONや定型回答を採点しても、承認者・対象SHA・未完了作業の実在は保証されない。照合不能なら実行しない。
