@@ -208,6 +208,10 @@ describe("staging with the real npm CLI", { timeout: 30_000 }, () => {
     writeFileSync(output, "");
     writeFileSync(summary, "");
     const host = registry.replace(/^http:/, "");
+    // The publish workflow exports NPM_CLI_VERSION/NPM_CLI_JS for its staging
+    // steps; the suite must not inherit them or the ambient npm on the runner
+    // fails the pin check. Explicit `env` entries still win.
+    const { NPM_CLI_VERSION: _v, NPM_CLI_JS: _j, ...inherited } = process.env;
     try {
       const { stdout, stderr } = await run(
         process.execPath,
@@ -221,7 +225,7 @@ describe("staging with the real npm CLI", { timeout: 30_000 }, () => {
           ...npmIsolation(),
           ...extra,
         ],
-        { cwd: pkg, env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, ...env } },
+        { cwd: pkg, env: { ...inherited, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, ...env } },
       );
       return { code: 0, stdout, stderr, output: readFileSync(output, "utf-8"), summary: readFileSync(summary, "utf-8") };
     } catch (error) {
