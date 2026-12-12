@@ -42,7 +42,7 @@ export type Capabilities = {
    */
   readonly quitsOnlyOwned: boolean;
   /**
-   * Input-delivery capabilities (B-IME, #371, `specs/ime-input/spec.md`
+   * Input-delivery capabilities (B-IME, #371, `specs/ime-input.md`
    * §3.3/§7). Optional: adapters populate it when input helpers land
    * (#372/#373); absent means "no input capability claimed". Values
    * are honest per the repo verification taxonomy — nothing may report

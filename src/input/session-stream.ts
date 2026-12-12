@@ -1,6 +1,6 @@
 /**
  * Session-stream delivery seam for workspace-editing ops (#367,
- * `specs/workspace-editing/spec.md` §5/§6).
+ * `specs/workspace-editing.md` §5/§6).
  *
  * Comp-view zoom shortcuts and Effect Controls value entry are
  * session-stream input (B-IME §6 `key`/`type-*` rows): keystrokes have no

@@ -44,13 +44,13 @@ jobs:
       # fails there with a far worse message. The ES3 test covers this in the
       # normal suite; this keeps the check visible as a gate on its own.
       - name: Check the ES3 host script parses
-        run: node --check host/a8n-host.js && node --check host/a8n-json.js
+        run: node --check host/a8n.js && node --check host/a8n-json.js
 
       # The verification doc tells a real-host operator to paste a JSX probe
       # into After Effects. That snippet has to be ES3 too, or the first thing
       # it does is fail in a way that looks like a bridge problem.
       - name: Check documented JSX snippets are ES3
-        run: node scripts/check-doc-snippets.js docs/verification.md
+        run: node scripts/check/doc-snippets.js docs/verification.md
 
       # This repository's tests import through relative paths, so a broken
       # `exports` map is invisible to them: every test stayed green while
@@ -58,7 +58,7 @@ jobs:
       # got ERR_MODULE_NOT_FOUND. This packs, installs into a clean project,
       # and resolves the package the way a consumer does.
       - name: Verify the packed package resolves as published
-        run: node scripts/check-packed-package.js
+        run: node scripts/check/packed-package.js
 
       # The packing check above covers the package surface. This one covers what
       # a consumer does next: imports the entry points and drives a session,
@@ -66,7 +66,7 @@ jobs:
       # inside someone else's node_modules. Only meaningful once the public API
       # exists, so it lives here rather than in the packing check.
       - name: Verify the public API from an installed package
-        run: node scripts/check-public-api.js
+        run: node scripts/check/public-api.js
 
       # The consumer acceptance smoke (#130): pack, install into a clean
       # project, import through the published exports map, and check the API
@@ -74,13 +74,13 @@ jobs:
       # After Effects is discoverable — a green run here is packaging
       # evidence, not real-host acceptance.
       - name: Verify the consumer smoke from a clean install
-        run: node scripts/check-consumer-smoke.js
+        run: node scripts/check/consumer-smoke.js
 
       # Dispatcher consumer acceptance (#148): the fake lane runs the packed
       # tarball against the in-repo fake AE — real lane needs a human
       # activation and a fixture .aep, so CI skips it explicitly.
       - name: Verify the dispatcher consumer acceptance (fake lane)
-        run: node scripts/check-dispatcher-acceptance.js
+        run: node scripts/check/dispatcher-acceptance.js
         env:
           A8N_ACCEPTANCE_SKIP_REAL: "1"
 
@@ -117,10 +117,10 @@ jobs:
         run: npm ci
 
       - name: Release tooling tests
-        run: npx vitest run test/publish-gate.test.ts test/stage-publish.test.ts test/docs-api.test.ts test/doc-snippets.test.ts test/github-rulesets.test.ts
+        run: npx vitest run test/release/checks/publish-gate.test.ts test/release/stage-publish.test.ts test/release/docs-api.test.ts test/release/doc-snippets.test.ts test/release/checks/rulesets.test.ts
 
       - name: Check documented JSX snippets are ES3
-        run: node scripts/check-doc-snippets.js docs/verification.md
+        run: node scripts/check/doc-snippets.js docs/verification.md
 
   # The Windows build is part of the product, not a port that follows later.
   #
@@ -129,7 +129,7 @@ jobs:
   # release candidate before (the Windows path had never been compiled, let
   # alone run). The POSIX-only checks in `npm test` say why they cannot run
   # here; the safety conditions they cover are checked on Windows by
-  # test/windows-acl.test.ts (key file and channel ACLs, the counterpart of
+  # test/windows/agent/acl.test.ts (key file and channel ACLs, the counterpart of
   # the POSIX mode-bit refusals), not skipped.
   windows:
     runs-on: windows-latest
@@ -161,26 +161,26 @@ jobs:
       - name: Check the ES3 host script parses
         # pwsh's default shell does not stop at a non-zero native exit code,
         # and a multi-line step reports only its last command — a parse error
-        # in a8n-host.js would pass when a8n-json.js is fine. bash -e stops
+        # in a8n.js would pass when a8n-json.js is fine. bash -e stops
         # at the first failure, as the Linux job already does.
         shell: bash
         run: |
-          node --check host/a8n-host.js
+          node --check host/a8n.js
           node --check host/a8n-json.js
 
       - name: Verify the packed package resolves as published
-        run: node scripts/check-packed-package.js
+        run: node scripts/check/packed-package.js
 
       - name: Verify the public API from an installed package
-        run: node scripts/check-public-api.js
+        run: node scripts/check/public-api.js
 
       - name: Verify the consumer smoke from a clean install
-        run: node scripts/check-consumer-smoke.js
+        run: node scripts/check/consumer-smoke.js
 
       # Dispatcher consumer acceptance (#148): the fake lane runs the packed
       # tarball against the in-repo fake AE — real lane needs a human
       # activation and a fixture .aep, so CI skips it explicitly.
       - name: Verify the dispatcher consumer acceptance (fake lane)
-        run: node scripts/check-dispatcher-acceptance.js
+        run: node scripts/check/dispatcher-acceptance.js
         env:
           A8N_ACCEPTANCE_SKIP_REAL: "1"

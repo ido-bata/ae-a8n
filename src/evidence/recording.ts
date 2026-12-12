@@ -1,6 +1,6 @@
 /**
  * Recording lifecycle core — `record.start` / `record.stop` (#381, spec
- * `specs/gui-evidence/spec.md` §5.4, §5.6, §7, §8; E2a of program #337 /
+ * `specs/gui-evidence.md` §5.4, §5.6, §7, §8; E2a of program #337 /
  * tracking #346).
  *
  * This is the platform-neutral half of recording: the segment state
@@ -59,7 +59,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 
 import { errorMessage } from "../errors.js";
-import type { TraceRecorder } from "../trace/trace.js";
+import type { TraceRecorder } from "../trace.js";
 import {
   indexClockSkew,
   segmentOperationCoverage,

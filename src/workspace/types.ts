@@ -1,6 +1,6 @@
 /**
  * Workspace editing contract — W1 slice (#363,
- * `specs/workspace-editing/spec.md` §3 W1, §5, §10; parent #345 / program
+ * `specs/workspace-editing.md` §3 W1, §5, §10; parent #345 / program
  * #337).
  *
  * This module fixes the vocabulary the workspace vertical slice uses:
@@ -19,10 +19,13 @@
  * reports `indeterminate` when a bounded postcondition wait expires.
  */
 
-import type { GuiAppState } from "../driver/gui-recovery.js";
+import type { GuiAppState } from "../driver/recover/gui-recovery.js";
 import type { MenuInvokeVerdict } from "../menus/controller.js";
 import type { MenuBarSnapshot, MenuCheckState } from "../menus/types.js";
-import type { DockedPaneLocator, DockedPaneResolution } from "../panels/docked/index.js";
+import type {
+  DockedPaneLocator,
+  DockedPaneResolution,
+} from "../panels/docked/resolve.js";
 import type { PanelFrame, PanelLocator, PanelTarget } from "../panels/types.js";
 import type {
   WorkspaceStoreSnapshot,
@@ -329,7 +332,7 @@ export class WorkspaceError extends Error {
 
 /**
  * Every OS touch the workspace controller needs, injected. The
- * production adapter (`src/api/workspace.ts`) binds these to
+ * production adapter (`src/api/scene/workspace.ts`) binds these to
  * `MacMenuSurface`, `MacGuiRecovery`, `DockedPaneObserver` and the
  * workspace-XML reader; tests bind fakes. `resolvePanel` and
  * `resolveDockedPane` are only required by `arrange`.

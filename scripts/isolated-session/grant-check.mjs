@@ -3,7 +3,7 @@
  * The guided grant/check loop for the permissions a session needs
  * (contracts/permissions.md §2–§3, issue #57 T021/T022).
  *
- *   node run-in-isolated-session.mjs --user ae-test --substrate terminal -- \
+ *   node run.mjs --user ae-test --substrate terminal -- \
  *     node scripts/isolated-session/grant-check.mjs [--wait-ms 300000]
  *
  * Run it **inside the target user's session**, as a child of the app that

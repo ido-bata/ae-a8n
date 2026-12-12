@@ -1,16 +1,16 @@
 # Consumer 受入: clean install と ae-test / Aulymo 経路
 
 親 Issue: [#99](https://github.com/ido-bata/ae-a8n/issues/99)（G4）、本 Issue [#130](https://github.com/ido-bata/ae-a8n/issues/130)。
-正本: [`specs/execution-model/spec.md`](../specs/execution-model/spec.md) US4、release gate [#63](https://github.com/ido-bata/ae-a8n/issues/63) / [#75](https://github.com/ido-bata/ae-a8n/issues/75)。
+正本: [`specs/execution-model.md`](../specs/execution-model.md) US4、release gate [#63](https://github.com/ido-bata/ae-a8n/issues/63) / [#75](https://github.com/ido-bata/ae-a8n/issues/75)。
 
 一般の npm 利用者が実際に使う形 — 新規プロジェクトへの tarball install、公開 exports 経由の import、`AfterEffects` API の smoke — で受入を行う手順と、consumer repo が ae-a8n に求めるものの棚卸しをここに置く。**fake / CI の green は real-host 受入ではない**（§4 の記録形式を必ず使う）。
 
 ## 1. clean install → smoke の手順
 
-### 1.1 自動: `scripts/check-consumer-smoke.js`
+### 1.1 自動: `scripts/check/consumer-smoke.js`
 
 ```sh
-node scripts/check-consumer-smoke.js [--project /absolute/path/project.aep]
+node scripts/check/consumer-smoke.js [--project /absolute/path/project.aep]
 ```
 
 行うこと（この順で、すべて一時ディレクトリ内）:
@@ -34,10 +34,10 @@ npm pack            # → <name>-<version>.tgz
 mkdir consumer && cd consumer
 printf '{"name":"consumer","private":true,"type":"module"}\n' > package.json
 npm install /path/to/<name>-<version>.tgz
-node consumer-smoke.mjs   # scripts/check-consumer-smoke.js が生成する probe と同等
+node consumer-smoke.mjs   # scripts/check/consumer-smoke.js が生成する probe と同等
 ```
 
-probe の中身は `scripts/check-consumer-smoke.js` 内の template literal が正本。手で書く場合も「install → import → `resolveInstall` で有無判定 → あれば `AfterEffects.launch` → `info()`/`version()`/`capabilities()`/`project()`/`diagnostics()` → `close()`」の順を守る。
+probe の中身は `scripts/check/consumer-smoke.js` 内の template literal が正本。手で書く場合も「install → import → `resolveInstall` で有無判定 → あれば `AfterEffects.launch` → `info()`/`version()`/`capabilities()`/`project()`/`diagnostics()` → `close()`」の順を守る。
 
 ### 1.3 手動 real-host smoke: `examples/smoke.ts`
 
@@ -47,17 +47,17 @@ node examples/smoke.ts ["$PWD/project.aep"]
 
 pack 済み package を install した consumer から、あるいは repo の examples として直接実行する最小 smoke。read-only で、AE が見つからなければ skip を表示して exit 0。**exit 0 + skip 表示は pass ではない** — 記録するときは §4 のレベルを使う。
 
-### 1.4 dispatcher 受入: `scripts/check-dispatcher-acceptance.js`（#148）
+### 1.4 dispatcher 受入: `scripts/check/dispatcher-acceptance.js`（#148）
 
-in-AE dispatcher 経路を consumer が実際に踏む受入ハーネス。`check-consumer-smoke.js` の pack→clean install に続けて、consumer 側の extension fixture を packed CLI（`ae-a8n extension build`）で build し、probe が 2 つの lane を実行する:
+in-AE dispatcher 経路を consumer が実際に踏む受入ハーネス。`scripts/check/consumer-smoke.js` の pack→clean install に続けて、consumer 側の extension fixture を packed CLI（`ae-a8n extension build`）で build し、probe が 2 つの lane を実行する:
 
 ```sh
-node scripts/check-dispatcher-acceptance.js --project /absolute/path/fixture.aep \
+node scripts/check/dispatcher-acceptance.js --project /absolute/path/fixture.aep \
   --channel-dir /absolute/path/dedicated-channel
 ```
 
-- **fake lane（常に実行・AE 不要）**: pack した `@ido-bata/ae-a8n/testing` の fake AE が dispatcher を内側で動かし、実 `host/a8n-host.js`・実 channel ファイルで次を検査する: capability handshake と instance 識別、comp/layer 編集、`comp.renderFrame` の PNG 成果物、static extension `ae.call` 成功・未宣言名拒否・grant 無し拒否、誤った instance pin の拒否と正しい pin での再接続、timeout=UNKNOWN 非再送、attached での安全な終了（quit しない）。証拠レベルは **`fake/mock only`** — real-host の証拠にはならない。
-- **real lane（opt-in・人間 activation 前提）**: `--project` の明示 fixture が必須（開いている project や無指定の project では編集・render を行わない）。probe が channel を prepare し — consumer extension を build した packaged host script を channel 内の `a8n-host.js` として stage し、`channel.json` に manifest を記録する — `activate.jsx` のパスを表示する。human が **同じ channelDir** のその `activate.jsx` を AE で Run Script File し、heartbeat が来るまで待つ（`A8N_ACCEPTANCE_WAIT_MS`、既定 10 分）。heartbeat が来なければ `blocked` で、pass ではない。fake lane と同じ scenario を real AE で実行するが、UNKNOWN 非再送は dispatcher を人間が止められないため fake lane のみ。
+- **fake lane（常に実行・AE 不要）**: pack した `@ido-bata/ae-a8n/testing` の fake AE が dispatcher を内側で動かし、実 `host/a8n.js`・実 channel ファイルで次を検査する: capability handshake と instance 識別、comp/layer 編集、`comp.renderFrame` の PNG 成果物、static extension `ae.call` 成功・未宣言名拒否・grant 無し拒否、誤った instance pin の拒否と正しい pin での再接続、timeout=UNKNOWN 非再送、attached での安全な終了（quit しない）。証拠レベルは **`fake/mock only`** — real-host の証拠にはならない。
+- **real lane（opt-in・人間 activation 前提）**: `--project` の明示 fixture が必須（開いている project や無指定の project では編集・render を行わない）。probe が channel を prepare し — consumer extension を build した packaged host script を channel 内の `a8n.js` として stage し、`channel.json` に manifest を記録する — `activate.jsx` のパスを表示する。human が **同じ channelDir** のその `activate.jsx` を AE で Run Script File し、heartbeat が来るまで待つ（`A8N_ACCEPTANCE_WAIT_MS`、既定 10 分）。heartbeat が来なければ `blocked` で、pass ではない。fake lane と同じ scenario を real AE で実行するが、UNKNOWN 非再送は dispatcher を人間が止められないため fake lane のみ。
 
 #### channel・activation・結果の契約（#155）
 
@@ -78,7 +78,7 @@ node scripts/check-dispatcher-acceptance.js --project /absolute/path/fixture.aep
 | 必要なもの | ae-a8n 側の提供物 | 状態 |
 | --- | --- | --- |
 | immutable package bytes | `@ido-bata/ae-a8n@0.1.0-alpha.2` を registry から exact pin（tarball integrity は consumer の lockfile が保持）。`next` dist-tag 配下、`latest` ではない | 提供済み（publish は #63 T083 で実施済み） |
-| launch options の passthrough | `AfterEffects.launch({ sessionRoot, transport, timeoutMs, installDir, hostEnvironment, hostScript, session, recoveryGraceMs, readinessTimeoutMs })` — `src/api/types.ts` `LaunchOptions` | 実装済み。ae-test は全てそのまま forward する設計（#19 T054） |
+| launch options の passthrough | `AfterEffects.launch({ sessionRoot, transport, timeoutMs, installDir, hostEnv, hostScript, session, recoveryGraceMs, readinessTimeoutMs })` — `src/api/types.ts` `LaunchOptions` | 実装済み。ae-test は全てそのまま forward する設計（#19 T054） |
 | ownership refusal | `HostNotOwnedError`（`kind`: `attached` / `unknown`、`evidence` 付き）、`ae.ownership()` → `HostOwnership { kind, evidence, code }` | 実装済み。`attached` / `unknown` を区別して report するのは consumer 側の責務 |
 | trace / report の session metadata | `TraceRecorder`（`trace.jsonl`）、launch provenance（`readLaunchProvenance`）、`ae.diagnostics()` → `SessionDiagnostics`（host state / ownership / crash reports / trace 件数 / bundleDir） | 実装済み |
 | static host extension | `ae-a8n extension build --extension <module> --out <file>` → `hostScript` launch option、`ae.call(name)` / `ae.extensionMethods()` | 実装済み（alpha.2 で publish 済みの API） |
@@ -109,7 +109,7 @@ consumer 受入（G4）の前に、次の 3 点を「ある」と言えるかを
 **ここに挙げるものは ae-a8n 側で実装しない。** consumer 固有処理は downstream に残し、generic に必要な欠落だけを ae-a8n の ticket に変換する。現時点の候補:
 
 - ~~**G-a: disposable project / fixture 生成 API が無い。**~~ **解決済み（#148 T1）**: 判定は「generic な `project.new` は今回も実装せず、disposable project は operator 提供の明示 fixture（`--project`）で受ける」。編集・render を伴う受入が無指定の project を触る危険を避けるため、fixture は常に人間が指定する。ae-test / Aulymo が generic な project 生成を具体的に要求した時点で別 Issue 化する。
-- ~~**G-b: smoke が render / extension call を含まない。**~~ **解決済み（#148 T2–T4）**: `scripts/check-dispatcher-acceptance.js` が dispatcher 経路で handshake・編集・render（PNG 検証）・static extension `ae.call`・認可拒否・instance pin/再接続・UNKNOWN 非再送・安全終了を fake lane で自動検証し、real lane（人間 activation + `--project` fixture）で同じ scenario を実機確認する。
+- ~~**G-b: smoke が render / extension call を含まない。**~~ **解決済み（#148 T2–T4）**: `scripts/check/dispatcher-acceptance.js` が dispatcher 経路で handshake・編集・render（PNG 検証）・static extension `ae.call`・認可拒否・instance pin/再接続・UNKNOWN 非再送・安全終了を fake lane で自動検証し、real lane（人間 activation + `--project` fixture）で同じ scenario を実機確認する。
 - **G-c: `latest` dist-tag が `0.1.0-alpha.0` のまま。** `0.1.0-alpha.2` は `next` 配下。consumer は exact pin で回避済みだが、stable/latest 昇格は #63/#75 の gate 待ち。コード変更ではなく release 判断。
 - **G-d: Windows の real-host 証跡が古い / UNVERIFIED 項目が残る。** `docs/windows-verification.md` 参照。#75 の gate が candidate commit と tarball に紐付けて要求する。
 
@@ -133,12 +133,12 @@ consumer 受入（G4）の前に、次の 3 点を「ある」と言えるかを
 | evidence | trace bundle（`trace.jsonl`）、`ae.diagnostics()` の `bundleDir`、consumer 側 report/manifest の hash、Issue/PR リンク |
 | blocked conditions | isolated lane 未整備、TCC 未付与、modal 残存など、再現に必要な前提 |
 
-`scripts/check-consumer-smoke.js` の出力は `RESULT: real-host pass` / `RESULT: skipped — …` を出し、末尾に到達レベルを明示する。skip 出力を「受入完了」と読み替えないこと。
+`scripts/check/consumer-smoke.js` の出力は `RESULT: real-host pass` / `RESULT: skipped — …` を出し、末尾に到達レベルを明示する。skip 出力を「受入完了」と読み替えないこと。
 
-`check-dispatcher-acceptance.js` は lane ごとに別々に記録する: fake lane の `RESULT: fake pass` は **`fake/mock only`**、real lane の `RESULT: real-host pass` のみが `verified on real host` の候補になる。判定は出力末尾の `A8N_RESULT {"fake":…,"real":…}` JSON で行い、real lane が `blocked`（人間 activation 無し・AE 未起動）・`skipped`・`prepared` の場合、dispatcher scenario の real-host 受入は**未実施**として扱う。exit code だけで PASS と読み替えない。
+`scripts/check/dispatcher-acceptance.js` は lane ごとに別々に記録する: fake lane の `RESULT: fake pass` は **`fake/mock only`**、real lane の `RESULT: real-host pass` のみが `verified on real host` の候補になる。判定は出力末尾の `A8N_RESULT {"fake":…,"real":…}` JSON で行い、real lane が `blocked`（人間 activation 無し・AE 未起動）・`skipped`・`prepared` の場合、dispatcher scenario の real-host 受入は**未実施**として扱う。exit code だけで PASS と読み替えない。
 
 ## 5. release candidate 単位の受入契約への参照
 
-§4 は **1 回の受入 run / Issue 記録**のテンプレートであり、その役割は変わらない。release candidate 全体を対象にした受入 — 固定 candidate identity（commit SHA + tarball sha256 + platform + AE version）、公開実行経路のみ、全試行を含む attempt ledger、事前宣言の性能 budget、再現性条件、teardown verdict、保証境界 matrix、fail-closed の判定ルール — の正本は [`specs/release-acceptance/spec.md`](../specs/release-acceptance/spec.md)（決定記録: [`docs/adr/0008-release-candidate-acceptance.md`](adr/0008-release-candidate-acceptance.md)）。
+§4 は **1 回の受入 run / Issue 記録**のテンプレートであり、その役割は変わらない。release candidate 全体を対象にした受入 — 固定 candidate identity（commit SHA + tarball sha256 + platform + AE version）、公開実行経路のみ、全試行を含む attempt ledger、事前宣言の性能 budget、再現性条件、teardown verdict、保証境界 matrix、fail-closed の判定ルール — の正本は [`specs/release-acceptance.md`](../specs/release-acceptance.md)（決定記録: [`docs/adr/0008-release-candidate-acceptance.md`](adr/0008-release-candidate-acceptance.md)）。
 
 RC run の attempt ledger は §4 テンプレートを run 集合レベルで内包する上位の記録であり、内容を二重管理しない。§4 の表は引き続き各 run・Issue・PR の記録に使い、ledger の attempt record（release-acceptance spec §5.2）がそれを機械可読に束ねる。`blocked` / `skipped` / `environment` を pass に数えない原則は両者で同一。

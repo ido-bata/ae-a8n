@@ -18,7 +18,7 @@ gate ではない**。これらを手動実行すると `runInputPlan`
 任意の app へ実キー・実マウスイベントを投稿する。
 
 強制機構は存在しない。各 helper の冒頭コメントがこの事実を明記しており、
-呼び出し側（`poc-panel-ax-vehicle.mjs` 等）が owned-pid 証明・census
+呼び出し側（`scripts/poc/panel/ax-vehicle.mjs` 等）が owned-pid 証明・census
 gate・focus proof を自前で担保する運用契約になっている。helper 自体に
 gate を retrofit することは本 ticket の範囲外（#433 明記）。
 
@@ -29,10 +29,10 @@ session-stream / to-pid posting は全てこの vehicle 経由。runbook
 
 ## 2. aux window の raw CGEvent 移動は production op 外の workspace mutation
 
-`poc-drag-drop.mjs`（`close-aux-windows` step）と `poc-drag-alt.mjs`
+`scripts/poc/drag/drop.mjs`（`close-aux-windows` step）と `scripts/poc/drag/alt.mjs`
 （`aux-clear` op / `moveAuxDown`）は、AE の補助浮動 window（ty-plus CEP
 panel 等）を title-strip drag で画面下へ移動する。これは production の
-どの op でもなく、`poc-drag.swift` が production gate chain を通さず
+どの op でもなく、`scripts/poc/native/drag.swift` が production gate chain を通さず
 CGEvent を直接投稿する。
 
 補償として実装されている gate: owned pid の window のみ対象、main window
@@ -48,11 +48,11 @@ window」に限定されるため、実害リスクは限定的だが **producti
 
 以下の script は `osascript`（System Events `set frontmost`）、`open`
 （LaunchServices activate）、JXA `NSRunningApplication.activateWithOptions`
-を使った **独自の activation loop** を持つ: `poc-panel-mutation-e2e.mjs`
-（最大 12 回 + AX settle poll 15 回）、`poc-drag-alt.mjs`（`wait-visible`
-op・ensure-front retry）、`poc-drag-drop.mjs`（attempt ごとの再 activate）、
-`poc-panel-ax-vehicle.mjs`（`open` activate + post-activate poll）、
-`poc-panel-mutation.mjs`（`open` activate）。
+を使った **独自の activation loop** を持つ: `scripts/poc/panel/mutation-verify.mjs`
+（最大 12 回 + AX settle poll 15 回）、`scripts/poc/drag/alt.mjs`（`wait-visible`
+op・ensure-front retry）、`scripts/poc/drag/drop.mjs`（attempt ごとの再 activate）、
+`scripts/poc/panel/ax-vehicle.mjs`（`open` activate + post-activate poll）、
+`scripts/poc/panel/mutation.mjs`（`open` activate）。
 
 - いずれも **owned pid / owned bundle に pin** されており foreign process
   を activate しない。dialog への key 注入は行わない（class 2 非該当）。
@@ -61,13 +61,13 @@ op・ensure-front retry）、`poc-drag-drop.mjs`（attempt ごとの再 activate
   （gui-lease / supervision）に乗せる経路が無い。class 6 の
   「場当たり的 recovery」としては **documented limitation** とする。
   将来 production に activation 契約ができたらこれらを置き換える。
-- 同種の例として `poc-panel-mutation.mjs` の `AX_SET_ATTR_SCRIPT` は
+- 同種の例として `scripts/poc/panel/mutation.mjs` の `AX_SET_ATTR_SCRIPT` は
   owned pid の process に `AXManualAccessibility` /
   `AXEnhancedUserInterface` を `true` に設定する（AX tree を vend させる
   既知 trigger の実験）。owned-pid pin・単発・証跡記録ありだが、
   production op ではない属性 mutation である点は同じ。
 
-## 4. `poc-drag-alt.mjs --attach-pid` lane の SIGTERM→SIGKILL
+## 4. `scripts/poc/drag/alt.mjs --attach-pid` lane の SIGTERM→SIGKILL
 
 attach した pid はこの run では起動していない。「以前の owned run が
 起動したインスタンス」という前提は **証明不能** であり、運用契約上の
@@ -79,19 +79,19 @@ attach した pid はこの run では起動していない。「以前の owned
 
 ## 5. readiness timeout の phase 不分離は残存
 
-`--readiness-timeout-ms` を `poc-drag-drop.mjs`、`poc-drag-alt.mjs`
-（launch/attach 両 lane）、`poc-panel-mutation.mjs`、
-`poc-panel-mutation-e2e.mjs`、`poc-panel-ax-vehicle.mjs` に追加し
+`--readiness-timeout-ms` を `scripts/poc/drag/drop.mjs`、`scripts/poc/drag/alt.mjs`
+（launch/attach 両 lane）、`scripts/poc/panel/mutation.mjs`、
+`scripts/poc/panel/mutation-verify.mjs`、`scripts/poc/panel/ax-vehicle.mjs` に追加し
 CLI configurable 化した（#432 と同じ対応）。ただし `AfterEffects.launch`
 内部の readiness probe は単一 `app.info` poll であり、「まだ起動中」と
 「hang」の phase 区別は src 側の課題として残る。sampled attribution
-（`poc-boot-attribution.mjs` の方式）を readiness probe 本体に入れるのは
+（`scripts/poc/session/boot-attribution.mjs` の方式）を readiness probe 本体に入れるのは
 production code の変更を伴うため本 ticket では扱わない。
 
 ## 6. `element-drag-verify/` の証跡は #432 の欠陥を含む
 
 `docs/evidence/realhost-2026-11-28/element-drag-verify/run*.json` は
-`poc-element-drag-427.mjs`（#432 で修正中）の出力であり、以下を含む:
+`scripts/poc/drag/element-427.mjs`（#432 で修正中）の出力であり、以下を含む:
 
 - `run.json` の `dialog-dismiss-launch` step — 独自 watchdog が dialog
   class を区別せず key を注入した記録（#432 欠陥 class 2）。
@@ -110,19 +110,19 @@ production code の変更を伴うため本 ticket では扱わない。
 
 ## 7. その他の監査済み clean 項目（参考）
 
-- `poc-boot-attribution.mjs`: positive pattern の原本。configurable
+- `scripts/poc/session/boot-attribution.mjs`: positive pattern の原本。configurable
   sampled waits・fail-closed preflight・emit-after-close 全て健全。
-- `check-dispatcher-acceptance.js` / `check-consumer-smoke.js`:
+- `scripts/check/dispatcher-acceptance.js` / `scripts/check/consumer-smoke.js`:
   A8N_RESULT は cleanup 後に emit、blocked≠pass の exit code 対応
   （blocked→3）・cleanup field も一貫。clean。
-- `startup-probe.mjs` / `script-trust-probe.mjs` / `probe-windows.mjs` /
-  `windows-agent.mjs` / `inprocess-proof.mjs`: AE プロセス制御を
+- `scripts/probe/startup.mjs` / `scripts/probe/script-trust.mjs` / `scripts/windows/probe.mjs` /
+  `scripts/windows/agent.mjs` / `scripts/inprocess/proof.mjs`: AE プロセス制御を
   持たないか、既存 API 経由のみ。clean。
-- `scripts/isolated-session/*.mjs`（dispatch/session-agent/
-  run-in-isolated-session/session-rules/grant-check/permission-probe/
-  ae-e2e）: job 配送・session 証明の infra であり、kill は自分が spawn
-  した child の timeout escalation のみ。`run-in-isolated-session.mjs`
+- `scripts/isolated-session/*.mjs`（dispatch/runner-agent/
+  run/rules/grant-check/permission-probe/
+  ae-check）: job 配送・session 証明の infra であり、kill は自分が spawn
+  した child の timeout escalation のみ。`run.mjs`
   は `assertNoRunningAfterEffects` で fail-closed。clean。
-- `poc-panel-extension.mjs` / `poc-drag-extension.mjs` /
-  `poc-drag-alt-extension.mjs`: in-AE ExtendScript source のみ。
+- `scripts/poc/panel/extension.mjs` / `scripts/poc/drag/extension.mjs` /
+  `scripts/poc/drag/alt-extension.mjs`: in-AE ExtendScript source のみ。
   defect class 非該当。

@@ -35,7 +35,7 @@ import {
   summarizeAePrefs,
 } from "../scripts/isolated-session/permission-probe.mjs";
 
-import { inspectSharedRoot, planPrune } from "../scripts/isolated-session/run-in-isolated-session.mjs";
+import { inspectSharedRoot, planPrune } from "../scripts/isolated-session/run.mjs";
 
 import {
   assertJobRunnable,
@@ -47,7 +47,7 @@ import {
   assertTargetSession,
   classifyJobArtifact,
   describeMissingSession,
-  isStaleTemporary,
+  isStaleTmp,
   jobEntryKind,
   jobFileIsTrusted,
   logEntryKind,
@@ -66,7 +66,7 @@ import {
   shellQuote,
   STALE_TMP_AGE_MS,
   targetSessionFrom,
-} from "../scripts/isolated-session/session-rules.mjs";
+} from "../scripts/isolated-session/rules.mjs";
 
 const aqua = { uid: 502, username: "test", asid: 100040, kind: "Aqua" };
 const consoleUser = { uid: 501, username: "rebui", asid: 100021, kind: "Aqua" };
@@ -539,7 +539,7 @@ test("no report at all leaves the question open", () => {
 });
 
 /**
- * ax-grant.command and ax-grant-all.command compile and run a helper that
+ * ax-grant.command and ax-verify.command compile and run a helper that
  * lives next to them. They are meant to be copied into /Users/Shared, which
  * is world-writable, so both must verify the helper before executing it.
  *
@@ -552,8 +552,8 @@ const scriptDir = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts",
 
 function setupSandbox() {
   const root = mkdtempSync(join(tmpdir(), "a8n-ax-grant-"));
-  for (const name of ["ax-grant.command", "ax-grant-all.command", "ax-prompt.swift", "ax-prompt.swift.sha256"]) {
-    copyFileSync(join(scriptDir, name), join(root, name));
+  for (const name of ["ax-grant.command", "ax-verify.command", "ax-prompt.swift", "ax-prompt.swift.sha256"]) {
+    copyFileSync(name.startsWith("ax-prompt") ? join(scriptDir, "swift", "accessibility", name) : join(scriptDir, name), join(root, name));
   }
   return root;
 }
@@ -572,8 +572,8 @@ function assertRefused(result, pattern) {
 }
 
 test("the pinned hash matches the helper source", () => {
-  const source = readFileSync(join(scriptDir, "ax-prompt.swift"));
-  const pinned = readFileSync(join(scriptDir, "ax-prompt.swift.sha256"), "utf-8")
+  const source = readFileSync(join(scriptDir, "swift", "accessibility", "ax-prompt.swift"));
+  const pinned = readFileSync(join(scriptDir, "swift", "accessibility", "ax-prompt.swift.sha256"), "utf-8")
     .split("\n")
     .map((line) => line.trim())
     .find((line) => line.length > 0 && !line.startsWith("#"));
@@ -581,7 +581,7 @@ test("the pinned hash matches the helper source", () => {
 });
 
 test("the setup helpers check owner, mode, symlinks and the pinned hash before running", () => {
-  for (const name of ["ax-grant.command", "ax-grant-all.command"]) {
+  for (const name of ["ax-grant.command", "ax-verify.command"]) {
     const text = readFileSync(join(scriptDir, name), "utf-8");
     assert.match(text, /-L "\$path"/, `${name} must reject symlinks`);
     assert.match(text, /stat -f '%u'/, `${name} must check the owner`);
@@ -654,11 +654,11 @@ test("a verified helper is compiled privately, and a shared binary is never exec
   }
 });
 
-test("ax-grant-all.command applies the same checks", () => {
+test("ax-verify.command applies the same checks", () => {
   const root = setupSandbox();
   try {
     chmodSync(join(root, "ax-prompt.swift.sha256"), 0o664);
-    assertRefused(runSetup("ax-grant-all.command", root), /writable by group or others/);
+    assertRefused(runSetup("ax-verify.command", root), /writable by group or others/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -808,7 +808,7 @@ test("the agent banner is parsed or refused, never half-believed", () => {
 test("session-agent processes are found by script name only", () => {
   const ps = [
     "  501     1 /usr/bin/login",
-    "  777   502 /opt/homebrew/bin/node /repo/scripts/isolated-session/session-agent.mjs --root /tmp/x",
+    "  777   502 /opt/homebrew/bin/node /repo/scripts/isolated-session/runner-agent.mjs --root /tmp/x",
     "  778   501 /usr/bin/grep session-agent",
     "not a process line",
   ].join("\n");
@@ -820,9 +820,9 @@ test("session-agent processes are found by script name only", () => {
 
 test("a publish temporary is stale only after the publish window", () => {
   const now = 10 * STALE_TMP_AGE_MS;
-  assert.equal(isStaleTemporary(now - STALE_TMP_AGE_MS - 1, now), true);
-  assert.equal(isStaleTemporary(now - STALE_TMP_AGE_MS + 1, now), false);
-  assert.equal(isStaleTemporary(Number.NaN, now), false);
+  assert.equal(isStaleTmp(now - STALE_TMP_AGE_MS - 1, now), true);
+  assert.equal(isStaleTmp(now - STALE_TMP_AGE_MS + 1, now), false);
+  assert.equal(isStaleTmp(Number.NaN, now), false);
 });
 
 test("status inspection classifies artifacts and prune removes only terminal self-owned files", () => {

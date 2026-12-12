@@ -1,11 +1,11 @@
 /**
- * The Windows input helpers (#373, `specs/ime-input/spec.md` §5–§7,
+ * The Windows input helpers (#373, `specs/ime-input.md` §5–§7,
  * parent #344 / program #337).
  *
  * This module is the platform adapter half of the input contract
  * (#371): it turns the `InputPoster` / `InputFocusOps` /
  * `InputClipboardOps` / `InputImeOps` ports into PowerShell child
- * processes running the `input-*-script.ts` helpers, and it is the
+ * processes running the `input/*-script.ts` helpers, and it is the
  * object a caller hands to `runInputPlan` as `deps.poster`/`deps.focus`/
  * `deps.clipboard`/`deps.ime`.
  *
@@ -20,7 +20,7 @@
  *     and not exported from the package surface.
  *   - Every helper runs as a `powershell.exe` child of this process,
  *     so it lands on this session's desktop by construction — the same
- *     session-scoping argument `gui-act-script.ts` documents. There is
+ *     session-scoping argument `gui/act-script.ts` documents. There is
  *     no Windows equivalent of `launchctl asuser`; the scripts emit
  *     their own session id and the focus readback cross-checks the
  *     focused pid's session against ours.
@@ -56,10 +56,10 @@ import {
   windowsInputSendScript,
   type WindowsInputSendEvent,
   type WindowsInputSendKeyEvent,
-} from "./input-send-script.js";
-import { windowsClipboardScript } from "./input-clipboard-script.js";
-import { windowsImeScript } from "./input-ime-script.js";
-import { windowsFocusScript } from "./input-focus-script.js";
+} from "./input/send-script.js";
+import { windowsClipboardScript } from "./input/clipboard-script.js";
+import { windowsImeScript } from "./input/ime-script.js";
+import { windowsFocusScript } from "./input/focus-script.js";
 
 /** The result of one helper invocation. */
 export type WindowsInputChannelResult = {

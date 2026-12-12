@@ -1,5 +1,5 @@
 /**
- * Drag-drop contract (#422, `specs/workspace-editing/spec.md` §5, §9
+ * Drag-drop contract (#422, `specs/workspace-editing.md` §5, §9
  * "File/element drag-drop", §10, §12 W4+; parent #345 / program #337).
  *
  * This module fixes the vocabulary the drag-drop slice uses:
@@ -50,7 +50,7 @@
  * `docs/gui-supervision-safety-gates.md` for the class decision.
  */
 
-import type { GuiFrame, GuiWindowInfo } from "../driver/gui-recovery.js";
+import type { GuiFrame, GuiWindowInfo } from "../driver/recover/gui-recovery.js";
 
 /** Stable refusal codes a caller may act on. */
 export type DragDropErrorCode =
@@ -321,7 +321,7 @@ export type DragDropFileProbe = {
 
 /**
  * Every OS/DOM touch the controller needs, injected. The production
- * adapter (`src/api/drag-drop.ts`) binds these to `MacGuiRecovery`,
+ * adapter (`src/api/scene/drag-drop.ts`) binds these to `MacGuiRecovery`,
  * the WindowServer census, the compiled `input-drag` helper and the
  * `project.items`/`project.state` host readbacks; tests bind fakes.
  */

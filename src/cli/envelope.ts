@@ -14,7 +14,7 @@ import {
   nextAction,
   type NextAction,
   type NextActionReasonCode,
-} from "../supervision/next-actions.js";
+} from "../supervision/plan/next-actions.js";
 
 export const SCHEMA_VERSION = "1.0";
 
@@ -50,14 +50,14 @@ export type TargetInfo = {
 
 /**
  * One `nextActions[]` entry (#341). The canonical contract lives in
- * `src/supervision/next-actions.ts` and is shared by the API, the
+ * `src/supervision/plan/next-actions.ts` and is shared by the API, the
  * supervision report and every CLI command: `kind` says who acts,
  * `allowed` whether automation may do it now, `code` identifies the
  * action/condition, `reason.code` is the stable reason, and `action` is
  * display prose — never the machine contract. Re-exported here so CLI
  * consumers keep one import site.
  */
-export type { NextAction } from "../supervision/next-actions.js";
+export type { NextAction } from "../supervision/plan/next-actions.js";
 
 /**
  * One `setup` step as the CLI reports it: the plan's description plus what

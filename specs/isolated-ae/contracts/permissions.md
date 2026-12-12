@@ -89,4 +89,4 @@ Probe implementations today:
 - repo-level isolated runner: `scripts/isolated-session/permission-probe.mjs`
   runs the same preflight APIs plus the Automation and AE-preference
   probes inside the target session, reached through
-  `run-in-isolated-session.mjs` (terminal/offstage/native substrates).
+  `run.mjs` (terminal/offstage/native substrates).

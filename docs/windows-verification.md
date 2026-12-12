@@ -440,7 +440,7 @@ session id and identity, the console user, the After Effects uninstall entries,
 `tasklist /FI "IMAGENAME eq AfterFX.exe"`, and `net user <name>`. It starts
 nothing, writes nothing and sends nothing to After Effects.
 
-Run on the Windows host on 2026-11-10, `scripts/probe-windows.mjs` at commit
+Run on the Windows host on 2026-11-10, `scripts/windows/probe.mjs` at commit
 `f9f87ef`:
 
 | Fact | Value |
@@ -475,7 +475,7 @@ session has no GUI and the agent refuses to start there.
 On the Windows target, after `npm run build` (or from an installed package):
 
 ```bat
-node scripts\windows-agent.mjs ^
+node scripts\scripts/windows/agent.mjs ^
   --channel \\controller\share\a8n ^
   --key-file C:\ProgramData\ae-a8n\agent.key ^
   --agent-id ae-a8n-agent ^

@@ -229,7 +229,7 @@ export async function runTest(input: TestRunInput): Promise<TestRunResult> {
       timedOut,
       stdout,
       stderr,
-      environment: { A8N_RUN_ID: runId },
+      env: { A8N_RUN_ID: runId },
     };
     const report: RunReport = {
       schemaVersion: "1.0",

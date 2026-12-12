@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for workspace mutations (#363,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §13).
+ * `specs/workspace-editing.md` §13).
  *
  * Workspace switch rides the menu-invoke vehicle: the A-SAFETY audit's
  * #509 class decision cleared `ae.menuBar().invoke` for the top-level

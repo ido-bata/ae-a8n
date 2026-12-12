@@ -16,11 +16,11 @@ import {
   ParameterValueError,
   PropertyHasNoValueError,
 } from "./errors.js";
-import { requireAuthorized, requirePositive, type Session } from "./session.js";
+import { requireAuthorized, requirePositive, type Session } from "./lifecycle/session.js";
 import {
   noteRenderFrameFailureEvidence,
   recordRenderedFrameEvidence,
-} from "./render-evidence.js";
+} from "./rendering/render-evidence.js";
 import type {
   CommandExecution,
   CompInfo,
@@ -400,11 +400,11 @@ export class Effects {
 
   /**
    * Applies a plugin effect, or returns the existing one when it is already
-   * on the layer. `identifier` is a match name or a display name; match name
+   * on the layer. `name` is a match name or a display name; match name
    * is tried first because it is locale-independent.
    */
-  async apply(identifier: string): Promise<Effect> {
-    const effectId = requireString(identifier, "effect identifier");
+  async apply(name: string): Promise<Effect> {
+    const effectId = requireString(name, "effect name");
     const info = await this.#session.call<{ name: string; matchName: string; created: boolean }>(
       "layer.applyEffect",
       "layer.applyEffect",
@@ -414,8 +414,8 @@ export class Effects {
   }
 
   /** Looks up an effect already on the layer. */
-  async get(identifier: string): Promise<Effect> {
-    const effectId = requireString(identifier, "effect identifier");
+  async get(name: string): Promise<Effect> {
+    const effectId = requireString(name, "effect name");
     const all = await this.all();
     const match = all.find(
       (effect) =>

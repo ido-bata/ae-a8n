@@ -31,7 +31,7 @@ import {
   readGuiSession,
   readOffstageStatus,
   targetSessionFrom,
-} from "./session-rules.mjs";
+} from "./rules.mjs";
 import { randomUUID } from "node:crypto";
 
 const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
@@ -181,13 +181,13 @@ export function assertResultMatchesJob(result, id) {
  */
 export function cancelJob(jobs, id) {
   const path = join(jobs, `${id}.cancel`);
-  const temporary = `${path}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+  const tmpPath = `${path}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   try {
-    writeFileSync(temporary, "", { mode: 0o644 });
-    renameSync(temporary, path);
+    writeFileSync(tmpPath, "", { mode: 0o644 });
+    renameSync(tmpPath, path);
   } catch (error) {
     try {
-      rmSync(temporary, { force: true });
+      rmSync(tmpPath, { force: true });
     } catch {
       // Nothing more to clean up.
     }
@@ -228,7 +228,7 @@ function main() {
   // was never run. 0644: the agent accepts only a file it can attribute —
   // group/other write bits would let another local process replace the
   // payload between the write and the agent's read.
-  const temporary = `${jobPath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+  const tmpPath = `${jobPath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   // The deadline travels with the job: the agent runs the command inside the
   // target session, where a hung child would otherwise own its only poll loop
   // and keep After Effects open for every later run. Shorter than the
@@ -237,7 +237,7 @@ function main() {
   const timeoutMs = Math.max(1_000, options.timeoutMs - AGENT_STOP_MARGIN_MS);
   try {
     writeFileSync(
-      temporary,
+      tmpPath,
       JSON.stringify(
         {
           id,
@@ -252,10 +252,10 @@ function main() {
       ),
       { mode: 0o644 },
     );
-    renameSync(temporary, jobPath);
+    renameSync(tmpPath, jobPath);
   } catch (error) {
     try {
-      rmSync(temporary, { force: true });
+      rmSync(tmpPath, { force: true });
     } catch {
       // Nothing more to clean up.
     }

@@ -1,6 +1,6 @@
 /**
  * Workspace operation orchestration (#363, W1 of
- * `specs/workspace-editing/spec.md` §3). Platform-neutral: every OS
+ * `specs/workspace-editing.md` §3). Platform-neutral: every OS
  * touch arrives through the injected `WorkspaceSurfaceOps`, so the
  * contract — observe → authorize → act → bounded postcondition wait →
  * re-observe — is identical on macOS, Windows (when it lands) and in
@@ -25,11 +25,13 @@
  */
 
 import { PanelError, type PanelTarget } from "../panels/types.js";
-import type { DockedPaneLocator } from "../panels/docked/index.js";
+import type {
+  DockedPaneLocator,
+} from "../panels/docked/resolve.js";
 import type { MenuInvokeVerdict, MenuMutationGate } from "../menus/controller.js";
 import { menuInvokeGate } from "../menus/gate.js";
 import type { MenuBarSnapshot, MenuItemNode } from "../menus/types.js";
-import type { GuiAppState } from "../driver/gui-recovery.js";
+import type { GuiAppState } from "../driver/recover/gui-recovery.js";
 import type { WorkspaceStoreSnapshot } from "../workspace-xml/types.js";
 import {
   resolveWorkspaceMenu,
@@ -334,7 +336,7 @@ export class WorkspaceController {
     try {
       state = this.#ops.observeWindows();
       for (const window of state.windows) {
-        if (window.frame == null) {
+        if ((window.frame === null || window.frame === undefined)) {
           continue;
         }
         panels.push({
@@ -750,7 +752,7 @@ export class WorkspaceController {
       throw new WorkspaceError(
         "unsupported",
         "no drag vehicle is wired for workspace arrange; the B-IME " +
-          "mouse-drag poster (specs/ime-input/spec.md §6) is not implemented " +
+          "mouse-drag poster (specs/ime-input.md §6) is not implemented " +
           "in this slice — the contract and its tests run against injected fakes",
       );
     }
