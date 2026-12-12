@@ -27,7 +27,7 @@
  * an API that did not answer is not a denial and not a pass.
  */
 
-import { WINDOW_CENSUS_PYTHON } from "./window-census.js";
+import { WINDOW_CENSUS_PYTHON } from "./observe/window-census.js";
 import { errorMessage } from "../../errors.js";
 
 /** The interpreter the probe needs; the census's CLT python3, never the stub. */

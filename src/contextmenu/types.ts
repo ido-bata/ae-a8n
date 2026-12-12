@@ -1,5 +1,5 @@
 /**
- * Context-menu contract (#368, `specs/workspace-editing/spec.md` §3 W4+,
+ * Context-menu contract (#368, `specs/workspace-editing.md` §3 W4+,
  * §6, §7, §9).
  *
  * A context menu is the surface a right-click raises on a layer, item or
@@ -29,7 +29,7 @@
  * all, are the spec's real-host questions (§11) — unverified.
  */
 
-import type { GuiFrame, GuiWindowInfo } from "../driver/gui-recovery.js";
+import type { GuiFrame, GuiWindowInfo } from "../driver/recover/gui-recovery.js";
 
 /** Stable refusal codes a caller may act on. */
 export type ContextMenuErrorCode =

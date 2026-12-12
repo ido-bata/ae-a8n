@@ -1,0 +1,269 @@
+{
+  "schema": "a8n.poc-input-focus-yield/v1",
+  "issue": 596,
+  "recordedAt": "2026-12-03T07:29:04.297Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "checks": {
+    "launch": {
+      "ok": true,
+      "detail": {
+        "pid": 78443
+      }
+    },
+    "surface": {
+      "ok": true,
+      "detail": {
+        "title": "名称未設定プロジェクト",
+        "frame": {
+          "x": 80,
+          "y": 39,
+          "width": 1710,
+          "height": 1073
+        }
+      }
+    },
+    "authorization-grant": {
+      "ok": true,
+      "detail": {
+        "grant": {
+          "kind": "target",
+          "pid": 78443,
+          "surfaceKey": "window:4082",
+          "classes": [
+            "mutate-gui"
+          ],
+          "tokenRef": "poc-input-ffy-1796282971702"
+        }
+      }
+    },
+    "typed-result": {
+      "ok": true,
+      "detail": {
+        "verdict": "refused",
+        "refusalCode": "refused",
+        "gateState": "closed"
+      }
+    },
+    "foreign-focus-abort": {
+      "ok": true,
+      "detail": {
+        "skipped": "gate closed",
+        "refusalCode": "refused"
+      }
+    },
+    "pressed-set-cleanup": {
+      "ok": true,
+      "detail": {
+        "skipped": "gate closed"
+      }
+    },
+    "no-unauthorized-reforward": {
+      "ok": true,
+      "detail": {
+        "frontmostAfterOp": "Finder",
+        "frontmostBefore": "tarn",
+        "frontmostAtYield": "After Effects"
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T07:29:04.322Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-03T07:29:24.101Z",
+      "pid": 78443,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "surface",
+      "at": "2026-12-03T07:29:31.397Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 39,
+        "width": 1710,
+        "height": 1073
+      },
+      "windows": 1,
+      "attribution": "owned"
+    },
+    {
+      "name": "locator",
+      "at": "2026-12-03T07:29:31.443Z",
+      "locator": {
+        "windowNumber": 4082
+      },
+      "windowNumber": 4082
+    },
+    {
+      "name": "identified",
+      "at": "2026-12-03T07:29:31.702Z",
+      "pid": 78443,
+      "surface": {
+        "kind": "window",
+        "windowNumber": 4082,
+        "windowIndex": 1
+      },
+      "surfaceKey": "window:4082"
+    },
+    {
+      "name": "input-capabilities",
+      "at": "2026-12-03T07:29:31.835Z",
+      "platform": "darwin",
+      "sessionKind": "shared",
+      "focus": {
+        "support": "partial",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "focus readback helper implemented (input-focus.swift: AXFocusedUIElement/AXFocusedWindow/kAXFocused path) plus the fake-tested three-step proof; focus *request* is not implemented, so session-stream ops still refuse focus-unproven — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "keyPosting": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "CGEventCreateKeyboardEvent/CGEventPost helpers implemented (input-post.swift, kCGHIDEventTap/kCGSessionEventTap) with modifier-flag tracking; whether posting traverses the input-method stack is the unverified Tier-1b question — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "sequentialText": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "per-character unicode posting implemented (input-post type); IME-path delivery unverified — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "directText": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "NSPasteboard write + bulk unicode post implemented; labelled direct-entry and never IME evidence (spec §4.2) — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "selectionOps": {
+        "support": "partial",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "modifier+key combos ride the key poster; selection readback (AXSelectedTextRange) is not implemented — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "clipboard": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "NSPasteboard snapshot/write/restore implemented with promised-flavor capture and private stash restore; shared-state gate applies — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "mouseExtended": {
+        "support": "partial",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "click and drag delivery are wired through the session-tap input-mouse/input-drag helpers (#596); scroll/hover have no helper and refuse honestly. Coordinates must come from the re-verified element frame, never remembered positions; the class stays gate-closed pending A-SAFETY and real-host proof"
+      },
+      "imeMode": {
+        "support": "needs-human",
+        "verification": "implemented",
+        "gate": "closed",
+        "reason": "TIS input-source helpers implemented (input-source.swift: current/list/select); selecting needs an installed Japanese input source — a machine without one reports unavailable, a valid answer — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "compositionObserve": {
+        "support": "unsupported",
+        "verification": "implemented",
+        "gate": "closed",
+        "reason": "the Tier-1a contract exists (fixture self-report primary, CDP feasibility unverified, AX marked-text best-effort); no fixture panel or CDP investigation has run yet — real-host only"
+      },
+      "osImeEndToEnd": {
+        "support": "unsupported",
+        "verification": "unverified",
+        "gate": "needs-human",
+        "reason": "the Tier-1b OS-IME end-to-end claim requires a real host with a Japanese IME; blocked the same class as #339 until an owned AE launch is possible — CDP/DOM-value shortcuts are forbidden evidence (spec §4.2)"
+      },
+      "globalInputAuthorization": {
+        "support": "unavailable",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "shared console session: session-stream and shared-state input can land in a foreign app if focus proof is wrong; requires an explicit target-scoped grant plus the A-SAFETY input gate — the A-SAFETY input gate (docs/gui-supervision-safety-gates.md) has cleared no input class and global-input authorization has no grant path; platform helpers exist at implemented/automated-test level at best and nothing is verified on a real host; the contract and gate logic are implemented and fake-tested, delivery is not proven"
+      }
+    },
+    {
+      "name": "focus-yield",
+      "at": "2026-12-03T07:29:39.005Z",
+      "atMs": 2500,
+      "ok": true,
+      "frontmostBefore": "After Effects"
+    },
+    {
+      "name": "op-outcome",
+      "at": "2026-12-03T07:29:39.666Z",
+      "ok": true,
+      "verdict": "refused",
+      "refusal": {
+        "code": "refused",
+        "reason": "input session-stream mutations are not enabled: the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has cleared no input class, no OS posting helper is implemented (#372 macOS / #373 Windows), and global-input authorization has no grant path — this gate is the single flip point when that changes"
+      },
+      "operation": "replace",
+      "operationClass": "mutate-gui",
+      "scope": "session-stream",
+      "authorization": {
+        "tokenRef": "poc-input-ffy-1796282971702",
+        "scope": "target"
+      },
+      "focus": {
+        "before": null,
+        "proven": null,
+        "after": null,
+        "elementProven": false,
+        "changedMidSequence": false
+      },
+      "cleanup": {
+        "actions": [],
+        "allRestored": true
+      },
+      "stepsPosted": 0,
+      "stepsTotal": 0
+    },
+    {
+      "name": "ffy-not-evaluable",
+      "at": "2026-12-03T07:29:40.810Z",
+      "reason": "input mutation gate refuses all classes; run again after an A-SAFETY input disposition"
+    }
+  ],
+  "outcome": "gate-closed",
+  "frontmostBefore": "tarn",
+  "pid": 78443,
+  "frontmostAtFire": "After Effects",
+  "frontmostAtYield": "After Effects",
+  "yield": {
+    "atMs": 2500,
+    "ok": true
+  },
+  "frontmostAfterYield": "Finder",
+  "opOutcome": {
+    "ok": true,
+    "verdict": "refused",
+    "refusal": {
+      "code": "refused",
+      "reason": "input session-stream mutations are not enabled: the A-SAFETY audit (docs/gui-supervision-safety-gates.md) has cleared no input class, no OS posting helper is implemented (#372 macOS / #373 Windows), and global-input authorization has no grant path — this gate is the single flip point when that changes"
+    },
+    "operation": "replace",
+    "operationClass": "mutate-gui",
+    "scope": "session-stream",
+    "authorization": {
+      "tokenRef": "poc-input-ffy-1796282971702",
+      "scope": "target"
+    },
+    "focus": {
+      "before": null,
+      "proven": null,
+      "after": null,
+      "elementProven": false,
+      "changedMidSequence": false
+    },
+    "cleanup": {
+      "actions": [],
+      "allRestored": true
+    },
+    "stepsPosted": 0,
+    "stepsTotal": 0
+  },
+  "frontmostAfterOp": "Finder",
+  "gateState": "closed"
+}

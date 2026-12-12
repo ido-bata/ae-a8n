@@ -1,6 +1,6 @@
 /**
  * Effect Controls operation orchestration (#367,
- * `specs/workspace-editing/spec.md` §12 W4+ deferred list "effect
+ * `specs/workspace-editing.md` §12 W4+ deferred list "effect
  * controls"). Platform-neutral: pane resolution and row enumeration
  * arrive through the injected `DockedPaneObserver` (#361), clicks
  * through `EffectControlsMouseOps`, the DOM oracle through
@@ -42,18 +42,22 @@
 import { randomUUID } from "node:crypto";
 
 import { PanelError } from "../panels/types.js";
-import type { DockedPaneObserver } from "../panels/docked/index.js";
+import type {
+  DockedPaneObserver,
+} from "../panels/docked/observer.js";
 import type {
   DockedPaneLocator,
   DockedPaneResolution,
-} from "../panels/docked/index.js";
+} from "../panels/docked/resolve.js";
 import {
   collectDescendants,
   nodeText,
   resolveAxPath,
-} from "../panels/docked/index.js";
-import type { DockedAxNode } from "../panels/docked/index.js";
-import type { GuiFrame } from "../driver/gui-recovery.js";
+} from "../panels/docked/ax-node.js";
+import type {
+  DockedAxNode,
+} from "../panels/docked/ax-node.js";
+import type { GuiFrame } from "../driver/recover/gui-recovery.js";
 import type { ParameterValue, PropertyInfo } from "../api/types.js";
 import { inputAuthorizationVerdict } from "../input/gate.js";
 import { INPUT_OPERATION_GATES } from "../input/types.js";

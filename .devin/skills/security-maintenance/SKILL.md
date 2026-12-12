@@ -7,7 +7,7 @@ description: framework/runtime/dependencyの脆弱性情報を収集し、projec
 
 security updateは単純なCVSS順ではなく、projectへの実到達可能性とrelease riskまで含めて優先順位を付ける。
 
-未知のsource vulnerability探索は `security-audit` が所有する。そこで `confirmed` になったfindingは本Skillへhandoffし、advisoryと同じproject-aware priority / remediation / release workflowへ統合する。`needs_validation` をconfirmed vulnerabilityとしてpriority化しない。
+未知のsource vulnerability探索は [`security-audit`](https://github.com/rebuildup/aude-skills/blob/main/skills/security-audit/SKILL.md) が所有する。そこで `confirmed` になったfindingは本Skillへhandoffし、advisoryと同じproject-aware priority / remediation / release workflowへ統合する。`needs_validation` をconfirmed vulnerabilityとしてpriority化しない。
 
 ## 1. Source priority
 

@@ -1,6 +1,6 @@
 /**
  * Timeline editing operation contract — B-WORKSPACE slice W2 (#364,
- * `specs/workspace-editing/spec.md` §3 W2, parent #345 / program #337).
+ * `specs/workspace-editing.md` §3 W2, parent #345 / program #337).
  *
  * This module fixes the vocabulary for the comp-editing surface:
  *
@@ -29,7 +29,9 @@ import type {
   LayerInfo,
   PropertyInfo,
 } from "../api/types.js";
-import type { DockedPaneRow } from "../panels/docked/index.js";
+import type {
+  DockedPaneRow,
+} from "../panels/docked/ax-node.js";
 import type { PanelFrame, PanelTarget } from "../panels/types.js";
 
 /** Stable refusal codes a caller may act on (spec §6 vocabulary). */

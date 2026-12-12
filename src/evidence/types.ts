@@ -1,6 +1,6 @@
 /**
  * GUI evidence index contract — `ae-a8n.gui-evidence/v1` (#377, parent
- * program #337 US-B4 / tracking #346, spec `specs/gui-evidence/spec.md`
+ * program #337 US-B4 / tracking #346, spec `specs/gui-evidence.md`
  * §5.1, §5.2, §5.5).
  *
  * One JSON document per session at `<sessionRoot>/artifacts/

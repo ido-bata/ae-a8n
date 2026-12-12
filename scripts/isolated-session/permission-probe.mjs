@@ -8,7 +8,7 @@
  * will do the work (the terminal the test command runs under), through the
  * usual substrates:
  *
- *   node run-in-isolated-session.mjs --user ae-test --substrate terminal -- \
+ *   node run.mjs --user ae-test --substrate terminal -- \
  *     node scripts/isolated-session/permission-probe.mjs
  *
  * TCC grants belong to the responsible process — the innermost app bundle.

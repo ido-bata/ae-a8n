@@ -29,7 +29,7 @@ import type { EventEmitter } from "node:events";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, win32 } from "node:path";
 
-import { macAppBundle, resolveInstall, type AfterEffectsInstall } from "./install-path.js";
+import { macAppBundle, resolveInstall, type AfterEffectsInstall } from "./hosts/install-path.js";
 import {
   MacSessionError,
   consoleSessionUid,
@@ -37,12 +37,12 @@ import {
   runInSession,
   spawnInSession,
   type MacSession,
-} from "./mac-session.js";
+} from "./runtime/mac-session.js";
 import {
   execFileCensusRunner,
   windowServerCensus,
   type WindowCensus,
-} from "../platform/darwin/window-census.js";
+} from "../platform/darwin/observe/window-census.js";
 import { errorMessage } from "../errors.js";
 import type {
   HostAttestation,
@@ -63,13 +63,13 @@ import { toPosixPath } from "./bootstrap.js";
 import {
   isCanonicalDispatcherActivationScript,
   parseDispatcherActivationScript,
-} from "./dispatcher-activation.js";
+} from "./dispatch/dispatcher-activation.js";
 import {
   aeScriptingPermission,
   currentUsername,
   type AeScriptingPermission,
 } from "../platform/darwin/scripting-permission.js";
-import { sweepStaleLaunchAppStates } from "../platform/darwin/app-state-registry.js";
+import { sweepStaleLaunchAppStates } from "../platform/darwin/state-registry.js";
 import {
   MAX_DIAGNOSTIC_CHARS,
   psProcesses,
@@ -79,7 +79,7 @@ import {
   windowsProcesses,
   windowsSameInstall,
   type HostProcess,
-} from "./host-processes.js";
+} from "./hosts/host-processes.js";
 
 export {
   MAX_DIAGNOSTIC_CHARS,
@@ -90,8 +90,8 @@ export {
   summariseProcessOutput,
   windowsProcesses,
   windowsSameInstall,
-} from "./host-processes.js";
-export type { HostProcess } from "./host-processes.js";
+} from "./hosts/host-processes.js";
+export type { HostProcess } from "./hosts/host-processes.js";
 
 export type ScriptInvocationOptions = {
   /** Explicit install directory; skips discovery. */
@@ -2049,7 +2049,7 @@ export class ScriptInvocationTransport implements HostTransport {
     }
     // Byte-identity alone still admits *any* (root, token) pair the
     // generator could emit — including one pointing `$.evalFile` at a
-    // foreign `a8n-host.js`. Bind the embedded parameters to the channel
+    // foreign `a8n.js`. Bind the embedded parameters to the channel
     // the staged file actually lives in: the root must be the script's
     // own directory, and when `channel.json` is present the embedded
     // token must be the channel's token. A wrong token fails closed at

@@ -1,0 +1,94 @@
+{
+  "schema": "a8n.poc-timeline-channel-manual/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02",
+  "host": {
+    "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+    "aeVersion": "27.0",
+    "session": "Aqua (normal user GUI session, uid 501)",
+    "comp": "poc-hold-* (320x240, 10s, 30fps, 2 text layers)",
+    "oracle": "comp.time readback via ExtendScript (CompItem.time)"
+  },
+  "targetGeometry": {
+    "window": { "x": 80, "y": 60, "width": 1710, "height": 1073 },
+    "note": "AE Timeline docked in bottom panel group after Window > Workspace > デフォルト reset; comp bound via Window > タイムライン",
+    "rulerStrip": { "y": 860, "yTolerancePt": 5, "xActiveApprox": [750, 1450], "xLayerNameColumn": [0, 700] },
+    "layerRows": { "hold-BBB": { "x": 238, "y": 903 }, "hold-AAA": { "x": 238, "y": 922 } }
+  },
+  "channelMatrix": [
+    {
+      "channel": "session-tap drag (CGEventTap cgSessionEventTap)",
+      "gesture": "press(1000,860) -> 10 moves -> release(1060,860)",
+      "compTimeBefore": { "seconds": 0, "frame": 0 },
+      "compTimeAfter": { "seconds": 5.2, "frame": 156 },
+      "verdict": "WORKS"
+    },
+    {
+      "channel": "session-tap drag (repeat, instance 26541)",
+      "gesture": "press(1300,860) -> moves -> release(1360,860)",
+      "compTimeBefore": { "seconds": 0, "frame": 0 },
+      "compTimeAfter": { "seconds": 9.97, "frame": 299 },
+      "verdict": "WORKS"
+    },
+    {
+      "channel": "hid-tap drag (CGEventTap cghidEventTap)",
+      "gesture": "press(1100,860) -> moves -> release(1160,860)",
+      "compTimeBefore": { "seconds": 5.2, "frame": 156 },
+      "compTimeAfter": { "seconds": 6.4, "frame": 192 },
+      "verdict": "WORKS (one earlier attempt at same point was a no-op flake; retries consistent)"
+    },
+    {
+      "channel": "hid-tap drag (retry2)",
+      "gesture": "press(900,860) -> moves -> release(980,860)",
+      "compTimeBefore": { "seconds": 6.4, "frame": 192 },
+      "compTimeAfter": { "seconds": 4.27, "frame": 128 },
+      "verdict": "WORKS"
+    },
+    {
+      "channel": "session-tap click on ruler (press+release, ~1px jitter)",
+      "gesture": "click(1300,860)",
+      "compTimeBefore": { "seconds": 6.6, "frame": 198 },
+      "compTimeAfter": { "seconds": 8.27, "frame": 248 },
+      "verdict": "WORKS (CTI jumps to clicked x)"
+    },
+    {
+      "channel": "CGEventPostToPid drag — SkyLight SLEventPostToPid + focus record (--route sky)",
+      "gesture": "drag (1000,860)->(1060,860), window-stamped, --focus",
+      "compTimeBefore": { "seconds": 6.6, "frame": 198 },
+      "compTimeAfter": { "seconds": 6.6, "frame": 198 },
+      "verdict": "MECHANISM-ABSENT"
+    },
+    {
+      "channel": "CGEventPostToPid drag — public CGEvent.postToPid (--route public)",
+      "gesture": "drag (1000,860)->(1060,860), window-stamped, --focus",
+      "compTimeBefore": { "seconds": 8.27, "frame": 248 },
+      "compTimeAfter": { "seconds": 8.27, "frame": 248 },
+      "verdict": "MECHANISM-ABSENT"
+    },
+    {
+      "channel": "CGEventPostToPid drag — both routes (--route both)",
+      "gesture": "drag (1000,860)->(1060,860)",
+      "compTimeBefore": { "seconds": 1.1, "frame": 33 },
+      "compTimeAfter": { "seconds": 1.1, "frame": 33 },
+      "verdict": "MECHANISM-ABSENT"
+    },
+    {
+      "channel": "CGEventPostToPid click — public route + focus record",
+      "gesture": "click(1200,860), window 2391 origin 80,60",
+      "compTimeBefore": { "seconds": 4.27, "frame": 128 },
+      "compTimeAfter": { "seconds": 4.27, "frame": 128 },
+      "verdict": "MECHANISM-ABSENT"
+    }
+  ],
+  "rootCausesOfEarlierMechanismAbsent": [
+    "Timeline panel open but bound to \"(なし)\" — Window > タイムライン must be invoked to bind it to the active comp; scrubbing an unbound timeline cannot move comp.time",
+    "Probe geometry missed the ruler: the comp.time-active strip is ~10pt tall at y~860pt (window-relative ~74% height); coarse 48pt band spacing and a bottom-38% zone starting at y725pt sampled around but never inside it in earlier runs, and x-ranges did not cover the active axis",
+    "Workspace layout: timeline is docked in the bottom panel group only after Window > Workspace > デフォルト reset on a fresh instance; before reset the panel group showed CEP/script panels"
+  ],
+  "interferenceFindings": [
+    "Coordinate taps land on whatever window is topmost at the point (CGWindowList front-to-back). A second /Applications AE instance (user's untitled project) at the identical 1710x1073 frame repeatedly won z-order and swallowed probes — poc-timeline-ruler.mjs run2 recorded foreign-window topmost at probe points; run3 yielded per Foreign Focus Yield",
+    "session-tap/hid-tap move the real cursor (hardware-level event injection). ADR-0010 rejected these taps for dialog pixel-press for that reason; for held timeline drags they are currently the ONLY working mouse channel — product decision required on when cursor-moving input is authorized",
+    "Two verify-AE instances exited without crash reports during the session; a /Applications AE (untitled project, user-owned) also appeared and disappeared — consistent with a user actively driving the same GUI session"
+  ],
+  "conclusion": "Real GUI input to a normal AE window DOES work in a regular GUI session: session-tap and hid-tap CGEvent drags/clicks reach the docked Timeline and move comp.time with a clean semantic oracle. CGEventPostToPid (public and SkyLight routes, with focus records and window stamping) remains mechanism-absent for AE mouse — consistent with PR #574 and the ADR-0010 amendment. The earlier all-channel mechanism-absent verdict was a targeting failure (unbound timeline + missed ruler geometry), not a delivery failure."
+}

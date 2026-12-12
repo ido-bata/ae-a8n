@@ -21,10 +21,10 @@ PoC-A〜EはmacOSの対象AE buildでの成立性確定を先行する。Windows
 | 既存正本・資産 | 調査する差分 |
 | --- | --- |
 | ADR-0005、specs/gui-supervision、src/supervision/monitor.ts、detached.ts、lease/state、#295/#450 | 観測専用monitor、単一writer、heartbeat、状態の鮮度・schema、実行側の参照・通知・復旧起点、既存phaseと独立軸の関係 |
-| ADR-0003、specs/execution-model、driver/driver.ts、script-invocation.ts、#487 | 起動・bootstrap・ready判定、vmmap tri-state、初回投入、phase deadline、transport別の前提 |
+| ADR-0003、specs/execution-model、driver/core.ts、script-invocation.ts、#487 | 起動・bootstrap・ready判定、vmmap tri-state、初回投入、phase deadline、transport別の前提 |
 | #321/#451/#462、driver/gui-recovery.ts、window-census、dialog-taxonomy、native helper、evidence | census・AX・capture・OCRの呼出元と独立性、失敗時の生エラー、黒画像・offscreen、対象解決と入力 |
 | #458、launch-provenance、api/terminate.ts、api/rebuild.ts、#466/#477 | 起動前帰属、消失証明、退出認可、再発循環、app-state-registry、共有/隔離の変更範囲 |
-| script-invocation、dispatcher、native-channel、host/a8n-host.js | request ID、effect class、結果の真正性、再送制御、bootstrap、再接続、既存public APIとの互換性 |
+| script-invocation、dispatcher、native-channel、host/a8n.js | request ID、effect class、結果の真正性、再送制御、bootstrap、再接続、既存public APIとの互換性 |
 | #343〜#346、panel/input/workspace/evidence specs、下流関連Issue | 非AX基盤の再利用、実GUI操作と内部APIの区別、GUI・render証跡、下流契約 |
 | #431〜#436、ADR-0008、release-acceptance | ledger、タイミング、teardown、性能予算、保証境界、固定候補、受入シナリオと結果分類 |
 

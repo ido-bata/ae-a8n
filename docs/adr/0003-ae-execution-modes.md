@@ -26,7 +26,7 @@ Separate **bootstrap** (user installs/activates a host component and grants nece
 
 ### Candidate execution transport
 
-The first hypothesis is an **AE-internal dispatcher**. An explicitly activated ES3 script runs inside AE, checks a private local request channel via `app.scheduleTask`, and returns an envelope. The Node controller does not send a per-command Apple Event. [#98](https://github.com/ido-bata/ae-a8n/issues/98) proves this with a strictly read-only `app.version` operation, not arbitrary JSX or a rewritten AE DOM. If proven, reuse the existing static `host/a8n-host.js` dispatcher/envelopes as the next step rather than implementing parallel API semantics.
+The first hypothesis is an **AE-internal dispatcher**. An explicitly activated ES3 script runs inside AE, checks a private local request channel via `app.scheduleTask`, and returns an envelope. The Node controller does not send a per-command Apple Event. [#98](https://github.com/ido-bata/ae-a8n/issues/98) proves this with a strictly read-only `app.version` operation, not arbitrary JSX or a rewritten AE DOM. If proven, reuse the existing static `host/a8n.js` dispatcher/envelopes as the next step rather than implementing parallel API semantics.
 
 The proof's manual File → Scripts activation is **not** the production onboarding design. Startup script or plugin installation, coexistence with other scripts, polling cost, signed/ACL-bound channels, crash recovery, user consent, and macOS/Windows compatibility are independent gates for production. An unproven proof must never be included in `@next` as ready-to-use.
 

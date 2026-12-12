@@ -89,7 +89,7 @@ exit=69
 
 ```
 ┌ コンソールセッション（いつものユーザー）        ┌ ヘルパーセッション（別ユーザー）
-│  run-in-isolated-session.mjs                  │  Terminal.app（ログイン済みのAquaセッション）
+│  run.mjs                  │  Terminal.app（ログイン済みのAquaセッション）
 │    └ offstage session open --user test       │    └ .command を起動
 │         -- -a Terminal <launcher>            │         └ テストプロセス
 │    └ <results>/<id>.done を読む              │              └ 実行結果と実行したuidを書く
@@ -104,7 +104,7 @@ exit=69
 
 ```
 ┌ コンソールセッション（いつものユーザー）        ┌ ヘルパーセッション（別ユーザー）
-│  run-in-isolated-session.mjs                  │  offstage-sessiond (LaunchAgent, Aqua)
+│  run.mjs                  │  offstage-sessiond (LaunchAgent, Aqua)
 │    └ offstage run --lane session --user test  │    └ ソケット ~/.offstage-run/<uid>.sock
 │         └ ジョブを書く / 結果を読む            │    └ ここでコマンドが起動する
 ```
@@ -113,11 +113,11 @@ exit=69
 
 ### 2.3 ネイティブ経路（グローバルインストールを使わない fallback）
 
-`scripts/isolated-session/session-agent.mjs` を**ヘルパーセッションの中で**起動し、`dispatch.mjs` がジョブファイルを書いて結果を読む。グローバルインストール 없이動く fallback であり、GUI操作（screenshot / click / key）は持たない。
+`scripts/isolated-session/runner-agent.mjs` を**ヘルパーセッションの中で**起動し、`dispatch.mjs` がジョブファイルを書いて結果を読む。グローバルインストール 없이動く fallback であり、GUI操作（screenshot / click / key）は持たない。
 
 ### 2.4 どちらの経路でも守られること
 
-`scripts/isolated-session/session-rules.mjs`（副作用なし・ユニットテスト済み）:
+`scripts/isolated-session/rules.mjs`（副作用なし・ユニットテスト済み）:
 
 - 対象ユーザーが GUIセッションを持っていない / Aqua でない / コンソールを所有している → **拒否**。
 - どのユーザーのAeでも起動している → **拒否**（Adobeの「同時に使えるのは1 OSユーザー」制約）。**プロセスを強制終了しない。**
@@ -131,12 +131,12 @@ Adobe公式（別OSアカウント × 同一PC）: 追加のデバイスアク�
 
 - 通常ユーザーとテストユーザーで **Aeを同時に使わない**。ランナーはAeがどこかで動いていると拒否する。
 - 別デバイスの**自動ログアウトは絶対に選ばない**。`RECOVERY_BUTTONS` に `Deactivate` / `Sign Out` は無く、署名・ライセンス系のウィンドウは**一切押さない**（`isHumanOnlyWindow`）。
-- サインイン情報・パスワード・トークンはログにもリポジトリにも残さない。`ae-e2e.mjs` のレポートにも入らない。
+- サインイン情報・パスワード・トークンはログにもリポジトリにも残さない。`ae-check.mjs` のレポートにも入らない。
 - ライセンス上限やサインイン要求が出たら停止し、**人間が判断する**。
 
 ## 4. ae-a8n のセッションスコープ（ライブラリ側の変更）
 
-`src/driver/mac-session.ts`（新規）:
+`src/driver/runtime/mac-session.ts`（新規）:
 
 - `launchctl print gui/<uid>` から `asid` と `session`（Aqua / Background / …）を読む。
 - `lsappinfo list` から各アプリの `pid` / `uid` / `asid` を読む（セッションIDの同定）。
@@ -152,7 +152,7 @@ Adobe公式（別OSアカウント × 同一PC）: 追加のデバイスアク�
 - `launch()` は macOS でも Ae を**明示的に起動する**（オンデマンド起動に任せない）。起動は `open`（LaunchServices）経由で、`open` は pid を返さないため、起動後に現れた**この install の新規プロセスがちょうど1個**の時だけその pid を `#spawnedPid` に記録する。所有権（`#owned`）は probe 成功後の `confirmLaunched()` で、**一覧の唯一のインスタンスの pid が `#spawnedPid` と一致した時だけ**立つ。一致しなければ `unknown`（`A8N-AE-004`）で、**quit しない**。
 - `recoveryTargetPid()`: **probe が応答する前に**、この transport が起動した pid を返す。一覧に `#spawnedPid` と一致するプロセスが**ちょうど 1 個**あり、最初に見た起動時刻と一致する場合だけ返す（0個・2個以上・pid だけ一致して起動時刻が違う場合は返さない）。「起動後に現れた唯一の Ae」は、人間が直後に起動した Ae と区別できないため**証拠にしない**。**所有権そのものは従来どおり probe の証明を要求する**（quit は fail-closed のまま）。
 
-`src/driver/gui-recovery.ts`（新規）と `src/driver/recovery.ts`（新規）:
+`src/driver/recover/gui-recovery.ts`（新規）と `src/driver/recover/recovery.ts`（新規）:
 
 - Accessibility を先に、座標は**対象セッションのAXフレーム**から得る。対象セッションの画面情報はAX（そのセッション内で取得）であり、物理ディスプレイではない。
 - ダイアログの扱いは **allow list**。プロジェクトが実機で計測した種別だけを「既知」とし、現在は `ae-a8n ui.alert`（`AXDialog`、題名が空、本文が `ae-a8n:` で始まる）のみ。既知の窓では `OK / Cancel / Close / Dismiss` のうち存在するボタンを、**窓の同一性（index + 題名 + subrole）を検査した上で**押す。それ以外の blocking window は `A8N-SEC-001` を報告して run を隔離し、**何も押さない**（許可・認証・ライセンスの窓を自動で押さないための規則）。
@@ -162,7 +162,7 @@ Adobe公式（別OSアカウント × 同一PC）: 追加のデバイスアク�
 - AX の窓一覧は**静的テキストも読む**（`T|` 行）。Ae の警告ダイアログの題名は `警告` しかなく、**中身（`サインイン` など）**でしか人の判断が必要な窓と区別できないため。
 - `isHumanOnlyWindow` は**日本語の定型**（`サインイン` / `サインアウト` / `ログイン` / `ライセンス` / `認証` / `アクティベーション`）も看不懂の窓として扱う。UI言語がセッションの言語なので、英語だけでは漏れる。
 
-`src/driver/driver.ts`:
+`src/driver/core.ts`:
 
 - タイムアウト後、復旧しても**元のリクエストは送り直さない**。そのリクエストの結果を待つ（`recoveryGraceMs`）。送り返すとレンダーや書き出しが二重に走る。
 
@@ -218,33 +218,33 @@ Adobe公式（別OSアカウント × 同一PC）: 追加のデバイスアク�
    - `AXIsProcessTrustedWithOptions(prompt: true)` を呼ぶ → **`ターミナルはこのコンピューターを制御したい`** というダイアログが **`test` セッションの画面**に出る（**すでに許可済みなので出ない**）
    - `osascript → System Events` を呼ぶ → **`ターミナルが System Events を制御したい`** というダイアログが同上（**許可が下りていれば `-1743` は出ず、`count processes` が数値を返す**）
    - 出たら2つとも **OK** を押す。押すと `test` ユーザーの設定のユーザー補助機能/自動化のリストに **`ターミナル`** が現れ、**その子孫（osascript / node）にも継承される**（§10.2）。
-   - 実行後、同じ Terminal で `ax-grant-all.command` を走らせると `AX_TRUSTED` と `count processes` の結果が出るので、許可できたか確認できる。
+   - 実行後、同じ Terminal で `ax-verify.command` を走らせると `AX_TRUSTED` と `count processes` の結果が出るので、許可できたか確認できる。
    - **対象は `offstage-sessiond` ではなく `ターミナル`**（§10.2）。`offstage-sessiond` は bundle が無く設定に現れない。
    - 画面収録（Screen Recording）は §10.7 のとおり**許可済み**。
    - 自動化（Automation）→ **After Effects は不要**（§10.9: `count documents` が `0` を返す。TCC は壁ではない）。必要なのは → System Events だけ（GUI フォールバックが AX を通すため）。
    - **プロンプトが出ないまま `-1743` が続く場合**は、その要求は以前に「許可しない」で決着している。`test` セッションで `tccutil reset AppleEvents com.apple.Terminal` を実行してから、`ax-grant.command` をもう一度走らせる（`tccutil` は macOS 標準のコマンドで、TCC データベースを直接編集しない）。プロンプトは **`test` セッションの画面にしか出ない**ので、その画面が見えている状態で押す。
-   - **共有ディレクトリのヘルパーは実行前に検証される**: `ax-grant.command` / `ax-grant-all.command` は `/Users/Shared/ae-a8n/run/ax-prompt.swift` をそのまま `swiftc` に渡さず、既存の `ax-prompt` バイナリも実行しない。両スクリプトは、ヘルパーのソースと `ax-prompt.swift.sha256` について (1) symlink でない、(2) 所有者が root または実行ユーザー、(3) group/other 書込不可、(4) ソースの SHA-256 が pin と一致、を確認する。どれか1つでも外れたら**何もコンパイル・実行せず**、理由を stderr に出して非0で終了する。検証を通ったソースは毎回プライベートな一時ディレクトリにコンパイルされる。共有ディレクトリへコピーするときは root（またはこのスクリプトを実行するアカウント）で行い、`ax-prompt.swift` と `ax-prompt.swift.sha256` の両方を置き、group/other 書込を付けないこと。手動で確認する場合は次を実行する:
+   - **共有ディレクトリのヘルパーは実行前に検証される**: `ax-grant.command` / `ax-verify.command` は `/Users/Shared/ae-a8n/run/ax-prompt.swift` をそのまま `swiftc` に渡さず、既存の `ax-prompt` バイナリも実行しない。両スクリプトは、ヘルパーのソースと `ax-prompt.swift.sha256` について (1) symlink でない、(2) 所有者が root または実行ユーザー、(3) group/other 書込不可、(4) ソースの SHA-256 が pin と一致、を確認する。どれか1つでも外れたら**何もコンパイル・実行せず**、理由を stderr に出して非0で終了する。検証を通ったソースは毎回プライベートな一時ディレクトリにコンパイルされる。共有ディレクトリへコピーするときは root（またはこのスクリプトを実行するアカウント）で行い、`ax-prompt.swift` と `ax-prompt.swift.sha256` の両方を置き、group/other 書込を付けないこと。手動で確認する場合は次を実行する:
      ```sh
      stat -f '%N %u %Lp' /Users/Shared/ae-a8n/run/ax-prompt.swift /Users/Shared/ae-a8n/run/ax-prompt.swift.sha256
      shasum -a 256 /Users/Shared/ae-a8n/run/ax-prompt.swift
      ```
-     2行目の値が `scripts/isolated-session/ax-prompt.swift.sha256` の値と一致すること。テストは `test/isolated-session.check.mjs` にあり、symlink・mode・hash 不一致・hash 欠落・共有バイナリを実行しないことを検査する。
+     2行目の値が `scripts/isolated-session/swift/accessibility/ax-prompt.swift.sha256` の値と一致すること。テストは `test/isolated-session.check.mjs` にあり、symlink・mode・hash 不一致・hash 欠落・共有バイナリを実行しないことを検査する。
 3. **Ae 2026 → 設定 → スクリプトとエクスプレッション**で、driver が Ae に読ませるフォルダを許可する（§10.10）。許可的原因是 Ae が `DoScriptFile` を **`-1708`** で拒否すること（実測）。
-   - 追加するフォルダ: **`/Users/Shared/ae-a8n/sessions/real-host/staging`**（`a8n-host.js` と `a8n-json.js` と `*.entry.jsx` が入るフォルダ）
+   - 追加するフォルダ: **`/Users/Shared/ae-a8n/sessions/real-host/staging`**（`a8n.js` と `a8n-json.js` と `*.entry.jsx` が入るフォルダ）
    - 「スクリプト」**と**「ファイルへの書き込みとネットワークアクセス」の両方を許可する。
    - **Ae を終了してから**設定し、**その後で** Ae を起動し直す（偏好は終了時に上書きされる）。
 4. `test` ユーザーで **Adobe にサインインする**（Ae の起動モーダル `警告` を解くため）。通常ユーザーでAeを使っていない時に行う。Adobe ID・パスワード・トークンは代理が扱うことも保存することもない。
 5. **コンソール（`rebui`）へ戻す**（`test` 側は**ログアウトしない**。ログアウトするとセッションごと消える）。
-6. **許可の粒度を答える**: Ae のパネルがフォルダ単位かスクリプト単位か（フォルダを1回追加すれば足りるのか、ファイルごとに追加が要るか）。これは実装の判断（安定名の entry に固定すべきか）に直結する。測定手順と判定表は [script-trust-measurement.md](script-trust-measurement.md)（Issue #125。`scripts/script-trust-probe.mjs` で承認の前後の偏好差分を非破壊に取る）。
+6. **許可の粒度を答える**: Ae のパネルがフォルダ単位かスクリプト単位か（フォルダを1回追加すれば足りるのか、ファイルごとに追加が要るか）。これは実装の判断（安定名の entry に固定すべきか）に直結する。測定手順と判定表は [script-trust-measurement.md](script-trust-measurement.md)（Issue #125。`scripts/probe/script-trust.mjs` で承認の前後の偏好差分を非破壊に取る）。
 
-その後、`scripts/isolated-session/ae-e2e.mjs` を隔離セッションで走らせる:
+その後、`scripts/isolated-session/ae-check.mjs` を隔離セッションで走らせる:
 
 ```sh
-node scripts/isolated-session/run-in-isolated-session.mjs \
+node scripts/isolated-session/run.mjs \
   --user test \
   --report /Users/Shared/ae-a8n/run/e2e-report.json \
   -- /Users/Shared/ae-a8n/bin/node \
-       /Users/rebui/work/ae-a8n/scripts/isolated-session/ae-e2e.mjs \
+       /Users/rebui/work/ae-a8n/scripts/isolated-session/ae-check.mjs \
        --pkg /Users/Shared/ae-a8n/pkg \
        --report /Users/Shared/ae-a8n/run/e2e-report.json
 ```
@@ -321,7 +321,7 @@ node scripts/isolated-session/run-in-isolated-session.mjs \
 
 ### 10.6 terminal 基版の実測（2026-11-02, 04:43）
 
-- `run-in-isolated-session.mjs --substrate terminal` の経路を実機で走らせ、**ジョブが test セッションの Terminal.app の子として実行される**ことを確認した。
+- `run.mjs --substrate terminal` の経路を実機で走らせ、**ジョブが test セッションの Terminal.app の子として実行される**ことを確認した。
 - ジョブは**自分のセッションを自分で書き記す**: `uid=502` / `username=test` / `asid=107488` / `exit=0`。制御側は依頼した uid（502）と一致した時だけ結果を信じ、不一致なら**信頼しない**（結果は丢弃）。
 - つまり「隔離されたセッションで走った」ことは**自称ではなく、ジョブ自身が uid として証明している**。
 - ただし権限の穴が残る（この時点の test セッション、Terminal.app の子として）:
@@ -394,14 +394,14 @@ node scripts/isolated-session/run-in-isolated-session.mjs \
 
 - つまり **2 つ必要**。前者は GUI での許可が要る操作（Agent からは操作語彙が無いので不可）、後者は Ae 自身の偏好ファイルで足りる（= `default` 相当）。
 - 設定した偏好は **Ae が閉じている時にだけ**書ける（Ae は終了時に偏好ファイルを上書きする）。テストユーザー（uid 502）として書き換えた。
-- 許可の粒度（フォルダ単位かスクリプト単位か）は依然未解決。GUI なしでは分からず、console session の consumer 利用でも同じ問いが残る（Issue #125）。測定は `scripts/script-trust-probe.mjs`（偏好ツリーの前後差分を取る読み取り専用 probe）で行い、手順と判定表は [script-trust-measurement.md](script-trust-measurement.md) にある。実装は **Ae に読ませるファイルを 1 フォルダにまとめる**方針にした:
+- 許可の粒度（フォルダ単位かスクリプト単位か）は依然未解決。GUI なしでは分からず、console session の consumer 利用でも同じ問いが残る（Issue #125）。測定は `scripts/probe/script-trust.mjs`（偏好ツリーの前後差分を取る読み取り専用 probe）で行い、手順と判定表は [script-trust-measurement.md](script-trust-measurement.md) にある。実装は **Ae に読ませるファイルを 1 フォルダにまとめる**方針にした:
   - `staging/<id>.entry.jsx`（**呼び出しごとに別名**。Ae はスクリプトが*走るとき*にファイルを読むので、名前が固定だと「タイムアウトしたスクリプトが次の要求を読んで二重に実行する」）
-  - `staging/a8n-host.js` と `staging/a8n-json.js`（**`.driver` が 1 回だけ**、`host/` のコピーを**`staging/` 自身に**置く。バイト同一。Ae に読ませるファイルは 1 フォルダにまとめ、フォルダ単位の許可がそのまま効く）
+  - `staging/a8n.js` と `staging/a8n-json.js`（**`.driver` が 1 回だけ**、`host/` のコピーを**`staging/` 自身に**置く。バイト同一。Ae に読ませるファイルは 1 フォルダにまとめ、フォルダ単位の許可がそのまま効く）
   - これにより、**フォルダ単位の許可なら 1 回、スクリプト単位なら 3 件**の承認で済む。
 
 ### 10.11 隔離E2E パイプラインの通し実測（06:33–06:36Z）
 
-`run-in-isolated-session.mjs`（terminal 基版）→ `ae-e2e.mjs` を `test` セッションで実行した結果:
+`run.mjs`（terminal 基版）→ `ae-check.mjs` を `test` セッションで実行した結果:
 
 | 項目 | 実測 |
 | --- | --- |
@@ -430,7 +430,7 @@ node scripts/isolated-session/run-in-isolated-session.mjs \
 | offstage の `sessionId` | offstage は **258**、一方 gui/502 の asid と `CGSessionCopyCurrentDictionary` の audit id はどちらも **109086** | **offstage 0.4.1 の `guiSession.sessionId` は launchd の asid と同じ数の空間にない**。この番号を「要求したセッションの識別子」としてジョブの自己申告と比べると、隔離された実行を誤って拒否する。ランナーは比較対象を **コンソール側の asid**（コントローラが gui/501 から読める）に変え、ジョブ自身の `onconsole`（`/dev/console` の所有者が自分か）と併せて判定するようにした |
 
 - `offstage session screenshot --user test` はこの状態で撮れる（3420×2224 px, 2 px/pt）。写るのは `test` セッションの画面。
-- **`offstage run --lane session` で走らせたコマンドは Terminal の子ではない**ため、Terminal に与えた許可を継承しない（実測: `-1743` / `-1712` で止まる）。許可が要る処理は **terminal 基版**（`run-in-isolated-session.mjs` の既定）で走らせること。
+- **`offstage run --lane session` で走らせたコマンドは Terminal の子ではない**ため、Terminal に与えた許可を継承しない（実測: `-1743` / `-1712` で止まる）。許可が要る処理は **terminal 基版**（`run.mjs` の既定）で走らせること。
 
 ### 10.13 GUI フォールバックの許可要件（2026-11-03 11:37Z の実測）
 
@@ -443,7 +443,7 @@ node scripts/isolated-session/run-in-isolated-session.mjs \
 | `AXUIElementCopyAttributeValue`（Swift ヘルパー `ax-windows`） | Ae の窓を列挙できる。**ユーザー補助機能だけで足りる** |
 | 同じ呼び出しを JXA（`osascript -l JavaScript` から `ObjC.import('ApplicationServices')`）で | `AXIsProcessTrusted()` は呼べるが、`AXUIElementCopyAttributeValue` の out 引数（`CFArrayRef`）は JXA の ObjC ブリッジで `Ref` のまま返り、`ObjC.unwrap` / `CFArrayGetCount` のどちらでも取り出せない（`Ref has incompatible type`）。**現行の osascript だけでの AX 実装は成立しない** |
 
-つまり `src/driver/gui-recovery.ts` が `System Events` を使う以上、**Automation → System Events の許可は実機での前提**であり、代理が迂回できるものではない（ユーザー補助機能だけでは足りない）。代替は「AX だけを使う Swift ヘルパーを同梱する」ことだが、それはネイティブバイナリの配布・監査という別の判断になるため、この Issue では採らない。§8 の手順で人間が許可する。
+つまり `src/driver/recover/gui-recovery.ts` が `System Events` を使う以上、**Automation → System Events の許可は実機での前提**であり、代理が迂回できるものではない（ユーザー補助機能だけでは足りない）。代替は「AX だけを使う Swift ヘルパーを同梱する」ことだが、それはネイティブバイナリの配布・監査という別の判断になるため、この Issue では採らない。§8 の手順で人間が許可する。
 ### 10.14 実機受入（2026-11-03 03:10–03:18 UTC、最終コミットの pkg で3回連続 PASS）
 
 Automation → System Events を人間が許可した後、`test` セッションで通しの E2E を走らせた。最終測定は **`59ef4e2` の pkg** に対して行った（`npm pack` を作り直して `/Users/Shared/ae-a8n/pkg` を更新し、`COMMIT` に `59ef4e20753cdbe79e12da66a62fe7c13ae094ea` を記録）。03:16–03:18 UTC に **3回連続、9ステップ全部 `ok`**、レポートの `status` も `passed`。メニュー操作のステップを足す前の版でも 03:00–03:03 に3回連続 PASS しており、**通しの PASS は合計6回**。
@@ -475,7 +475,7 @@ Automation → System Events を人間が許可した後、`test` セッショ�
 
 #### フォーカス非干渉の測定（2026-11-03 03:16–03:18 UTC、3つの窓）
 
-- **観測方法**: `focus-watch5`（`scripts/isolated-session/focus-watch.swift` を `swiftc -O` でビルド）を、**E2E を走らせるコンソールセッション（uid 501、`rebui`）** で起動した。0.2 秒ごとに (1) 前面アプリ名と pid（`NSWorkspace` が `nil` を返すため System Events から1秒ごとに補完）、(2) カーソル座標、(3) キーイベント数とその出自（キーボード / プログラム投稿）を記録する。疑似イベント（`type=-2`）はキーとして数えず、タップが外れた回数だけ `keys=gapped(N)` に残す。**キーの中身は読まず、書かない**。
+- **観測方法**: `focus-watch5`（`scripts/isolated-session/swift/display/focus-watch.swift` を `swiftc -O` でビルド）を、**E2E を走らせるコンソールセッション（uid 501、`rebui`）** で起動した。0.2 秒ごとに (1) 前面アプリ名と pid（`NSWorkspace` が `nil` を返すため System Events から1秒ごとに補完）、(2) カーソル座標、(3) キーイベント数とその出自（キーボード / プログラム投稿）を記録する。疑似イベント（`type=-2`）はキーとして数えず、タップが外れた回数だけ `keys=gapped(N)` に残す。**キーの中身は読まず、書かない**。
 - **測定対象期間**: 各回について、監視を E2E の起動 **1秒前**に開始し、E2E の戻り直後に SIGTERM で止めた。したがってログの最初と最後のサンプルがそのまま測定区間で、E2E の launch〜close が全部入っている。解析は `node scripts/isolated-session/analyze-focus.mjs <log>`。
 
 | 窓 (UTC) | 長さ | サンプル | 前面アプリ | フォーカス変化 | カーソル移動サンプル | 人間のキー入力 | プログラム投稿 | タップのギャップ | ログ |
@@ -554,14 +554,14 @@ pkg を `a11b969` で作り直し（`/Users/Shared/ae-a8n/pkg/COMMIT`）、**修
 
 | # | 問題 | 修正 | 検証レベル |
 | --- | --- | --- | --- |
-| 7 | 共有ディレクトリの判定が `mode & 0o777` で、**sticky bit を隠していた**。早期 return は一度も成立せず、`EPERM` 時の代替条件も「other 書込」だけで sticky を要求していなかった（sticky が無いと他アカウントが相手のファイルを差し替えられる） | 判定を `session-rules.mjs` の純関数にし、`0o1777` / `0o1002` で比較 | automated test |
+| 7 | 共有ディレクトリの判定が `mode & 0o777` で、**sticky bit を隠していた**。早期 return は一度も成立せず、`EPERM` 時の代替条件も「other 書込」だけで sticky を要求していなかった（sticky が無いと他アカウントが相手のファイルを差し替えられる） | 判定を `rules.mjs` の純関数にし、`0o1777` / `0o1002` で比較 | automated test |
 | 8 | 起動バナー `results/agent.json` が**他アカウント所有**だと、sticky ディレクトリでは `rename` が `EACCES`。バナーの失敗で agent が**起動直後に落ちた**（実機で発火） | バナーは診断用なので失敗を警告して続行。一時ファイルは片付ける | **実機で発火→修正後は継続**（下記） |
 | 9 | 信頼できないジョブファイル（symlink など）を **500 ms ごとに再検査・再記録**し続けた（実機で発火、同じ行が延々と出た） | 一度拒否した名前はそのプロセス中は再検査しない | **実機で発火→修正**（下記） |
 | 10 | コンソールから `launchctl print gui/502` は `EPERM` なので、`dispatch` は**ログイン中のアカウントを「未ログイン」と報告**していた。つまりネイティブ経路はコンソールからはそもそも動かなかった | offstage の status を先に読み（セッションが在るときだけ採用）、無ければ launchd。どちらも駄目なら `launchctl` の失敗理由を添えて拒否 | automated test ＋**実機**（下記） |
 
 #### ネイティブ経路の実機確認（2026-11-03 04:00–04:01Z）
 
-`414460a`＋上の4件の修正を入れたコードで、**ネイティブ経路を初めて実機で起動した**。`offstage session open --user test -- -a Terminal <launcher>` でランチャーを開き、`test` ユーザーのセッションで `session-agent.mjs` を動かした。
+`414460a`＋上の4件の修正を入れたコードで、**ネイティブ経路を初めて実機で起動した**。`offstage session open --user test -- -a Terminal <launcher>` でランチャーを開き、`test` ユーザーのセッションで `runner-agent.mjs` を動かした。
 
 - 起動: `uid 502 (test), session Aqua asid 109086, console uid 501, accepting jobs from uid 501`。バナーは `results/agent.json` に **test 所有**で書かれた（`isolated: true`）。
 - 制御側（uid 501）が 0644 で置いたジョブ: 実行され、`uid 502 / test / asid=109086 / console=501` を返し、結果の `onConsole` は **false**。

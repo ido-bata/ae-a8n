@@ -74,7 +74,7 @@ import {
   ownerQualifiers,
   parseIcacls,
 } from "../platform/windows/acl.js";
-import { HostUnavailableError } from "./driver.js";
+import { HostUnavailableError } from "./core.js";
 import {
   ConsentCanonicalError,
   canonicalJson,
@@ -171,7 +171,11 @@ export type NativeRequestInput = {
   session: {
     sessionId: string;
     aeVersion: string;
-    sdkRelease?: { identifier: string; distribution: string };
+    sdkRelease?: {
+      /** Quoted: this is the wire key from the AE SDK consent payload, not an internal name. */
+      "identifier": string;
+      distribution: string;
+    };
   };
   operationId: string;
   args?: unknown;

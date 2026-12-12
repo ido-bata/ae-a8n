@@ -13,16 +13,16 @@ import {
   HostUnavailableError,
   TimeoutError,
   UnknownScopeHoldError,
-} from "../driver/driver.js";
+} from "../driver/core.js";
 import { errorMessage } from "../errors.js";
-import type { HostCondition } from "../driver/driver.js";
+import type { HostCondition } from "../driver/core.js";
 import {
   AttachTargetError,
   ScriptNotSentError,
   type AttachFailureReason,
 } from "../driver/transport.js";
 import { ScriptInvocationError } from "../driver/script-invocation.js";
-import { classifyAppleEventError } from "../driver/apple-event-denials.js";
+import { classifyAppleEventError } from "../driver/apple-denials.js";
 import {
   humanAction,
   inspectAction,
@@ -30,7 +30,7 @@ import {
   retryAction,
   waitAction,
   type NextAction,
-} from "../supervision/next-actions.js";
+} from "../supervision/plan/next-actions.js";
 import type { PropertyKind } from "./types.js";
 
 export {
@@ -103,8 +103,8 @@ export class EntityNotFoundError extends AfterEffectsError {
   /** Entity kind, e.g. `composition` or `effect`. */
   readonly kind: string;
 
-  constructor(kind: string, identifier: string, op: string) {
-    super(`${kind} not found: ${identifier}`, op, {
+  constructor(kind: string, id: string, op: string) {
+    super(`${kind} not found: ${id}`, op, {
       nextActions: [
         nextAction({
           kind: "automatic",

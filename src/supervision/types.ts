@@ -1,5 +1,5 @@
 /**
- * Supervision contract types (specs/gui-supervision/spec.md, ADR-0005, #280).
+ * Supervision contract types (specs/gui-supervision.md, ADR-0005, #280).
  *
  * These are the platform-neutral shapes every supervision component —
  * probes, the state machine, the durable store, consumers — shares. Nothing
@@ -21,7 +21,7 @@ import type {
   DialogTier,
   StructuredDialogContent,
 } from "../platform/dialog-taxonomy.js";
-import type { NextAction } from "./next-actions.js";
+import type { NextAction } from "./plan/next-actions.js";
 
 // The tier vocabulary is owned by the dialog taxonomy registry (#284);
 // re-exported here so supervision consumers keep one import site.

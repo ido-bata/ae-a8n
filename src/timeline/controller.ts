@@ -1,5 +1,5 @@
 /**
- * Timeline operation orchestration (#364, `specs/workspace-editing/spec.md`
+ * Timeline operation orchestration (#364, `specs/workspace-editing.md`
  * §3 W2). Platform-neutral: pane resolution and row enumeration arrive
  * through the injected `DockedPaneObserver` (#361), mouse delivery through
  * `TimelineMouseOps`, and every oracle through `TimelineReadback` — so the
@@ -34,12 +34,16 @@
 import { randomUUID } from "node:crypto";
 
 import { PanelError } from "../panels/types.js";
-import type { DockedPaneObserver } from "../panels/docked/index.js";
+import type {
+  DockedPaneObserver,
+} from "../panels/docked/observer.js";
 import type {
   DockedPaneLocator,
   DockedPaneResolution,
-} from "../panels/docked/index.js";
-import { resolveAxPath } from "../panels/docked/index.js";
+} from "../panels/docked/resolve.js";
+import {
+  resolveAxPath,
+} from "../panels/docked/ax-node.js";
 import type { PanelFrame } from "../panels/types.js";
 import type { CompTime } from "../api/types.js";
 import {

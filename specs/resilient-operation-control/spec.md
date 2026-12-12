@@ -130,6 +130,20 @@ Plan Bの対象はダイアログ、CEP、ScriptUI、ネイティブ・独自描
 
 **確定差分（#509 実装済み分）**: 観測文書は `observationCapabilities` で経路別可用性（census/accessibility/capture/ocr/dialog-perception/process、state+鮮度）を保持し、tick が実際に使った経路だけを更新する（未報告は absent であり `ok` と見なさない）。capture 品質判定は file size>0 から PNG 画素統計（黒画面率・平均輝度・支配色）へ強化済み。FFY の型付き離脱は `blocked-foreign-focus`（他 pid が focus 奪取）と `focus-lost`（同一 pid 内の移動/読取不能）に分離され、中断時は自前押下のみ cleanup 経路で解放する。modal は census+OCR 検出を維持しつつキー送出による自動 dismiss は契約化しない（CGEvent Return は AE modal に無効・crash 実測 — これは一方式の不成立であり復旧要求の撤回ではない）。modal-blocked の回復は自律経路が既定: 所有権証明済み session では認可済み terminate→rebuild（AppStates scrub で crash-repair の再発を防ぐ）を通常公開経路として実行し、auto-safe class は計測済み press を使う。人間判断は consent/データ系 class（licence・sign-in・未保存変更）・所有権未証明・認可済み再起動の反復でも同一 class が残る場合に限定する（goal G2）。
 
+**確定差分（#509 channel matrix 実測、2026-12-02）**: AE 2027 通常GUIセッションの docked Timeline に対し、session-tap / hid-tap の CGEvent ドラッグ・クリックは `comp.time` を実際に変化させる（frame 0→299、CTI click jump を実測）。`CGEventPostToPid`（SkyLight `SLEventPostToPid`・public `postToPid`、window stamp・SLPS focus record 付き）は mouse では mechanism-absent のまま — ADR-0010 amendment の per-surface channel ladder に記録。成立の前提条件も実測済み: Timeline panel は `Window > タイムライン` で対象 comp に bind されている必要があり（`(なし)` bind では comp.time 不変）、comp.time が反応する ruler strip は bottom panel group 内の ~10pt 高に限定される。座標 tap はその点の topmost window に着弾するため、foreign window topmost では Foreign Focus Yield で送出しない（実機で Teams WebView overlay・別 AE instance による全 probe yield を確認）。ruler geometry の locator は `scripts/poc/timeline/calibrate.mjs` の comp.time-guided calibration（y-band sweep → frames-per-px → click origin）で導出する。panel group の位置同定には workspace XML の dock tree（`ModifiedWorkspaces-<locale>/UserWorkspace*.xml`、prop.map 形式、実機検証済み）を使い、`Sub*Vis=false` の collapsed branch に bind 済みでも到達不能な panel があることを診断できる — 実際に デフォルト workspace では Timeline group が collapsed で 20+ sweep が mechanism-absent となった根本原因だった（#603、PR #604）。workspace XML は panel group の概算 rect までを与え、ruler strip の正確な y・frames-per-px・time origin は引き続き comp.time sweep で実測する。証拠: `docs/evidence/realhost-2026-12-02/timeline-channel-matrix-509-manual.json`、`timeline-calibrate-509-run*.json`。
+
+#### cursor-motion を伴う入力 class（#603 で定義）
+
+session-tap / HID-tap の CGEvent mouse は対象座標へ実カーソルを移動させ、gesture の到達には対象 window の topmost/frontmost が必要になる。cursor を動かさず app を activate しない既存の cleared class（AXPress・`CGEventPostToPid`）とは別の認可 class であり、次を契約とする。
+
+- **class 宣言**: operation class が cursor-motion を必要とすることを明示し、gate 判定・capability・証跡のいずれにも記録する。cursor 移動の有無を曖昧にしたまま cleared class の vehicle を使い回さない。
+- **認可**: `allowConsoleSession` 系の console-session 許可は「その session で動かしてよい」の層であり、本 class はさらに「人間のポインタが実際に動く」ことへの明示的許可を要する。A-SAFETY class 判定と opt-in の両方が揃うまで既定は refuse。
+- **範囲**: gesture は宣言済みの座標・領域・segment 数に限定する。segment ごとに対象点の topmost を再検証し、foreign window を検出したら新規 segment を中断して最後の検証済み地点で解放する。無断の再前面化は 0 回（前項の FFY と同じ）。
+- **事後**: 実際に投稿した segment と中断位置を証跡へ残す。途中中断・成否不明は `indeterminate` であり resend しない。
+- **未決**: ジェスチャ前のカーソル位置の保存・復元は現行 vehicle に存在しない。復元を本 class の条件にするかは A-SAFETY 判定の論点とし、実装されるまでは「カーソルは gesture 後に対象座標付近へ残る」ことを capability の正直な記述とする。
+
+本 class の定義は認可枠組みの確定であり、個別 op class の permit ではない。timeline mutation（#603）の gate 反転には別途 A-SAFETY 判定と real-host 証跡が必要。
+
 ### 3.5 終了・環境の予防的管理
 
 通常終了、起動前の状態確認、設定汚染の予防、異常終了後の再起動を一つのlifecycleとして設計する。#458のspawn provenance、#466のdirty循環対策を突合し、既存の安全離脱を統合する。
@@ -148,7 +162,7 @@ Plan Bの対象はダイアログ、CEP、ScriptUI、ネイティブ・独自描
 | AC-06 | 各工程と全体の事前確定予算、全試行のledger、結果oracle、teardownと残留確認を保存し、固定SHA・tarballに結合する。 |
 | AC-07 | OS・AE build・実行モード・画面/権限・操作class別の成立条件、既知の制約、未検証を明示する。PoC結果を製品全体の信頼性とみなさない。 |
 
-既存 [release acceptance spec](../release-acceptance/spec.md) と #436 を包括受入の正本として維持する。採用方式が確定した後に、その正本へシナリオ・判定軸・性能予算を反映する。現行の失敗・非PASSを取り消さない。
+既存 [release acceptance spec](../release-acceptance.md) と #436 を包括受入の正本として維持する。採用方式が確定した後に、その正本へシナリオ・判定軸・性能予算を反映する。現行の失敗・非PASSを取り消さない。
 
 ### 追加の契約検証
 

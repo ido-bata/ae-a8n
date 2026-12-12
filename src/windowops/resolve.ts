@@ -15,9 +15,9 @@ import {
   framesMatch,
   type GuiAppState,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import { attributePanelWindow, resolvePanelTarget, type PanelResolution } from "../panels/resolve.js";
-import { censusWindowOcclusion } from "../platform/darwin/window-census.js";
+import { censusWindowOcclusion } from "../platform/darwin/observe/window-census.js";
 import {
   PanelError,
   type PanelLocator,

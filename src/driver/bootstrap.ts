@@ -164,7 +164,7 @@ export function stageHostScript(stagingDir: string, hostScriptPath: string): str
   stageOneFile(join(sourceDir, hostName), join(targetDir, hostName));
   // A generated extension host sits in the consumer's directory, but it is
   // the shipped host script plus a prelude — it still includes the shipped
-  // `a8n-json.js` as a sibling (host/a8n-host.js loads it from its own
+  // `a8n-json.js` as a sibling (host/a8n.js loads it from its own
   // directory). The shipped codec is staged unconditionally, so a stale
   // consumer copy cannot be read by the current host.
   const shippedDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "host");

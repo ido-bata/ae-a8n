@@ -3,7 +3,7 @@
  * `manifest.json`, `report.json`, `trace.jsonl` and `artifacts/`.
  *
  * Every file has a `schemaVersion`. Nothing here records a credential or the
- * caller's environment: the run knows its own id and argv, and a secret is
+ * caller's env: the run knows its own id and argv, and a secret is
  * never part of either.
  */
 
@@ -63,7 +63,7 @@ export type RunManifest = {
   readonly timedOut: boolean;
   readonly stdout: CapturedFile | null;
   readonly stderr: CapturedFile | null;
-  readonly environment: Readonly<Record<string, string>>;
+  readonly env: Readonly<Record<string, string>>;
 };
 
 export type RunReport = {

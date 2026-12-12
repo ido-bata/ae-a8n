@@ -7,8 +7,8 @@
  */
 
 import type { DiagnosticCode } from "../doctor/diagnostics.js";
-import type { ExpectedModalSpec } from "../driver/expected-modals.js";
-import type { GuiAppState } from "../driver/gui-recovery.js";
+import type { ExpectedModalSpec } from "../driver/recover/expected-modals.js";
+import type { GuiAppState } from "../driver/recover/gui-recovery.js";
 import type { DialogReading } from "../platform/dialog-reading.js";
 import type { HostTransport, SessionAuthorization } from "../driver/transport.js";
 
@@ -57,7 +57,7 @@ export type TransportSelection =
   | "in-ae-dispatcher"
   | DispatcherTransportSelection;
 
-export type { DiagnosticsOptions, SessionDiagnostics } from "../driver/session-diagnostics.js";
+export type { DiagnosticsOptions, SessionDiagnostics } from "../driver/runtime/session-diagnostics.js";
 
 export type ApplicationInfo = {
   readonly version: string;
@@ -332,7 +332,7 @@ export type RenderOptions = OperationOptions & {
 export type LaunchOptions = {
   /**
    * A host script that declares extension methods, built by
-   * `ae-a8n extension build`. Omitted, the shipped `host/a8n-host.js` runs.
+   * `ae-a8n extension build`. Omitted, the shipped `host/a8n.js` runs.
    *
    * The file is read once at launch: the same bytes are what After Effects
    * runs, so a file edited between launch and a call cannot change what the
@@ -378,14 +378,14 @@ export type LaunchOptions = {
    * environment. Applied only to a host this session owns; otherwise launch
    * rejects with `HostNotOwnedError` and leaves the running AE untouched.
    */
-  readonly hostEnvironment?: Readonly<Record<string, string>>;
+  readonly hostEnv?: Readonly<Record<string, string>>;
   /**
    * Explicit authorization for operations that only an owned session may
    * otherwise perform (#145). Ownership and authorization are separate
    * authorities: a session that started its After Effects needs no grant;
    * a session attached to a running one needs the grant for each
    * privileged operation class it intends to use (`extensionMethods`,
-   * `hostEnvironment`, `menuCommands`). A session whose ownership is
+   * `hostEnv`, `menuCommands`). A session whose ownership is
    * `unknown` — target identity unproven — is never authorized by a grant;
    * it must establish `attached`/`owned` first.
    *
@@ -907,7 +907,7 @@ export type GuiStateObservation = {
   readonly axUnmatchedWindowCount: number;
   readonly assessment: GuiAssessment;
   /**
-   * Dialog readings (#462, specs/dialog-perception/spec.md) — present
+   * Dialog readings (#462, specs/dialog-perception.md) — present
    * only when the caller asked for them (`guiState({ readings: true })`).
    * Absent means "not requested", never "no dialogs"; a surface that
    * could not be read carries `confidence: "unreadable"` with the reason.

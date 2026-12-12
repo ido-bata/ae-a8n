@@ -90,7 +90,7 @@ export class FakeAfterEffectsTransport implements HostTransport {
   invoke(entryScriptPath: string): Promise<void> {
     const globals: HostGlobals = createFakeGlobals(this.app);
     const outcome = runHostScript(entryScriptPath, globals, {
-      environment: this.app.environment,
+      env: this.app.env,
       engineGlobal: this.#engineGlobal,
       onAlert: (message) => this.alerts.push(message),
       ...(this.foreignJson === undefined ? {} : { foreignJson: this.foreignJson }),

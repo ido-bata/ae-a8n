@@ -1,6 +1,6 @@
 /**
  * macOS delivery for the window-ops contract (#366,
- * `specs/workspace-editing/spec.md` §9).
+ * `specs/workspace-editing.md` §9).
  *
  * This module is the darwin half of `src/windowops/`: it turns the
  * `WindowOpsSurfaceOps` port the controller injects into calls to the
@@ -39,13 +39,13 @@ import {
   runInSession,
   type MacSession,
   type SessionCommandResult,
-} from "../driver/mac-session.js";
-import { censusRunnerInSession } from "../driver/gui-recovery.js";
+} from "../driver/runtime/mac-session.js";
+import { censusRunnerInSession } from "../driver/recover/gui-recovery.js";
 import {
   windowServerCensus,
   type CensusRunner,
   type WindowCensus,
-} from "../platform/darwin/window-census.js";
+} from "../platform/darwin/observe/window-census.js";
 import type { FocusHolder } from "../input/types.js";
 import type {
   WindowOpsActRequest,
@@ -87,7 +87,7 @@ export class DarwinWindowOpsError extends Error {
 /**
  * The production exec: `runInSession` against a directory of compiled
  * helpers. The helpers must be built first (`swiftc -O` per
- * `scripts/isolated-session/window-ops.swift` + `input-focus.swift`);
+ * `scripts/isolated-session/swift/display/window-ops.swift` + `input-focus.swift`);
  * this adapter never compiles or downloads anything itself.
  */
 export function sessionWindowOpsExec(options: {

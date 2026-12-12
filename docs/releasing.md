@@ -20,9 +20,9 @@ only while the package description and README declare that gap. A `0.x`
 version is an early-development release: its unverified scope is stated
 in README, CHANGELOG, the package description and the evidence record
 rather than encoded in a prerelease suffix
-(`docs/consumer-acceptance.md` §4). `scripts/check-release.js` enforces
+(`docs/consumer-acceptance.md` §4). `scripts/release/check.js` enforces
 the `next`-only publish config (`tag`, `provenance`, `access`) and the
-tag = `v<version>` precondition. `scripts/evidence-gate.js` (below)
+tag = `v<version>` precondition. `scripts/verify/evidence-gate.js` (below)
 enforces the cross-platform evidence contract mechanically; whether the
 evidence behind a record is sufficient remains the human release
 judgement. `0.7.0` uses this path: Windows real-host evidence for the
@@ -33,11 +33,11 @@ experimental.
 
 The repository is public and rulesets are enforced (`main-branch-protection`,
 `release-tag-protection`; applied and verified via
-`scripts/github-rulesets.js`). The publish workflow still names no
+`scripts/github/rulesets.js`). The publish workflow still names no
 `environment:` — an `npm` environment with required reviewers is now
 *available* on a public repository, but configuring it is an owner
 decision, not a prerequisite for correctness: the conditions live in
-[`scripts/publish-gate.js`](../scripts/publish-gate.js), tested in
+[`scripts/release/publish-gate.js`](../scripts/release/publish-gate.js), tested in
 `test/publish-gate.test.ts`:
 
 | Condition | Otherwise |
@@ -129,7 +129,7 @@ publishes it by approving the staged version with 2FA
 cannot approve. The trusted publisher is configured **stage-only**, so the
 registry refuses a plain `npm publish` from this workflow too.
 
-Pinned and checked by `scripts/stage-publish.js` (tested against a recording
+Pinned and checked by `scripts/release/stage-publish.js` (tested against a recording
 registry with the real npm CLI in `test/stage-publish.test.ts`):
 
 - npm CLI `NPM_CLI_VERSION` in `publish.yml` (11.19.1), installed in both
@@ -150,7 +150,7 @@ Steps:
 
 1. A pull request to `main` that bumps `package.json` `version`, the
    `A8N_VERSION` constant in `src/index.ts` (a test keeps them equal), and
-   `CHANGELOG.md`. That merge commit is the release commit.
+   `docs/CHANGELOG.md`. That merge commit is the release commit.
 2. Trusted publisher, stage-only, with 2FA (npm ≥ 11.15.0):
 
    ```bash
@@ -198,7 +198,7 @@ waits (npm's documentation does not say).
 
 Staging under `next` is a publish; moving the `latest` dist-tag is a
 promotion and needs current real-host evidence records on the supported
-platforms, bound to the exact candidate. `scripts/evidence-gate.js` is
+platforms, bound to the exact candidate. `scripts/verify/evidence-gate.js` is
 that gate. It is a manual release step — it runs on the maintainer's
 machine against the exact candidate, not inside the publish workflow —
 and it fails closed: a missing, malformed, stale or failed record denies
@@ -233,12 +233,12 @@ Run it against the packed candidate tarball:
 
 ```bash
 npm pack
-node scripts/evidence-gate.js --dist-tag next \
+node scripts/verify/evidence-gate.js --dist-tag next \
   --commit "$(git rev-parse HEAD)" --tarball ./ido-bata-ae-a8n-<version>.tgz
 # and again with --dist-tag latest before any latest promotion
 ```
 
-Rules (`scripts/evidence-gate.js`, tested in `test/release-gate.test.ts`):
+Rules (`scripts/verify/evidence-gate.js`, tested in `test/release-gate.test.ts`):
 
 - `latest`: every platform record must be present, well-formed and bound
   to the candidate commit and tarball. macOS must be `verdict: "pass"`;
@@ -255,19 +255,19 @@ Rules (`scripts/evidence-gate.js`, tested in `test/release-gate.test.ts`):
   declaration itself; removing it while the record stays `unverified`
   denies.
 - The published tarball's SHA-256 is the one the records were written
-  against: the gate hashes the `.tgz` it is given, and `stage-publish.js`
+  against: the gate hashes the `.tgz` it is given, and `scripts/release/stage-publish.js`
   separately refuses a tarball whose sha1 differs from the one the gate
   and registry saw.
 
 ### The managed promotion command
 
-`latest` is moved only through `scripts/promote-dist-tag.js`, which runs
+`latest` is moved only through `scripts/release/promote-tag.js`, which runs
 the gate itself — a promotion attempted through the documented procedure
 cannot skip it:
 
 ```bash
-node scripts/promote-dist-tag.js --version <version> --commit <full sha> --dry-run
-node scripts/promote-dist-tag.js --version <version> --commit <full sha>
+node scripts/release/promote-tag.js --version <version> --commit <full sha> --dry-run
+node scripts/release/promote-tag.js --version <version> --commit <full sha>
 ```
 
 Before the gate runs, the script re-proves the candidate: `v<version>`
@@ -294,7 +294,7 @@ under "What stops an accidental or double publish".
 
 What a candidate must survive before it is treated as release-ready is
 defined by the RC acceptance contract —
-[`specs/release-acceptance/spec.md`](../specs/release-acceptance/spec.md)
+[`specs/release-acceptance.md`](../specs/release-acceptance.md)
 (decision record: [ADR-0008](adr/0008-release-candidate-acceptance.md)). It
 fixes the candidate identity every evidence artifact binds to
 (commit + tarball sha256 + platform + AE version), the public-execution-path
@@ -316,7 +316,7 @@ came from it.
 After a version is actually published on npmjs (staged approval included),
 run the `github-packages` workflow by hand (Actions → github-packages → Run
 workflow). It is dispatch-only on purpose: it never fires on a tag push, and
-`scripts/github-packages-sync.js` refuses to publish anything npmjs does not
+`scripts/github/packages-sync.js` refuses to publish anything npmjs does not
 already serve. The script:
 
 - lists npmjs versions and GitHub Packages versions and publishes only the

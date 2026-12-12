@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for project-dialog round-trips (#368,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§13).
+ * `specs/workspace-editing.md` §5/§13).
  *
  * Open/Save through the native pickers is `mutate-gui` end to end: the
  * menu invoke, the dialog confirm and the shared-state filename entry

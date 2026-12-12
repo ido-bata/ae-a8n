@@ -10,7 +10,7 @@ Delivery policy: [`rebuildup/project-init`](https://github.com/rebuildup/project
 - 最上位 contract: [`constitution/CONSTITUTION.md`](constitution/CONSTITUTION.md)
 - 現在の Operating Model: [`organization/profiles/release-driven-solo.md`](organization/profiles/release-driven-solo.md)
 - 開発・検証・worktree の入口: [`docs/development.md`](docs/development.md)
-- GitHub settings / rulesets の正本: [`docs/github-settings.md`](docs/github-settings.md)（適用は `scripts/github-rulesets.js`）
+- GitHub settings / rulesets の正本: [`docs/github-settings.md`](docs/github-settings.md)（適用は `scripts/github/rulesets.js`）
 - release 手順: [`docs/releasing.md`](docs/releasing.md) / ADR: [`docs/adr/`](docs/adr/)
 - Agent Skills（進捗的開示）: `.agents/skills/`（`skills-lock.json` が導入元と hash を記録）
 
@@ -34,7 +34,7 @@ The series is `ae-a8n → ae-test → ae-farm`. Do not introduce a dependency th
 
 ## Delivery
 
-- `main` = released state. `release-0-1-0` は #92、`release-0-2-0` は #133、`release-0-3-0` は #214、`release-0-5-0` は #271、`release-0-6-0` は #320 で `main` に merge 済み。現在の release train は `release-0-7-0` で、ticket PR の base はそれ。release PR が `main` に merge されたら、次の ticket 作業を始める前に次期 `release-*` branch を `main` HEAD から開設し、`RELEASE_TRAIN` repository variable を新しい train 名に更新してこの記述を更新する（手順は docs/github-settings.md）。
+- `main` = released state. `release-0-1-0` は #92、`release-0-2-0` は #133、`release-0-3-0` は #214、`release-0-5-0` は #271、`release-0-6-0` は #320、`release-0-7-0` は #347 で `main` に merge 済み。現在の release train は `release-0-8-0` で、ticket PR の base はそれ。release PR が `main` に merge されたら、次の ticket 作業を始める前に次期 `release-*` branch を `main` HEAD から開設し、`RELEASE_TRAIN` repository variable を新しい train 名に更新してこの記述を更新する（手順は docs/github-settings.md）。
 - 1 top-level Issue = 1 number-only branch = 1 ticket PR.
 - Independent ticket PRs always target the current release branch; `main` accepts only `release-* -> main` release PRs (enforced by the `release-gate` check). Same-release hard dependencies use stacked PRs.
 - Publish the branch and open a **Draft PR** immediately after the first meaningful commit.

@@ -1,6 +1,6 @@
 /**
  * Docked-pane AX node model and bounded tree operations (#361,
- * `specs/workspace-editing/spec.md` §6/§7).
+ * `specs/workspace-editing.md` §6/§7).
  *
  * A docked panel has no window of its own — it is a subtree inside the
  * main window's Accessibility tree, which the shallow `LIST_WINDOWS_SCRIPT`
@@ -16,7 +16,7 @@
  * output of `AX_PANE_WALK_SCRIPT` on a real host.
  */
 
-import type { GuiFrame } from "../../driver/gui-recovery.js";
+import type { GuiFrame } from "../../driver/recover/gui-recovery.js";
 
 /**
  * One node of a bounded AX walk. `path` is the `axPath` locator

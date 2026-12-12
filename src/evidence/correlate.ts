@@ -1,6 +1,6 @@
 /**
  * Dual-clock correlation helpers for the evidence index (#377,
- * `specs/gui-evidence/spec.md` §5.3).
+ * `specs/gui-evidence.md` §5.3).
  *
  * Everything here is pure: the functions take already-collected values
  * (trace rows, segment bounds, dual-clock stamps) and return computed
@@ -23,7 +23,7 @@ import type {
 
 /**
  * The minimal trace-row shape correlation needs. `TraceEvent` from
- * `src/trace/trace.ts` is structurally assignable when the caller maps
+ * `src/trace.ts` is structurally assignable when the caller maps
  * `requestId` in; the requestId is not a first-class trace field today.
  */
 export type EvidenceTraceRow = {

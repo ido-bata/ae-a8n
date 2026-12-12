@@ -1,12 +1,12 @@
 # In-AE dispatcher transport（opt-in）
 
-Tracking: [#127](https://github.com/ido-bata/ae-a8n/issues/127)。前提となる proof: [#98](https://github.com/ido-bata/ae-a8n/issues/98) / `docs/inprocess-proof.md`。実行モデル: [ADR-0003](adr/0003-ae-execution-modes.md)、`specs/execution-model/spec.md`。
+Tracking: [#127](https://github.com/ido-bata/ae-a8n/issues/127)。前提となる proof: [#98](https://github.com/ido-bata/ae-a8n/issues/98) / `docs/inprocess-proof.md`。実行モデル: [ADR-0003](adr/0003-ae-execution-modes.md)、`specs/execution-model.md`。
 
 **検証レベル: dispatcher scenario（handshake・編集・render・extension call・認可/instance pin 拒否・pinned reconnect・安全終了）と `Scripts/Startup` 自動 activation は macOS AE 26.5.3（`26.5.3x9`）で `verified on real host`（2026-11-17、packed-consumer real lane）。Windows real-host は未検証であり、この記録は全 platform の保証を意味しない。`ae.capabilities()` が報告する検証レベルの丸めは従来どおり。**
 
 ## これは何か
 
-`script-invocation`（既定: `AfterFX.exe -r` / `osascript DoScriptFile` を毎回起動する経路）に対し、**人間が一度だけ AE 内で有効化した ES3 dispatcher** が `host/a8n-host.js` の named-operation dispatch table をそのまま使ってリクエストを処理する transport。Apple Events・`DoScript`・GUI 前面化・呼び出しごとの OS automation を通常経路から外すための opt-in である。
+`script-invocation`（既定: `AfterFX.exe -r` / `osascript DoScriptFile` を毎回起動する経路）に対し、**人間が一度だけ AE 内で有効化した ES3 dispatcher** が `host/a8n.js` の named-operation dispatch table をそのまま使ってリクエストを処理する transport。Apple Events・`DoScript`・GUI 前面化・呼び出しごとの OS automation を通常経路から外すための opt-in である。
 
 明示的に選んだ時だけ使われる。`LaunchOptions.transport` を省略すれば従来どおり `ScriptInvocationTransport`。dispatcher が応答しなくても script-invocation へ自動 fallback しない。
 
@@ -103,12 +103,12 @@ AfterEffects.launch({
   authorization: {
     extensionMethods: ["myext.ping"], // または true で宣言済み全 method
     menuCommands: true,
-    hostEnvironment: true,
+    hostEnv: true,
   },
 });
 ```
 
-- grant が無い（または該当 scope を含まない）非所有 session の `ae.call` / `menuCommand().execute()` / `hostEnvironment` は `HostNotOwnedError` で拒否される。拒否メッセージは不足している scope と付与方法を示す。
+- grant が無い（または該当 scope を含まない）非所有 session の `ae.call` / `menuCommand().execute()` / `hostEnv` は `HostNotOwnedError` で拒否される。拒否メッセージは不足している scope と付与方法を示す。
 - grant は呼び出し側の同意を記録する caller-side の gate であり、AE host が独立に認証・認可するものではない（host 側の検査は従来どおり channel token）。grant は所有権を変更せず、quit を許可しない。`close()` は従来どおり owned のみ AE を終了する。
 - grant は launch 時に snapshot され（caller が後から配列を変更しても効かない）、trace（`session.authorization` event）・`ae.capabilities()` の `target.grantedOperations` に記録され、session と共に終わる。再接続・別 instance への pin 変更では再度の認可が必要。
 - `unknown` ownership（対象未証明）には grant は効かない。`attached`/`owned` が証明されるまで特権操作は拒否される。
@@ -117,8 +117,8 @@ AfterEffects.launch({
 
 `ae-a8n extension build` が生成した host script（header + registration prelude + shipped host）は、dispatcher transport でもそのまま使える。`launch({ hostScript, transport: "in-ae-dispatcher" })` で consumer が明示した静的拡張が channel に stage され、dispatcher activation 時に登録内容が固定される。通常の RPC から任意 JSX を評価する疑似メソッドは存在しない。
 
-- `prepare()` は effective host script（`hostScript` 指定時はその byte 列、省略時は shipped `host/a8n-host.js`）を `<channelDir>/a8n-host.js` として配置し、`channel.json` に `hostScript: { sha256, methods, registration }` を記録する。`registration` は method 名+source の fingerprint で、同名でも body が違えば別物として検出できる。
-- `activate.jsx` は従来どおり `<channelDir>/a8n-host.js` を eval する。生成物は header/prelude を含むため、activation 時に `__a8n.extensions` へ登録され、`__a8n.extensionsRegistration` に fingerprint が残る。
+- `prepare()` は effective host script（`hostScript` 指定時はその byte 列、省略時は shipped `host/a8n.js`）を `<channelDir>/a8n.js` として配置し、`channel.json` に `hostScript: { sha256, methods, registration }` を記録する。`registration` は method 名+source の fingerprint で、同名でも body が違えば別物として検出できる。
+- `activate.jsx` は従来どおり `<channelDir>/a8n.js` を eval する。生成物は header/prelude を含むため、activation 時に `__a8n.extensions` へ登録され、`__a8n.extensionsRegistration` に fingerprint が残る。
 - heartbeat（`state.json`）は activation 時に固定された `extensionMethods`（実際に登録された method 名、sorted）と `extensionsRegistration` を報告する。dispatcher の寿命内で拡張集合は変わらない。
 - `launch()` は staged manifest と heartbeat の登録集合を照合し、不一致なら `HostUnavailableError` で拒否する。**実行中の拡張変更は暗黙に採用されない**。復旧は AE 再起動後の再 activation（同一 AE 内での二重 dispatcher は host が拒否する）。
 - `ae.extensionMethods()` / `ae.call` / `ae.capabilities()` が公開するのは heartbeat が報告した実登録集合であり、staged file の宣言ではない。`ae.call` には従来どおり `authorization.extensionMethods` の grant が必要で、hash/header の一致は実行権限の証明ではない。
