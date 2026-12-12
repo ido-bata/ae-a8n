@@ -1,6 +1,6 @@
 # IME input fixtures (`fixtures/input/`)
 
-`specs/ime-input/spec.md` §4・§8 の「Fixture code」に対応する、テスト所有の観測用 surface 群。
+`specs/ime-input.md` §4・§8 の「Fixture code」に対応する、テスト所有の観測用 surface 群。
 実機 After Effects + 実日本語 IME での検証は後続 ticket（`needs-human`）であり、ここにあるコードの
 verification level は **`implemented`**（構造は `test/input-fixtures.test.ts` で自動検証）です。
 

@@ -1,6 +1,6 @@
 /**
  * The macOS adapter: a read-only probe plus a thin wrapper over the session
- * code PR #50 already delivered (`src/driver/mac-session.ts`).
+ * code PR #50 already delivered (`src/driver/runtime/mac-session.ts`).
  *
  * The probe is the part `doctor` depends on, and it is deliberately read-only:
  * it runs `sw_vers`, `uname`, `id`, `launchctl print`, `stat /dev/console`,
@@ -35,14 +35,14 @@ import { diagnostic, type DiagnosticCheck } from "../../doctor/diagnostics.js";
 import {
   MAC_APPLICATIONS_ROOT,
   aeDirectoriesNewestFirst,
-} from "../../driver/install-path.js";
+} from "../../driver/hosts/install-path.js";
 import {
   consoleSessionUid,
   readGuiSession,
   readGuiSessionFailure,
   runInSession,
   type MacSession,
-} from "../../driver/mac-session.js";
+} from "../../driver/runtime/mac-session.js";
 import {
   assertProvenIdentity,
   type AdapterProbe,
@@ -1281,8 +1281,8 @@ export class DarwinAdapter implements PlatformAdapter {
     if (report.orphanResults.length > 0) {
       parts.push(`${report.orphanResults.length} orphan result(s)`);
     }
-    if (report.staleTemporaries.length > 0) {
-      parts.push(`${report.staleTemporaries.length} stale temporary file(s)`);
+    if (report.staleTmpEntries.length > 0) {
+      parts.push(`${report.staleTmpEntries.length} stale temporary file(s)`);
     }
     if (report.otherArtifacts.length > 0) {
       parts.push(`${report.otherArtifacts.length} other artifact(s)`);
@@ -1306,7 +1306,7 @@ export class DarwinAdapter implements PlatformAdapter {
           sharedRoot: this.#sharedSessionRoot,
           jobs: report.jobs.map((job) => `${job.name}:${job.state}`).join("; "),
           orphanResults: report.orphanResults.join("; "),
-          staleTemporaries: report.staleTemporaries.join("; "),
+          staleTmpEntries: report.staleTmpEntries.join("; "),
           otherArtifacts: report.otherArtifacts
             .map((artifact) => `${artifact.dir}/${artifact.name}`)
             .join("; "),
@@ -1664,8 +1664,8 @@ export class DarwinAdapter implements PlatformAdapter {
       if (sharedReport.orphanResults.length > 0) {
         parts.push(`${sharedReport.orphanResults.length} orphan result(s)`);
       }
-      if (sharedReport.staleTemporaries.length > 0) {
-        parts.push(`${sharedReport.staleTemporaries.length} stale temporary file(s)`);
+      if (sharedReport.staleTmpEntries.length > 0) {
+        parts.push(`${sharedReport.staleTmpEntries.length} stale temporary file(s)`);
       }
       if (sharedReport.otherArtifacts.length > 0) {
         parts.push(`${sharedReport.otherArtifacts.length} other artifact(s)`);

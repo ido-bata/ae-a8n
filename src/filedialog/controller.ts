@@ -1,6 +1,6 @@
 /**
  * File-dialog orchestration (#365,
- * `specs/workspace-editing/spec.md` §3 Slice W3, §5, §10).
+ * `specs/workspace-editing.md` §3 Slice W3, §5, §10).
  *
  * Platform-neutral, mirroring `MenuController`/`DockedPaneObserver`:
  * every OS touch arrives through injected `FileDialogOps`, so the
@@ -30,7 +30,7 @@ import {
   type GuiAppState,
   type GuiFrame,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import { fileDialogButtonTitle, matchFileDialog } from "./classify.js";
 import {
   FileDialogError,
@@ -52,7 +52,7 @@ export type FilenameEntryVerdict =
 
 /**
  * Every OS touch the controller needs, injected. The production adapter
- * (`src/api/file-dialog.ts`) binds these to `MacGuiRecovery`; tests bind
+ * (`src/api/dialogs/file-dialog.ts`) binds these to `MacGuiRecovery`; tests bind
  * fakes.
  */
 export type FileDialogOps = {
@@ -125,8 +125,8 @@ function errorText(error: unknown): string {
 }
 
 function framesEqual(a: GuiFrame | null | undefined, b: GuiFrame | null | undefined): boolean {
-  if (a == null || b == null) {
-    return a == null && b == null;
+  if ((a === null || a === undefined) || (b === null || b === undefined)) {
+    return (a === null || a === undefined) && (b === null || b === undefined);
   }
   return (
     Math.round(a.x) === Math.round(b.x) &&

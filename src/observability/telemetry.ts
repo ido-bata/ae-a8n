@@ -16,7 +16,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { TraceRecorder, TraceStatus, TraceStepTiming } from "../trace/trace.js";
+import type { TraceRecorder, TraceStatus, TraceStepTiming } from "../trace.js";
 import { AttemptLedger } from "./attempt-ledger.js";
 import type { AttemptOutcome } from "./attempt-ledger.js";
 

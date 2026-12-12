@@ -74,7 +74,7 @@ import {
   ownerQualifiers,
   parseIcacls,
 } from "../platform/windows/acl.js";
-import { HostUnavailableError } from "./driver.js";
+import { HostUnavailableError } from "./core.js";
 import {
   ConsentCanonicalError,
   canonicalJson,

@@ -4,7 +4,7 @@
  *
  * `TimelineRulerGeometry` is caller-supplied to every coordinate-bearing
  * timeline op, but nothing in the product produced it: the PoC's
- * comp.time-guided calibration (`scripts/poc-timeline-calibrate.mjs`)
+ * comp.time-guided calibration (`scripts/poc/timeline/calibrate.mjs`)
  * established that AE's ruler is an affine map — comp frame `f` renders
  * at screen x `originX + f / framesPerPx` — and that a single click
  * probe plus slope drags pins both parameters down. This module is the

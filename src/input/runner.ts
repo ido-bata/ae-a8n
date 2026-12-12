@@ -1,5 +1,5 @@
 /**
- * The input operation runner (#371, `specs/ime-input/spec.md` §5).
+ * The input operation runner (#371, `specs/ime-input.md` §5).
  *
  * Platform-neutral orchestration over injected seams — the same shape
  * as `src/panels/controller.ts`: every OS touch arrives through

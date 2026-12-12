@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for timeline mutations (#364,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§13).
+ * `specs/workspace-editing.md` §5/§13).
  *
  * Timeline scrub, row selection and keyframe navigation are all
  * `mutate-gui` acts delivered as real mouse input. The audit cleared

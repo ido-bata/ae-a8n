@@ -10,7 +10,7 @@ Delivery policy: [`rebuildup/project-init`](https://github.com/rebuildup/project
 - 最上位 contract: [`constitution/CONSTITUTION.md`](constitution/CONSTITUTION.md)
 - 現在の Operating Model: [`organization/profiles/release-driven-solo.md`](organization/profiles/release-driven-solo.md)
 - 開発・検証・worktree の入口: [`docs/development.md`](docs/development.md)
-- GitHub settings / rulesets の正本: [`docs/github-settings.md`](docs/github-settings.md)（適用は `scripts/github-rulesets.js`）
+- GitHub settings / rulesets の正本: [`docs/github-settings.md`](docs/github-settings.md)（適用は `scripts/github/rulesets.js`）
 - release 手順: [`docs/releasing.md`](docs/releasing.md) / ADR: [`docs/adr/`](docs/adr/)
 - Agent Skills（進捗的開示）: `.agents/skills/`（`skills-lock.json` が導入元と hash を記録）
 

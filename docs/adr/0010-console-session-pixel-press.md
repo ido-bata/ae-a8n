@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-01
 - Issue: [#337](https://github.com/ido-bata/ae-a8n/issues/337) (program), implementation tracked separately
-- Spec: [`specs/dialog-perception/spec.md`](../../specs/dialog-perception/spec.md), [`specs/resilient-operation-control/spec.md`](../../specs/resilient-operation-control/spec.md)
+- Spec: [`specs/dialog-perception.md`](../../specs/dialog-perception.md), [`specs/resilient-operation-control/spec.md`](../../specs/resilient-operation-control/spec.md)
 - Relates to: [ADR-0009](0009-dialog-perception.md), [#451](https://github.com/ido-bata/ae-a8n/issues/451), [#462](https://github.com/ido-bata/ae-a8n/issues/462), [#330](https://github.com/ido-bata/ae-a8n/issues/330)
 
 ## Context
@@ -46,7 +46,7 @@ The transferable techniques are: per-application input delivery that does not mo
 
 ## Consequences
 
-- `specs/dialog-perception/spec.md` §"Visual-class press … out of scope" is superseded: pixel press is in scope **only** through this ADR's gate. Readings remain evidence; the press path re-derives and re-verifies everything inside the lease.
+- `specs/dialog-perception.md` §"Visual-class press … out of scope" is superseded: pixel press is in scope **only** through this ADR's gate. Readings remain evidence; the press path re-derives and re-verifies everything inside the lease.
 - A new failure mode exists and is named honestly: OCR may localize the wrong button or none. Both refuse — a missed dismissal degrades to today's quarantine, never to a blind click.
 - `input-mouse.swift`'s session-tap click remains for the context-menu contract (#368) where a real cursor move is already authorized; this ADR does not widen its use.
 - Implementation refinement (#552): the console-session gate moved from the session to the channel. `MacGuiRecovery` no longer refuses construction when the target *is* the console session — AX presses, `captureWindowById`, and `CGEventPostToPid` are target-scoped and cannot disturb it. Cursor-moving delivery (`clickAt`, `pressButtonIn`'s coordinate fallback) keeps the `allowConsoleSession` opt-in, failing closed when the console owner cannot be proven.
@@ -123,7 +123,7 @@ non-visible Spaces report that space's arrangement, not the active one.
   mechanism-absent, and — measured next — pid-posted *keyboard* does
   not reach AE's normal UI either.
 - **Pid-posted keyboard is mechanism-absent for AE's normal UI
-  (measured 2026-12-03, `scripts/poc-keyboard-timeline.mjs`,
+  (measured 2026-12-03, `scripts/poc/timeline/keyboard.mjs`,
   evidence `docs/evidence/realhost-2026-12-03/keyboard-timeline-509.json`).**
   On owned AE 2027 with a comp open in the viewer, 3 layers selected,
   and the app frontmost: `input-post to-pid` presses of Tab×0–10

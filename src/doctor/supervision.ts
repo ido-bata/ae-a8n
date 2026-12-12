@@ -1,6 +1,6 @@
 /**
  * Supervision checks for `doctor --session-root` (#287,
- * specs/gui-supervision/spec.md §API / CLI surface).
+ * specs/gui-supervision.md §API / CLI surface).
  *
  * `doctor` reads the same durable `supervision.json` every other consumer
  * reads — never a second copy of the state. The checks exist so a degraded
@@ -12,7 +12,9 @@
  * against the heartbeat clock; nothing here writes.
  */
 
-import { supervisionReport } from "../supervision/index.js";
+import {
+  supervisionReport,
+} from "../supervision/state.js";
 import { diagnostic, type DiagnosticCheck, type DiagnosticEvidence } from "./diagnostics.js";
 
 function evidence(sessionRoot: string, extra: DiagnosticEvidence = {}): DiagnosticEvidence {

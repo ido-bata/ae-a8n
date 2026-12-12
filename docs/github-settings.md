@@ -26,7 +26,7 @@ Workflows ask for what they need per job: `contents: read` everywhere, and
 Publishing). The read-only default does not take that away: a job's own
 `permissions:` wins over the default.
 
-## Rulesets (applied by `scripts/github-rulesets.js`)
+## Rulesets (applied by `scripts/github/rulesets.js`)
 
 | Ruleset | Refs | Rules |
 | --- | --- | --- |
@@ -34,8 +34,8 @@ Publishing). The read-only default does not take that away: a job's own
 | `release-tag-protection` | `refs/tags/v*` | no update (a tag is never moved), no force push, no deletion; creating a tag is allowed; no bypass |
 
 ```bash
-node scripts/github-rulesets.js                 # dry run: prints what would change
-node scripts/github-rulesets.js --apply         # create or update, then read back
+node scripts/github/rulesets.js                 # dry run: prints what would change
+node scripts/github/rulesets.js --apply         # create or update, then read back
 ```
 
 It needs `gh` logged in as a repository admin. It refuses to apply while
@@ -131,7 +131,7 @@ update. The merge executor therefore revalidates immediately before
 merging:
 
 ```bash
-node scripts/release-merge-preflight.js <release-pr-number>
+node scripts/release/merge-preflight.js <release-pr-number>
 gh pr merge <release-pr-number> --merge --match-head-commit <sha>
 ```
 
@@ -164,8 +164,8 @@ PR carrying it merges. The post-merge activation sequence is:
 
 1. Merge the release PR (explicit human authorization).
 2. In a ticket PR, add `"release-gate"` to `REQUIRED_CHECKS` in
-   `scripts/github-rulesets.js`, merge it into the *next* train, and run
-   `node scripts/github-rulesets.js --apply` — the ruleset update only
+   `scripts/github/rulesets.js`, merge it into the *next* train, and run
+   `node scripts/github/rulesets.js --apply` — the ruleset update only
    takes effect for PRs opened after it applies, so verify on a fresh PR
    that the `release-gate` check run is attached to the PR's head commit
    (`gh pr checks <n>`), not merely that the workflow file exists.

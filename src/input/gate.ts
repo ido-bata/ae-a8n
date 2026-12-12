@@ -1,6 +1,6 @@
 /**
  * The safety gate for real input delivery (#371,
- * `specs/ime-input/spec.md` §5, `docs/gui-supervision-safety-gates.md`).
+ * `specs/ime-input.md` §5, `docs/gui-supervision-safety-gates.md`).
  *
  * Session-stream key/text posting and shared-state mutation (clipboard,
  * IME mode) are global in effect: on a shared console session they can

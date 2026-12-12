@@ -50,7 +50,7 @@ jobs:
       # into After Effects. That snippet has to be ES3 too, or the first thing
       # it does is fail in a way that looks like a bridge problem.
       - name: Check documented JSX snippets are ES3
-        run: node scripts/check-doc-snippets.js docs/verification.md
+        run: node scripts/check/doc-snippets.js docs/verification.md
 
       # This repository's tests import through relative paths, so a broken
       # `exports` map is invisible to them: every test stayed green while
@@ -58,7 +58,7 @@ jobs:
       # got ERR_MODULE_NOT_FOUND. This packs, installs into a clean project,
       # and resolves the package the way a consumer does.
       - name: Verify the packed package resolves as published
-        run: node scripts/check-packed-package.js
+        run: node scripts/check/packed-package.js
 
       # The packing check above covers the package surface. This one covers what
       # a consumer does next: imports the entry points and drives a session,
@@ -66,7 +66,7 @@ jobs:
       # inside someone else's node_modules. Only meaningful once the public API
       # exists, so it lives here rather than in the packing check.
       - name: Verify the public API from an installed package
-        run: node scripts/check-public-api.js
+        run: node scripts/check/public-api.js
 
       # The consumer acceptance smoke (#130): pack, install into a clean
       # project, import through the published exports map, and check the API
@@ -74,13 +74,13 @@ jobs:
       # After Effects is discoverable — a green run here is packaging
       # evidence, not real-host acceptance.
       - name: Verify the consumer smoke from a clean install
-        run: node scripts/check-consumer-smoke.js
+        run: node scripts/check/consumer-smoke.js
 
       # Dispatcher consumer acceptance (#148): the fake lane runs the packed
       # tarball against the in-repo fake AE — real lane needs a human
       # activation and a fixture .aep, so CI skips it explicitly.
       - name: Verify the dispatcher consumer acceptance (fake lane)
-        run: node scripts/check-dispatcher-acceptance.js
+        run: node scripts/check/dispatcher-acceptance.js
         env:
           A8N_ACCEPTANCE_SKIP_REAL: "1"
 
@@ -120,7 +120,7 @@ jobs:
         run: npx vitest run test/publish-gate.test.ts test/stage-publish.test.ts test/docs-api.test.ts test/doc-snippets.test.ts test/github-rulesets.test.ts
 
       - name: Check documented JSX snippets are ES3
-        run: node scripts/check-doc-snippets.js docs/verification.md
+        run: node scripts/check/doc-snippets.js docs/verification.md
 
   # The Windows build is part of the product, not a port that follows later.
   #
@@ -169,18 +169,18 @@ jobs:
           node --check host/a8n-json.js
 
       - name: Verify the packed package resolves as published
-        run: node scripts/check-packed-package.js
+        run: node scripts/check/packed-package.js
 
       - name: Verify the public API from an installed package
-        run: node scripts/check-public-api.js
+        run: node scripts/check/public-api.js
 
       - name: Verify the consumer smoke from a clean install
-        run: node scripts/check-consumer-smoke.js
+        run: node scripts/check/consumer-smoke.js
 
       # Dispatcher consumer acceptance (#148): the fake lane runs the packed
       # tarball against the in-repo fake AE — real lane needs a human
       # activation and a fixture .aep, so CI skips it explicitly.
       - name: Verify the dispatcher consumer acceptance (fake lane)
-        run: node scripts/check-dispatcher-acceptance.js
+        run: node scripts/check/dispatcher-acceptance.js
         env:
           A8N_ACCEPTANCE_SKIP_REAL: "1"

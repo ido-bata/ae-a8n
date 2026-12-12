@@ -3,8 +3,8 @@
 - Status: accepted
 - Date: 2026-11-28
 - Issue: [#462](https://github.com/ido-bata/ae-a8n/issues/462) (program [#337](https://github.com/ido-bata/ae-a8n/issues/337))
-- Spec: [`specs/dialog-perception/spec.md`](../../specs/dialog-perception/spec.md)
-- Relates to: [ADR-0005](0005-session-supervision.md), [gui-supervision spec](../../specs/gui-supervision/spec.md) §Observation, [#451](https://github.com/ido-bata/ae-a8n/issues/451) (census-unaccounted windows), [#343](https://github.com/ido-bata/ae-a8n/issues/343) (`captureWindowById`)
+- Spec: [`specs/dialog-perception.md`](../../specs/dialog-perception.md)
+- Relates to: [ADR-0005](0005-session-supervision.md), [gui-supervision spec](../../specs/gui-supervision.md) §Observation, [#451](https://github.com/ido-bata/ae-a8n/issues/451) (census-unaccounted windows), [#343](https://github.com/ido-bata/ae-a8n/issues/343) (`captureWindowById`)
 
 ## Context
 

@@ -1,11 +1,11 @@
 /**
  * macOS delivery for the input contract (#372,
- * `specs/ime-input/spec.md` §5–§7, parent #344 / program #337).
+ * `specs/ime-input.md` §5–§7, parent #344 / program #337).
  *
  * This module is the darwin half of `src/input/`: it turns the
  * `InputPoster` / `InputClipboardOps` / `InputImeOps` / `InputFocusOps`
  * ports that `runInputPlan` injects into calls to the compiled helpers
- * in `scripts/isolated-session/` (`input-post`, `input-clipboard`,
+ * in `scripts/isolated-session/swift/hid/` (`input-post`, `input-clipboard`,
  * `input-source`, `input-focus`), executed inside the target session via
  * `runInSession` — the same boundary `gui-recovery` uses.
  *
@@ -43,7 +43,7 @@ import { join } from "node:path";
 import {
   runInSession,
   type MacSession,
-} from "../driver/mac-session.js";
+} from "../driver/runtime/mac-session.js";
 import type { InputFocusOps } from "./focus.js";
 import type { InputClipboardOps, InputImeOps } from "./runner.js";
 import type {
@@ -84,7 +84,7 @@ export type DarwinInputExec = (
 /**
  * The production exec: `runInSession` against a directory of compiled
  * helpers. The helpers must be built first (`swiftc -O` per
- * `scripts/isolated-session/input-*.swift`); this adapter never compiles
+ * `scripts/isolated-session/swift/hid/input-*.swift`); this adapter never compiles
  * or downloads anything itself.
  */
 export function sessionInputExec(options: {
@@ -454,7 +454,7 @@ export function darwinFocusOps(exec: DarwinInputExec): InputFocusOps {
 
 /**
  * One CGEvent mouse click through `input-mouse` — the context-menu
- * right-click vehicle (#368, `specs/workspace-editing/spec.md` §9).
+ * right-click vehicle (#368, `specs/workspace-editing.md` §9).
  * Deliberately NOT part of `InputPoster`: the input contract's mouse
  * taxonomy (drag/scroll/hover) is B-IME's and stays absent here; this
  * is the single click channel the workspace context-menu slice needs.
@@ -523,7 +523,7 @@ export function darwinMouseClickToPid(
 
 /**
  * The `input-drag` vehicle channels for the drag-drop contract (#422,
- * `specs/workspace-editing/spec.md` §9). Deliberately NOT part of
+ * `specs/workspace-editing.md` §9). Deliberately NOT part of
  * `InputPoster`: these post real drags — `press`/`move`/`release` are
  * one CGEvent segment each so the controller can re-check the census
  * between them, and `filedrag` runs the whole NSDraggingSession

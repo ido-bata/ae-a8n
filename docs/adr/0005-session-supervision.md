@@ -2,7 +2,7 @@
 
 - Status: **Proposed**
 - Epic: [#278](https://github.com/ido-bata/ae-a8n/issues/278)
-- Spec: [`specs/gui-supervision/spec.md`](../../specs/gui-supervision/spec.md)
+- Spec: [`specs/gui-supervision.md`](../../specs/gui-supervision.md)
 - Related: [ADR-0003](0003-ae-execution-modes.md) (execution modes / trust boundaries), [#41](https://github.com/ido-bata/ae-a8n/issues/41), [#107](https://github.com/ido-bata/ae-a8n/issues/107), [#109](https://github.com/ido-bata/ae-a8n/issues/109), [#111](https://github.com/ido-bata/ae-a8n/issues/111)
 
 ## Problem

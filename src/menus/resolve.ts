@@ -1,5 +1,5 @@
 /**
- * Menu item resolution (#360, `specs/workspace-editing/spec.md` §6).
+ * Menu item resolution (#360, `specs/workspace-editing.md` §6).
  *
  * Pure: a `MenuItemLocator` resolves against one `MenuBarSnapshot` —
  * or to a typed refusal. Titles are matched exactly against what the

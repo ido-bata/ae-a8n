@@ -121,7 +121,7 @@ TCC grant は responsible process（テストコマンドを動かす app bundle
 controller 側で実行しても別人の grant を測るだけで意味がない。
 
 ```bash
-node scripts/isolated-session/run-in-isolated-session.mjs \
+node scripts/isolated-session/run.mjs \
   --user ae-test --substrate terminal -- \
   node scripts/isolated-session/permission-probe.mjs
 ```
@@ -148,7 +148,7 @@ probe は測るだけで request はしない。consent を取る側は
 `grant-check.mjs` — 同じく helper user セッション内で実行する:
 
 ```bash
-node scripts/isolated-session/run-in-isolated-session.mjs \
+node scripts/isolated-session/run.mjs \
   --user ae-test --substrate terminal -- \
   node scripts/isolated-session/grant-check.mjs [--wait-ms 300000]
 ```
@@ -179,9 +179,9 @@ request せず、instruction だけを報告する。このループは dialog �
 `/Users/Shared/ae-a8n`）に残したものは、run を起こさずに検査できる。
 
 ```bash
-node scripts/isolated-session/run-in-isolated-session.mjs status \
+node scripts/isolated-session/run.mjs status \
   --user ae-test [--root /Users/Shared/ae-a8n] [--json]
-node scripts/isolated-session/run-in-isolated-session.mjs prune \
+node scripts/isolated-session/run.mjs prune \
   --user ae-test [--dry-run]
 ```
 

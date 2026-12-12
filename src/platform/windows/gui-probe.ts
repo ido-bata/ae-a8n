@@ -1,10 +1,10 @@
 /**
  * Windows GUI probe for supervision (#282,
- * specs/gui-supervision/spec.md §Observation).
+ * specs/gui-supervision.md §Observation).
  *
  * Observes the target pid's GUI through OS-native sources only — Win32
  * window census plus UI Automation — driven by the PowerShell script in
- * `gui-observe-script.ts`. It never mutates: no lease, no click, no
+ * `gui/observe-script.ts`. It never mutates: no lease, no click, no
  * `SendInput`, no `Invoke` pattern. Observation is read-only, exactly like
  * the recovery path's `tasklist /V` read but structured.
  *
@@ -27,11 +27,11 @@
  * Win32 + UIA structured data only (spec prohibition).
  */
 
-import type { CommandRunner, ProbeCommand } from "./probe.js";
-import { SpawnCommandRunner } from "./spawn-runner.js";
-import { windowsGuiObserveScript } from "./gui-observe-script.js";
+import type { CommandRunner, ProbeCommand } from "./session/probe.js";
+import { SpawnCommandRunner } from "./worker/spawn-runner.js";
+import { windowsGuiObserveScript } from "./gui/observe-script.js";
 import type { DialogWindow } from "../recovery-policy.js";
-import type { GuiProbe, ProbeSnapshot } from "../../supervision/probe.js";
+import type { GuiProbe, ProbeSnapshot } from "../../supervision/observe/probe.js";
 import type { HostLevelState } from "../../supervision/types.js";
 
 /** The standard Win32 dialog class (`#32770`): the dialog-shaped census row. */

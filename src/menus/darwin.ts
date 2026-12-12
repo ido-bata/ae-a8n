@@ -22,7 +22,7 @@ import {
   GuiMutationError,
   GuiRecoveryError,
   type GuiLeaseController,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import {
   consoleSessionUid,
   MacSessionError,
@@ -30,8 +30,8 @@ import {
   runInSession,
   type MacSession,
   type SessionCommandResult,
-} from "../driver/mac-session.js";
-import { defaultGuiLeaseRoot } from "../platform/darwin/gui-lease.js";
+} from "../driver/runtime/mac-session.js";
+import { defaultGuiLeaseRoot } from "../platform/darwin/desktop/gui-lease.js";
 import { errorMessage } from "../errors.js";
 import { parseMenuBarListing } from "./parse.js";
 import { INVOKE_MENU_ITEM_SCRIPT, LIST_MENU_BAR_SCRIPT } from "./script.js";

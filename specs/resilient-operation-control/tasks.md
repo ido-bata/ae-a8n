@@ -1,6 +1,6 @@
 # Plan B delivery tasks and consumer gates
 
-Authority: [goal](goal.md), [spec](spec.md), [plan](plan.md), [release acceptance](../release-acceptance/spec.md), ADR-0010 and the domain specs below. This file is the execution/dependency projection of those requirements, not a second product specification. Program [#337](https://github.com/ido-bata/ae-a8n/issues/337). Plan A delivery remains independent.
+Authority: [goal](goal.md), [spec](spec.md), [plan](plan.md), [release acceptance](../release-acceptance.md), ADR-0010 and the domain specs below. This file is the execution/dependency projection of those requirements, not a second product specification. Program [#337](https://github.com/ido-bata/ae-a8n/issues/337). Plan A delivery remains independent.
 
 ## Delivery graph
 
@@ -20,7 +20,7 @@ Each row is an independently reviewable task within the indicated existing ticke
 | B10 | #511: public surface and consumer projection | corresponding B01–B09 local contract | published entrypoint/types, capability and allowed next action; no direct helper use in consumers |
 | B11 | #436: fixed-candidate acceptance | applicable B tasks and scope fixed before freeze | existing G1–G7 and release-acceptance gates; evidence bound to candidate; macOS and Windows separately classified |
 
-B01/B04/B05 observation and B09 schema work may run concurrently. B02/B03 are ordered; a gate refusal does not satisfy the positive oracle. No unrelated user application may be closed or manipulated to obtain evidence. An obstructed host blocks only that real-host lane. B08 includes all requirements of [workspace editing](../workspace-editing/spec.md); the rows above do not narrow the program.
+B01/B04/B05 observation and B09 schema work may run concurrently. B02/B03 are ordered; a gate refusal does not satisfy the positive oracle. No unrelated user application may be closed or manipulated to obtain evidence. An obstructed host blocks only that real-host lane. B08 includes all requirements of [workspace editing](../workspace-editing.md); the rows above do not narrow the program.
 
 ## Consumer dependency contract
 
@@ -28,11 +28,11 @@ A published package version and an enabled, verified operation are distinct fact
 
 | Capability slice | Domain contract | ae-devtools ticket | ae-test ticket |
 | --- | --- | --- | --- |
-| panel | [panel](../panel-interaction/spec.md), #343 | ido-bata/ae-devtools#436 | ido-bata/ae-test#152/#153 |
-| input | [IME](../ime-input/spec.md), #344 | ido-bata/ae-devtools#437 | ido-bata/ae-test#154 |
-| workspace W1 | [workspace](../workspace-editing/spec.md), #345 | ido-bata/ae-devtools#438 | ido-bata/ae-test#155 |
+| panel | [panel](../panel-interaction.md), #343 | ido-bata/ae-devtools#436 | ido-bata/ae-test#152/#153 |
+| input | [IME](../ime-input.md), #344 | ido-bata/ae-devtools#437 | ido-bata/ae-test#154 |
+| workspace W1 | [workspace](../workspace-editing.md), #345 | ido-bata/ae-devtools#438 | ido-bata/ae-test#155 |
 | editing W2 | same, #345/#603 | ido-bata/ae-devtools#438 | ido-bata/ae-test#156 |
-| evidence | [evidence](../gui-evidence/spec.md), #346 | ido-bata/ae-devtools#439 | ido-bata/ae-test#157 |
+| evidence | [evidence](../gui-evidence.md), #346 | ido-bata/ae-devtools#439 | ido-bata/ae-test#157 |
 
 For each row, integration of the corresponding contract does not depend on unrelated GUI slices. Positive real-host acceptance requires that operation's actual authorization and independent oracle on the tested OS/AE build. If unavailable, preserve explicit non-PASS; do not claim downstream support. Before freeze record registry version/tarball identity, API/capability, OS/AE build, gate disposition, candidate evidence link, downstream ticket and result for each claimed row. No invented version or all-platform claim.
 

@@ -30,3 +30,4 @@ vendor/*
 
 # PoC dialog-recovery screenshot scratch (regenerated per run)
 docs/evidence/**/recovery/
+.tmp/

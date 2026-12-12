@@ -1,6 +1,6 @@
 /**
  * A fake After Effects application, exposing the subset of the scripting
- * object model that `host/a8n-host.js` touches.
+ * object model that `host/a8n.js` touches.
  *
  * It exists so the whole path — bridge protocol, host script, driver, render,
  * trace — can be exercised without After Effects installed. The host script
@@ -163,8 +163,8 @@ export const FAKE_EFFECTS: readonly FakeEffectSpec[] = [
   },
 ];
 
-function findEffectSpec(identifier: string): FakeEffectSpec | undefined {
-  const lowered = identifier.toLowerCase();
+function findEffectSpec(id: string): FakeEffectSpec | undefined {
+  const lowered = id.toLowerCase();
   return FAKE_EFFECTS.find(
     (effect) =>
       effect.matchName.toLowerCase() === lowered ||
@@ -344,11 +344,11 @@ export class FakePropertyGroup {
     );
   }
 
-  addProperty(identifier: string): FakeProperty {
-    const spec = findEffectSpec(identifier);
+  addProperty(id: string): FakeProperty {
+    const spec = findEffectSpec(id);
     if (spec === undefined) {
       // 5023 is the error AE reports for an effect it cannot resolve.
-      throw aeError(5023, `effect "${identifier}" is not available in this host`);
+      throw aeError(5023, `effect "${id}" is not available in this host`);
     }
     const group = new FakePropertyGroup(spec.displayName, spec.matchName);
     group._touch = () => this._touch();
@@ -864,10 +864,10 @@ export class FakeApplication {
   }
 
   /**
-   * The process environment as `$.getenv` / `$.setenv` see it: this
+   * The process env as `$.getenv` / `$.setenv` see it: this
    * process only, gone when it exits.
    */
-  readonly environment = new Map<string, string>();
+  readonly env = new Map<string, string>();
 
   readonly #menu = new Map<number, { name: string; run: FakeMenuHandler }>();
   #nextCommandId = 5000;
