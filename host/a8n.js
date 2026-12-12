@@ -1,5 +1,5 @@
 /*!
- * a8n-host.js — the part of ae-a8n that actually runs inside After Effects.
+ * a8n.js — the part of ae-a8n that actually runs inside After Effects.
  *
  * Contract with the driver: the generated bootstrap sets a global `__a8n`
  * with the request and result paths, then evals this file. This script reads

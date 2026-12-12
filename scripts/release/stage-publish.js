@@ -24,6 +24,8 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { npmCommand } from "../npm-cli.js";
 
@@ -137,6 +139,6 @@ function main() {
   }
 }
 
-if (process.argv[1]?.endsWith("scripts/release/stage-publish.js")) {
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main();
 }

@@ -96,7 +96,7 @@ jobs:
           mise exec -- npm ci
           mise exec -- npm run check
           mise exec -- npm run build
-          node --check host/a8n-host.js
+          node --check host/a8n.js
           node --check host/a8n-json.js
 
       - name: Release preconditions
@@ -170,7 +170,7 @@ jobs:
         # each --check a gate, as it already is in the Linux job.
         shell: bash
         run: |
-          node --check host/a8n-host.js
+          node --check host/a8n.js
           node --check host/a8n-json.js
 
       - name: Verify the tarball is usable as published
