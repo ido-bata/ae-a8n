@@ -65,9 +65,24 @@
 - `src/` の製品 API（`AfterEffects.launch` 等）は consumer が呼ぶ正規経路であり、debug admission の対象は**開発・検証 scripts**側。被験製品が実入力を発行する場合は別途認可・資格化（#636 共通規約）。
 - `docs/verification.md` 等の文書が real-host operator に貼らせる JSX probe は、文書上の手順であって自動入口ではないが、実施時は同一契約の対象。
 
+## D03 admission 機構（実装済み・`src/admission/`）
+
+棚卸し結果を機械可読な route record（`debug-routes.json`）に落とし、launch 前の fail-closed 判定を `src/admission/` に実装した。3 層構成:
+
+| Module | 責務 |
+| --- | --- |
+| `routes.ts` | route record の parse/検証と `admitRoute` — owner/scope/platform/backend version/qualification を照合し、未記録・不明・未資格は全て拒否 |
+| `containment.ts` | 宣言された containment が当該 platform/backend で**強制可能か**を評価。macOS の process-group は setsid/launchd/XPC 脱出を封じないため host-native GUI では `unproven`（=BLOCKED） |
+| `enforcer.ts` | 独立 deadline enforcer — monotonic T/D、terminate/residual probe は caller 所有の effect として注入、target code から disarm/extend 不可。`settle()` は T のみ解除し D の残存証明は維持。late D は `deadline-violation` |
+| `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で quarantine、`reconcile()` まで再 admission 拒否 |
+
+`debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
+
+fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）と `test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
+
 ## D02 残作業
 
-1. 各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。
+1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。各 `unverified` 入口の個別 route 分割と、実際の launch 経路への gate 配線は D04 以降。
 2. `watcher`/`orchestrator` 系（`isolated-session/run.mjs`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*.mjs`, `focus-watch.swift`）の現存稼働を実測し、owned のみ停止。
 3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
 4. `inprocess/proof.mjs` / `probe/*.mjs` が CI・ローカル双方で実機を必要としないことを確認し、必要とするなら opt-in gate を明示。
