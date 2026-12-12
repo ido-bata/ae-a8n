@@ -3,7 +3,7 @@
  *
  * `ensureDarwinInputHelpers()` has two vehicles: compile-on-demand from
  * `scripts/isolated-session/input-*.swift` (repo checkouts) and the
- * prebuilt `vendor/darwin-input-helpers/` binaries `npm pack` ships
+ * prebuilt `vendor/darwin-hid/` binaries `npm pack` ships
  * (consumers — the ADR-0010 pixel press's `input-mouse to-pid` vehicle).
  * These tests pin the *finder* half — which directory each resolver
  * claims — at `automated test` level. They never compile or execute a

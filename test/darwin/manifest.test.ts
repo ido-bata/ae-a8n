@@ -81,16 +81,16 @@ describe("checkHelpers", () => {
 
   it("fails when a committed binary is missing", () => {
     const root = fixtureRoot();
-    rmSync(join(root, "vendor/darwin-menu-helpers/menu-ax"));
+    rmSync(join(root, "vendor/darwin-display/menu-ax"));
     const result = checkHelpers(root);
     expect(result.ok).toBe(false);
-    expect(result.problems.join("\n")).toContain("vendor/darwin-menu-helpers/menu-ax");
+    expect(result.problems.join("\n")).toContain("vendor/darwin-display/menu-ax");
   });
 
   it("fails when a committed binary is not executable", () => {
     if (process.platform === "win32") return;
     const root = fixtureRoot();
-    chmodSync(join(root, "vendor/darwin-input-helpers/input-mouse"), 0o644);
+    chmodSync(join(root, "vendor/darwin-hid/input-mouse"), 0o644);
     const result = checkHelpers(root);
     expect(result.ok).toBe(false);
     expect(result.problems.join("\n")).toContain("not executable");
@@ -98,7 +98,7 @@ describe("checkHelpers", () => {
 
   it("fails when a binary no longer matches the manifest", () => {
     const root = fixtureRoot();
-    writeFileSync(join(root, "vendor/darwin-window-ops/window-ops"), "tampered\n", "utf-8");
+    writeFileSync(join(root, "vendor/darwin-display/window-ops"), "tampered\n", "utf-8");
     const result = checkHelpers(root);
     expect(result.ok).toBe(false);
     expect(result.problems.join("\n")).toContain("does not match");
@@ -106,7 +106,7 @@ describe("checkHelpers", () => {
 
   it("fails on a stray file inside a vendor dir — it would ship in the tarball", () => {
     const root = fixtureRoot();
-    writeFileSync(join(root, "vendor/darwin-input-helpers/notes.txt"), "hi\n", "utf-8");
+    writeFileSync(join(root, "vendor/darwin-hid/notes.txt"), "hi\n", "utf-8");
     const result = checkHelpers(root);
     expect(result.ok).toBe(false);
     expect(result.problems.join("\n")).toContain("notes.txt");
@@ -118,7 +118,7 @@ describe("checkHelpers", () => {
     const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as {
       helpers: Record<string, unknown>;
     };
-    manifest.helpers["vendor/darwin-input-helpers/ghost"] = manifest.helpers["vendor/darwin-input-helpers/input-mouse"];
+    manifest.helpers["vendor/darwin-hid/ghost"] = manifest.helpers["vendor/darwin-hid/input-mouse"];
     writeFileSync(manifestPath, JSON.stringify(manifest), "utf-8");
     const result = checkHelpers(root);
     expect(result.ok).toBe(false);

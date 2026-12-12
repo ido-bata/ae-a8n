@@ -2,8 +2,8 @@
  * Packaged consumer paths must not carry developer-machine values.
  *
  * The npm tarball ships `dist` (compiled from `src`), `host`, `skills`,
- * `examples/*.ts`, `docs/CHANGELOG.md`, `vendor/darwin-window-ops`,
- * `vendor/darwin-input-helpers` and `vendor/darwin-menu-helpers` (the
+ * `examples/*.ts`, `docs/CHANGELOG.md`, `vendor/darwin-display`,
+ * `vendor/darwin-hid` and `vendor/darwin-display` (the
  * committed helper binaries verified by `scripts/prebuild-darwin.mjs
  * --check` at `prepack`, #615). A general user
  * installing the package must never inherit the maintainer's home path,

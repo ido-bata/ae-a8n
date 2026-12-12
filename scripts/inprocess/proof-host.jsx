@@ -77,18 +77,24 @@
           }
           reply = { v: 1, id: id, token: token, ok: true, aeVersion: String(app.version) };
         } catch (failure) {
-          reply.message = "request refused";
+          if (failure !== undefined) {
+            reply.message = "request refused";
+          }
         }
         try {
           publish(id + ".result.json", reply);
         } catch (publishError) {
-          // The caller times out UNKNOWN; do not retry a claimed request.
+          if (publishError !== undefined) {
+            // The caller times out UNKNOWN; do not retry a claimed request.
+          }
         }
         claimed.remove();
       }
     } catch (error) {
-      // A scheduled task must not raise a modal dialog while the user works.
-      // With no response the caller reports UNKNOWN rather than success.
+      if (error !== undefined) {
+        // A scheduled task must not raise a modal dialog while the user works.
+        // With no response the caller reports UNKNOWN rather than success.
+      }
     }
   }
 

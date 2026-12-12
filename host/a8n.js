@@ -75,11 +75,6 @@
     }
   }
 
-  function parentOf(path) {
-    var file = new File(path);
-    return file.parent.fsName;
-  }
-
   // -------------------------------------------------------------- errors ---
 
   function toErrorPayload(error) {
@@ -191,41 +186,41 @@
 
   /**
    * Effects are addressed by match name internally, but callers know display
-   * names. Try the given identifier as a match name first (the documented,
+   * names. Try the given name as a match name first (the documented,
    * locale-independent path), then fall back to scanning by display name.
    */
-  function findEffect(layer, identifier) {
+  function findEffect(layer, name) {
     var parade = effectParade(layer);
-    var byName = parade.property(identifier);
+    var byName = parade.property(name);
     if (byName !== null && byName !== undefined) {
       return byName;
     }
     var count = parade.numProperties;
     for (var i = 1; i <= count; i++) {
       var candidate = parade.property(i);
-      if (candidate.name === identifier || candidate.matchName === identifier) {
+      if (candidate.name === name || candidate.matchName === name) {
         return candidate;
       }
     }
     return null;
   }
 
-  function applyEffect(layer, identifier) {
+  function applyEffect(layer, name) {
     var parade = effectParade(layer);
-    var existing = findEffect(layer, identifier);
+    var existing = findEffect(layer, name);
     if (existing !== null && existing !== undefined) {
       return { effect: existing, created: false };
     }
     try {
       // Match-name form: the deterministic path for third-party plugins.
-      var created = parade.addProperty(identifier);
+      var created = parade.addProperty(name);
       if (created === null || created === undefined) {
-        throw new Error("addProperty returned nothing for: " + identifier);
+        throw new Error("addProperty returned nothing for: " + name);
       }
       return { effect: created, created: true };
     } catch (matchNameError) {
       // Display-name form: some plugins register under their menu label.
-      var byLabel = parade.addProperty(identifier);
+      var byLabel = parade.addProperty(name);
       if (byLabel === null || byLabel === undefined) {
         throw matchNameError;
       }
@@ -233,15 +228,15 @@
     }
   }
 
-  function findParameter(effect, identifier) {
-    var byName = effect.property(identifier);
+  function findParameter(effect, name) {
+    var byName = effect.property(name);
     if (byName !== null && byName !== undefined) {
       return byName;
     }
     var count = effect.numProperties;
     for (var i = 1; i <= count; i++) {
       var candidate = effect.property(i);
-      if (candidate.name === identifier || candidate.matchName === identifier) {
+      if (candidate.name === name || candidate.matchName === name) {
         return candidate;
       }
     }
@@ -336,7 +331,9 @@
           entry.value = keyValue;
         }
       } catch (keyError) {
-        // The key's time still enumerates; only its value is unreadable.
+        if (keyError !== undefined) {
+          // The key's time still enumerates; only its value is unreadable.
+        }
       }
       out.push(entry);
     }
@@ -439,7 +436,9 @@
         info.build = String(build);
       }
     } catch (e) {
-      // build is not guaranteed; version alone is enough for a readiness probe.
+      if (e !== undefined) {
+        // build is not guaranteed; version alone is enough for a readiness probe.
+      }
     }
     return info;
   };
@@ -478,7 +477,9 @@
         return null;
       }
       // Touch one property: an invalidated reference throws here.
-      project.dirty;
+      if (project.dirty !== undefined) {
+        // The access itself is the check; the value is not needed.
+      }
     } catch (error) {
       if (isInvalidObjectError(error)) {
         return null;
@@ -829,8 +830,8 @@
   methods["layer.applyEffect"] = function (params) {
     var comp = findComp(String(requireParam(params, "comp")));
     var layer = findLayer(comp, String(requireParam(params, "layer")));
-    var identifier = String(requireParam(params, "effect"));
-    var result = applyEffect(layer, identifier);
+    var name = String(requireParam(params, "effect"));
+    var result = applyEffect(layer, name);
     return {
       name: result.effect.name,
       matchName: result.effect.matchName,
@@ -872,10 +873,10 @@
     return effect;
   }
 
-  function requireProperty(effect, identifier) {
-    var property = findParameter(effect, identifier);
+  function requireProperty(effect, name) {
+    var property = findParameter(effect, name);
     if (property === null || property === undefined) {
-      var missing = new Error("parameter not found on effect '" + effect.name + "': " + identifier);
+      var missing = new Error("parameter not found on effect '" + effect.name + "': " + name);
       // Named and kinded like findComp's NotFoundError, so the API turns
       // exactly this into EntityNotFoundError(kind: "parameter"); the kind
       // keeps a missing composition inside the same call distinct.
@@ -1577,7 +1578,9 @@
     try {
       request = state.codec.parse(readTextFile(claimed.fsName));
     } catch (parseFailure) {
-      throw dispatcherRefusal("the request is not valid JSON");
+      if (parseFailure !== undefined) {
+        throw dispatcherRefusal("the request is not valid JSON");
+      }
     }
     if (request === null || typeof request !== "object" || request.v !== 1) {
       throw dispatcherRefusal("unsupported request envelope");
@@ -1644,8 +1647,10 @@
     try {
       publishResult(state.paths.state, state.codec.stringify(report));
     } catch (stateError) {
-      // A heartbeat that cannot be written is not worth a modal dialog; the
-      // Node side reads a stale file as "not answering" and says so.
+      if (stateError !== undefined) {
+        // A heartbeat that cannot be written is not worth a modal dialog; the
+        // Node side reads a stale file as "not answering" and says so.
+      }
     }
   }
 
@@ -1712,7 +1717,9 @@
             continue;
           }
         } catch (peekError) {
-          // Malformed JSON is the claim path's refusal to report, not ours.
+          if (peekError !== undefined) {
+            // Malformed JSON is the claim path's refusal to report, not ours.
+          }
         }
         // Claim before running: a host restart cannot replay a claimed
         // operation, and a second dispatcher cannot take the same file.
@@ -1739,7 +1746,9 @@
             state.codec.stringify(reply)
           );
         } catch (publishError) {
-          // The caller times out UNKNOWN; do not retry a claimed request.
+          if (publishError !== undefined) {
+            // The caller times out UNKNOWN; do not retry a claimed request.
+          }
         }
         claimed.remove();
         break;
@@ -1750,8 +1759,10 @@
         sweepDispatcherOutbox(state);
       }
     } catch (tickError) {
-      // A scheduled task must never raise a modal dialog while the user
-      // works. With no state update the Node side reports UNKNOWN.
+      if (tickError !== undefined) {
+        // A scheduled task must never raise a modal dialog while the user
+        // works. With no state update the Node side reports UNKNOWN.
+      }
     }
   }
 

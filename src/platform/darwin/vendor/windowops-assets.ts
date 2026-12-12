@@ -63,11 +63,11 @@ function swiftSubdir(name: string) {
 }
 
 /** The vendored helper directory `scripts/prebuild-darwin.mjs` emits. */
-export const DARWIN_WINDOW_OPS_VENDOR_DIR = "vendor/darwin-window-ops";
+export const DARWIN_WINDOW_OPS_VENDOR_DIR = "vendor/darwin-display";
 
 /**
  * Walk up from `startDir` looking for the prebuilt helpers
- * `vendor/darwin-window-ops/{window-ops,input-focus}` that `npm pack`
+ * `vendor/darwin-display/{window-ops,input-focus}` that `npm pack`
  * ships (#542). The packaged tarball carries no `scripts/` sources and
  * a consumer cannot be assumed to have `swiftc`, so the compiled
  * binaries are the only vehicle that reaches them. Both entries must

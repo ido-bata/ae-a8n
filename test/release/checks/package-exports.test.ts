@@ -135,7 +135,7 @@ describe("package exports", () => {
     }
     // The freshness manifest is repo-internal: it binds binaries to
     // sources for --check, and shipping it would leak build metadata.
-    expect(manifest.files).not.toContain("vendor/darwin-helpers.manifest.json");
+    expect(manifest.files).not.toContain("vendor/darwin-artifacts.manifest.json");
     expect(manifest.files.some((entry) => entry === "vendor")).toBe(false);
   });
 

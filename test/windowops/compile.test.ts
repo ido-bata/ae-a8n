@@ -3,7 +3,7 @@
  *
  * `ensureDarwinWindowOpsHelpersDir()` has two vehicles: compile-on-demand
  * from `scripts/isolated-session/*.swift` (repo checkouts) and the
- * prebuilt `vendor/darwin-window-ops/` binaries `npm pack` ships
+ * prebuilt `vendor/darwin-display/` binaries `npm pack` ships
  * (consumers). These tests pin the *finder* half — which directory each
  * resolver claims — at `automated test` level. They never compile or
  * execute a helper.

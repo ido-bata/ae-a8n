@@ -1,47 +1,47 @@
 {
   "schemaVersion": 1,
   "helpers": {
-    "vendor/darwin-window-ops/window-ops": {
+    "vendor/darwin-display/window-ops": {
       "source": "scripts/isolated-session/swift/display/window-ops.swift",
       "sourceSha256": "7485bc82fa5eb8683f15e32aa12cad6b03403cb5840dff5fe5b598119725a8e7",
       "binarySha256": "444a971f90a65a21a74c30e2c52877ce9c2f45a71011266f1cb3c209acfa86ec"
     },
-    "vendor/darwin-window-ops/input-focus": {
+    "vendor/darwin-display/input-focus": {
       "source": "scripts/isolated-session/swift/hid/input-focus.swift",
       "sourceSha256": "022b79b3459cc436d0d59c4598bcc13682bd29e0a30ced0ddfece873cb406fc8",
       "binarySha256": "1f231ea73541dd231758c7ad467ba7b38ab04f1a96d3605a62680283ab121483"
     },
-    "vendor/darwin-input-helpers/input-post": {
+    "vendor/darwin-hid/input-post": {
       "source": "scripts/isolated-session/swift/hid/input-post.swift",
       "sourceSha256": "746472cebf3c6739e360c9f21f60ed39124aef3c0b62b49d83b363a24300f4ce",
       "binarySha256": "17f417b3b46a09edf8879f6ad28c481bfeaa831ca18e2198c66f816351738fc7"
     },
-    "vendor/darwin-input-helpers/input-clipboard": {
+    "vendor/darwin-hid/input-clipboard": {
       "source": "scripts/isolated-session/swift/hid/input-clipboard.swift",
       "sourceSha256": "c1b1ee7438c09de074eea858bd9a64ea601a76c9d3ee33a216b9387c942973f8",
       "binarySha256": "c40dee81d9df60007bc45d2a62b473ff649520dc803ce41bc88d20123b80327b"
     },
-    "vendor/darwin-input-helpers/input-source": {
+    "vendor/darwin-hid/input-source": {
       "source": "scripts/isolated-session/swift/hid/input-source.swift",
       "sourceSha256": "48d82d2ea0355e8258ea55dc1123ef936495b19ec3eba1e54a1687720e3e4531",
       "binarySha256": "b7398adec2c2abbd73b455942a061fd92260ea7e7cb2acb44a14068de991a02e"
     },
-    "vendor/darwin-input-helpers/input-focus": {
+    "vendor/darwin-hid/input-focus": {
       "source": "scripts/isolated-session/swift/hid/input-focus.swift",
       "sourceSha256": "022b79b3459cc436d0d59c4598bcc13682bd29e0a30ced0ddfece873cb406fc8",
       "binarySha256": "adf60a02ec097b47ddaf53eebfdbecb29705faf4717f64c4a8417e5302d447f4"
     },
-    "vendor/darwin-input-helpers/input-mouse": {
+    "vendor/darwin-hid/input-mouse": {
       "source": "scripts/isolated-session/swift/hid/input-mouse.swift",
       "sourceSha256": "959215a6294428e30819e72331c882bcb299d038668e0cc554cc0ca49d562ebc",
       "binarySha256": "0e6a9355676d81713caab7f1c83b02cdcdfd57d86cbaec07bd973efeec8fe09a"
     },
-    "vendor/darwin-input-helpers/input-drag": {
+    "vendor/darwin-hid/input-drag": {
       "source": "scripts/isolated-session/swift/hid/input-drag.swift",
       "sourceSha256": "825f898d410416f263db6f033690a839590c3c0aaaf28194ad5709faef5a58f0",
       "binarySha256": "d436b25bd5c37fa7392972ab79b30ba2642675b2d3bdbea0ee06b97125c4868d"
     },
-    "vendor/darwin-menu-helpers/menu-ax": {
+    "vendor/darwin-display/menu-ax": {
       "source": "scripts/isolated-session/swift/display/menu-ax.swift",
       "sourceSha256": "f8910f564b3cf979bd37a9d5769ebc19f27e0bc3f5effc955442193ec380b4bd",
       "binarySha256": "abc36e66e0c462367cb4a87c6de9ee183ec68a04c670754ff6fc313e8b440404"

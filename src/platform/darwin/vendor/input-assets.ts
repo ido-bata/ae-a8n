@@ -50,11 +50,11 @@ function findDarwinHelperSources(): string | null {
 }
 
 /** The vendored helper directory `scripts/prebuild-darwin.mjs` emits. */
-export const DARWIN_INPUT_VENDOR_DIR = "vendor/darwin-input-helpers";
+export const DARWIN_INPUT_VENDOR_DIR = "vendor/darwin-hid";
 
 /**
  * Walk up from `startDir` looking for the prebuilt helpers
- * `vendor/darwin-input-helpers/<name>` that `npm pack` ships (#552).
+ * `vendor/darwin-hid/<name>` that `npm pack` ships (#552).
  * The packaged tarball carries no `scripts/` sources and a consumer
  * cannot be assumed to have `swiftc`, so the compiled binaries are the
  * only vehicle that reaches them — including `input-mouse to-pid`, the

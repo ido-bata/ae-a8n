@@ -31,3 +31,7 @@ vendor/*
 # PoC dialog-recovery screenshot scratch (regenerated per run)
 docs/evidence/**/recovery/
 .tmp/
+
+# Agent skill copies for tools not used on this repo (regenerable via skills CLI)
+/.kiro/
+/.minimax/

@@ -25,7 +25,7 @@
  *
  *   --build   darwin only. Compile every helper as a universal
  *             arm64+x86_64 binary (`swiftc -O` + `lipo`, mode 0755),
- *             write `vendor/darwin-helpers.manifest.json` binding each
+ *             write `vendor/darwin-artifacts.manifest.json` binding each
  *             binary to its source sha256, and fail on any other
  *             platform — there is no non-macOS compiler for these.
  *   --check   every platform. Verify the committed binaries exist,
@@ -57,7 +57,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-export const MANIFEST_RELPATH = "vendor/darwin-helpers.manifest.json";
+export const MANIFEST_RELPATH = "vendor/darwin-artifacts.manifest.json";
 export const MANIFEST_SCHEMA_VERSION = 1;
 
 /** Same names `DARWIN_HELPER_NAMES` hashes for the input compile cache. */
@@ -84,18 +84,18 @@ function swiftSubdir(name) {
 const GROUPS = [
   {
     // Same sources `DARWIN_WINDOW_OPS_SOURCES` hashes for its compile cache.
-    dir: "darwin-window-ops",
+    dir: "darwin-display",
     sources: ["window-ops", "input-focus"],
   },
   {
     // Same names `DARWIN_HELPER_NAMES` hashes for the input compile cache.
-    dir: "darwin-input-helpers",
+    dir: "darwin-hid",
     sources: INPUT_HELPER_NAMES,
   },
   {
     // #580: the compiled menu-bar vehicle — the osascript System Events
     // walk is minutes-scale on AE's ~1200-item tree.
-    dir: "darwin-menu-helpers",
+    dir: "darwin-display",
     sources: ["menu-ax"],
   },
 ];

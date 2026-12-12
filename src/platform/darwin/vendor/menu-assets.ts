@@ -4,7 +4,7 @@
  * and return the binary path — or null when the source is absent or
  * `swiftc` fails. Same contract as `input-helpers.ts`: the packaged
  * tarball carries no `scripts/`, so `npm pack` vendors the compiled
- * binary under `vendor/darwin-menu-helpers/` and this resolver falls
+ * binary under `vendor/darwin-display/` and this resolver falls
  * back to it.
  *
  * The osascript System Events walk this replaces measured ~36 s for
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 export const DARWIN_MENU_HELPER_NAME = "menu-ax";
 
 /** The vendored helper directory `scripts/prebuild-darwin.mjs` emits. */
-export const DARWIN_MENU_VENDOR_DIR = "vendor/darwin-menu-helpers";
+export const DARWIN_MENU_VENDOR_DIR = "vendor/darwin-display";
 
 /**
  * Walk up from this module looking for the repo's
@@ -50,7 +50,7 @@ function findDarwinMenuHelperSource(): string | null {
 
 /**
  * Walk up from `startDir` looking for the prebuilt helper
- * `vendor/darwin-menu-helpers/menu-ax` that `npm pack` ships. A
+ * `vendor/darwin-display/menu-ax` that `npm pack` ships. A
  * missing or non-executable binary is treated as absent, never
  * half-trusted.
  */
