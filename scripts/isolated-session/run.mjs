@@ -70,6 +70,7 @@ import {
   sessionFromOffstageStatus,
   shellCommandLine,
 } from "./rules.mjs";
+import { admitRouteOrBlock } from "../admission.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = resolve(SELF, "..");
@@ -893,8 +894,12 @@ function runInspect(command, argv) {
   }
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
+  // Debug-route admission (#641 D04): this orchestrator can transition
+  // into real-host execution, so it must hold a qualified route record
+  // before doing any work. Currently unqualified -> refuses (BLOCKED).
+  await admitRouteOrBlock({ routeId: "isolated-session-orchestrator" });
   if (!["terminal", "offstage", "native"].includes(options.substrate)) {
     // A typo must not fall through to offstage: the runs differ in what they
     // touch, and the wrong one is not a smaller version of the right one.
@@ -957,7 +962,7 @@ if (process.argv[1] && resolve(process.argv[1]) === SELF) {
     if (command === "status" || command === "prune") {
       runInspect(command, process.argv.slice(3));
     } else {
-      main();
+      await main();
     }
   } catch (error) {
     process.stderr.write(`ae-a8n refused: ${error instanceof Error ? error.message : String(error)}\n`);

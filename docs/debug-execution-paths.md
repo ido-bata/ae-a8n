@@ -1,0 +1,96 @@
+# 実機検証入口の棚卸し（#641 D02 / #636 継続）
+
+`debug-execution` 契約（#636）に基づく、native 実機の起動・観測・操作・検証に到達しうる全入口の一覧。分類は入口の**機構**と**現行の認可状態**を分けて記録する。認可状態が `unverified` の入口は、qualified route が証明されるまで起動前 BLOCKED であり、実機実行の許可を意味しない。
+
+計測基準: `release-0-8-0`（PR #640 merge 後）。ファイル列挙は `find scripts/` の実測、native surface は `CGEvent` / `AXUIElement` / `ScreenCapture` / `screencapture` / `osascript` / swift helper 呼出の grep 実測。
+
+## 分類
+
+| 分類 | 意味 |
+| --- | --- |
+| `native-input` | AX / CGEvent / HID / pasteboard / ScreenCapture 等、OS の native surface を直接叩く |
+| `ae-bridge` | 製品 API / bridge protocol 経由で実 AE プロセスを起動・操作する（GUI 入力そのものではないが実機プロセスを生む） |
+| `watcher` | 常駐・監視ループを持ち、条件成立時に実機操作へ遷移しうる |
+| `local-only` | 実機に触れない（fake host・純粋ロジック・文書検査） |
+
+認可状態: `unverified` = #636 契約下での route 記録・独立期限・containment が未証明。**全 `unverified` 入口は現時点で起動禁止**。
+
+## scripts/poc/**（48 files — 実機 PoC 群）
+
+| Path | 分類 | 備考 |
+| --- | --- | --- |
+| `native/axwalk.swift`, `native/drag.swift` | native-input | AX 走査・drag の生呼出 |
+| `input/press-552.mjs`, `input/focus-yield.mjs` | native-input | CGEvent 系キー/フォーカス介入（#552 由来） |
+| `drag/*.mjs`（6 files） | native-input | drag/drop 系。`focus-yield` は watcher 的性質 |
+| `menu/*.mjs`（6 files） | native-input | menu invoke/observe/pointer/channel。`invoke-gated` は gate 実験跡 |
+| `panel/*.mjs`（4 files） | native-input | AX vehicle / mutation / verify |
+| `timeline/*.mjs`（10 files） | ae-bridge + native-input 混在 | scrub/keyboard/sky/ruler 等。`sky.mjs` は SkyLight 系の疑い、個別確認要 |
+| `session/*.mjs`（5 files） | ae-bridge | boot-attribution / bootstrap-495 / gui-attach / observation-494 / transport-498 |
+| `workspace/*.mjs`（2 files） | ae-bridge | dock / switch |
+| `dialog/*.mjs`（2 files） | native-input | readings（#462/#451 dialog perception 由来） |
+| `evidence/*.mjs`（3 files） | ae-bridge + native-input | stills/overhead は capture 系 |
+| `ops/*.mjs`（5 files） | ae-bridge + watcher 性 | supervision-322 / unknown-hold / ledger-durable / isolation-profile / windowops / visual-anchor |
+
+## scripts/isolated-session/**（29 files — 分離 session 基盤）
+
+| Path | 分類 | 備考 |
+| --- | --- | --- |
+| `run.mjs`, `runner-agent.mjs`, `dispatch.mjs` | watcher/orchestrator | session 起動の親経路。最重要の admission 適用点 |
+| `ae-check.mjs`, `grant-check.mjs`, `permission-probe.mjs` | native-input（観測） | 権限 probe は TCC 状態を読む。変更はしないが route 記録対象 |
+| `analyze-focus.mjs` | native-input（観測） | focus 解析 |
+| `rules.mjs` | local-only | 分離 session の rule 定義 |
+| `swift/hid/input-*.swift`（6 files） | native-input | mouse/drag/clipboard/post/sky/focus/source — 最も危険な層。`input-post` は `CGEventPostToPid`（ADR-0010 の配送車両） |
+| `swift/display/*.swift`（6 files） | native-input（観測+一部操作） | screen-record / focus-watch(**watcher**) / list-windows / cursor-pos / window-ops / menu-ax / menu-frame |
+| `swift/accessibility/*.swift`（4 files + sha256） | native-input | ax-host / ax-press / ax-prompt / ax-windows |
+| `ax-grant.command`, `ax-verify.command` | native-input | .command 直実行経路 — shell 経由の暗黙入口になりうる |
+
+## scripts/verify, inprocess, probe（11 files）
+
+| Path | 分類 | 備考 |
+| --- | --- | --- |
+| `verify/session-checks.mjs` | local-only（`npm test` の一部） | CI で常時実行。実機には触れない設計を維持すること |
+| `verify/acceptance-metrics.js`, `consent-vectors.mjs`, `evidence-gate.js`, `guarantee-boundary.js` | local-only | 証跡・consent ベクトルの検査 |
+| `inprocess/proof.mjs` + `proof-host.jsx` | ae-bridge | in-process dispatch の証明経路。実 AE が必要な lane は opt-in のはず — 要確認 |
+| `probe/script-trust.mjs`, `probe/startup.mjs` | ae-bridge | AE 起動 probe。real-host 実行時は admission 必須 |
+
+## CI / workflow 入口
+
+| Path | 分類 | 備考 |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | local-only | `npm run check` 系 + `consumer-smoke` / `dispatcher-acceptance` / `packed-package` / `public-api` / `doc-snippets`。コメント上「real lane needs a human」「skip when no AE」で、real-host step は存在しない（実測: AE 非搭載 runner 前提） |
+| `.github/workflows/release-gate.yml`, `publish.yml`, `github-packages.yml` | local-only | release/package 系。実機非依存 |
+
+## 製品経由の実機入口（scripts/ 外）
+
+- `src/` の製品 API（`AfterEffects.launch` 等）は consumer が呼ぶ正規経路であり、debug admission の対象は**開発・検証 scripts**側。被験製品が実入力を発行する場合は別途認可・資格化（#636 共通規約）。
+- `docs/verification.md` 等の文書が real-host operator に貼らせる JSX probe は、文書上の手順であって自動入口ではないが、実施時は同一契約の対象。
+
+## D03 admission 機構（実装済み・`src/admission/`）
+
+棚卸し結果を機械可読な route record（`debug-routes.json`）に落とし、launch 前の fail-closed 判定を `src/admission/` に実装した。3 層構成:
+
+| Module | 責務 |
+| --- | --- |
+| `routes.ts` | route record の parse/検証と `admitRoute` — owner/scope/platform/backend version/qualification を照合し、未記録・不明・未資格は全て拒否 |
+| `containment.ts` | 宣言された containment が当該 platform/backend で**強制可能か**を評価。macOS の process-group は setsid/launchd/XPC 脱出を封じないため host-native GUI では `unproven`（=BLOCKED） |
+| `enforcer.ts` | 独立 deadline enforcer — monotonic T/D、terminate/residual probe は caller 所有の effect として注入、target code から disarm/extend 不可。`settle()` は T のみ解除し D の残存証明は維持。late D は `deadline-violation` |
+| `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で quarantine、`reconcile()` まで再 admission 拒否 |
+
+`debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
+
+fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）と `test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
+
+## D04 実機入口の境界接続（実施済み範囲）
+
+実機へ遷移しうる orchestrator 3 本（`run.mjs` / `runner-agent.mjs` / `dispatch.mjs`）を `scripts/admission.mjs` 経由で `RouteGate` に接続した。helper は `dist/admission/` を動的 import し、gate が無い・record が未資格なら **fail-closed で拒否**する（`npm run build` が remedy）。実測: `node scripts/isolated-session/dispatch.mjs --uid 501 -- echo hi` は route の `blockedReason` を表示して exit 1 — 実作業前に BLOCKED されることを確認済み。配線は `test/admission/wiring.test.ts` が pin する。
+
+`status` / `prune` 等の local-only inspect 経路は admission 対象外（実機に触れない）。`scripts/poc/**` の個別入口は `native-raw-poc` route（unqualified）で既に BLOCKED 状態 — 個別 route 分割と wrapper 適用は各 route の資格化とセットで行う。#603/#596/#552 由来の実機入口（`input/press-552.mjs`, `input/focus-yield.mjs`, `session/*`）はこの record の対象内にあり、qualified route が発行されるまで起動不可。
+
+**NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。現時点で qualified な real-host route は存在しないため、これらは構造的に実行不能 — 実施にはまず enforceable containment（macOS では qualified-isolated-executor 相当）と独立 oracle が必要。
+
+## D02 残作業
+
+1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。残りは `scripts/poc/**` 個別入口の route 分割（各 route の資格化とセット）。
+2. `watcher`/`orchestrator` 系（`isolated-session/run.mjs`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*.mjs`, `focus-watch.swift`）の現存稼働を実測し、owned のみ停止。
+3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
+4. `inprocess/proof.mjs` / `probe/*.mjs` が CI・ローカル双方で実機を必要としないことを確認し、必要とするなら opt-in gate を明示。
