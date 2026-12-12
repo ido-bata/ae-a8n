@@ -1,6 +1,12 @@
 ---
 name: design-refinement
 description: 非自明なfeature・architecture・product designを実装計画へ渡す前に、repository evidenceからfactと未決定事項を整理し、本当に必要なuser decisionだけを質問する時に使用する。
+keywords:
+  - ambiguous requirements
+  - clarify requirements
+  - design questions
+  - open questions
+  - trade-offs
 metadata:
   requires-skills: system-quality
 ---
@@ -9,7 +15,7 @@ metadata:
 
 ## 全体構成の比較
 
-要求変更や再構成では [system-quality](../system-quality/SKILL.md) を適用する。現状修正案と、要求・維持条件・外部制約から状態・責務・境界を構成する案を比較する。既存内部構造や変更量の小ささを前提にしない。比較のために要求を縮小せず、実証された改善は利用側移行と旧構造撤去まで実装へ渡す。
+要求変更や再構成では [system-quality](https://github.com/rebuildup/aude-skills/blob/main/skills/system-quality/SKILL.md) を適用する。現状修正案と、要求・維持条件・外部制約から状態・責務・境界を構成する案を比較する。既存内部構造や変更量の小ささを前提にしない。比較のために要求を縮小せず、実証された改善は利用側移行と旧構造撤去まで実装へ渡す。
 
 非自明なtaskでは、質問を作る前にprojectを読む。
 目的はuserを大量の質問でinterviewすることではなく、**read relentlessly, ask minimally** を実行し、implementationが暗黙のassumptionに依存しない状態へすることである。
@@ -26,7 +32,7 @@ metadata:
 - relevant existing implementationを複数箇所
 - tests / fixtures / schemas / contracts
 - Git history / PR discussion when current codeだけではdecision intentが分からない場合
-- framework/runtime/API/toolのcurrent official documentation when version-sensitive
+- version-matched official documentation when version-sensitive
 - domain vocabulary / glossary when存在する場合
 
 最初に見つけたfile、会話上の印象、一般的なbest practiceだけでproject intentを補完しない。
@@ -52,7 +58,7 @@ Factは原則としてagentが調査して解決する。userへ質問しない�
 
 ### Determined decision
 
-`engineering-decisions` のprecedenceとproject evidenceから実質一意に決まるもの。
+[`engineering-decisions`](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md) のprecedenceとproject evidenceから実質一意に決まるもの。
 
 reversibleで局所的、acceptance criteriaやpublic contract等を変えない場合はagentが決めて進む。
 
@@ -79,7 +85,7 @@ implementationを成立させるために必要だがevidenceで確定してい�
 - performance / cost budget
 - release / rollout behavior
 
-「おそらくこうだろう」でimplementationへ進まず、factなら調査し、decisionならdecision graphへ入れる。
+Factは調査、decisionはgraphへ入れる。重大な手戻り・不可逆損失を招く前提を実装前に反証する。移行は外部挙動、互換性、切替・撤去条件と安全策を検証に対応付ける。局所変更に追加reviewを強制しない。
 
 ## 4. Decision dependency graph
 
@@ -112,7 +118,7 @@ B/C/Dの回答がAに依存するなら、Aが未確定な状態で下流質問�
 
 現在回答可能で、未解決の上流decisionを持たないnodeだけをdecision frontierとする。
 
-userへ質問するのは、そのfrontierのうち `engineering-decisions` のescalation criteriaに該当するものだけに限定する。
+userへ質問するのは、そのfrontierのうち [`engineering-decisions`](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md) のescalation criteriaに該当するものだけに限定する。
 
 質問時は単なる「A/Bどちらですか」ではなく、可能な範囲で:
 
@@ -160,22 +166,10 @@ long-lived valueを持つdecisionやdomain knowledgeだけをrepository-controll
 
 domain vocabularyが複雑で複数contributor/agentの共通理解に価値がある場合は、projectに適したglossary/domain contextを作成・更新する。固定の `CONTEXT.md` file名や独立documentを全projectへ強制しない。
 
-## 8. Relationship with engineering-decisions
+## 8. Relationship with [engineering-decisions](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md)
 
-このSkillは `engineering-decisions` を置き換えない。
+このSkillは [`engineering-decisions`](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md) を置き換えない。
 
 - `design-refinement`: implementation前にunknown / assumption / decision dependencyを発見し、質問対象を絞る
-- `engineering-decisions`: 発見されたdecisionをproject evidenceのprecedenceで自律決定するかuser escalationするか判定する
+- [`engineering-decisions`](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md): 発見されたdecisionをproject evidenceのprecedenceで自律決定するかuser escalationするか判定する
 
-原則:
-
-```text
-inspect evidence
-  -> classify facts / decisions
-  -> investigate facts
-  -> resolve determined decisions
-  -> build unresolved decision graph
-  -> ask only consequential frontier
-  -> persist significant results
-  -> plan / implement
-```

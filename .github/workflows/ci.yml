@@ -27,6 +27,11 @@ jobs:
       - name: Install dependencies
         run: mise exec -- npm ci
 
+      # Vendored agent skills must match skills-lock.json; a hand-edited or
+      # partially restored copy would silently change agent behavior.
+      - name: Verify vendored skills match skills-lock.json
+        run: mise exec -- npm run check:skills
+
       - name: Typecheck
         run: mise exec -- npm run typecheck
 

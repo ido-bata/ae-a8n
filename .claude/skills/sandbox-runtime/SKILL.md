@@ -9,7 +9,7 @@ Layer: **Practice**
 
 このSkillは主にConstitutionの **Mutable Ownership Safety** と **Organizational Continuity** をruntime boundaryへmaterializeするcurrent Practiceである。
 
-特定sandbox/provider自体を要求するのではなく、taskに必要なfilesystem/process/network/credential/service-state separationのguaranteeを要求する。
+特定sandbox/provider自体を要求するのではなく、taskに必要なfilesystem/process/network/credential/service-state separationのguaranteeを要求する。agent一時出力とworktreeは [project-local .tmp contract](https://github.com/rebuildup/aude-skills/blob/main/skills/onboarding/references/temporary-artifacts.md) を起動前に強制する。
 
 実装用mutable workspaceとverification環境を同一視しない。ADR-0020のVerification Executorは、sourceをauthoringしない限りimplementation worker用worktree/sandbox topologyを要求せず、検証対象artifact identityとenvironment ownershipを別contractで扱う。
 
@@ -22,7 +22,7 @@ Layer: **Practice**
 - immutable/cacheable stateのみ共有する。
 - provider差はadapterへ閉じ込め、project semanticsを変えない。
 - Worktrunkはworkspace/worktree lifecycle adapterであり、sandbox/runtime isolation boundaryとして扱わない。
-- `security-audit` がtarget-controlled codeを実行する場合も本Skillのnetwork / environment / writable state / resource isolationを満たす。必要controlをenforceできない環境ではhost executionへfallbackせず `needs_validation` とする。
+- [`security-audit`](https://github.com/rebuildup/aude-skills/blob/main/skills/security-audit/SKILL.md) がtarget-controlled codeを実行する場合も本Skillのnetwork / environment / writable state / resource isolationを満たす。必要controlをenforceできない環境ではhost executionへfallbackせず `needs_validation` とする。
 
 ## Isolate
 
@@ -53,7 +53,7 @@ Layer: **Practice**
 - WSL自体をworker isolationとみなさない。
 - permission / symlink / executable bit / line ending差を検証する。
 - port forwardingはSupervisor/runtime側で抽象化する。
-- WSL/Linuxでlocal worktreeを複数扱う場合は`worktree-workflow` Skillを適用し、worktree pathはLinux filesystemを優先する。
+- WSL/Linuxでlocal worktreeを複数扱う場合は[`worktree-workflow`](https://github.com/rebuildup/aude-skills/blob/main/skills/worktree-workflow/SKILL.md) Skillを適用し、worktree pathはLinux filesystemを優先する。
 
 ## Worktrunk integration
 
@@ -66,7 +66,7 @@ WSL/Linuxのlocal workspace materializationではWorktrunkをpreferred frontend�
 - DB / Redis / queue / socket / container name等のmutable stateは別途runtime adapterで一意化する。必要ならWorktrunkのdeterministic template valueをidentifierへ利用してよい。
 - `wt merge main` 等をGitHub delivery policyの代替integration pathとして使わない。
 
-詳細な操作は `worktree-workflow` Skillに置き、このSkillではisolation semanticsをcanonicalに保つ。
+詳細な操作は [`worktree-workflow`](https://github.com/rebuildup/aude-skills/blob/main/skills/worktree-workflow/SKILL.md) Skillに置き、このSkillではisolation semanticsをcanonicalに保つ。
 
 ## Verification-only native environments
 
@@ -81,7 +81,7 @@ Windows native / macOS native / GUI application / physical device / installed ap
 
 verification executorは最低限、candidate identity、environment identity、procedure、result、evidence artifact、source mutation有無を記録する。
 
-singleton environmentはparallelizeを要求しない。exclusive lease / serialization / queue等でMutable Ownership Safetyを満たす。GUI操作経路とmodal/alertの非干渉規律は、該当時のみ導入済みの `debug-execution` を参照する。
+singleton environmentはparallelizeを要求しない。exclusive lease / serialization / queue等でMutable Ownership Safetyを満たす。デバッグ起動前のhard timeout保証、実入力の明示承認、GUI操作経路とmodal/alertの非干渉規律は、該当時のみ導入済みの [`debug-execution`](https://github.com/rebuildup/aude-skills/blob/main/skills/debug-execution/SKILL.md) を参照する。
 
 unexpectedなtracked source/config mutationが生じた場合、そのままcurrent candidateのverification evidenceとして採用しない。expected behaviorとしてmutation自体を検証する場合を除き、clean candidateで再実行する。
 
