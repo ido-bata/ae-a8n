@@ -64,6 +64,7 @@ import {
   cuaRefused,
   type CuaAction,
   type CuaActionKind,
+  type CuaAuditRecord,
   type CuaCapability,
   type CuaErrorCode,
   type CuaPlatform,
@@ -86,6 +87,12 @@ export type CuaBackendOptions = {
   readonly platform?: NodeJS.Platform;
   /** Per-call driver timeout; default 30s, observe calls may raise it. */
   readonly callTimeoutMs?: number;
+  /**
+   * Optional audit sink — one `CuaAuditRecord` per driver call, same
+   * role `InputAuditRecord` plays for `src/input`. Never allowed to
+   * change a verdict; a throwing sink is swallowed.
+   */
+  readonly onAudit?: (record: CuaAuditRecord) => void;
 };
 
 /** A window row as `list_windows` reports it (fields we consume). */
@@ -154,7 +161,7 @@ const ACTION_CAPABILITY: Readonly<Record<CuaActionKind, CuaCapability["id"]>> = 
   "type-text": "semantic-text",
   "set-value": "semantic-set-value",
   "press-key": "semantic-keys",
-  hotkey: "semantic-keys",
+  hotkey: "semantic-hotkey",
   scroll: "semantic-scroll",
   drag: "semantic-drag",
   "invoke-menu": "menu-invoke",
@@ -183,6 +190,7 @@ export class CuaGuiBackend {
   readonly #session: string | undefined;
   readonly #platform: CuaPlatform;
   readonly #callTimeoutMs: number;
+  readonly #onAudit: ((record: CuaAuditRecord) => void) | undefined;
   /** Latest snapshot id per `${pid}:${windowId}` — the freshness record for element tokens. */
   readonly #snapshots = new Map<string, string>();
 
@@ -191,6 +199,7 @@ export class CuaGuiBackend {
     this.#session = options.session;
     this.#platform = cuaPlatformFor(options.platform ?? process.platform);
     this.#callTimeoutMs = options.callTimeoutMs ?? 30_000;
+    this.#onAudit = options.onAudit;
   }
 
   get platform(): CuaPlatform {
@@ -205,6 +214,13 @@ export class CuaGuiBackend {
     readonly discovery: CuaDiscovery;
     readonly capabilities: readonly CuaCapability[];
     readonly evaluatedVersion: string;
+    /**
+     * Whether the discovered driver version equals the version this
+     * contract was evaluated against. `null` when the version string
+     * could not be parsed — mismatch is data for the caller, never a
+     * silent upgrade or downgrade of capability claims.
+     */
+    readonly versionMatchesEvaluated: boolean | null;
   }> {
     // probeCuaDriver shells out itself; when the caller injected a
     // non-CLI client we still probe via CLI because discovery is about
@@ -215,6 +231,7 @@ export class CuaGuiBackend {
       discovery,
       capabilities: CUA_CAPABILITIES,
       evaluatedVersion: CUA_DRIVER_EVALUATED_VERSION,
+      versionMatchesEvaluated: cuaVersionMatches(discovery.version),
     };
   }
 
@@ -232,7 +249,7 @@ export class CuaGuiBackend {
     if (filter.pid !== undefined) args.pid = filter.pid;
     if (filter.app !== undefined) args.app = filter.app;
     if (filter.onScreenOnly === true) args.on_screen_only = true;
-    const result = await this.#call("list_windows", args, opts);
+    const result = await this.#call("list_windows", args, opts, null);
     if (result.verdict !== "performed") {
       return asFailure(result);
     }
@@ -326,7 +343,7 @@ export class CuaGuiBackend {
     if (query?.maxElements !== undefined) args.max_elements = query.maxElements;
     if (query?.maxDepth !== undefined) args.max_depth = query.maxDepth;
     if (query?.includeScreenshot === false) args.include_screenshot = false;
-    const result = await this.#call("get_window_state", args, opts);
+    const result = await this.#call("get_window_state", args, opts, target);
     if (result.verdict !== "performed") {
       return asFailure(result);
     }
@@ -369,7 +386,7 @@ export class CuaGuiBackend {
     }
     const tool = ACTION_TOOL[action.kind];
     const args = this.#actionArgs(target, action);
-    const result = await this.#call(tool, args, opts);
+    const result = await this.#call(tool, args, opts, target);
     if (result.verdict !== "performed") {
       return asFailure(result);
     }
@@ -416,6 +433,7 @@ export class CuaGuiBackend {
       "verify_state",
       { pid: target.pid, window_id: target.windowId, expect: [...expect] },
       opts,
+      target,
     );
   }
 
@@ -429,6 +447,7 @@ export class CuaGuiBackend {
       "end_session",
       this.#session === undefined ? {} : { session: this.#session },
       opts,
+      null,
     );
     if (result.verdict !== "performed") {
       return asFailure(result);
@@ -580,7 +599,8 @@ export class CuaGuiBackend {
   async #call(
     tool: string,
     args: Record<string, unknown>,
-    opts?: CuaCallOptions,
+    opts: CuaCallOptions | undefined,
+    target: CuaTarget | null,
   ): Promise<CuaResult<unknown>> {
     const merged: Record<string, unknown> = { ...args };
     if (SESSION_TOOLS.has(tool) && this.#session !== undefined) {
@@ -589,7 +609,26 @@ export class CuaGuiBackend {
     const raw = await this.#client.call(tool, merged, {
       timeoutMs: opts?.timeoutMs ?? this.#callTimeoutMs,
     });
-    return mapRawResult(raw, tool);
+    const result = mapRawResult(raw, tool);
+    this.#emitAudit(tool, target, result);
+    return result;
+  }
+
+  #emitAudit(tool: string, target: CuaTarget | null, result: CuaResult<unknown>): void {
+    if (this.#onAudit === undefined) {
+      return;
+    }
+    try {
+      this.#onAudit({
+        tool,
+        target: target === null ? null : { pid: target.pid, windowId: target.windowId },
+        verdict: result.verdict,
+        code: result.refusal?.code ?? null,
+        detail: result.refusal?.detail ?? null,
+      });
+    } catch {
+      // An audit sink must never change a verdict.
+    }
   }
 }
 
@@ -607,6 +646,23 @@ function asFailure<T>(result: CuaResult<unknown>): CuaResult<T> {
     refusal: result.refusal,
     ...(result.raw === undefined ? {} : { raw: result.raw }),
   };
+}
+
+/**
+ * Compare a `cua-driver --version` string against the evaluated
+ * version. Exact semver equality only — a different driver version is
+ * a different capability surface, and the table makes no compatibility
+ * claims beyond what was measured.
+ */
+export function cuaVersionMatches(version: string | null): boolean | null {
+  if (version === null) {
+    return null;
+  }
+  const match = /(\d+\.\d+\.\d+)/.exec(version);
+  if (match === null) {
+    return null;
+  }
+  return match[1] === CUA_DRIVER_EVALUATED_VERSION;
 }
 
 function windowKey(target: CuaTarget): string {

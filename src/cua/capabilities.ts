@@ -123,12 +123,24 @@ export const CUA_CAPABILITIES: readonly CuaCapability[] = [
     id: "semantic-keys",
     support: "supported",
     verification: "automated test",
-    tools: ["press_key", "hotkey"],
+    tools: ["press_key"],
     permission: "accessibility",
     reason:
       "background delivery posts to the pid without raising the window; " +
       "menu key-equivalents may route through AX menu invocation or be " +
       "refused background_unavailable — never silently escalated.",
+  },
+  {
+    id: "semantic-hotkey",
+    support: "restricted",
+    verification: "automated test",
+    tools: ["hotkey"],
+    permission: "accessibility",
+    reason:
+      "B01 excludes hotkey chords from default routes: chords can trigger " +
+      "app-level commands with side effects beyond the target element, and " +
+      "the driver itself reports effect:\"unverifiable\" for chords it " +
+      "cannot prove. Requires per-call allowRestricted opt-in.",
   },
   {
     id: "semantic-scroll",

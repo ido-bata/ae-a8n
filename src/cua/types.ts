@@ -77,8 +77,10 @@ export const CUA_CAPABILITY_IDS = [
   "semantic-text",
   /** Semantic value set (AXValue, popup/select item choice). */
   "semantic-set-value",
-  /** Key press / hotkey chords, background delivery by default. */
+  /** Key press, background delivery by default. */
   "semantic-keys",
+  /** Hotkey chords — excluded from default routes by B01. */
+  "semantic-hotkey",
   /** Wheel scroll over a re-verified target point or element. */
   "semantic-scroll",
   /** Press-drag-release between two verified points. */
@@ -215,6 +217,20 @@ export type CuaResult<T> = {
     readonly detail: string;
   };
   readonly raw?: unknown;
+};
+
+/**
+ * One audit record per driver call — the same role `InputAuditRecord`
+ * plays for `src/input`: who was addressed, what was asked, what the
+ * verdict was. Emitted through the optional `onAudit` sink; the backend
+ * never blocks on it and a throwing sink cannot change a verdict.
+ */
+export type CuaAuditRecord = {
+  readonly tool: string;
+  readonly target: { readonly pid: number; readonly windowId: number } | null;
+  readonly verdict: CuaVerdict;
+  readonly code: CuaErrorCode | null;
+  readonly detail: string | null;
 };
 
 /** Performed helper — the only way a `performed` verdict is constructed. */

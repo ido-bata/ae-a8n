@@ -56,9 +56,9 @@ Two facts from that survey shape everything below:
    capability rows classify what the driver can do for an AE target:
    window enumeration, AX/pixel observation, semantic pointer/text/
    value/keys/scroll/menu/frame/verify, session lifecycle, and
-   background launch are `supported`; pixel drag is `restricted`
-   (window-local coordinates only — no element-token path exists, so
-   it is never a default route); foreground delivery and desktop-global
+   background launch are `supported`; pixel drag and hotkey chords are `restricted`
+   (drag has no element-token path; B01 excludes hotkey chords from
+   default routes — both require per-call opt-in); foreground delivery and desktop-global
    input are `permission-required` (TCC/Automation/foreground
    authorization this contract cannot grant); IME composition is
    `unsupported` (owned by `src/input/composition-observe`, never
@@ -82,10 +82,14 @@ Two facts from that survey shape everything below:
    consent-shaped error codes map to `denied`; transport failures map
    to `failed`/`backend-lost`. The backend never resends an
    indeterminate action and never upgrades a refusal into a retry
-   through a different delivery mode.
+   through a different delivery mode. An optional `onAudit` sink emits
+   one `CuaAuditRecord` per driver call — the same role
+   `InputAuditRecord` plays for `src/input` — and `discover()` reports
+   `versionMatchesEvaluated` so a driver version drift surfaces as
+   data rather than silently changing what the table claims.
 
 5. **Restricted and permission-required routes stay off every default
-   path.** `restricted` capabilities (drag today) require a per-call
+   path.** `restricted` capabilities (drag and hotkey chords today) require a per-call
    `allowRestricted: true`; `permission-required` capabilities refuse
    `denied` unconditionally at this layer — the authorization lives in
    #636's admission boundary and the per-class safety gates, not here.

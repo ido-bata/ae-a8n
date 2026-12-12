@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { CuaGuiBackend, mapRawResult } from "../../src/cua/backend.js";
+import { CuaGuiBackend, cuaVersionMatches, mapRawResult } from "../../src/cua/backend.js";
 import {
   CUA_CAPABILITIES,
   CUA_DRIVER_EVALUATED_VERSION,
@@ -93,6 +93,7 @@ describe("B01 capability table", () => {
   it("keeps pixel drag, foreground delivery and desktop-global off the default routes", () => {
     const defaults = cuaDefaultRouteCapabilities().map((capability) => capability.id);
     expect(defaults).not.toContain("semantic-drag");
+    expect(defaults).not.toContain("semantic-hotkey");
     expect(defaults).not.toContain("foreground-delivery");
     expect(defaults).not.toContain("desktop-global");
     expect(defaults).not.toContain("ime-composition");
@@ -311,12 +312,58 @@ describe("semantic actions", () => {
     expect(result.refusal?.code).toBe("denied");
   });
 
+  it("keeps hotkey chords off the default route per B01", async () => {
+    const { backend, calls } = backendWith({ fallback: ok({}) });
+    const refused = await backend.act(OWNED, { kind: "hotkey", keys: ["cmd", "s"] });
+    expect(refused.verdict).toBe("refused");
+    expect(refused.refusal?.code).toBe("unsupported");
+    expect(calls).toHaveLength(0);
+
+    const opted = await backend.act(
+      OWNED,
+      { kind: "hotkey", keys: ["cmd", "s"] },
+      { allowRestricted: true },
+    );
+    expect(opted.verdict).toBe("performed");
+    expect(calls[0]?.tool).toBe("hotkey");
+    expect(calls[0]?.args).toMatchObject({ keys: ["cmd", "s"] });
+  });
+
+  it("emits one audit record per driver call and never lets the sink change a verdict", async () => {
+    const records: { tool: string; verdict: string; code: string | null }[] = [];
+    const { client } = fakeClient({
+      byTool: { click: ok({ structuredContent: { effect: "confirmed" } }) },
+    });
+    const backend = new CuaGuiBackend({
+      client,
+      platform: "darwin",
+      onAudit: (record) => {
+        records.push({ tool: record.tool, verdict: record.verdict, code: record.code });
+        if (record.tool === "click") {
+          throw new Error("sink failure must not propagate");
+        }
+      },
+    });
+    const result = await backend.act(OWNED, { kind: "click", x: 5, y: 6 });
+    expect(result.verdict).toBe("performed");
+    expect(records).toEqual([{ tool: "click", verdict: "performed", code: null }]);
+  });
+
   it("rejects out-of-contract verify predicate counts", async () => {
     const { backend, calls } = backendWith({ fallback: ok({}) });
     const result = await backend.verify(OWNED, []);
     expect(result.verdict).toBe("refused");
     expect(result.refusal?.code).toBe("unsupported");
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("version honesty", () => {
+  it("flags evaluated-version match, mismatch and unparseable strings", () => {
+    expect(cuaVersionMatches("cua-driver 0.73.7")).toBe(true);
+    expect(cuaVersionMatches("cua-driver 0.99.0")).toBe(false);
+    expect(cuaVersionMatches("cua-driver dev-build")).toBeNull();
+    expect(cuaVersionMatches(null)).toBeNull();
   });
 });
 

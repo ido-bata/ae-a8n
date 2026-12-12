@@ -57,11 +57,19 @@ daemon) plug in without touching the contract.
 Nothing is retried inside the backend; `indeterminate` means "delivery
 unproven" and the caller decides — never an automatic resend.
 
+Two consistency hooks keep the provider inside the repo's existing
+contracts: `onAudit` emits one `CuaAuditRecord` per driver call (same
+role `InputAuditRecord` plays for `src/input`; a throwing sink can never
+change a verdict), and `discover()` reports `versionMatchesEvaluated` —
+exact semver equality against the evaluated driver version, `null` when
+unparseable. A different driver version is a different capability
+surface; the table claims nothing beyond what was measured.
+
 ## Capability honesty
 
 `CUA_CAPABILITIES` (`src/cua/capabilities.ts`) is the B01 table:
-19 rows covering enumeration, AX/pixel observation, semantic
-pointer/text/value/keys/scroll/menu/frame/verify, session lifecycle,
+20 rows covering enumeration, AX/pixel observation, semantic
+pointer/text/value/keys/hotkey/scroll/menu/frame/verify, session lifecycle,
 background launch, foreground delivery, desktop-global input, and IME
 composition. Classification:
 
@@ -69,7 +77,8 @@ composition. Classification:
   `implemented`/`automated test` verification; nothing is real-host
   proven).
 - `restricted` — exists but is not a default route (pixel drag:
-  window-local coordinates, no element-token path). Requires
+  window-local coordinates, no element-token path; hotkey chords:
+  B01 excludes them from default routes). Requires
   `allowRestricted: true` per call.
 - `permission-required` — needs authorization this contract cannot
   grant (foreground delivery's real HID transitions, desktop-global
