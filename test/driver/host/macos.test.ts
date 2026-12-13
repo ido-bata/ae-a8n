@@ -28,6 +28,7 @@ import {
 } from "../../../src/driver/script-invocation.js";
 import { FakeAfterEffectsTransport } from "../../../src/testing/fake-transport.js";
 import { TraceRecorder } from "../../../src/trace.js";
+import { ALLOWED_SCRIPTING_PERMISSION } from "../../fixtures/scripting-permission.js";
 
 let root: string;
 
@@ -189,6 +190,7 @@ describe("launcher diagnostics", () => {
       rmSync(install.bundle, { recursive: true, force: true });
       const transport = new ScriptInvocationTransport({
         platform: "darwin",
+        macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
         install: { executable: install.executable, versionName: "x", renderExecutable: null },
       });
       const error = await transport.invoke(join(root, "entry.jsx")).then(
@@ -342,6 +344,7 @@ describe("closing a session", () => {
     const lists: Array<ReturnType<typeof ae>[]> = [[], [ae(42)], ...after];
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       exitTimeoutMs,
       now: () => T0,
@@ -369,6 +372,7 @@ describe("closing a session", () => {
     const lists = [[], [ae(42)]];
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       exitTimeoutMs: 300,
       now: () => T0,
@@ -394,6 +398,7 @@ describe("closing a session", () => {
     const lists = [[], [ae(42)]];
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       exitTimeoutMs: 300,
       now: () => T0,
@@ -435,6 +440,7 @@ describe("who owns the After Effects process", () => {
     let i = 0;
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => lists[Math.min(i++, lists.length - 1)] as P[],
@@ -519,6 +525,7 @@ describe("who owns the After Effects process", () => {
     let calls = 0;
     const t = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => {
@@ -603,6 +610,7 @@ describe("finding the host before it has answered", () => {
     let i = 0;
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => lists[Math.min(i++, lists.length - 1)] as P[],
@@ -695,6 +703,7 @@ describe("launching through LaunchServices (issue #105)", () => {
     const opened: string[] = [];
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => (clock += 50),
       processes: () => lists[Math.min(i++, lists.length - 1)] as P[],
@@ -755,6 +764,7 @@ describe("launching through LaunchServices (issue #105)", () => {
     let clock = T0;
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: bare,
       now: () => (clock += 50),
       processes: () => [] as P[],
@@ -779,6 +789,7 @@ describe("the host a failed launch left behind", () => {
     let i = 0;
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => {
@@ -902,6 +913,7 @@ describe("session re-proof before an Apple Event (issue #59)", () => {
     let index = 0;
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       sessionUid: FOREIGN.uid,
       readTargetSession: () => reads[Math.min(index++, reads.length - 1)] ?? null,
@@ -942,6 +954,7 @@ describe("session re-proof before an Apple Event (issue #59)", () => {
       const { currentSession } = await import("../../../src/driver/runtime/mac-session.js");
       const t = new ScriptInvocationTransport({
         platform: "darwin",
+        macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
         install,
         readTargetSession: () => currentSession(),
       });
@@ -971,6 +984,7 @@ describe("launch-side AppStates sweep (#477)", () => {
     const order: string[] = [];
     const t = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => [],
@@ -999,6 +1013,7 @@ describe("launch-side AppStates sweep (#477)", () => {
     let swept = false;
     const t = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => [{ pid: 42, startedAt: T0 + 1_000, executable }],
@@ -1015,6 +1030,7 @@ describe("launch-side AppStates sweep (#477)", () => {
   it("keeps a sweep failure as audit evidence — the launch still proceeds", async () => {
     const t = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => [],
@@ -1059,6 +1075,7 @@ describe("launch-side AppStates sweep (#477)", () => {
       let swept = false;
       const t = new ScriptInvocationTransport({
         platform: "darwin",
+        macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
         install,
         now: () => T0,
         processes: () => [{ pid: 42, startedAt: T0 + 1_000, executable }],
@@ -1106,6 +1123,7 @@ describe("macOS scriptability gate (issue #485)", () => {
   }): ScriptInvocationTransport {
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       readyPollMs: options.readyPollMs ?? 5,

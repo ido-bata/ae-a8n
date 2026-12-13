@@ -28,6 +28,7 @@ import { FakeAfterEffectsTransport } from "../../src/testing/fake-transport.js";
 import { TraceRecorder } from "../../src/trace.js";
 import type { SupervisionReport, SupervisionStateDoc } from "../../src/supervision/types.js";
 import { SUPERVISION_SCHEMA_VERSION } from "../../src/supervision/types.js";
+import { ALLOWED_SCRIPTING_PERMISSION } from "../fixtures/scripting-permission.js";
 
 let root: string;
 
@@ -377,6 +378,7 @@ describe("ScriptInvocationTransport.hostState", () => {
     let i = 0;
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => lists[Math.min(i++, lists.length - 1)] as P[],
@@ -441,6 +443,7 @@ describe("ScriptInvocationTransport.hostState", () => {
   it("is unknown when the process list cannot be read", async () => {
     const t = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install,
       now: () => T0,
       processes: () => {
