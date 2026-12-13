@@ -311,6 +311,7 @@ const SURFACES: readonly {
       name: "timelineMutationGate",
       opFor: {
         scrub: "scrub",
+        calibrateRuler: "calibrate-ruler",
         selectRow: "select-row",
         navigateKeyframe: "navigate-keyframe",
       },

@@ -54,6 +54,8 @@ import {
 } from "../../platform/darwin/observe/window-census.js";
 import {
   TimelineError,
+  type CalibrateRulerRequest,
+  type CalibrateRulerResult,
   type NavigateKeyframeRequest,
   type NavigateKeyframeResult,
   type ScrubRequest,
@@ -81,8 +83,11 @@ import {
 } from "../dialogs/docked-pane.js";
 
 export type {
+  CalibrateRulerRequest,
+  CalibrateRulerResult,
   NavigateKeyframeRequest,
   NavigateKeyframeResult,
+  RulerCalibrationEvidence,
   ScrubRequest,
   ScrubResult,
   SelectRowRequest,
@@ -123,6 +128,7 @@ export type TimelineCapabilities = {
   readonly platform: "darwin" | "win32";
   readonly rows: TimelineCapability;
   readonly scrub: TimelineCapability;
+  readonly calibrateRuler: TimelineCapability;
   readonly selectRow: TimelineCapability;
   readonly navigateKeyframe: TimelineCapability;
 };
@@ -151,6 +157,7 @@ export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabil
       platform: platform === "win32" ? "win32" : "darwin",
       rows: unsupported,
       scrub: unsupported,
+      calibrateRuler: unsupported,
       selectRow: unsupported,
       navigateKeyframe: unsupported,
     };
@@ -178,6 +185,17 @@ export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabil
         "automated test; the drag vehicle is the compiled input-drag " +
         "helper's segmented CGEvent path with per-segment topmost " +
         "census abort",
+    },
+    calibrateRuler: {
+      support: "unavailable",
+      verification: VERIFICATION,
+      reason:
+        "mutate-gui class still gated off by timelineMutationGate() — " +
+        "the 2026-12-03 A-SAFETY disposition permitted scrub only; " +
+        "calibrate-ruler's exploratory probe drags await disposition " +
+        "covering the probe class (issue #603). The comp.time-guided " +
+        "algorithm is implemented and automated-tested; supplying " +
+        "ScrubRequest.ruler remains the permitted path",
     },
     selectRow: {
       support: "unavailable",
@@ -231,6 +249,38 @@ export type TimelineSeams = DockedPaneSeams & {
  * `dragChannels: null`-equivalent via no helpers) leave `drag` unset so
  * the controller refuses `unsupported` rather than posting anything.
  */
+/** The WindowServer census seam both the drag vehicle and the calibration yield check share. */
+function macWindowCensus(
+  seams: TimelineSeams,
+  target: GuiObservationTarget,
+): () => ReturnType<typeof windowServerCensus> {
+  return (
+    seams.census ??
+    (() =>
+      windowServerCensus(
+        seams.censusRun ??
+          censusRunnerInSession(
+            target.session,
+            seams.runSession ?? runInSession,
+          ),
+      ))
+  );
+}
+
+/** Topmost-window occupant at a global point, or null — throws when the census cannot answer. */
+function macTopmostAt(
+  census: () => ReturnType<typeof windowServerCensus>,
+): (point: { x: number; y: number }) => { pid: number } | null {
+  return (point) => {
+    const result = census();
+    if (!result.available) {
+      throw new Error(`window census unavailable: ${result.reason}`);
+    }
+    const top = topmostWindowAtPoint(result.windows, point);
+    return top === null ? null : { pid: top.pid };
+  };
+}
+
 function timelineDrag(
   seams: TimelineSeams,
   target: GuiObservationTarget,
@@ -253,27 +303,11 @@ function timelineDrag(
   if (channels === null) {
     return null;
   }
-  const census =
-    seams.census ??
-    (() =>
-      windowServerCensus(
-        seams.censusRun ??
-          censusRunnerInSession(
-            target.session,
-            seams.runSession ?? runInSession,
-          ),
-      ));
+  const topmostAt = macTopmostAt(macWindowCensus(seams, target));
   return darwinSegmentedDrag({
     channels,
     ownedPid: target.pid,
-    topmostAt: (point) => {
-      const result = census();
-      if (!result.available) {
-        throw new Error(`window census unavailable: ${result.reason}`);
-      }
-      const top = topmostWindowAtPoint(result.windows, point);
-      return top === null ? null : { pid: top.pid };
-    },
+    topmostAt: (point) => topmostAt(point),
   });
 }
 
@@ -293,6 +327,7 @@ function macTimelineOps(
   pane: DockedPaneObserver;
   mouse: TimelineMouseOps;
   readback: TimelineReadback;
+  topmostAt: (point: { x: number; y: number }) => { pid: number } | null;
 } {
   const {
     authorizeMutation: _gate,
@@ -343,6 +378,10 @@ function macTimelineOps(
           path: [...path],
         }),
     },
+    // The calibration yield probe shares the drag vehicle's census —
+    // a foreign topmost at a probe point skips the act rather than
+    // posting input a covering window would eat (#603).
+    topmostAt: macTopmostAt(macWindowCensus(seams, target)),
   };
 }
 
@@ -368,6 +407,20 @@ export class Timeline {
   scrub(request: ScrubRequest): Promise<ScrubResult> {
     return observeOp(this.#telemetry, "timeline.scrub", { request }, () =>
       this.#controller.scrub(request),
+    );
+  }
+
+  /**
+   * Measure the timeline ruler geometry for `comp` — the supply contract
+   * for `ScrubRequest.ruler` (#603). Mutate-gui + gated as
+   * `calibrate-ruler`: exploratory probe drags await the A-SAFETY
+   * disposition that currently permits `scrub` only, so this reports
+   * `refused` until then. On `stale-locator` from a supplied ruler,
+   * re-run this op — never reuse the stale rect.
+   */
+  calibrateRuler(request: CalibrateRulerRequest): Promise<CalibrateRulerResult> {
+    return observeOp(this.#telemetry, "timeline.calibrateRuler", { request }, () =>
+      this.#controller.calibrateRuler(request),
     );
   }
 
@@ -436,6 +489,7 @@ export function timelineForTarget(
     paneLocator: locator,
     mouse: ops.mouse,
     readback: ops.readback,
+    topmostAt: ops.topmostAt,
     // The A-SAFETY gate is wired explicitly, not left to the controller's
     // fail-closed default: `docs/gui-supervision-safety-gates.md` is the
     // policy source and `src/timeline/gate.ts` its single code flip point.

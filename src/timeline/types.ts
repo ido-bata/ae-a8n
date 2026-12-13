@@ -163,8 +163,57 @@ export type ScrubRequest = {
   readonly comp: string;
   /** Target current-time position, in comp frames (fractional allowed). */
   readonly frame: number;
-  /** Re-verified ruler geometry the drag coordinates are computed from. */
-  readonly ruler: TimelineRulerGeometry;
+  /**
+   * Re-verified ruler geometry the drag coordinates are computed from.
+   * Optional: absent means "resolve it now" — the controller runs the
+   * gated `calibrate-ruler` op first and uses the geometry it returns.
+   * A supplied rect that no longer sits inside the resolved pane frame
+   * is `stale-locator`; the recalibration rule is to re-run
+   * `calibrateRuler` (never to reuse or nudge a stale rect).
+   */
+  readonly ruler?: TimelineRulerGeometry;
+};
+
+/**
+ * What `calibrateRuler` is asked to do: measure the timeline ruler's
+ * geometry for `comp` on the resolved pane. The op performs exploratory
+ * ruler drags (each a `mutate-gui` act whose oracle is `comp.time`) —
+ * it is gated separately from `scrub` and stays refused until the
+ * A-SAFETY disposition covers the calibration probe class (#603).
+ */
+export type CalibrateRulerRequest = {
+  /** Composition name as AE knows it — supplies `comp.time`/`comp.info`. */
+  readonly comp: string;
+};
+
+/**
+ * Compact evidence of one calibration run: how many candidate rows were
+ * probed, which moved `comp.time`, the measured slope, and the click
+ * probe that anchored the time origin. Recorded for audit; the
+ * authoritative output is `ruler`.
+ */
+export type RulerCalibrationEvidence = {
+  /** Candidate y rows probed in the primary band. */
+  readonly rowsProbed: number;
+  /** Probes whose drag produced a nonzero comp.time delta. */
+  readonly hits: readonly number[];
+  /** Probes skipped because a foreign window was topmost at the point. */
+  readonly yielded: number;
+  /** Per-direction frames-per-px slopes that produced a delta. */
+  readonly slopes: readonly number[];
+  /** The frame `comp.time` reported after the origin click. */
+  readonly frameAtClickX: number | null;
+};
+
+/** What `calibrateRuler` returns. */
+export type CalibrateRulerResult = TimelineOpRecord & {
+  /**
+   * The measured ruler geometry, usable as `ScrubRequest.ruler`.
+   * Null when no probed y moved `comp.time` (mechanism absent) or the
+   * origin click could not be anchored — `verdict`/`refusal` say why.
+   */
+  readonly ruler: TimelineRulerGeometry | null;
+  readonly calibration: RulerCalibrationEvidence | null;
 };
 
 /** Which DOM readback proves a row click selected the intended thing. */
@@ -236,6 +285,7 @@ export type TimelineOpRecord = {
   readonly operationId: string;
   readonly operation:
     | "timeline.scrub"
+    | "timeline.calibrate-ruler"
     | "timeline.select-row"
     | "timeline.navigate-keyframe";
   /** Always `mutate-gui`: every act in this slice is GUI input. */

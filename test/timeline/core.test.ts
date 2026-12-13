@@ -269,6 +269,7 @@ function build(over: {
   readback?: Partial<TimelineReadback>;
   authorizeMutation?: ConstructorParameters<typeof TimelineController>[0]["authorizeMutation"];
   postcondition?: ConstructorParameters<typeof TimelineController>[0]["postcondition"];
+  topmostAt?: ConstructorParameters<typeof TimelineController>[0]["topmostAt"];
 } = {}) {
   const pane = new DockedPaneObserver({
     pid: PID,
@@ -284,6 +285,7 @@ function build(over: {
     readback,
     authorizeMutation: over.authorizeMutation ?? (() => ({ allowed: true })),
     postcondition: { timeoutMs: 50, intervalMs: 1, ...over.postcondition },
+    ...(over.topmostAt === undefined ? {} : { topmostAt: over.topmostAt }),
     sleep,
     newOperationId: () => "op-1",
   });
@@ -295,6 +297,7 @@ describe("timelineCapabilities", () => {
     const mac = timelineCapabilities("darwin");
     expect(mac.rows.support).toBe("implemented");
     expect(mac.scrub.support).toBe("implemented");
+    expect(mac.calibrateRuler.support).toBe("unavailable");
     expect(mac.selectRow.support).toBe("unavailable");
     expect(mac.navigateKeyframe.support).toBe("unavailable");
     const win = timelineCapabilities("win32");
@@ -603,5 +606,160 @@ describe("rows (observe)", () => {
       "Opacity",
     ]);
     expect(rows[1]?.axPath).toBe("0.1.2");
+  });
+});
+
+describe("calibrateRuler", () => {
+  /**
+   * A fake ruler inside the scripted pane (TIMELINE_FRAME y=600 h=200):
+   * the comp.time-active strip sits at y in [608,616], the time origin
+   * is x=200, and the axis runs 0.5 frames per px. Drags on the strip
+   * move comp.time by dx*FPS (delta semantics, matching the PoC
+   * measurement); a click on the strip sets comp.time absolutely from
+   * the origin. The same `state` backs the readback oracle and the
+   * mouse model, like a real host.
+   */
+  const ORIGIN_X = 200;
+  const FPS = 0.5;
+  const OWNED = () => ({ pid: PID });
+
+  function rulerHost() {
+    const { readback, state } = fakeReadback();
+    const clicks: { x: number; y: number }[] = [];
+    const drags: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
+    const mouse: TimelineMouseOps = {
+      drag: (from, to) => {
+        drags.push({ from, to });
+        if (from.y >= 606 && from.y <= 618) {
+          state.frame += (to.x - from.x) * FPS;
+        }
+      },
+      click: (x, y) => {
+        clicks.push({ x, y });
+        if (y >= 606 && y <= 618) {
+          state.frame = (x - ORIGIN_X) * FPS;
+        }
+      },
+    };
+    return { readback, state, mouse, clicks, drags };
+  }
+
+  it("measures ruler geometry from comp.time-guided probes", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.operation).toBe("timeline.calibrate-ruler");
+    expect(result.operationClass).toBe("mutate-gui");
+    expect(result.verdict).toBe("performed");
+    expect(result.refusal).toBeNull();
+    expect(result.calibration?.hits.length).toBeGreaterThan(0);
+    expect(result.calibration?.slopes).toHaveLength(2);
+    // originX=200, fps=0.5, durationFrames=300 → axis 600pt at x=200.
+    expect(result.ruler?.frame.x).toBeCloseTo(200);
+    expect(result.ruler?.frame.width).toBeCloseTo(600);
+    expect(result.ruler?.startFrame).toBeCloseTo(0);
+    expect(result.ruler?.endFrame).toBeCloseTo(300);
+    // Sweep probes + 2 slope drags + 1 origin click.
+    expect(host.drags.length).toBeGreaterThan(3);
+    expect(host.clicks).toHaveLength(1);
+  });
+
+  it("refuses before any probe when the mutation gate denies calibrate-ruler", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+      authorizeMutation: (op) =>
+        op === "scrub"
+          ? { allowed: true }
+          : { allowed: false, reason: "gate closed" },
+    });
+    await expect(
+      controller.calibrateRuler({ comp: "Comp 1" }),
+    ).rejects.toMatchObject({ name: "TimelineError", code: "refused" });
+    expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("refuses unsupported without a topmost-window probe", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+    });
+    await expect(
+      controller.calibrateRuler({ comp: "Comp 1" }),
+    ).rejects.toMatchObject({ code: "unsupported" });
+    expect(host.drags).toHaveLength(0);
+  });
+
+  it("yields every probe to a foreign topmost window and reports unavailable", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: () => ({ pid: 9999 }),
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(result.refusal?.code).toBe("unavailable");
+    expect(result.calibration?.yielded).toBeGreaterThan(0);
+    expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("scrub without ruler runs calibration first, then the aimed drag", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    const result = await controller.scrub({ comp: "Comp 1", frame: 150 });
+    // Calibration probes ran (many drags) before the single aimed scrub.
+    expect(host.drags.length).toBeGreaterThan(3);
+    expect(result.operation).toBe("timeline.scrub");
+    expect(result.requestedFrame).toBe(150);
+  });
+
+  it("scrub without ruler refuses when the gate permits scrub only", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+      authorizeMutation: (op) =>
+        op === "scrub"
+          ? { allowed: true }
+          : { allowed: false, reason: "calibration not permitted" },
+    });
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 150 }),
+    ).rejects.toMatchObject({ code: "refused" });
+    expect(host.drags).toHaveLength(0);
   });
 });
