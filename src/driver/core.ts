@@ -458,6 +458,15 @@ export type CallOptions = {
   readonly opName?: string;
   /** Ask the receiving instance to remember this session, or to prove it does. Only on `verifiesDestination` transports. */
   readonly marker?: "adopt" | "require";
+  /**
+   * Abort the wait as soon as the transport proves the tracked host process
+   * is gone (#648). For waits whose only possible answer comes from that
+   * process — the readiness probe — spending the rest of the budget on a
+   * dead pid reports a timeout for a failure that is already known. Only
+   * ever armed where "gone" is a proven absence; transports without a
+   * process census never fire it.
+   */
+  readonly abortOnHostGone?: boolean;
 };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -866,6 +875,9 @@ export class AeDriver {
                 ? this.#readinessTimeoutMs
                 : Math.max(Math.min(PROBE_AFTER_READY_MS, this.#readinessTimeoutMs), this.#readinessTimeoutMs - (Date.now() - began)),
               opName: "session.probe",
+              // #648: a spawned host that dies mid-probe must not burn the
+              // remaining readiness budget — the answer is already known.
+              abortOnHostGone: true,
               ...(this.#transport.verifiesDestination === true ? { marker: "adopt" as const } : {}),
             }),
           )) as {
@@ -1746,7 +1758,14 @@ export class AeDriver {
     // twice or forget to record.
     let settled: SettledCall;
     try {
-      settled = await this.#settle(id, method, params, request, timeoutMs);
+      settled = await this.#settle(
+        id,
+        method,
+        params,
+        request,
+        timeoutMs,
+        options.abortOnHostGone === true,
+      );
     } catch (error) {
       // A settle that throws (e.g. ScriptNotSentError) still leaves an
       // execution record: the request was dispatched and its outcome is
@@ -1802,6 +1821,7 @@ export class AeDriver {
     params: Record<string, unknown>,
     request: RequestEnvelope,
     timeoutMs: number,
+    abortOnHostGone = false,
   ): Promise<SettledCall> {
     // Wall-clock origin for the timeout report: the budget covers the
     // invoke and the result wait, and the post-timeout checks below can add
@@ -1875,10 +1895,20 @@ export class AeDriver {
           },
         );
       const watch = this.#invokeBlockWatch(abort);
+      // Host-gone watch (#648): armed only by callers whose answer can
+      // only come from the tracked process. "gone" is a proven absence —
+      // the census either finds the pid it pinned or reports gone; an
+      // unreadable census stays "unknown" and never fires this.
+      const goneWatch =
+        abortOnHostGone && typeof this.#transport.hostState === "function"
+          ? this.#hostGoneWatch(abort)
+          : null;
+      let hostGone = false;
       try {
         const winner = await Promise.race([
           invokeSettled.then(() => "invoke" as const),
           watch.fired,
+          goneWatch?.fired ?? new Promise<"gone">(() => {}),
           deadlineReached,
         ]);
         if (winner === "blocked") {
@@ -1889,6 +1919,20 @@ export class AeDriver {
           if (invokeError instanceof ScriptNotSentError) {
             throw invokeError;
           }
+        } else if (winner === "gone") {
+          // The tracked host is provably gone: no result can arrive, and
+          // waiting out the budget would only delay the honest answer.
+          // "Never sent" stays the more specific contract; anything else
+          // the invoke surfaced alongside our own abort — including the
+          // abandonment rejection the abort itself causes — is secondary
+          // to the proven absence.
+          hostGone = true;
+          if (invokeError instanceof ScriptNotSentError) {
+            throw invokeError;
+          }
+          throw new HostUnavailableError(
+            `the After Effects process is gone — ${method} cannot be delivered`,
+          );
         } else if (winner === "deadline") {
           // The budget is spent whether or not the transport noticed the
           // abort. A real invoke failure that landed first still wins.
@@ -1908,6 +1952,12 @@ export class AeDriver {
         if (error instanceof ScriptNotSentError) {
           throw error;
         }
+        // A gone-host abort is not a timeout: the budget was never spent,
+        // the process this call needed stopped existing. Report what it
+        // is, not the deadline it never reached.
+        if (hostGone) {
+          throw error;
+        }
         if (abort.signal.aborted) {
           throw new TimeoutError(method, timeoutMs);
         }
@@ -1915,6 +1965,7 @@ export class AeDriver {
       } finally {
         clearTimeout(timer);
         watch.cancel();
+        goneWatch?.cancel();
       }
 
       const outcome = await this.#awaitResult(
@@ -2343,6 +2394,37 @@ export class AeDriver {
       } finally {
         unsubscribe?.();
       }
+    })();
+    return { fired, cancel: () => { cancelled = true; } };
+  }
+
+  /**
+   * Host-gone watch (#648): polls the transport's proven host state and
+   * aborts the call's wait when the tracked process is provably gone.
+   * Same cadence as supervision polling — a process census is a `ps` /
+   * `tasklist` spawn, cheap enough at 1s but not worth tightening. Only
+   * `"gone"` fires; `"unknown"` (unreadable census, unattested attach)
+   * keeps waiting exactly as before, because an unproven state is not a
+   * death certificate.
+   */
+  #hostGoneWatch(abort: AbortController): {
+    readonly fired: Promise<"gone">;
+    readonly cancel: () => void;
+  } {
+    let cancelled = false;
+    const never = new Promise<"gone">(() => {});
+    const fired = (async (): Promise<"gone"> => {
+      while (!cancelled && !abort.signal.aborted) {
+        await sleep(SUPERVISION_POLL_MS);
+        if (cancelled || abort.signal.aborted) {
+          return never;
+        }
+        if (this.#transport.hostState?.() === "gone") {
+          abort.abort();
+          return "gone";
+        }
+      }
+      return never;
     })();
     return { fired, cancel: () => { cancelled = true; } };
   }

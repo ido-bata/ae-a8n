@@ -438,7 +438,10 @@ describe("Windows session start", () => {
       // idle Windows 11 host, past this test's 5 s budget under a full suite.
       // macOS never pays it — there `powershell.exe` is absent, so the
       // snapshot throws at once. The window is all this test is about.
-      processes: () => [],
+      // One persistent entry keeps hostState() at "unknown" — an empty
+      // census would prove the host gone and end the scriptable wait
+      // before the window check this test exercises (#648).
+      processes: () => [{ pid: 4242, startedAt: 0, executable: EXE }],
     });
     const driver = new AeDriver({
       transport,
