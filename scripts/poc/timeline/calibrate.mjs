@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { workspaceTimelineRect } from "./scripts/poc/workspace/dock.mjs";
+import { workspaceTimelineRect } from "../workspace/dock.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
