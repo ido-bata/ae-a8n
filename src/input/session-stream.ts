@@ -11,10 +11,11 @@
  *
  * This file is only the *contract* later consumers inject: the real
  * vehicle is `runInputPlan` + the platform poster/focus ops
- * (`src/input/runner.ts`, `src/input/darwin.ts`), which today refuse
- * `focus-unproven` because #372 ships focus readback only. Ops that take
- * this seam therefore report `unsupported`/`unavailable` honestly until
- * a poster is wired — never a silent no-op.
+ * (`src/input/runner.ts`, `src/input/darwin.ts`). Delivery channels
+ * exist on both platforms, but every mutation class stays refused by
+ * `inputMutationGate()` until the A-SAFETY audit clears it — ops that
+ * take this seam therefore report `unsupported`/`unavailable` honestly
+ * — never a silent no-op.
  */
 
 import type {
