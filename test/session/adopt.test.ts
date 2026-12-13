@@ -27,6 +27,7 @@ import {
 } from "../../src/driver/script-invocation.js";
 import { FakeAfterEffectsTransport } from "../../src/testing/fake-transport.js";
 import { TraceRecorder } from "../../src/trace.js";
+import { ALLOWED_SCRIPTING_PERMISSION } from "../fixtures/scripting-permission.js";
 
 let root: string;
 
@@ -149,6 +150,7 @@ describe("transport adoption", () => {
   ): ScriptInvocationTransport {
     return new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: darwinInstall,
       now: () => T0,
       processes,

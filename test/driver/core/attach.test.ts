@@ -24,6 +24,7 @@ import type {
   InvokeOptions,
 } from "../../../src/driver/transport.js";
 import { FakeAfterEffectsTransport } from "../../../src/testing/index.js";
+import { ALLOWED_SCRIPTING_PERMISSION } from "../../fixtures/scripting-permission.js";
 
 const EXE =
   "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects";
@@ -83,6 +84,7 @@ function attachTransport(
   let i = 0;
   const transport = new ScriptInvocationTransport({
     platform: options.platform ?? "darwin",
+    macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
     install: INSTALL,
     now: () => T0,
     sessionUid: options.sessionUid ?? 501,
@@ -191,6 +193,7 @@ describe("attach-only target selection (script transport, macOS)", () => {
   it("refuses unknown-target when the process list cannot be read", async () => {
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       now: () => T0,
       sessionUid: 501,
@@ -271,6 +274,7 @@ describe("attach-only target selection (script transport, macOS)", () => {
     let i = 0;
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       now: () => T0,
       sessionUid: 501,
@@ -297,6 +301,7 @@ describe("attach-only target selection (script transport, macOS)", () => {
     let i = 0;
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       now: () => T0,
       sessionUid: 501,
@@ -339,6 +344,7 @@ describe("attach option validation", () => {
       () =>
         new ScriptInvocationTransport({
           platform: "darwin",
+          macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
           install: INSTALL,
           attach: {},
           adopt: { pid: 7, startedAt: T0, executable: EXE },
@@ -351,6 +357,7 @@ describe("attach option validation", () => {
       () =>
         new ScriptInvocationTransport({
           platform: "darwin",
+          macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
           install: INSTALL,
           attach: { targetPid: 0 },
         }),
@@ -372,6 +379,7 @@ describe("AfterEffects.attach", () => {
   it("refuses a launch-capable ScriptInvocationTransport instance", async () => {
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
     });
     expect(transport.attachOnly).toBe(false);
@@ -386,6 +394,7 @@ describe("AfterEffects.attach", () => {
     // assumed), which is still a typed AttachTargetError — never a spawn.
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       sessionUid: typeof process.getuid === "function" ? process.getuid() : 501,
       attach: {},
@@ -405,6 +414,7 @@ describe("AfterEffects.attach", () => {
     // worse than failing.
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       sessionUid: 501,
       attach: { targetPid: 111 },
@@ -418,6 +428,7 @@ describe("AfterEffects.attach", () => {
   it("rejects a public target.pid on an unpinned supplied transport", async () => {
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       sessionUid: 501,
       attach: {},
@@ -451,6 +462,7 @@ describe("AfterEffects.attach", () => {
     // rather than rejected, and still before anything is sent.
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       sessionUid: 501,
       attach: { targetPid: 7 },
@@ -515,6 +527,7 @@ describe("attach through the real driver (fake host script)", () => {
     let i = 0;
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       now: () => T0,
       sessionUid: 501,
@@ -569,6 +582,7 @@ describe("observationTargetPid (Issue #598)", () => {
   it("is null for a transport that was not built attach-only", () => {
     const transport = new ScriptInvocationTransport({
       platform: "darwin",
+      macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
       install: INSTALL,
       now: () => T0,
       sessionUid: 501,
