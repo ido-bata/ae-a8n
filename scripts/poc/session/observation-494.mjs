@@ -40,6 +40,10 @@ import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { admitRouteOrBlock } from "../../admission.mjs";
+
+await admitRouteOrBlock({ routeId: "native-raw-poc" });
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 const distCensus = resolve(repoRoot, "dist", "platform", "darwin", "observe", "window-census.js");

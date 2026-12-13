@@ -48,6 +48,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
+import { admitRouteOrBlock } from "../../admission.mjs";
+
+await admitRouteOrBlock({ routeId: "native-raw-poc" });
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");

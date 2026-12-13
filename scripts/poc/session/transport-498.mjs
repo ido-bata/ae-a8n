@@ -28,6 +28,10 @@ import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { admitRouteOrBlock } from "../../admission.mjs";
+
+await admitRouteOrBlock({ routeId: "native-raw-poc" });
+
 const here = dirname(fileURLToPath(import.meta.url));
 const distIndex = resolve(here, "..", "..", "..", "dist", "index.js");
 const distHostProcesses = resolve(here, "..", "..", "..", "dist", "driver", "hosts", "host-processes.js");

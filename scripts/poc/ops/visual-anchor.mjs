@@ -48,6 +48,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { admitRouteOrBlock } from "../../admission.mjs";
+
+await admitRouteOrBlock({ routeId: "native-raw-poc" });
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");

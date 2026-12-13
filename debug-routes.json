@@ -22,7 +22,7 @@
       "platform": "any",
       "backend": "ae-bridge",
       "version": "any",
-      "entrypoint": "src/api AfterEffects.launch",
+      "entrypoint": "src/api AfterEffects.launch; scripts/probe/startup.mjs",
       "owner": "ae-a8n",
       "scope": ["product API transport to real After Effects"],
       "allowlist": [],

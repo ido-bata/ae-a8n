@@ -89,11 +89,13 @@ fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した
 
 `status` / `prune` 等の local-only inspect 経路は admission 対象外（実機に触れない）。`scripts/poc/**` の個別入口は `native-raw-poc` route（unqualified）で既に BLOCKED 状態 — 個別 route 分割と wrapper 適用は各 route の資格化とセットで行う。#603/#596/#552 由来の実機入口（`input/press-552.mjs`, `input/focus-yield.mjs`, `session/*`）はこの record の対象内にあり、qualified route が発行されるまで起動不可。
 
+**2026-12-14 追記 — poc/probe 入口への admission 配線を実施**: 実機へ到達しうる `scripts/poc/**` 41 本全てと `scripts/probe/startup.mjs` の先頭で `admitRouteOrBlock` を呼び、route record 照合を launch/実入力の**前**に強制する（policy 上の BLOCKED から runtime refuse へ格上げ）。配線対象の選別は機構ベース — AE 起動・dist import・実入力 helper を持つ script のみ。`panel/extension.mjs` 等の local-only 5 本（file parse・extension source template）と `inprocess/proof.mjs`（file channel の prepare/ping のみ、AE 側起動は手動かつ script は process を生まない — fake AE を使う `test/driver/host/proof.test.ts` が実利用者）には適用しない。deny は `test/admission/poc-wiring.test.ts` が 13 入口を実 spawn して検証 — dist build 環境では `RouteAdmissionError: route "native-raw-poc" is unqualified` / `"ae-bridge-real-host" is unqualified` で exit 1、dist 無しでも fail-closed。
+
 **NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。独立 deadline enforcer（`deadline-watchdog.mjs`）は実装済みで controller-death を含む fault fixtures が green だが、real-host attempt に必要な**非逸脱 containment**（macOS では qualified-isolated-executor 相当）は依然 `unproven`。win32 の Job Object containment は ae-farm 由来の実機 qualification 済み機構を移植済みだが、ae-a8n の launch path への配線と route 資格化は未実施 — qualified な real-host route が存在しないため launch 経路自体が fail-closed で閉じている。
 
 ## D02 残作業
 
-1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。残りは `scripts/poc/**` 個別入口の route 分割（各 route の資格化とセット）。
+1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。`scripts/poc/**` 41 本 + `scripts/probe/startup.mjs` への wrapper 適用も実施済み（2026-12-14 追記）— 残りは各 route の個別資格化。
 2. ~~`watcher`/`orchestrator` 系の現存稼働を実測し、owned のみ停止。~~ → 2026-12-13 実測: `isolated-session/*`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*`, `focus-watch` に一致する process は 0 件（`ps aux` 全件走査）。停止対象なし。
 3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
-4. `inprocess/proof.mjs` / `probe/*.mjs` が CI・ローカル双方で実機を必要としないことを確認し、必要とするなら opt-in gate を明示。
+4. `inprocess/proof.mjs` / `probe/*.mjs` の実機依存を確認: `probe/startup.mjs` は AE launch を行うため admission 配線済み。`inprocess/proof.mjs` は file channel のみで process を生まず、fake AE test が利用者のため配線対象外と判断（route record は `unqualified` のまま — AE 側到達性が証明されるまで）。`probe/script-trust.mjs` は plist 読取のみで実機非依存。
