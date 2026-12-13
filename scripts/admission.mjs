@@ -43,8 +43,11 @@ export async function admitRouteOrBlock({ routeId, owner = "ae-a8n", backendVers
 }
 
 /**
- * Arm the independent deadline enforcer for an admitted route. The
- * caller owns `terminate` (owned-population kill) and `residual`
+ * Arm the in-process deadline enforcer for an admitted route. NOTE:
+ * this enforcer lives inside the calling process — it cannot survive
+ * controller death and is NOT sufficient alone for real-host attempts;
+ * pair it with `spawnIndependentWatchdog` or refuse. The caller owns
+ * `terminate` (owned-population kill) and `residual`
  * (zero-membership probe); target code must never reach either.
  * See src/admission/enforcer.ts for the contract.
  */
@@ -57,4 +60,38 @@ export async function armDeadlineEnforcer(effects) {
   }
   const { DeadlineEnforcer } = await import(join(REPO_ROOT, "dist", "admission", "enforcer.js"));
   return new DeadlineEnforcer(effects);
+}
+
+const WATCHDOG_MODULE = join(REPO_ROOT, "dist", "admission", "watchdog.js");
+
+/**
+ * Spawn the independent deadline watchdog (#636) — a detached process
+ * that owns T/D even if this orchestrator dies. This is the enforcer a
+ * qualified route requires; the in-process `armDeadlineEnforcer` above
+ * cannot survive controller death and must not be used as the sole
+ * deadline mechanism for real-host attempts.
+ *
+ * @param {object} options see src/admission/watchdog.ts `spawnDeadlineWatchdog`
+ */
+export async function spawnIndependentWatchdog(options) {
+  if (!existsSync(WATCHDOG_MODULE)) {
+    throw new Error(
+      "debug admission watchdog unavailable (dist/admission/watchdog.js missing) — " +
+        "run `npm run build`; refusing (fail-closed)",
+    );
+  }
+  const { spawnDeadlineWatchdog } = await import(WATCHDOG_MODULE);
+  return spawnDeadlineWatchdog({ ...options, dir: options.dir ?? join(REPO_ROOT, ".tmp", "admission") });
+}
+
+/** Read the watchdog verdict, waiting up to `timeoutMs`. Null = absent verdict = "unknown", never a pass. */
+export async function readIndependentVerdict(watchdog, timeoutMs) {
+  if (!existsSync(WATCHDOG_MODULE)) {
+    throw new Error(
+      "debug admission watchdog unavailable (dist/admission/watchdog.js missing) — " +
+        "run `npm run build`; refusing (fail-closed)",
+    );
+  }
+  const { readWatchdogVerdict } = await import(WATCHDOG_MODULE);
+  return readWatchdogVerdict(watchdog, timeoutMs);
 }
