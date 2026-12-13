@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
 const { AfterEffects } = await import(distIndex);
 const { psProcesses } = await import(distHostProcesses);
 
@@ -115,7 +115,7 @@ async function main() {
   };
 
   const { resolveInstall } = await import(
-    resolve(root, "dist", "driver", "install-path.js")
+    resolve(root, "dist", "driver", "hosts", "install-path.js")
   );
   const install = resolveInstall(process.platform, { installDir: options.install });
   const preexisting = inScopeAEPids(install);

@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
 
 const api = await import(distIndex);
 const { AfterEffects } = api;
@@ -152,7 +152,7 @@ async function main() {
 
   // --- Pre-flight: refuse if the target install already runs AE. ---
   const { resolveInstall, macAppBundle } = await import(
-    resolve(root, "dist", "driver", "install-path.js")
+    resolve(root, "dist", "driver", "hosts", "install-path.js")
   );
   const install = resolveInstall(process.platform, {
     installDir: options.install,

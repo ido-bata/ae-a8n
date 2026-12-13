@@ -55,9 +55,9 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
-const distPanels = resolve(root, "dist", "api", "panels.js");
-const distWindowOps = resolve(root, "dist", "api", "window-ops.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
+const distPanels = resolve(root, "dist", "api", "dialogs", "panels.js");
+const distWindowOps = resolve(root, "dist", "api", "scene", "window-ops.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
 const cli = resolve(root, "dist", "cli.js");
 const FOCUSED_SET_SOURCE = resolve(
   root,
@@ -199,7 +199,7 @@ async function main() {
 
   // --- Pre-flight: refuse if the target install already runs AE. ---
   const { resolveInstall } = await import(
-    resolve(root, "dist", "driver", "install-path.js")
+    resolve(root, "dist", "driver", "hosts", "install-path.js")
   );
   const install = resolveInstall(process.platform, { installDir: options.install });
   const preexisting = inScopeAEPids(install);

@@ -31,12 +31,12 @@ import { workspaceTimelineRect } from "../workspace/dock.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
-const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
-const distDispatcherTransport = resolve(root, "dist", "driver", "dispatcher-transport.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
+const distInstallPath = resolve(root, "dist", "driver", "hosts", "install-path.js");
+const distDispatcherTransport = resolve(root, "dist", "driver", "dispatch", "dispatcher-transport.js");
 const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
-const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
-const distMacSession = resolve(root, "dist", "driver", "mac-session.js");
+const distWindowOpsApi = resolve(root, "dist", "api", "scene", "window-ops.js");
+const distMacSession = resolve(root, "dist", "driver", "runtime", "mac-session.js");
 
 const api = await import(distIndex);
 const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;
