@@ -28,6 +28,10 @@ import { fileURLToPath } from "node:url";
 
 import { workspaceTimelineRect } from "../workspace/dock.mjs";
 
+import { admitRouteOrBlock } from "../../admission.mjs";
+
+await admitRouteOrBlock({ routeId: "native-raw-poc" });
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");

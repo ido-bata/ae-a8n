@@ -29,6 +29,10 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { admitRouteOrBlock } from "../admission.mjs";
+
+await admitRouteOrBlock({ routeId: "ae-bridge-real-host" });
 const here = dirname(fileURLToPath(import.meta.url));
 const distIndex = resolve(here, "..", "..", "dist", "index.js");
 const PROBE_SCRIPT = "a8n-g0-startup-probe.jsx";
