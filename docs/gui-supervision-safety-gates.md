@@ -9,9 +9,9 @@
 
 - **誤対象への mutation 経路は現時点で確認されなかった。** macOS の press は census 帰属 `"owned"` + frame 一致 + lease 内再帰属を必須とし（#330/#332 修正済み）、Windows は auto-safe class がゼロで press 経路が事実上不活性。fail-closed（監視なし・`unavailable`）側に倒れる gap のみ残る。
 - **新規の mutation 無効化 ticket は不要。** 安全性欠陥は全て既存 ticket が owner。
-- **未修正の安全関連 defect は #329 のみ**（Windows helper window の false blocked）。mutation ではなく誤報告方向の欠陥で、既存 ticket に受入条件を追記した。
+- **#329 は修正実装済み**（Windows app-chrome class の blocking 誤分類）。mutation ではなく誤報告方向の欠陥で、実機再検証のみ残る。
 - **#336 は診断 gap** であり対象誤認・誤操作に直結しない。A0/A1 ブロッカーにしない。
-- 残存 gap は「監視が存在しない/不完全」側（fail-closed）に集中: win32 dispatcher session、native-channel session（両 OS）、detached supervisor の win32、#329 の分類精度。
+- 残存 gap は「監視が存在しない/不完全」側（fail-closed）に集中: win32 dispatcher session、native-channel session（両 OS）、detached supervisor の win32、#329 の実機再検証。
 
 ## Issue 別 evidence / state / gate / owner
 
@@ -28,7 +28,7 @@
 | #322 | 起動直後の過渡的 AX 空で blocked 張り付き | PR #326 merge。`AX_SUSPECT_STARTUP_GRACE_MS = 5min`（gui-probe.ts:110）+ `processAgeMs`（`ps -o etime=`）。猶予内は degraded evidence のみ、経過後・年齢不明は従来通り blocking window を合成（fail-closed） | 同上 | 同上 | #322 |
 | #323 | win32: 第 2 AfterFX.exe で supervision が構造的に起動不能 | PR #328 merge。`#hostProcessesFrom`（script-invocation.ts:1433-1452）が `windowsSameInstall` で install path scope。`windowsProcesses` は全 AfterFX.exe を返すが in-scope 判定は install 単位。ownership evidence の誤帰属も install scope で解消 | 実機発見（device-windows、AE 2026+2027 同居）+ 修正は automated test | 修正実装済み・実機再検証は未確認 | #323 |
 | #324 | win32: WindowsGuiProbe 30s timeout 超過 + TimeoutError 実測乖離 | PR #327 merge。observer は `done`/`censusComplete`/`uiaComplete`/`timedOut` を NDJSON で報告、probe 側 deadline（40s）で有限化、`windowsGuiHostState` は完了証明なしを `unknown` に倒す（gui-probe.ts:415-438） | 実機発見 + 修正は automated test | 同上 | #324 |
-| #329 | win32: helper/invisible window が blocking 誤分類（DroverLord） | **未修正**。`isBlockingWindowsWindow`（gui-probe.ts:369-381）は visible かつ `#32770` または owner 無効化のみで判定し、helper class の除外・帰属精緻化なし。Windows auto-safe class はゼロのため誤 press リスクはないが、modal 解消後の false `blocked`/`recovering` 残留リスクは残る | 実機発見（device-windows）。修正なし | **open defect（信頼性ゲート）** | #329（受入条件を追記） |
+| #329 | win32: helper/invisible window が blocking 誤分類（DroverLord） | 修正実装済み。`isBlockingWindowsWindow`（gui-probe.ts）は `#32770` を先に判定し、計測済み app-chrome class（`DroverLord - Window Class`/`DroverLord - Frame Window` — AE 全 top-level window が名乗る class で、modal が owner を disable すると全 floating panel が disabled-owner signature を満たす）を blocking から除外。未計測 class は従来通り safe over-detection。Windows auto-safe class はゼロのため誤 press リスクはない | 実機発見（device-windows）+ 修正は automated test（probe.test.ts に #329 回帰 fixture）。実機再検証は未実施 | 修正実装済み・実機再検証は未確認 | #329 |
 | #330 | macOS multi-install: AX window listing が bundle で混同 | PR #331 + #332/#333 merge。AX window ごとに WindowServer census で `owned`/`foreign`/`unmatched` 帰属（gui-recovery.ts:100-138, 302-348）。`isPidAttributedWindow` で blocking/mutation evidence から除外。press は `expected.censusAttribution === "owned"` + frame 必須、lease 内で再帰属、座標 fallback も同ゲート（gui-recovery.ts:1218-1358） | 実機発見（AE 2026+2027 同居、`unix id` 指定は動作確認済み）+ 修正は automated test | 修正実装済み・実機再検証は未確認 | #330 |
 | #336 | diagnostics: CEPHtmlEngine crash report / CSXS ログ未収集 | **未修正**。`darwinDiagnosticSources`（session-diagnostics.ts:148-170）の `AE_PATH_PATTERN` は `after effects|afterfx|aerender` のみで `CEPHtmlEngine`・`~/Library/Logs/CSXS` を含まない | 実機観測（ty-plus E2E の wedge 事例） | 診断 gap（対象誤認に非直結） | #336 |
 | #406 | AE が起動 phase で AXChildren/AXWindows/UI elements を vend しないことがある（AXFocusedWindow のみ到達可能） | 本 PR。`window-ops` helper の `state` が `focusedWindow`（AXFocusedWindow の属性一式）と `axTrusted`（AXIsProcessTrusted）を報告。`ae.windowOps(locator, { focusedOnly: true })` で AXFocusedWindow + CGWindowList census 照合による observe-only resolve を追加。mutation は focusedOnly 下で gate の如何に関わらず refuse。`axSuspectReason`（gui-recovery.ts）と panel/window-ops の not-found hint で「列挙が空」を正直に報告 | **verified on real host**（非 vend は起動途中・readiness timeout の instance で観測。証跡 `docs/evidence/realhost-2026-11-27/`。起動完了後の instance は通常どおり vend することも同日確認）。`window-ops state` の `focusedWindow`/`axTrusted` 出力は実機 AE 2026/2027 双方で確認済み（`window-ops-state-ae2026.json`/`window-ops-state-ae2027.json`）。focusedOnly resolve・`axSuspectReason`・not-found hint は automated test（fake host）— 実機 AE への end-to-end 適用は未検証 | 修正実装済み（observe のみ）・mutation vehicle は未許可 | #406 |
@@ -48,7 +48,7 @@
 | TOCTOU | lease 保持下で press 直前に再帰属・再一覧。AX listing と press の間の窓は「狭いが残る」とコードが明記 | gui-recovery.ts:1314-1326 |
 | 観測不能を正常扱いしない | 維持・強化。census 不能・AX 全滅・unaccounted window・未完了 census は全て degraded/blocked/unknown に倒す。`axSuspect` は起動 grace（5min）のみ例外で、年齢不明は fail-closed | gui-probe.ts, windows gui-probe.ts:425-438 |
 | AX 非露出/過渡的空 | #321（AX-invisible modal を census frame で検出、2 連続確認）と #322（起動 grace）で両側をカバー。残る既知の死角: grace 内の真の AX-invisible modal は delayed detection（コードコメントで明記済み） | gui-probe.ts:91-110, 257-313 |
-| helper window | **#329 未修正**。Windows census の blocking 判定に helper class 除外がなく、modal 解消後の false blocked リスク | gui-probe.ts:369-381 |
+| helper window | #329 修正済み。計測済み app-chrome class（DroverLord 系）は blocking 判定から除外、未計測 helper は safe over-detection を維持 | gui-probe.ts `MEASURED_NON_DIALOG_CLASSES` |
 | 期限（bounded wait） | 維持。observer deadline、state deadline、monitor heartbeat staleness → `monitor-lost`。TimeoutError は実測経過を報告（#324） | windows gui-probe.ts:464-527, supervision/state.ts |
 | lease/monitor health | 維持。monitor lease 単一 writer、GUI lease 単一 mutator、分離した権限。detached supervisor も同一 lease で重複防止 | supervision/lease.ts, detached.ts, ADR-0005 §3 |
 
@@ -75,12 +75,13 @@
 - 解除条件: win32 dispatcher の attestation→monitor 配線の要否を spec で決め、native-channel pid の census 照合方針を決める。
 - 最小実機 PoC: win32 で `activateDispatcher` → attach session の `supervisionState()` が `unavailable` でなく観測状態を返すこと（#294 の検証欄に既出）。
 
-### G3. Windows blocking 分類の精度（#329）— open defect
+### G3. Windows blocking 分類の精度（#329）— 修正実装済み・実機再検証待ち
 
 - 根拠: helper/invisible window が `blocking:true` になると modal 解消後も `blocked`/`recovering` から復帰しない false blocked。安全方向（過剰検出）だが、真の modal と helper の区別がつかないと「有限時間で needs-human」の UX を損なう。
+- 実装: `isBlockingWindowsWindow` が計測済み app-chrome class（`DroverLord - Window Class`/`DroverLord - Frame Window`）を blocking から除外。`DroverLord` は Chromium helper ではなく **AE 自身の全 top-level window class**（frame + floating panel）であり、modal が main window を disable すると owner 経由で全 panel が blocking 化していた — 「2 blocking window(s)」観測の直接原因。`#32770` 判定を先に行うため真の dialog は不変、未計測 class は従来通り blocking（fail-safe）。
 - 既存 owner: #329。auto-safe class が Windows にゼロのため mutation リスクはなく、A0/A1 ブロッカーではない。
-- 解除条件: helper class（Chromium 系 `DroverLord` 等）の除外規則または「owner が modal でない helper は blocking にしない」判定を実装し、modal→解消で `resumed` へ戻ることを実機確認。
-- 最小実機 PoC: device-windows で `ui.alert` modal → Script Alert 検出 → 解消後に helper window のみ残る状態で phase が `running` に戻ること。
+- 解除条件: device-windows で modal→解消後に app chrome のみ残る状態で phase が `running`/`resumed` へ戻ることを実機確認。
+- 最小実機 PoC: device-windows で `ui.alert` modal → Script Alert 検出（blocking は 1 件のみ）→ 解消後に helper window のみ残る状態で phase が `running` に戻ること。
 
 ### G4. 診断証跡の網羅（#336）— 対象外分類
 
