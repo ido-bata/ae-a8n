@@ -19,8 +19,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const api = await import(resolve(root, "dist", "index.js"));
 const { AfterEffects } = api;
-const { psProcesses } = await import(resolve(root, "dist", "driver", "host-processes.js"));
-const { resolveInstall } = await import(resolve(root, "dist", "driver", "install-path.js"));
+const { psProcesses } = await import(resolve(root, "dist", "driver", "hosts", "host-processes.js"));
+const { resolveInstall } = await import(resolve(root, "dist", "driver", "hosts", "install-path.js"));
 
 function fail(m) { console.error(`poc-timeline-hold: ${m}`); process.exit(2); }
 

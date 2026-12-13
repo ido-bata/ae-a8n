@@ -33,12 +33,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
 const distGate = resolve(root, "dist", "panels", "gate.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
 const cli = resolve(root, "dist", "cli.js");
 
 const api = await import(distIndex);
 const { AfterEffects } = api;
-const { PanelError } = await import(resolve(root, "dist", "api", "panels.js"));
+const { PanelError } = await import(resolve(root, "dist", "api", "dialogs", "panels.js"));
 const { panelMutationGate } = await import(distGate);
 const { psProcesses } = await import(distHostProcesses);
 
@@ -185,7 +185,7 @@ async function main() {
 
   // --- Pre-flight: refuse if the target install already runs AE. ---
   const { resolveInstall } = await import(
-    resolve(root, "dist", "driver", "install-path.js")
+    resolve(root, "dist", "driver", "hosts", "install-path.js")
   );
   const install = resolveInstall(process.platform, {
     installDir: options.install,

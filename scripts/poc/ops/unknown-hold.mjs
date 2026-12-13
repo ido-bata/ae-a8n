@@ -18,7 +18,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const { AfterEffects } = await import(resolve(root, "dist", "index.js"));
 const { psProcesses } = await import(
-  resolve(root, "dist", "driver", "host-processes.js")
+  resolve(root, "dist", "driver", "hosts", "host-processes.js")
 );
 
 function parseArgs(argv) {
@@ -56,7 +56,7 @@ const emit = () => {
 };
 
 const { resolveInstall } = await import(
-  resolve(root, "dist", "driver", "install-path.js")
+  resolve(root, "dist", "driver", "hosts", "install-path.js")
 );
 const install = resolveInstall(process.platform, { installDir: options.install });
 const preexisting = psProcesses()

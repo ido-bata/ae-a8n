@@ -32,13 +32,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const { AfterEffects } = await import(resolve(root, "dist", "index.js"));
 const { psProcesses } = await import(
-  resolve(root, "dist", "driver", "host-processes.js")
+  resolve(root, "dist", "driver", "hosts", "host-processes.js")
 );
 const { resolveInstall } = await import(
-  resolve(root, "dist", "driver", "install-path.js")
+  resolve(root, "dist", "driver", "hosts", "install-path.js")
 );
 const { aeVersionFromInstallDir } = await import(
-  resolve(root, "dist", "driver", "dispatcher-transport.js")
+  resolve(root, "dist", "driver", "dispatch", "dispatcher-transport.js")
 );
 
 function parseArgs(argv) {

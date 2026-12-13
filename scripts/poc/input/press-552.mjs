@@ -35,8 +35,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
-const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
+const distInstallPath = resolve(root, "dist", "driver", "hosts", "install-path.js");
 
 const api = await import(distIndex);
 const { AfterEffects, TERMINATE_PERMIT } = api;

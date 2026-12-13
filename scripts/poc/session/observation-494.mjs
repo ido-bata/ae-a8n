@@ -42,8 +42,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
-const distCensus = resolve(repoRoot, "dist", "platform", "darwin", "window-census.js");
-const distHostProcesses = resolve(repoRoot, "dist", "driver", "host-processes.js");
+const distCensus = resolve(repoRoot, "dist", "platform", "darwin", "observe", "window-census.js");
+const distHostProcesses = resolve(repoRoot, "dist", "driver", "hosts", "host-processes.js");
 const axWindowsSrc = resolve(repoRoot, "scripts", "isolated-session", "swift", "ax", "ax-windows.swift");
 
 const { windowServerCensus, censusForPid } = await import(distCensus);

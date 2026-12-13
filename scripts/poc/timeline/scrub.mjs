@@ -43,11 +43,11 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
 const distIndex = resolve(root, "dist", "index.js");
-const distHostProcesses = resolve(root, "dist", "driver", "host-processes.js");
-const distInstallPath = resolve(root, "dist", "driver", "install-path.js");
+const distHostProcesses = resolve(root, "dist", "driver", "hosts", "host-processes.js");
+const distInstallPath = resolve(root, "dist", "driver", "hosts", "install-path.js");
 const distWindowOps = resolve(root, "dist", "windowops", "darwin.js");
-const distWindowOpsApi = resolve(root, "dist", "api", "window-ops.js");
-const distMacSession = resolve(root, "dist", "driver", "mac-session.js");
+const distWindowOpsApi = resolve(root, "dist", "api", "scene", "window-ops.js");
+const distMacSession = resolve(root, "dist", "driver", "runtime", "mac-session.js");
 
 const api = await import(distIndex);
 const { AfterEffects, windowServerCensus, execFileCensusRunner } = api;

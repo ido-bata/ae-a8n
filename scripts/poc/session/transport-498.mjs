@@ -30,8 +30,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const distIndex = resolve(here, "..", "..", "..", "dist", "index.js");
-const distHostProcesses = resolve(here, "..", "..", "..", "dist", "driver", "host-processes.js");
-const distCensus = resolve(here, "..", "..", "..", "dist", "platform", "darwin", "window-census.js");
+const distHostProcesses = resolve(here, "..", "..", "..", "dist", "driver", "hosts", "host-processes.js");
+const distCensus = resolve(here, "..", "..", "..", "dist", "platform", "darwin", "observe", "window-census.js");
 
 const api = await import(distIndex);
 const { psProcesses } = await import(distHostProcesses);

@@ -48,9 +48,9 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const distHostProcesses = resolve(here, "..", "..", "..", "dist", "driver", "host-processes.js");
+const distHostProcesses = resolve(here, "..", "..", "..", "dist", "driver", "hosts", "host-processes.js");
 const distInvocation = resolve(here, "..", "..", "..", "dist", "driver", "script-invocation.js");
-const distCensus = resolve(here, "..", "..", "..", "dist", "platform", "darwin", "window-census.js");
+const distCensus = resolve(here, "..", "..", "..", "dist", "platform", "darwin", "observe", "window-census.js");
 
 const { psProcesses } = await import(distHostProcesses);
 const { probeMacScriptingPlugin, MAC_DO_SCRIPT_FILE } = await import(distInvocation);
