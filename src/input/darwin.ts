@@ -18,10 +18,11 @@
  *     today) → the three-step focus proof BEFORE the first post. Nothing
  *     in this file checks the gate itself; do not call the ops
  *     directly from a mutation path.
- *   - `requestFocus` is intentionally unimplemented: #372 ships focus
- *     *readback* only. Any session-stream op will therefore refuse
- *     `focus-unproven` until a focus-request channel lands — that is
- *     the honest fail-closed state, not a bug.
+ *   - `requestFocus` activates the target app and sets window/element
+ *     AX focus through `input-focus request` (#657). The helper's
+ *     receipt is evidence only — `proveSessionStreamFocus` still
+ *     decides on its own readback, and every mutation class stays
+ *     refused by `inputMutationGate()` today.
  *   - `CGEventPostToPid` (`to-pid`) exists in the helper for the T001
  *     experiment but is deliberately NOT exposed on the poster: its IME
  *     pass-through behavior is unverified, and the contract has no
@@ -48,6 +49,7 @@ import type { InputFocusOps } from "./focus.js";
 import type { InputClipboardOps, InputImeOps } from "./runner.js";
 import type {
   ClipboardSnapshot,
+  ExpectedFocus,
   FocusHolder,
   InputMouseEvent,
   InputPoster,
@@ -415,11 +417,56 @@ export function darwinImeAvailability(
 // MARK: - InputFocusOps
 
 /**
- * Focus readback via `input-focus read`. `requestFocus` throws: #372
- * ships readback only, so session-stream ops refuse `focus-unproven`
- * rather than posting into an unproven holder.
+ * The `input-focus request` receipt: what the helper says it set.
+ * Evidence only — `proveSessionStreamFocus` re-reads the holder and
+ * stays the verdict (spec §5.3).
+ */
+type FocusRequestReceipt = {
+  readonly activated?: unknown;
+  readonly elementSet?: unknown;
+};
+
+/**
+ * Focus readback via `input-focus read`; request via `input-focus
+ * request` (#657): activate the app, set the main window's
+ * AXMain/AXFocused, and — when `expected.element` names an elementPath —
+ * set that element's AXFocused. A receipt that does not confirm the
+ * request throws `DarwinInputError`, which the proof maps to
+ * `focus-unproven` before anything posts.
+ *
+ * `restoreFocus` re-activates the previous holder's pid — pid-level
+ * granularity only: which element inside that app held focus is not
+ * restored, and the cleanup record says so through the same receipt
+ * contract rather than claiming element-level restore.
  */
 export function darwinFocusOps(exec: DarwinInputExec): InputFocusOps {
+  const request = (pid: number, element: string | null): void => {
+    if (!Number.isInteger(pid) || pid <= 0) {
+      throw new DarwinInputError("input-focus", 2, "request expects a positive integer pid");
+    }
+    const args = ["request", "--pid", String(pid)];
+    if (element !== null) {
+      args.push("--element", element);
+    }
+    const result = run(exec, "input-focus", args);
+    const parsed = parseJson<FocusRequestReceipt>("input-focus", result.stdout);
+    if (parsed.activated !== true) {
+      throw new DarwinInputError(
+        "input-focus",
+        1,
+        "the helper receipt does not confirm app activation — " +
+          "refusing rather than posting into an unproven holder",
+      );
+    }
+    if (element !== null && parsed.elementSet !== true) {
+      throw new DarwinInputError(
+        "input-focus",
+        1,
+        "the helper receipt does not confirm the element AXFocused set — " +
+          "refusing rather than posting into an unproven element",
+      );
+    }
+  };
   return {
     readFocusHolder() {
       const result = run(exec, "input-focus", ["read"]);
@@ -438,14 +485,11 @@ export function darwinFocusOps(exec: DarwinInputExec): InputFocusOps {
       };
       return holder;
     },
-    requestFocus() {
-      throw new DarwinInputError(
-        "input-focus",
-        2,
-        "focus request is not implemented on darwin in this slice " +
-          "(#372 ships readback only); session-stream ops will refuse " +
-          "focus-unproven — fail-closed by design",
-      );
+    requestFocus(expected: ExpectedFocus) {
+      request(expected.pid, expected.element);
+    },
+    restoreFocus(holder: FocusHolder) {
+      request(holder.pid, null);
     },
   };
 }

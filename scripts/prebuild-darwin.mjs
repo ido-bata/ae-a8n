@@ -83,20 +83,16 @@ function swiftSubdir(name) {
 /** Vendor groups: output dir name → swift sources, in build order. */
 const GROUPS = [
   {
-    // Same sources `DARWIN_WINDOW_OPS_SOURCES` hashes for its compile cache.
+    // Same sources `DARWIN_WINDOW_OPS_SOURCES` hashes for its compile
+    // cache, plus #580's menu-ax. One group per output dir: a second
+    // group sharing `dir` would rmSync the first group's binaries.
     dir: "darwin-display",
-    sources: ["window-ops", "input-focus"],
+    sources: ["window-ops", "input-focus", "menu-ax"],
   },
   {
     // Same names `DARWIN_HELPER_NAMES` hashes for the input compile cache.
     dir: "darwin-hid",
     sources: INPUT_HELPER_NAMES,
-  },
-  {
-    // #580: the compiled menu-bar vehicle — the osascript System Events
-    // walk is minutes-scale on AE's ~1200-item tree.
-    dir: "darwin-display",
-    sources: ["menu-ax"],
   },
 ];
 

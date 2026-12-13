@@ -238,9 +238,9 @@ function macCompViewOps(
       },
     },
     // No session-stream poster is wired in production yet: the B-IME
-    // poster/focus vehicle (#372 ships readback only) and the
-    // global-input authorization grant path do not exist. `via:
-    // "shortcut"` therefore refuses honestly.
+    // poster/focus vehicle exists but `inputMutationGate()` refuses
+    // every mutation class until the A-SAFETY audit clears it.
+    // `via: "shortcut"` therefore refuses honestly.
     sessionStream: seams.sessionStream,
   };
 }

@@ -403,12 +403,73 @@ describe("darwinFocusOps", () => {
     expect(darwinFocusOps(exec).readFocusHolder()).toBeNull();
   });
 
-  it("requestFocus refuses — readback only in this slice", () => {
-    const { exec } = fakeExec();
+  it("requestFocus activates through input-focus request (#657)", () => {
+    const { exec, calls } = fakeExec(() =>
+      okJson(
+        '{"requested":true,"pid":4242,"activated":true,"windowSet":true,' +
+          '"element":null,"elementSet":null,"detail":null}',
+      ),
+    );
     const ops = darwinFocusOps(exec);
+    expect(() => ops.requestFocus({ pid: 4242, element: null })).not.toThrow();
+    expect(calls[0]).toEqual({
+      helper: "input-focus",
+      args: ["request", "--pid", "4242"],
+    });
+  });
+
+  it("requestFocus passes an element path through as --element", () => {
+    const { exec, calls } = fakeExec(() =>
+      okJson('{"activated":true,"elementSet":true}'),
+    );
+    void darwinFocusOps(exec).requestFocus({
+      pid: 7,
+      element: "AXWindow[0]/AXTextField[1]",
+    });
+    expect(calls[0]).toEqual({
+      helper: "input-focus",
+      args: [
+        "request",
+        "--pid",
+        "7",
+        "--element",
+        "AXWindow[0]/AXTextField[1]",
+      ],
+    });
+  });
+
+  it("requestFocus throws when the receipt does not confirm the request", () => {
+    const notActivated = fakeExec(() =>
+      okJson('{"activated":false,"elementSet":null}'),
+    );
     expect(() =>
-      ops.requestFocus({ pid: 1, element: null }),
-    ).toThrow(/not implemented on darwin/);
+      darwinFocusOps(notActivated.exec).requestFocus({ pid: 1, element: null }),
+    ).toThrow(DarwinInputError);
+
+    const elementRefused = fakeExec(() =>
+      okJson('{"activated":true,"elementSet":false}'),
+    );
+    expect(() =>
+      darwinFocusOps(elementRefused.exec).requestFocus({
+        pid: 1,
+        element: "AXWindow[0]",
+      }),
+    ).toThrow(/element AXFocused/);
+  });
+
+  it("restoreFocus re-activates the previous holder's pid", () => {
+    const { exec, calls } = fakeExec(() => okJson('{"activated":true}'));
+    const ops = darwinFocusOps(exec);
+    void ops.restoreFocus?.({
+      pid: 88,
+      element: "AXWindow[0]",
+      app: "Finder",
+      observedAt: "2026-01-01T00:00:00Z",
+    });
+    expect(calls[0]).toEqual({
+      helper: "input-focus",
+      args: ["request", "--pid", "88"],
+    });
   });
 });
 
@@ -454,6 +515,10 @@ describe("isolated-session input helpers", () => {
     const focus = readFileSync(join(SCRIPT_DIR, "input-focus.swift"), "utf-8");
     expect(focus).toContain("kAXFocusedUIElementAttribute");
     expect(focus).toContain("kAXFocusedWindowAttribute");
+    // #657: the request verb is the mutation half — activation plus
+    // window/element AX focus, receipt-shaped and gate-bounded.
+    expect(focus).toContain("kAXMainAttribute");
+    expect(focus).toContain("resolveElementPath");
   });
 
   // Compile + argument-validation on a real macOS toolchain. Every case
@@ -497,6 +562,10 @@ describe("isolated-session input helpers", () => {
           ["input-focus", []],
           ["input-focus", ["bogus"]],
           ["input-focus", ["read", "--pid", "abc"]],
+          ["input-focus", ["request"]],
+          ["input-focus", ["request", "--pid", "abc"]],
+          ["input-focus", ["request", "--pid", "1", "--element"]],
+          ["input-focus", ["request", "--pid", "1", "--settle-ms", "abc"]],
         ];
         for (const [helper, args] of usageCases) {
           const result = run(helper, args);

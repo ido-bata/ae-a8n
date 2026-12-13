@@ -794,9 +794,10 @@ export class Input {
 
   /**
    * Request and verify focus on the resolved surface (spec §6 `focus`).
-   * Target-scoped mutate-gui: gated; on darwin the focus-*request*
-   * channel is not implemented, so the honest verdict today is a
-   * `focus-unproven`/`refused` record, never a blind post.
+   * Target-scoped mutate-gui: gated; the darwin request channel exists
+   * (#657) but `inputMutationGate()` still refuses every mutation class,
+   * so the honest verdict today is a `refused` record, never a blind
+   * post.
    */
   focus(): Promise<InputAuditRecord> {
     return this.#run((deps, target) => {
