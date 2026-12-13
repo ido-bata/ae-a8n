@@ -3602,7 +3602,7 @@
       "refuseConditions": [
         "mutation-gate-refused"
       ],
-      "reason": "mutate-gui class still gated off by timelineMutationGate() — the 2026-12-03 A-SAFETY disposition permitted scrub only; calibrate-ruler's exploratory probe drags await disposition covering the probe class (issue #603). The comp.time-guided algorithm is implemented and automated-tested; supplying ScrubRequest.ruler remains the permitted path",
+      "reason": "mutate-gui class still gated off by timelineMutationGate() — the 2026-12-03 A-SAFETY disposition permitted scrub only; calibrate-ruler's exploratory probe drags await disposition covering the probe class (issue #603). The comp.time-guided algorithm is implemented and automated-tested under the #660 hardened contract (bounded ruler-only region, per-act positive ownership, typed delivery outcomes, monotonic budgets, dual-slope + confirming-click validation, provenance-bound freshness); supplying ScrubRequest.ruler remains the permitted path",
       "evidenceRef": "specs/workspace-editing.md",
       "gateProbe": {
         "allowed": false,
