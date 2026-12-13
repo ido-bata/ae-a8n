@@ -3590,6 +3590,49 @@
     },
     {
       "capability": "timeline",
+      "op": "calibrateRuler",
+      "platforms": [
+        "macos"
+      ],
+      "support": "partial",
+      "supportRaw": "unavailable",
+      "verificationLevel": "automated test",
+      "verificationRaw": "automated test",
+      "gate": "timelineMutationGate",
+      "refuseConditions": [
+        "mutation-gate-refused"
+      ],
+      "reason": "mutate-gui class still gated off by timelineMutationGate() — the 2026-12-03 A-SAFETY disposition permitted scrub only; calibrate-ruler's exploratory probe drags await disposition covering the probe class (issue #603). The comp.time-guided algorithm is implemented and automated-tested; supplying ScrubRequest.ruler remains the permitted path",
+      "evidenceRef": "specs/workspace-editing.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "timeline calibrate-ruler remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; calibrate-ruler/select-row/navigate-keyframe await real-host verification of their probe volume and DOM oracles (spec §11, issue #603)"
+      }
+    },
+    {
+      "capability": "timeline",
+      "op": "calibrateRuler",
+      "platforms": [
+        "windows"
+      ],
+      "support": "unsupported",
+      "supportRaw": "unsupported",
+      "verificationLevel": "implemented",
+      "verificationRaw": "implemented",
+      "gate": "timelineMutationGate",
+      "refuseConditions": [
+        "mutation-gate-refused",
+        "unsupported:windows"
+      ],
+      "reason": "timeline operations are implemented for macOS only in this slice; no Windows timeline vehicle exists or is verified",
+      "evidenceRef": "specs/workspace-editing.md",
+      "gateProbe": {
+        "allowed": false,
+        "reason": "timeline calibrate-ruler remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; calibrate-ruler/select-row/navigate-keyframe await real-host verification of their probe volume and DOM oracles (spec §11, issue #603)"
+      }
+    },
+    {
+      "capability": "timeline",
       "op": "navigateKeyframe",
       "platforms": [
         "macos"
@@ -3606,7 +3649,7 @@
       "evidenceRef": "specs/workspace-editing.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline navigate-keyframe remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
+        "reason": "timeline navigate-keyframe remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; calibrate-ruler/select-row/navigate-keyframe await real-host verification of their probe volume and DOM oracles (spec §11, issue #603)"
       }
     },
     {
@@ -3628,7 +3671,7 @@
       "evidenceRef": "specs/workspace-editing.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline navigate-keyframe remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
+        "reason": "timeline navigate-keyframe remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; calibrate-ruler/select-row/navigate-keyframe await real-host verification of their probe volume and DOM oracles (spec §11, issue #603)"
       }
     },
     {
@@ -3719,7 +3762,7 @@
       "evidenceRef": "specs/workspace-editing.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline select-row remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
+        "reason": "timeline select-row remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; calibrate-ruler/select-row/navigate-keyframe await real-host verification of their probe volume and DOM oracles (spec §11, issue #603)"
       }
     },
     {
@@ -3741,7 +3784,7 @@
       "evidenceRef": "specs/workspace-editing.md",
       "gateProbe": {
         "allowed": false,
-        "reason": "timeline select-row remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; select-row/navigate-keyframe await real-host verification of their DOM oracles (spec §11, issue #603)"
+        "reason": "timeline select-row remains a mutate-gui class the A-SAFETY audit (docs/gui-supervision-safety-gates.md, timeline mutation section) has not cleared: only scrub was permitted by the 2026-12-03 disposition; calibrate-ruler/select-row/navigate-keyframe await real-host verification of their probe volume and DOM oracles (spec §11, issue #603)"
       }
     },
     {

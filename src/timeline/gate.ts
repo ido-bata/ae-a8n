@@ -27,9 +27,10 @@ import type { TimelineMutationGate, TimelineOperation } from "./controller.js";
  * (`docs/evidence/realhost-2026-12-02/timeline-channel-matrix-509-manual.json`)
  * and the automated calibrate run
  * (`docs/evidence/realhost-2026-12-02/timeline-calibrate-509-auto.json`,
- * outcome `calibrated`). `select-row` and `navigate-keyframe` stay
- * refused: their DOM oracles (selection readback, keyframe landing)
- * have no real-host verification yet.
+ * outcome `calibrated`). `calibrate-ruler`, `select-row` and
+ * `navigate-keyframe` stay refused: calibration probes are exploratory
+ * cursor motion beyond a single aimed scrub act, and the selection /
+ * keyframe DOM oracles have no real-host verification yet (#603).
  */
 const PERMITTED_OPS: ReadonlySet<TimelineOperation> = new Set(["scrub"]);
 
@@ -51,8 +52,9 @@ export function timelineMutationGate(): TimelineMutationGate {
         `timeline ${op} remains a mutate-gui class the A-SAFETY audit ` +
         "(docs/gui-supervision-safety-gates.md, timeline mutation section) " +
         "has not cleared: only scrub was permitted by the 2026-12-03 " +
-        "disposition; select-row/navigate-keyframe await real-host " +
-        "verification of their DOM oracles (spec §11, issue #603)",
+        "disposition; calibrate-ruler/select-row/navigate-keyframe await " +
+        "real-host verification of their probe volume and DOM oracles " +
+        "(spec §11, issue #603)",
     };
   };
 }
