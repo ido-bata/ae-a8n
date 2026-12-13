@@ -13,7 +13,13 @@
 
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// Dynamic `import()` of an absolute path only works on POSIX — on
+// Windows the path parses as a `d:` URL scheme. Route every dist
+// import through a file:// URL so the fail-closed gate refuses (or
+// admits) identically on every host.
+const importDist = (path) => import(pathToFileURL(path).href);
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GATE_MODULE = join(REPO_ROOT, "dist", "admission", "gate.js");
@@ -37,7 +43,7 @@ export async function admitRouteOrBlock({ routeId, owner = "ae-a8n", backendVers
         `run \`npm run build\`; refusing route "${routeId}" (fail-closed)`,
     );
   }
-  const { RouteGate } = await import(GATE_MODULE);
+  const { RouteGate } = await importDist(GATE_MODULE);
   const gate = RouteGate.bundled();
   return gate.admit(routeId, owner, backendVersion);
 }
@@ -58,7 +64,7 @@ export async function armDeadlineEnforcer(effects) {
         "run `npm run build`; refusing (fail-closed)",
     );
   }
-  const { DeadlineEnforcer } = await import(join(REPO_ROOT, "dist", "admission", "enforcer.js"));
+  const { DeadlineEnforcer } = await importDist(join(REPO_ROOT, "dist", "admission", "enforcer.js"));
   return new DeadlineEnforcer(effects);
 }
 
@@ -80,7 +86,7 @@ export async function spawnIndependentWatchdog(options) {
         "run `npm run build`; refusing (fail-closed)",
     );
   }
-  const { spawnDeadlineWatchdog } = await import(WATCHDOG_MODULE);
+  const { spawnDeadlineWatchdog } = await importDist(WATCHDOG_MODULE);
   return spawnDeadlineWatchdog({ ...options, dir: options.dir ?? join(REPO_ROOT, ".tmp", "admission") });
 }
 
@@ -92,7 +98,7 @@ export async function readIndependentVerdict(watchdog, timeoutMs) {
         "run `npm run build`; refusing (fail-closed)",
     );
   }
-  const { readWatchdogVerdict } = await import(WATCHDOG_MODULE);
+  const { readWatchdogVerdict } = await importDist(WATCHDOG_MODULE);
   return readWatchdogVerdict(watchdog, timeoutMs);
 }
 
@@ -115,6 +121,6 @@ export async function spawnJobObjectWatchdog(options) {
         "run `npm run build`; refusing (fail-closed)",
     );
   }
-  const { spawnJobObjectWatchdog: spawn } = await import(JOBWATCHDOG_MODULE);
+  const { spawnJobObjectWatchdog: spawn } = await importDist(JOBWATCHDOG_MODULE);
   return spawn({ ...options, dir: options.dir ?? join(REPO_ROOT, ".tmp", "admission") });
 }
