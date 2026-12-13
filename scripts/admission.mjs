@@ -95,3 +95,26 @@ export async function readIndependentVerdict(watchdog, timeoutMs) {
   const { readWatchdogVerdict } = await import(WATCHDOG_MODULE);
   return readWatchdogVerdict(watchdog, timeoutMs);
 }
+
+const JOBWATCHDOG_MODULE = join(REPO_ROOT, "dist", "admission", "jobwatchdog.js");
+
+/**
+ * Spawn the Windows Job Object watchdog (#636) — the win32 counterpart
+ * of `spawnIndependentWatchdog`. Pre-launch mode: it creates the named
+ * job, waits for the launcher's spawn record, assigns the suspended
+ * target, and only then arms T/D. Check `watchdog.assigned` before
+ * treating the attempt as contained; on false the target must be
+ * killed and the attempt refused — containment is never assumed.
+ *
+ * @param {object} options see src/admission/jobwatchdog.ts `spawnJobObjectWatchdog`
+ */
+export async function spawnJobObjectWatchdog(options) {
+  if (!existsSync(JOBWATCHDOG_MODULE)) {
+    throw new Error(
+      "debug admission job watchdog unavailable (dist/admission/jobwatchdog.js missing) — " +
+        "run `npm run build`; refusing (fail-closed)",
+    );
+  }
+  const { spawnJobObjectWatchdog: spawn } = await import(JOBWATCHDOG_MODULE);
+  return spawn({ ...options, dir: options.dir ?? join(REPO_ROOT, ".tmp", "admission") });
+}

@@ -15,8 +15,9 @@
  * answered separately by `containment.ts` — still `unproven` for
  * real-host routes, which is why they stay refused.
  *
- * Scope: POSIX only. Windows Job Object enforcement is not ported
- * here; win32 routes remain unqualified regardless.
+ * Scope: POSIX only. Windows uses the Job Object enforcer in
+ * `jobwatchdog.ts` + `scripts/job-watchdog.ps1` instead; win32 routes
+ * still require that path's `assigned` confirmation before launch.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -34,7 +35,10 @@ export type WatchdogOutcome =
 export type WatchdogVerdict = {
   readonly outcome: WatchdogOutcome;
   /** What the watchdog enforced against: a POSIX process group or a cgroup v2 path. Absent only for spawn-timeout verdicts that never learned a target. */
-  readonly target?: { readonly pgid: number } | { readonly cgroup: string };
+  readonly target?:
+    | { readonly pgid: number }
+    | { readonly cgroup: string }
+    | { readonly job: string };
   readonly firedAt: number | null;
   readonly verifiedAt: number | null;
   readonly residual: "zero" | "present" | "unknown";
@@ -239,7 +243,8 @@ function isTarget(value: unknown): value is WatchdogVerdict["target"] {
   const record = value as Record<string, unknown>;
   const pgid = typeof record["pgid"] === "number";
   const cgroup = typeof record["cgroup"] === "string";
-  return [pgid, cgroup].filter(Boolean).length === 1;
+  const job = typeof record["job"] === "string";
+  return [pgid, cgroup, job].filter(Boolean).length === 1;
 }
 
 function isVerdict(value: unknown): value is WatchdogVerdict {
