@@ -73,12 +73,14 @@
 | --- | --- |
 | `routes.ts` | route record の parse/検証と `admitRoute` — owner/scope/platform/backend version/qualification を照合し、未記録・不明・未資格は全て拒否 |
 | `containment.ts` | 宣言された containment が当該 platform/backend で**強制可能か**を評価。macOS の process-group は setsid/launchd/XPC 脱出を封じないため host-native GUI では `unproven`（=BLOCKED） |
-| `enforcer.ts` | 独立 deadline enforcer — monotonic T/D、terminate/residual probe は caller 所有の effect として注入、target code から disarm/extend 不可。`settle()` は T のみ解除し D の残存証明は維持。late D は `deadline-violation` |
+| `enforcer.ts` | in-process deadline enforcer — monotonic T/D、terminate/residual probe は caller 所有の effect として注入、target code から disarm/extend 不可。`settle()` は T のみ解除し D の残存証明は維持。late D は `deadline-violation`。**controller と同一 process のため controller death を生き残れない** — real-host attempt の唯一の deadline 機構には使えない |
+| `watchdog.ts` + `scripts/deadline-watchdog.mjs` | **独立 deadline enforcer** — detached process として spawn され、自身の session を持つため caller/orchestrator の死亡後も T で owned population を terminate、D で residual を検証して verdict JSON を書く。pgid / cgroup-v2 subtree / spawn-file（起動前 arm、T/D は spawn 記録の `at` から計測）の 3 target mode、nonce による stale verdict 排除。POSIX のみ — win32 の Job Object enforcer は未移植で win32 route は資格化しない |
+| `scripts/prelaunch-gate.mjs` | cgroup-v2 route 用の pre-exec gate — `NODE_OPTIONS=--import` preload として target の第 1 命令を block し、armed marker + cgroup membership 確認後にのみ実行を許す。spawn-file mode と組み合わせて「T/D arm 前に target code が走る」窓を閉じる |
 | `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で quarantine、`reconcile()` まで再 admission 拒否 |
 
 `debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
 
-fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）と `test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
+fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）、`test/admission/watchdog.test.ts`（実 process を使った独立 enforcer 検証: settle→completed、T で timeout-terminated、**controller death 後も T/D が発火**、detached-helper escape が group kill を生き残ることの実証、SIGTERM 無視への SIGKILL fallback、suspicious pgid 拒否、spawn-file の `at` 起点計測と nonce echo、spawn 記録欠落時の spawn-timeout verdict）、`test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
 
 ## D04 実機入口の境界接続（実施済み範囲）
 
@@ -86,7 +88,7 @@ fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した
 
 `status` / `prune` 等の local-only inspect 経路は admission 対象外（実機に触れない）。`scripts/poc/**` の個別入口は `native-raw-poc` route（unqualified）で既に BLOCKED 状態 — 個別 route 分割と wrapper 適用は各 route の資格化とセットで行う。#603/#596/#552 由来の実機入口（`input/press-552.mjs`, `input/focus-yield.mjs`, `session/*`）はこの record の対象内にあり、qualified route が発行されるまで起動不可。
 
-**NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。現時点で qualified な real-host route は存在しないため、これらは構造的に実行不能 — 実施にはまず enforceable containment（macOS では qualified-isolated-executor 相当）と独立 oracle が必要。
+**NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。独立 deadline enforcer（`deadline-watchdog.mjs`）は実装済みで controller-death を含む fault fixtures が green だが、real-host attempt に必要な**非逸脱 containment**（macOS では qualified-isolated-executor 相当、Linux では delegated cgroup-v2 + prelaunch-gate）は依然 `unproven` — qualified な real-host route が存在しないため launch 経路自体が fail-closed で閉じている。
 
 ## D02 残作業
 
