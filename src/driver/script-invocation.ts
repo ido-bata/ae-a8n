@@ -1285,6 +1285,12 @@ export class ScriptInvocationTransport implements HostTransport {
       if (this.#mainWindowVisible(this.#install.executable)) {
         return true;
       }
+      // #648: a tracked host proven gone ends the wait now — polling on
+      // cannot bring it back. "gone" is only ever a proven absence;
+      // "unknown" keeps waiting exactly as before.
+      if (this.hostState() === "gone") {
+        return false;
+      }
       if (Date.now() >= deadline) {
         return false;
       }
@@ -1355,6 +1361,15 @@ export class ScriptInvocationTransport implements HostTransport {
     let loadedStreak = 0;
     let unknownSince: number | null = null;
     for (;;) {
+      // #648: a tracked host proven gone ends the wait now — polling on
+      // cannot bring it back, and the remaining budget is better spent
+      // classifying the failure. Without this a dead spawned pid degrades
+      // through the "unknown" grace and the wait burns half the budget
+      // before the probe even runs. "gone" is only ever a proven
+      // absence; "unknown" keeps waiting exactly as before.
+      if (this.hostState() === "gone") {
+        return false;
+      }
       const pid = this.#scriptableTargetPid();
       let state: ScriptingPluginState = "unknown";
       if (pid !== null) {

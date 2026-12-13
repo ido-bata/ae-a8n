@@ -167,3 +167,58 @@ describe("readiness probe retry (#631)", () => {
     expect(transport.attempts).toBe(1);
   });
 });
+
+/**
+ * Host-gone abort during the probe wait (#648): run9 showed a spawned pid
+ * vanish mid-timeout while a foreign pid appeared — the probe could not
+ * tie the timeout to a dead host and burned the whole readiness budget.
+ * `abortOnHostGone` ends the wait on the first proven "gone" instead.
+ */
+describe("readiness probe host-gone abort (#648)", () => {
+  /**
+   * A fake host whose invoke never answers on its own — it only settles
+   * when the call's abort signal fires, like a real transport waiting on
+   * a host that stopped existing.
+   */
+  class HangingInvokeTransport extends FakeAfterEffectsTransport {
+    override invoke(
+      _entryScriptPath: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<void> {
+      return new Promise((_, reject) => {
+        options?.signal?.addEventListener("abort", () =>
+          reject(new Error("invocation abandoned: the call's deadline passed")),
+        );
+      });
+    }
+  }
+
+  it("ends the probe wait as soon as the host is proven gone, not at the deadline", async () => {
+    const transport = new HangingInvokeTransport();
+    transport.hostStateKind = "gone";
+    const driver = makeDriver(transport, { readinessTimeoutMs: 30_000 });
+
+    const began = Date.now();
+    const error = (await driver.start().catch((thrown: unknown) => thrown)) as Error;
+
+    // ~1 s supervision poll, nowhere near the 30 s budget.
+    expect(Date.now() - began).toBeLessThan(10_000);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).not.toBe("TimeoutError");
+    const launch = launchEvent();
+    expect(launch?.status).toBe("error");
+  });
+
+  it("keeps waiting — and times out honestly — while the host state is only unknown", async () => {
+    const transport = new HangingInvokeTransport();
+    transport.hostStateKind = "unknown";
+    const driver = makeDriver(transport, { readinessTimeoutMs: 300 });
+
+    const began = Date.now();
+    const error = (await driver.start().catch((thrown: unknown) => thrown)) as Error;
+
+    // "unknown" is not a death certificate: the deadline still decides.
+    expect(error.name).toBe("TimeoutError");
+    expect(Date.now() - began).toBeLessThan(10_000);
+  });
+});

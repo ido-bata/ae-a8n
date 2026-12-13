@@ -1227,18 +1227,20 @@ describe("macOS scriptability gate (issue #485)", () => {
     expect(seen).toEqual([42, 42]);
   });
 
-  it("does not probe a pid the process list no longer attributes to this install", async () => {
+  it("fails the wait when the spawned pid leaves the census — gone is proven, not guessed (#648)", async () => {
     const { fn, seen } = scriptedStates(["loaded"]);
     // launch() records pid 42, but the census never lists it again: the
-    // probe must not inspect a reused pid, so the wait degrades instead of
-    // answering for a stranger.
+    // spawned host is provably gone, so the wait ends immediately rather
+    // than degrading through the unknown grace — and the probe still
+    // never inspects a pid the census no longer attributes to this
+    // install, so it cannot answer for a stranger.
     const t = gatedTransport({
       states: fn,
       processes: () => [],
       launchMacHost: () => Promise.resolve(42),
     });
     await t.launch();
-    await expect(t.awaitScriptable(400)).resolves.toBe(true);
+    await expect(t.awaitScriptable(400)).resolves.toBe(false);
     expect(seen).toEqual([]);
   });
 });
