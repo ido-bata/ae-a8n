@@ -198,6 +198,24 @@ describe("windowsGuiWindowToDialog / isBlockingWindowsWindow", () => {
     expect(isBlockingWindowsWindow(census({ visible: false, ownerEnabled: false }))).toBe(false);
   });
 
+  it("never marks measured app-chrome classes blocking, even under a disabled owner (#329)", () => {
+    // device-windows evidence: a floating `DroverLord - Window Class`
+    // panel owned by the modal-disabled main window was counted as a
+    // second blocking window next to the real #32770 Script Alert.
+    for (const className of ["DroverLord - Window Class", "DroverLord - Frame Window"]) {
+      const chrome = census({ className, ownerEnabled: false });
+      expect(isBlockingWindowsWindow(chrome)).toBe(false);
+      expect(windowsGuiWindowToDialog(chrome, undefined).blocking).toBe(false);
+    }
+  });
+
+  it("still marks an unmeasured class blocking under a disabled owner (#329)", () => {
+    // Only measured chrome is excluded: an unknown helper keeps the
+    // safe over-detection until census evidence classifies it.
+    const unknown = census({ className: "SomeHelper_Window", ownerEnabled: false });
+    expect(isBlockingWindowsWindow(unknown)).toBe(true);
+  });
+
   it("maps UIA control type, texts and buttons through", () => {
     const uia = {
       ok: true as const,
@@ -349,6 +367,55 @@ describe("WindowsGuiProbe", () => {
     expect(snapshot.degraded).toBeDefined();
     const blockingInfo = snapshotToBlocking(snapshot);
     expect(blockingInfo.windows.find((window) => window.blocking)?.tier).toBe("unknown");
+  });
+
+  it("counts only the real dialog when app chrome shares the disabled owner (#329)", async () => {
+    // The device-windows defect: Script Alert (#32770) plus a floating
+    // DroverLord panel, both owned by the disabled main window, reported
+    // "2 blocking window(s)". The panel is measured app chrome — it must
+    // stay a report-only row and never hold the session blocked.
+    const fixture =
+      meta() +
+      session() +
+      windowRecord({
+        hwnd: "65538",
+        title: "After Effects",
+        className: "DroverLord - Window Class",
+        ownerHwnd: "0",
+        ownerEnabled: null,
+      }) +
+      windowRecord({
+        hwnd: "65540",
+        title: "",
+        className: "DroverLord - Window Class",
+        ownerHwnd: "65538",
+        ownerEnabled: false,
+      }) +
+      windowRecord({
+        hwnd: "65542",
+        title: "Script Alert",
+        className: "#32770",
+        ownerHwnd: "65538",
+        ownerEnabled: false,
+      }) +
+      done({ windows: 3 });
+    const probe = new WindowsGuiProbe(4321, { runner: fakeRunner(fixture), platform: "win32" });
+    const snapshot = await probe.observe();
+    expect(snapshot.ok).toBe(true);
+    if (!snapshot.ok) {
+      return;
+    }
+    const blocking = snapshot.windows.filter((window) => window.blocking);
+    expect(blocking).toHaveLength(1);
+    expect(blocking[0]!.role).toBe("#32770");
+    // Both DroverLord rows — the unowned main window and the panel owned
+    // by the disabled owner — stay report-only.
+    const chrome = snapshot.windows.filter(
+      (window) => window.role === "DroverLord - Window Class",
+    );
+    expect(chrome).toHaveLength(2);
+    expect(chrome.every((window) => !window.blocking)).toBe(true);
+    expect(snapshotToBlocking(snapshot).detail).toContain("1 blocking window(s)");
   });
 
   it("reports process-gone without window evidence", async () => {
