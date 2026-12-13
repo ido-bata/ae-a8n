@@ -223,11 +223,18 @@ function positionProperty(over: Partial<PropertyInfo> = {}): PropertyInfo {
 }
 
 /** A mutable fake of the #359 DOM readback surface. */
-function fakeReadback(over: Partial<TimelineReadback> = {}) {
+function fakeReadback(
+  over: Partial<TimelineReadback> = {},
+  omitActiveComp = false,
+) {
   const state = {
     frame: 0,
     layerSelected: "",
     propertySelected: false,
+    activeComp: { name: COMP.name, comp: true } as {
+      name: string;
+      comp: boolean;
+    } | null,
   };
   const readback: TimelineReadback = {
     comp: () => COMP,
@@ -242,6 +249,7 @@ function fakeReadback(over: Partial<TimelineReadback> = {}) {
     ],
     property: () =>
       positionProperty({ selected: state.propertySelected }),
+    ...(omitActiveComp ? {} : { activeComp: () => state.activeComp }),
     ...over,
   };
   return { readback, state };
@@ -270,12 +278,17 @@ function build(over: {
   authorizeMutation?: ConstructorParameters<typeof TimelineController>[0]["authorizeMutation"];
   postcondition?: ConstructorParameters<typeof TimelineController>[0]["postcondition"];
   topmostAt?: ConstructorParameters<typeof TimelineController>[0]["topmostAt"];
+  calibration?: ConstructorParameters<typeof TimelineController>[0]["calibration"];
+  omitActiveComp?: boolean;
 } = {}) {
   const pane = new DockedPaneObserver({
     pid: PID,
     ops: fakePaneOps(over.paneOps ?? {}),
   });
-  const { readback, state } = fakeReadback(over.readback ?? {});
+  const { readback, state } = fakeReadback(
+    over.readback ?? {},
+    over.omitActiveComp === true,
+  );
   const mouse = over.mouse ?? fakeMouse().mouse;
   const sleep = () => Promise.resolve();
   const controller = new TimelineController({
@@ -286,6 +299,7 @@ function build(over: {
     authorizeMutation: over.authorizeMutation ?? (() => ({ allowed: true })),
     postcondition: { timeoutMs: 50, intervalMs: 1, ...over.postcondition },
     ...(over.topmostAt === undefined ? {} : { topmostAt: over.topmostAt }),
+    ...(over.calibration === undefined ? {} : { calibration: over.calibration }),
     sleep,
     newOperationId: () => "op-1",
   });
@@ -666,9 +680,9 @@ describe("calibrateRuler", () => {
     expect(result.ruler?.frame.width).toBeCloseTo(600);
     expect(result.ruler?.startFrame).toBeCloseTo(0);
     expect(result.ruler?.endFrame).toBeCloseTo(300);
-    // Sweep probes + 2 slope drags + 1 origin click.
+    // Sweep probes + 2 slope drags + origin click + confirming click.
     expect(host.drags.length).toBeGreaterThan(3);
-    expect(host.clicks).toHaveLength(1);
+    expect(host.clicks).toHaveLength(2);
   });
 
   it("refuses before any probe when the mutation gate denies calibrate-ruler", async () => {
@@ -761,5 +775,312 @@ describe("calibrateRuler", () => {
       controller.scrub({ comp: "Comp 1", frame: 150 }),
     ).rejects.toMatchObject({ code: "refused" });
     expect(host.drags).toHaveLength(0);
+  });
+
+  // --- #660 safety/correctness contract -------------------------------
+
+  it("refuses unsupported when the active-comp readback seam is absent", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+      omitActiveComp: true,
+    });
+    await expect(
+      controller.calibrateRuler({ comp: "Comp 1" }),
+    ).rejects.toMatchObject({ code: "unsupported" });
+    expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("refuses when project.state shows a different active comp", async () => {
+    const host = rulerHost();
+    const { controller, state } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    state.activeComp = { name: "Other Comp", comp: true };
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(result.refusal?.code).toBe("unavailable");
+    expect(result.calibration?.acts ?? []).toHaveLength(0);
+    expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("skips every probe when the census is unreadable (null topmost)", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: () => null,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
+    const acts = result.calibration?.acts ?? [];
+    expect(acts.length).toBeGreaterThan(0);
+    expect(
+      acts.every((a) => a.outcome === "skipped-unreadable"),
+    ).toBe(true);
+  });
+
+  it("stops posting when a foreign window takes over mid-sweep", async () => {
+    const host = rulerHost();
+    let probes = 0;
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      // Owned for the first probes, foreign afterwards — a window
+      // change mid-calibration must terminate further acts.
+      topmostAt: () => {
+        probes += 1;
+        return probes <= 4 ? { pid: PID } : { pid: 9999 };
+      },
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    // Only the probes that passed the owned check ever posted.
+    expect(host.drags.length).toBeLessThanOrEqual(4);
+    expect(host.clicks).toHaveLength(0);
+    const acts = result.calibration?.acts ?? [];
+    expect(acts.some((a) => a.outcome === "skipped-yield")).toBe(true);
+  });
+
+  it("records not-sent and continues when the vehicle proves non-delivery", async () => {
+    const host = rulerHost();
+    const refusingMouse: TimelineMouseOps = {
+      ...host.mouse,
+      drag: (from, to) => {
+        host.drags.push({ from, to });
+        return false;
+      },
+    };
+    const { controller } = build({
+      mouse: refusingMouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    const acts = result.calibration?.acts ?? [];
+    expect(acts.length).toBeGreaterThan(0);
+    expect(acts.every((a) => a.outcome === "not-sent")).toBe(true);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("stops the whole op when a posted drag's outcome is unknown", async () => {
+    const host = rulerHost();
+    const throwingMouse: TimelineMouseOps = {
+      ...host.mouse,
+      drag: (from, to) => {
+        host.drags.push({ from, to });
+        throw new Error("vehicle channel lost");
+      },
+    };
+    const { controller } = build({
+      mouse: throwingMouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    // Exactly one act was attempted; nothing followed the unknown
+    // outcome — no blind retry, no further probes.
+    expect(host.drags).toHaveLength(1);
+    expect(host.clicks).toHaveLength(0);
+    const acts = result.calibration?.acts ?? [];
+    expect(acts).toHaveLength(1);
+    expect(acts[0]?.outcome).toBe("failed");
+  });
+
+  it("stops when the post-act comp.time read is lost", async () => {
+    const host = rulerHost();
+    let compTimeCalls = 0;
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => {
+          compTimeCalls += 1;
+          // Second call is the first probe's post-act read.
+          if (compTimeCalls === 2) throw new Error("readback lost");
+          return host.readback.compTime(name);
+        },
+      },
+      topmostAt: OWNED,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(host.drags).toHaveLength(1);
+    const acts = result.calibration?.acts ?? [];
+    expect(acts[acts.length - 1]?.outcome).toBe("failed");
+  });
+
+  it("enforces the declared act budget instead of sweeping unboundedly", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+      calibration: { maxActs: 2, maxDurationMs: 60_000 },
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(host.drags).toHaveLength(2);
+    expect(host.clicks).toHaveLength(0);
+    const acts = result.calibration?.acts ?? [];
+    expect(acts.some((a) => a.outcome === "refused-budget")).toBe(true);
+  });
+
+  it("aborts stale-locator when the pane frame drifts mid-calibration", async () => {
+    const host = rulerHost();
+    let observes = 0;
+    const drifting = fakePaneOps({
+      observe: () => {
+        observes += 1;
+        // Drift the parent window frame after the op has started.
+        const frame =
+          observes > 8
+            ? { x: 0, y: 65, width: 1440, height: 900 }
+            : { ...MAIN_FRAME };
+        return appState([mainWindow({ frame })]);
+      },
+    });
+    const { controller } = build({
+      paneOps: drifting,
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(result.refusal?.code).toBe("stale-locator");
+    // The op stopped at the drift — it did not finish the probe plan.
+    expect(host.drags.length).toBeLessThan(9);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("stops when the active comp changes mid-calibration", async () => {
+    const host = rulerHost();
+    let probes = 0;
+    const { controller, state } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    // Flip the active comp once probes are underway: later probes
+    // must not keep measuring a ruler bound to another comp.
+    const inner = host.mouse.drag!.bind(host.mouse);
+    host.mouse.drag = (from, to) => {
+      probes += 1;
+      if (probes === 2) {
+        state.activeComp = { name: "Other Comp", comp: true };
+      }
+      return inner(from, to);
+    };
+    void probes;
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(result.calibration?.acts.some((a) => a.outcome === "skipped-target")).toBe(true);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("scrub refuses stale-locator on provenance pid mismatch", async () => {
+    const host = rulerHost();
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({ mouse, topmostAt: OWNED });
+    const stale: TimelineRulerGeometry = {
+      ...RULER,
+      provenance: {
+        pid: 9999,
+        paneAxPath: "0.1",
+        comp: "Comp 1",
+        calibratedAt: new Date().toISOString(),
+      },
+    };
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 100, ruler: stale }),
+    ).rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toHaveLength(0);
+    void host;
+  });
+
+  it("scrub refuses stale-locator on provenance comp mismatch", async () => {
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({ mouse, topmostAt: OWNED });
+    const stale: TimelineRulerGeometry = {
+      ...RULER,
+      provenance: {
+        pid: PID,
+        paneAxPath: "0.1",
+        comp: "Other Comp",
+        calibratedAt: new Date().toISOString(),
+      },
+    };
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 100, ruler: stale }),
+    ).rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toHaveLength(0);
+  });
+
+  it("scrub accepts a ruler whose provenance still matches the live target", async () => {
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({ mouse, topmostAt: OWNED });
+    const fresh: TimelineRulerGeometry = {
+      ...RULER,
+      provenance: {
+        pid: PID,
+        paneAxPath: "0.1",
+        comp: "Comp 1",
+        calibratedAt: new Date().toISOString(),
+      },
+    };
+    const result = await controller.scrub({
+      comp: "Comp 1",
+      frame: 100,
+      ruler: fresh,
+    });
+    expect(result.operation).toBe("timeline.scrub");
+    expect(drags).toHaveLength(1);
   });
 });

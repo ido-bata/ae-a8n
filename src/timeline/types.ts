@@ -114,6 +114,25 @@ export type TimelineRulerGeometry = {
   readonly startFrame: number;
   /** Comp-frame value displayed at `frame.x + frame.width` (right edge). */
   readonly endFrame: number;
+  /**
+   * Freshness binding emitted by `calibrateRuler` (#660 T05): the
+   * pid, pane axPath, comp and timestamp the geometry was measured
+   * against. `scrub` re-resolves the pane and refuses `stale-locator`
+   * when any field no longer matches — pane-containment alone cannot
+   * see same-frame zoom/scroll/comp drift. Caller-supplied geometry
+   * may omit it; the supplied path then relies on the pane-frame
+   * containment check alone, which is the documented caller contract.
+   * Honest limit: neither provenance nor containment can detect a
+   * zoom/scroll that keeps the pane frame identical — freshness is
+   * bounded by re-resolving immediately before the drag, so callers
+   * should calibrate and scrub close together.
+   */
+  readonly provenance?: {
+    readonly pid: number;
+    readonly paneAxPath: string;
+    readonly comp: string;
+    readonly calibratedAt: string;
+  };
 };
 
 /**
@@ -139,6 +158,16 @@ export type TimelineReadback = {
     layer: string,
     path: readonly string[],
   ): Promise<PropertyInfo> | PropertyInfo;
+  /**
+   * `project.state.activeItem` — proves which comp the GUI timeline is
+   * actually bound to (#660 T01). `calibrateRuler` requires this seam:
+   * without it the op cannot prove the probes measure the requested
+   * comp's ruler and refuses `unsupported`. Other ops ignore it.
+   */
+  activeComp?():
+    | Promise<{ readonly name: string; readonly comp: boolean } | null>
+    | { readonly name: string; readonly comp: boolean }
+    | null;
 };
 
 /**
@@ -187,13 +216,33 @@ export type CalibrateRulerRequest = {
 };
 
 /**
- * Compact evidence of one calibration run: how many candidate rows were
- * probed, which moved `comp.time`, the measured slope, and the click
- * probe that anchored the time origin. Recorded for audit; the
- * authoritative output is `ruler`.
+ * One recorded probe act (#660 T02/T03): what was attempted, where,
+ * and the typed delivery outcome — `posted` (vehicle accepted),
+ * `not-sent` (vehicle proved non-delivery), `skipped-yield`
+ * (foreign/unattributed topmost — nothing posted), `skipped-unreadable`
+ * (no measurable pre/post oracle — nothing posted), `skipped-target`
+ * (active-comp proof failed after the awaited read — the op stops),
+ * `failed` (unknown outcome — the op stops) or `refused-budget`
+ * (contract cap reached).
  */
+export type RulerCalibrationAct = {
+  readonly kind: "sweep" | "slope" | "click";
+  readonly from: TimelinePoint | null;
+  readonly to: TimelinePoint | null;
+  readonly outcome:
+    | "posted"
+    | "not-sent"
+    | "skipped-yield"
+    | "skipped-unreadable"
+    | "skipped-target"
+    | "failed"
+    | "refused-budget";
+  /** comp.time frame delta when both pre- and post-reads answered. */
+  readonly deltaFrames: number | null;
+};
+
 export type RulerCalibrationEvidence = {
-  /** Candidate y rows probed in the primary band. */
+  /** Candidate y rows evaluated inside the bounded ruler region. */
   readonly rowsProbed: number;
   /** Probes whose drag produced a nonzero comp.time delta. */
   readonly hits: readonly number[];
@@ -203,6 +252,13 @@ export type RulerCalibrationEvidence = {
   readonly slopes: readonly number[];
   /** The frame `comp.time` reported after the origin click. */
   readonly frameAtClickX: number | null;
+  /** Every attempted/skipped/refused act, in order (#660 T03). */
+  readonly acts: readonly RulerCalibrationAct[];
+  /**
+   * |observed − predicted| frames at the independent confirming click;
+   * null when the confirm never produced a readable frame.
+   */
+  readonly confirmDeltaFrames: number | null;
 };
 
 /** What `calibrateRuler` returns. */

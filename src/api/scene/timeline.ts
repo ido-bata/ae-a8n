@@ -68,7 +68,13 @@ import {
 import type {
   DockedPaneRow,
 } from "../../panels/docked/ax-node.js";
-import type { CompInfo, CompTime, LayerInfo, PropertyInfo } from "../types.js";
+import type {
+  CompInfo,
+  CompTime,
+  LayerInfo,
+  ProjectState,
+  PropertyInfo,
+} from "../types.js";
 import type { GuiObservationTarget } from "../lifecycle/gui-state.js";
 import {
   censusRunnerInSession,
@@ -194,8 +200,12 @@ export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabil
         "the 2026-12-03 A-SAFETY disposition permitted scrub only; " +
         "calibrate-ruler's exploratory probe drags await disposition " +
         "covering the probe class (issue #603). The comp.time-guided " +
-        "algorithm is implemented and automated-tested; supplying " +
-        "ScrubRequest.ruler remains the permitted path",
+        "algorithm is implemented and automated-tested under the #660 " +
+        "hardened contract (bounded ruler-only region, per-act positive " +
+        "ownership, typed delivery outcomes, monotonic budgets, " +
+        "dual-slope + confirming-click validation, provenance-bound " +
+        "freshness); supplying ScrubRequest.ruler remains the permitted " +
+        "path",
     },
     selectRow: {
       support: "unavailable",
@@ -377,6 +387,16 @@ function macTimelineOps(
           layer,
           path: [...path],
         }),
+      // T01 (#660): the calibration target proof needs the comp the GUI
+      // timeline is actually bound to — `project.state.activeItem`,
+      // the same readback drag-drop uses for its snapshot.
+      activeComp: async () => {
+        const state = await session.call<ProjectState>(
+          "project.state",
+          "project.state",
+        );
+        return state.activeItem;
+      },
     },
     // The calibration yield probe shares the drag vehicle's census —
     // a foreign topmost at a probe point skips the act rather than

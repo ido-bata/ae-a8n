@@ -52,6 +52,7 @@ import {
   type CalibrateRulerResult,
   type NavigateKeyframeRequest,
   type NavigateKeyframeResult,
+  type RulerCalibrationAct,
   type RulerCalibrationEvidence,
   type ScrubRequest,
   type ScrubResult,
@@ -112,6 +113,12 @@ export type TimelineControllerOptions = {
    * fails closed rather than guessing (spec §6, #603).
    */
   readonly topmostAt?: (point: TimelinePoint) => { readonly pid: number } | null;
+  /** `calibrateRuler` budget overrides (tests tighten; production defaults). */
+  readonly calibration?: {
+    readonly settleMs?: number;
+    readonly maxActs?: number;
+    readonly maxDurationMs?: number;
+  };
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => Date;
   readonly newOperationId?: () => string;
@@ -135,14 +142,14 @@ const FRAME_TOLERANCE = 2;
 const CALIBRATION = {
   /** Settle between a probe act and its single `comp.time` read. */
   settleMs: 400,
-  /** Candidate-row step inside the sweep band, points. */
+  /** Candidate-row step inside the bounded ruler region, points. */
   yStep: 4,
-  /** Primary sweep band: top fraction of the pane frame. */
-  bandTop: 0.3,
-  /** Fallback band when the primary produces no comp.time hits. */
-  bandExtended: 0.55,
-  /** Consecutive foreign-topmost probes before the sweep aborts. */
+  /** Consecutive unsafe (foreign/unattributed) probes before abort. */
   consecutiveYieldAbort: 8,
+  /** Hard cap on total probe acts across all phases (#660 T03). */
+  maxActs: 48,
+  /** Monotonic wall-clock budget for the whole calibration (#660 T03). */
+  maxDurationMs: 60_000,
   /** Sweep-drag x span as pane-width fractions (skips the name column). */
   sweepFromFrac: 0.42,
   sweepToFrac: 0.9,
@@ -151,6 +158,14 @@ const CALIBRATION = {
   axisInset: 8,
   /** Assumed ruler-strip height in points for the emitted geometry. */
   rulerHeight: 10,
+  /** Max relative disagreement between directional slope samples. */
+  slopeTolerance: 0.25,
+  /** Anchor click position along [axisFrom, axisTo] (fraction). */
+  confirmFromFrac: 0.5,
+  /** Independent confirming click position (fraction). */
+  confirmToFrac: 0.8,
+  /** ±frames the confirming click's observed frame may deviate. */
+  confirmToleranceFrames: 1,
 } as const;
 
 function errorText(error: unknown): string {
@@ -209,6 +224,11 @@ export class TimelineController {
   readonly #topmostAt:
     | ((point: TimelinePoint) => { readonly pid: number } | null)
     | undefined;
+  readonly #calibration: {
+    settleMs: number;
+    maxActs: number;
+    maxDurationMs: number;
+  };
   readonly #postcondition: { timeoutMs: number; intervalMs: number; toleranceFrames: number };
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #now: () => Date;
@@ -221,6 +241,12 @@ export class TimelineController {
     this.#readback = options.readback;
     this.#authorizeMutation = options.authorizeMutation;
     this.#topmostAt = options.topmostAt;
+    this.#calibration = {
+      settleMs: options.calibration?.settleMs ?? CALIBRATION.settleMs,
+      maxActs: options.calibration?.maxActs ?? CALIBRATION.maxActs,
+      maxDurationMs:
+        options.calibration?.maxDurationMs ?? CALIBRATION.maxDurationMs,
+    };
     this.#postcondition = {
       timeoutMs: options.postcondition?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       intervalMs: options.postcondition?.intervalMs ?? DEFAULT_INTERVAL_MS,
@@ -479,17 +505,40 @@ export class TimelineController {
 
   /**
    * Measure the timeline ruler's geometry for `comp` on the resolved
-   * pane (#603). The comp.time-guided calibration ported from
-   * `scripts/poc/timeline/calibrate.mjs`: sweep candidate y rows inside
-   * the pane's top band for a drag that moves `comp.time`, solve
-   * frames-per-px from directional slope drags, then anchor the time
-   * origin with a click probe. Every probe is a `mutate-gui` act behind
-   * the `calibrate-ruler` gate row — refused until the A-SAFETY
-   * disposition covers the probe class — and every probe point is
-   * yield-checked against `topmostAt` so a foreign window covering the
-   * strip aborts the sweep instead of eating the drag. The result's
-   * `ruler` feeds `ScrubRequest.ruler`; a later `stale-locator` means
-   * re-run this op, never reuse the old rect.
+   * pane (#603, hardened by #660). The comp.time-guided calibration
+   * ported from `scripts/poc/timeline/calibrate.mjs`, reworked to the
+   * ticket's safety contract:
+   *
+   *   - Bounded region (T03): the sweep covers only the strip between
+   *     the pane top and the topmost framed row — the ruler zone. A
+   *     pane with no framed rows has no provable ruler-only region and
+   *     refuses rather than sweeping layer/property rows.
+   *   - Positive ownership (T01): every act is preceded by a fresh
+   *     pane resolution that must match the calibration's pid +
+   *     pane axPath + frame, and by a topmost probe that must return
+   *     exactly the owned pid. Null, throw, foreign or unattributed
+   *     hits skip the act; they never post input.
+   *   - Delivery honesty (T02): a `false` vehicle result is a proven
+   *     non-post (safe miss); a thrown delivery or a lost post-read is
+   *     an unknown outcome that stops the whole op — no further
+   *     probes, no resend. A missing pre-read means the act is skipped
+   *     without mutating.
+   *   - Bounded budget (T03): hard caps on total acts and elapsed
+   *     time, monotonic — the yield budget is never reset between
+   *     bands (there is one band).
+   *   - Mapping validity (T04): frames-per-px requires two directional
+   *     slope samples that agree within tolerance; the time origin is
+   *     anchored by one click and confirmed by an independent second
+   *     click whose observed frame must match the prediction within
+   *     ±1 frame. NaN/inconsistent geometry fails closed.
+   *   - Freshness (T05): the emitted geometry carries provenance
+   *     (pid + pane axPath + comp + timestamp); scrub re-resolves the
+   *     pane after calibration and refuses `stale-locator` on any
+   *     drift instead of reusing pre-calibration geometry.
+   *
+   * The op stays gated as `calibrate-ruler` — refused under the
+   * current A-SAFETY disposition; this contract is the evidence input
+   * for a future disposition decision, not an authorization.
    */
   async calibrateRuler(request: CalibrateRulerRequest): Promise<CalibrateRulerResult> {
     const op: TimelineOperation = "calibrate-ruler";
@@ -499,18 +548,34 @@ export class TimelineController {
     if (this.#topmostAt === undefined) {
       throw new TimelineError(
         "unsupported",
-        "calibrate-ruler requires a topmost-window probe to yield to " +
-          "foreign windows before every exploratory drag; this build " +
-          "provides none, so calibration refuses rather than posting " +
-          "unverified input",
+        "calibrate-ruler requires a topmost-window probe to prove " +
+          "positive ownership before every exploratory act; this " +
+          "build provides none, so calibration refuses rather than " +
+          "posting unverified input",
+      );
+    }
+    if (this.#readback.activeComp === undefined) {
+      throw new TimelineError(
+        "unsupported",
+        "calibrate-ruler requires an active-comp readback " +
+          "(TimelineReadback.activeComp) to prove the GUI still shows " +
+          "the target comp; this build provides none",
       );
     }
     const topmostAt = this.#topmostAt;
+    const budget = {
+      maxActs: this.#calibration.maxActs,
+      maxDurationMs: this.#calibration.maxDurationMs,
+      deadline: this.#now().getTime() + this.#calibration.maxDurationMs,
+    };
 
-    const resolution = this.#resolve();
-    this.#requireOwned(resolution, op);
-    const paneFrame = resolution.target.surface.frame;
-    const ownedPid = resolution.target.pid;
+    const initial = this.#resolve();
+    this.#requireOwned(initial, op);
+    const identity = {
+      pid: initial.target.pid,
+      paneAxPath: initial.pane.path,
+      paneFrame: initial.target.surface.frame,
+    };
 
     const finish = (
       verdict: TimelineVerdict,
@@ -519,10 +584,191 @@ export class TimelineController {
       aimedAt: TimelineOpRecord["aimedAt"],
       refusal: TimelineOpRecord["refusal"],
     ): CalibrateRulerResult => ({
-      ...this.#record("timeline.calibrate-ruler", resolution, aimedAt, verdict, refusal),
+      ...this.#record("timeline.calibrate-ruler", initial, aimedAt, verdict, refusal),
       ruler,
       calibration,
     });
+
+    // --- Fresh target proof (T01/T05) ---------------------------------
+    // Before every act: re-resolve the pane and require the same owned
+    // pid, pane axPath and frame (drift = stale-locator abort), then a
+    // topmost probe that must return exactly the owned pid.
+    const acts: RulerCalibrationAct[] = [];
+    let actCount = 0;
+    let stopped: { code: TimelineErrorCode; reason: string } | null = null;
+
+    const recordAct = (
+      kind: RulerCalibrationAct["kind"],
+      from: TimelinePoint | null,
+      to: TimelinePoint | null,
+      outcome: RulerCalibrationAct["outcome"],
+      deltaFrames: number | null = null,
+    ): void => {
+      acts.push({ kind, from, to, outcome, deltaFrames });
+    };
+
+    /** Fresh pane identity check; throws stale-locator/unproven on drift. */
+    const requireSameTarget = (): void => {
+      const resolution = this.#resolve();
+      this.#requireOwned(resolution, op);
+      const surface = resolution.target;
+      const same =
+        surface.pid === identity.pid &&
+        resolution.pane.path === identity.paneAxPath &&
+        frameContains(surface.surface.frame, identity.paneFrame) &&
+        frameContains(identity.paneFrame, surface.surface.frame);
+      if (!same) {
+        throw new TimelineError(
+          "stale-locator",
+          "the pane identity or frame drifted during calibration " +
+            `(pid ${surface.pid} vs ${identity.pid}, pane ` +
+            `${resolution.pane.path} vs ${identity.paneAxPath}); ` +
+            "aborting rather than posting input against a moved target",
+        );
+      }
+    };
+
+    /** Topmost must positively name the owned pid — anything else yields. */
+    const ownedTopmost = (point: TimelinePoint): "owned" | "yield" | "unknown" => {
+      try {
+        const top = topmostAt(point);
+        if (top === null) return "unknown";
+        return top.pid === identity.pid ? "owned" : "yield";
+      } catch {
+        return "unknown";
+      }
+    };
+
+    /**
+     * Run one probe act with the full precondition chain. Returns the
+     * comp.time delta, or null with the act recorded. A thrown delivery
+     * or lost read sets `stopped` — the caller must not act again.
+     */
+    const probe = async (
+      kind: RulerCalibrationAct["kind"],
+      act: () => boolean | void | Promise<boolean | void>,
+      from: TimelinePoint,
+      to: TimelinePoint,
+    ): Promise<{ before: number | null; after: number | null; delta: number | null }> => {
+      if (stopped !== null || actCount >= budget.maxActs || this.#now().getTime() >= budget.deadline) {
+        if (stopped === null) {
+          stopped = {
+            code: "unavailable",
+            reason: `calibration budget exhausted (acts ${actCount}/${budget.maxActs}, ` +
+              `deadline ${budget.maxDurationMs}ms); stopping rather than exceeding the ` +
+              "declared probe contract",
+          };
+        }
+        recordAct(kind, from, to, "refused-budget");
+        return { before: null, after: null, delta: null };
+      }
+      const top = ownedTopmost({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+      if (top !== "owned") {
+        recordAct(kind, from, to, top === "yield" ? "skipped-yield" : "skipped-unreadable");
+        return { before: null, after: null, delta: null };
+      }
+      try {
+        requireSameTarget();
+      } catch (error) {
+        stopped = { code: "stale-locator", reason: errorText(error) };
+        recordAct(kind, from, to, "failed");
+        return { before: null, after: null, delta: null };
+      }
+      const beforeT = await Promise.resolve()
+        .then(() => this.#readback.compTime(request.comp))
+        .catch(() => null);
+      if (beforeT === null || beforeT.comp !== request.comp) {
+        // No oracle before the act — mutating without a measurable
+        // pre-state is exactly what T02 forbids. Skip, don't post.
+        recordAct(kind, from, to, "skipped-unreadable");
+        return { before: null, after: null, delta: null };
+      }
+      // T01: fresh target proof AFTER the awaited read — the pane may
+      // have moved while comp.time was in flight. Drift aborts; a
+      // changed active comp means every later probe would measure the
+      // wrong ruler, so the whole op stops rather than skipping on.
+      try {
+        requireSameTarget();
+      } catch (error) {
+        stopped = { code: "stale-locator", reason: errorText(error) };
+        recordAct(kind, from, to, "failed");
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      if (!(await activeCompOk())) {
+        stopped = {
+          code: "unavailable",
+          reason:
+            `the active comp changed during calibration (expected ` +
+            `${JSON.stringify(request.comp)}); stopping rather than ` +
+            "measuring a different ruler",
+        };
+        recordAct(kind, from, to, "skipped-target");
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      const topAfter = ownedTopmost({
+        x: (from.x + to.x) / 2,
+        y: (from.y + to.y) / 2,
+      });
+      if (topAfter !== "owned") {
+        recordAct(
+          kind,
+          from,
+          to,
+          topAfter === "yield" ? "skipped-yield" : "skipped-unreadable",
+        );
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      actCount += 1;
+      let posted: boolean | void;
+      try {
+        posted = await act();
+      } catch (error) {
+        // Delivery outcome unknown — stop the whole op. No resend, no
+        // further probes (T02).
+        stopped = {
+          code: "indeterminate",
+          reason: `probe ${kind} delivery failed with unknown outcome: ${errorText(error)}`,
+        };
+        recordAct(kind, from, to, "failed");
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      if (posted === false) {
+        // Proven non-post: safe miss, the sweep may continue.
+        recordAct(kind, from, to, "not-sent");
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      await this.#sleep(this.#calibration.settleMs);
+      const afterT = await Promise.resolve()
+        .then(() => this.#readback.compTime(request.comp))
+        .catch(() => null);
+      if (afterT === null || afterT.comp !== request.comp) {
+        // Post-observation lost — the act's effect is unknown. Stop.
+        stopped = {
+          code: "indeterminate",
+          reason: `probe ${kind} posted but the post-act comp.time read was lost; ` +
+            "the outcome is unknown — no further acts",
+        };
+        recordAct(kind, from, to, "failed", null);
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      const delta = afterT.frame - beforeT.frame;
+      recordAct(kind, from, to, "posted", delta);
+      return { before: beforeT.frame, after: afterT.frame, delta };
+    };
+
+    const activeCompOk = async (): Promise<boolean> => {
+      try {
+        const active = await this.#readback.activeComp?.();
+        return (
+          active !== null &&
+          active !== undefined &&
+          active.comp === true &&
+          active.name === request.comp
+        );
+      } catch {
+        return false;
+      }
+    };
 
     let compInfo;
     try {
@@ -543,224 +789,316 @@ export class TimelineController {
           "the ruler axis cannot be scaled",
       );
     }
-
-    /** One `comp.time` read; a failed read is a probe miss, not a verdict. */
-    const compTime = async (): Promise<CompTime | null> => {
-      try {
-        return await this.#readback.compTime(request.comp);
-      } catch {
-        return null;
-      }
-    };
-
-    /** Foreign-window yield check; a probe failure counts as a yield. */
-    const foreignAt = (point: TimelinePoint): boolean => {
-      try {
-        const top = topmostAt(point);
-        return top !== null && top.pid !== ownedPid;
-      } catch {
-        return true;
-      }
-    };
-
-    const sweepFromX = paneFrame.x + paneFrame.width * CALIBRATION.sweepFromFrac;
-    const sweepToX = paneFrame.x + paneFrame.width * CALIBRATION.sweepToFrac;
-    const midX = (sweepFromX + sweepToX) / 2;
-    const aimedBase: TimelineOpRecord["aimedAt"] = {
-      paneAxPath: resolution.pane.path,
-      rowAxPath: null,
-      points: [],
-    };
-
-    // --- Phase 1: find the comp.time-active y inside the pane's top band.
-    const hits: number[] = [];
-    let rowsProbed = 0;
-    let yielded = 0;
-    const bandRows = (bottomFrac: number): number[] => {
-      const out: number[] = [];
-      const bottom = paneFrame.y + paneFrame.height * bottomFrac;
-      for (let y = paneFrame.y + 4; y <= bottom; y += CALIBRATION.yStep) {
-        out.push(y);
-      }
-      return out;
-    };
-    const bands = [bandRows(CALIBRATION.bandTop), bandRows(CALIBRATION.bandExtended)];
-    for (const [bandIndex, band] of bands.entries()) {
-      let consecutiveYields = 0;
-      for (const y of band) {
-        if (hits.length > 0 || consecutiveYields >= CALIBRATION.consecutiveYieldAbort) {
-          break;
-        }
-        rowsProbed += 1;
-        if (foreignAt({ x: midX, y })) {
-          yielded += 1;
-          consecutiveYields += 1;
-          continue;
-        }
-        consecutiveYields = 0;
-        const before = await compTime();
-        try {
-          await this.#mouse.drag!(
-            { x: sweepFromX, y },
-            { x: sweepToX, y },
-          );
-        } catch {
-          continue; // a failed probe act is a miss, not a verdict
-        }
-        await this.#sleep(CALIBRATION.settleMs);
-        const after = await compTime();
-        if (before !== null && after !== null && after.frame !== before.frame) {
-          hits.push(y);
-        }
-      }
-      if (hits.length > 0 || bandIndex === bands.length - 1) {
-        break;
-      }
-    }
-    if (hits.length === 0) {
+    if (!(await activeCompOk())) {
       return finish(
         "indeterminate",
         null,
-        { rowsProbed, hits, yielded, slopes: [], frameAtClickX: null },
-        aimedBase,
+        { rowsProbed: 0, hits: [], yielded: 0, slopes: [], frameAtClickX: null, acts, confirmDeltaFrames: null },
+        { paneAxPath: identity.paneAxPath, rowAxPath: null, points: [] },
+        {
+          code: "unavailable",
+          reason:
+            `project.state does not report ${JSON.stringify(request.comp)} as the ` +
+            "active comp; the timeline pane may be bound to a different comp — " +
+            "calibration refuses rather than measuring the wrong ruler",
+        },
+      );
+    }
+
+    const paneFrame = identity.paneFrame;
+
+    // --- Bounded ruler-only region (T03) -------------------------------
+    // The ruler strip sits between the pane top and the topmost framed
+    // row. Rows without frames cannot bound the region — refuse.
+    let firstRowY: number;
+    try {
+      const rowFrames = this.#rows(this.#paneLocator)
+        .map((row) => row.frame?.y)
+        .filter((y): y is number => y !== undefined && Number.isFinite(y));
+      if (rowFrames.length === 0) {
+        throw new TimelineError(
+          "unavailable",
+          "the timeline pane exposes no framed rows; without a row bound " +
+            "there is no provable ruler-only region, so calibration " +
+            "refuses rather than sweeping arbitrary pane area",
+        );
+      }
+      firstRowY = Math.min(...rowFrames);
+    } catch (error) {
+      throw asTimelineError(error);
+    }
+    const bandTop = paneFrame.y + 2;
+    const bandBottom = Math.min(firstRowY - 2, paneFrame.y + paneFrame.height - 2);
+    if (bandBottom - bandTop < CALIBRATION.yStep * 2) {
+      return finish(
+        "indeterminate",
+        null,
+        { rowsProbed: 0, hits: [], yielded: 0, slopes: [], frameAtClickX: null, acts, confirmDeltaFrames: null },
+        { paneAxPath: identity.paneAxPath, rowAxPath: null, points: [] },
+        {
+          code: "unavailable",
+          reason:
+            `the ruler-only region between the pane top and the first ` +
+            `row (${Math.round(bandTop)}–${Math.round(bandBottom)}pt) is ` +
+            "too small to probe safely",
+        },
+      );
+    }
+    const band: number[] = [];
+    for (let y = bandTop; y <= bandBottom; y += CALIBRATION.yStep) {
+      band.push(y);
+    }
+
+    const sweepFromX = paneFrame.x + paneFrame.width * CALIBRATION.sweepFromFrac;
+    const sweepToX = paneFrame.x + paneFrame.width * CALIBRATION.sweepToFrac;
+
+    // --- Phase 1: comp.time-active y inside the bounded region ---------
+    const hits: number[] = [];
+    let rowsProbed = 0;
+    let yielded = 0;
+    let consecutiveUnsafe = 0;
+    for (const y of band) {
+      if (stopped !== null) break;
+      rowsProbed += 1;
+      const from: TimelinePoint = { x: sweepFromX, y };
+      const to: TimelinePoint = { x: sweepToX, y };
+      await probe("sweep", () => this.#mouse.drag!(from, to), from, to);
+      const last = acts[acts.length - 1];
+      if (last === undefined) continue;
+      if (last.outcome === "posted" || last.outcome === "not-sent") {
+        consecutiveUnsafe = 0;
+        if (last.deltaFrames !== null && last.deltaFrames !== 0) {
+          hits.push(y);
+        }
+      } else if (
+        last.outcome === "skipped-yield" ||
+        last.outcome === "skipped-unreadable"
+      ) {
+        // Foreign, unattributed or unmeasurable — never posted. The
+        // consecutive-unsafe budget is monotonic across the whole op
+        // (T03: no fallback reset).
+        consecutiveUnsafe += 1;
+        if (last.outcome === "skipped-yield") yielded += 1;
+        if (consecutiveUnsafe >= CALIBRATION.consecutiveYieldAbort) {
+          stopped = {
+            code: "unavailable",
+            reason:
+              `${CALIBRATION.consecutiveYieldAbort} consecutive probes ` +
+              "yielded to foreign, unattributed or unmeasurable targets; " +
+              "the ruler strip is covered and cannot be isolated safely",
+          };
+        }
+      }
+      // "failed"/"refused-budget" set `stopped` inside probe(); the
+      // loop-top check ends the sweep.
+    }
+    if (stopped !== null) {
+      return finish(
+        "indeterminate",
+        null,
+        { rowsProbed, hits, yielded, slopes: [], frameAtClickX: null, acts, confirmDeltaFrames: null },
+        { paneAxPath: identity.paneAxPath, rowAxPath: null, points: [] },
+        stopped,
+      );
+    }
+    if (hits.length === 0) {
+      const unreadable = acts.filter((a) => a.outcome === "skipped-unreadable").length;
+      return finish(
+        "indeterminate",
+        null,
+        { rowsProbed, hits, yielded, slopes: [], frameAtClickX: null, acts, confirmDeltaFrames: null },
+        { paneAxPath: identity.paneAxPath, rowAxPath: null, points: [] },
         {
           code: "unavailable",
           reason:
             yielded > 0
               ? `no probed y moved comp.time and ${yielded} probes yielded to ` +
                 "foreign windows; the ruler strip could not be isolated"
-              : `no probed y inside the pane's top band moved comp.time ` +
-                `(${rowsProbed} rows); the timeline ruler mechanism is absent ` +
-                "or sits outside the swept region",
+              : unreadable > 0 && unreadable === rowsProbed
+                ? `all ${rowsProbed} probes lacked a readable pre/post ` +
+                  "comp.time oracle; nothing was mutated but nothing was " +
+                  "measured either"
+                : `no probed y inside the ruler-only region moved comp.time ` +
+                  `(${rowsProbed} rows); the timeline ruler mechanism is ` +
+                  "absent or the pane is bound to a different comp",
         },
       );
     }
     const rulerY = Math.round((Math.min(...hits) + Math.max(...hits)) / 2);
 
-    // --- Phase 2: frames-per-px from directional slope drags at rulerY.
+    // --- Phase 2: consistent frames-per-px from directional slopes ------
     const axisFromX = paneFrame.x + paneFrame.width * CALIBRATION.axisFromFrac;
     const axisToX = paneFrame.x + paneFrame.width - CALIBRATION.axisInset;
-    const slopeProbe = async (fromX: number, toX: number): Promise<number | null> => {
-      if (foreignAt({ x: (fromX + toX) / 2, y: rulerY })) {
-        yielded += 1;
-        return null;
-      }
-      const before = await compTime();
-      try {
-        await this.#mouse.drag!({ x: fromX, y: rulerY }, { x: toX, y: rulerY });
-      } catch {
-        return null;
-      }
-      await this.#sleep(CALIBRATION.settleMs);
-      const after = await compTime();
-      if (before === null || after === null) {
-        return null;
-      }
-      const deltaPx = toX - fromX;
-      const deltaFrames = after.frame - before.frame;
-      return deltaPx !== 0 && deltaFrames !== 0 ? deltaFrames / deltaPx : null;
+    if (!(await activeCompOk())) {
+      return finish(
+        "indeterminate",
+        null,
+        { rowsProbed, hits, yielded, slopes: [], frameAtClickX: null, acts, confirmDeltaFrames: null },
+        { paneAxPath: identity.paneAxPath, rowAxPath: null, points: [] },
+        {
+          code: "unavailable",
+          reason: "the active comp changed during the y-sweep; aborting before slope probes",
+        },
+      );
+    }
+    const slopeForward = await probe(
+      "slope",
+      () => this.#mouse.drag!({ x: axisFromX, y: rulerY }, { x: axisToX, y: rulerY }),
+      { x: axisFromX, y: rulerY },
+      { x: axisToX, y: rulerY },
+    );
+    const slopeReverse = stopped === null
+      ? await probe(
+          "slope",
+          () => this.#mouse.drag!({ x: axisToX, y: rulerY }, { x: axisFromX, y: rulerY }),
+          { x: axisToX, y: rulerY },
+          { x: axisFromX, y: rulerY },
+        )
+      : { before: null, after: null, delta: null };
+    const slopeOf = (
+      result: { delta: number | null },
+      deltaPx: number,
+    ): number | null => {
+      if (result.delta === null || deltaPx === 0) return null;
+      const slope = result.delta / deltaPx;
+      return Number.isFinite(slope) && slope !== 0 ? slope : null;
     };
-    // Sequential on purpose: each probe is a real drag + settle + read;
-    // parallel probes would interleave cursor motion and oracle reads.
-    const slopes = [
-      await slopeProbe(axisFromX, axisToX),
-      await slopeProbe(axisToX, axisFromX),
+    const slopeSamples = [
+      slopeOf(slopeForward, axisToX - axisFromX),
+      slopeOf(slopeReverse, axisFromX - axisToX),
     ].filter((s): s is number => s !== null);
-    if (slopes.length === 0) {
-      return finish(
-        "indeterminate",
-        null,
-        { rowsProbed, hits, yielded, slopes: [], frameAtClickX: null },
-        { ...aimedBase, points: [{ x: axisFromX, y: rulerY }, { x: axisToX, y: rulerY }] },
-        {
-          code: "unavailable",
-          reason:
-            "slope probes at the ruler y produced no comp.time delta; " +
-            "the strip found by the y-sweep does not behave as a time ruler",
-        },
-      );
-    }
-    const framesPerPx = slopes.reduce((a, b) => a + b, 0) / slopes.length;
-    if (!Number.isFinite(framesPerPx) || framesPerPx <= 0) {
-      return finish(
-        "indeterminate",
-        null,
-        { rowsProbed, hits, yielded, slopes, frameAtClickX: null },
-        { ...aimedBase, points: [{ x: axisFromX, y: rulerY }, { x: axisToX, y: rulerY }] },
-        {
-          code: "unavailable",
-          reason:
-            `measured frames-per-px is not a positive finite value ` +
-            `(${framesPerPx}); the ruler axis cannot be scaled`,
-        },
-      );
-    }
-
-    // --- Phase 3: click at a known x → absolute frame → origin x.
-    const clickX = (axisFromX + axisToX) / 2;
-    const aimedAt: TimelineOpRecord["aimedAt"] = {
-      paneAxPath: resolution.pane.path,
+    const aimedSlope: TimelineOpRecord["aimedAt"] = {
+      paneAxPath: identity.paneAxPath,
       rowAxPath: null,
       points: [
         { x: axisFromX, y: rulerY },
         { x: axisToX, y: rulerY },
-        { x: clickX, y: rulerY },
       ],
     };
-    let frameAtClickX: number | null = null;
-    if (foreignAt({ x: clickX, y: rulerY })) {
-      yielded += 1;
-      return finish(
-        "indeterminate",
-        null,
-        { rowsProbed, hits, yielded, slopes, frameAtClickX: null },
-        aimedAt,
+    if (stopped !== null) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX: null, acts, confirmDeltaFrames: null },
+        aimedSlope, stopped);
+    }
+    if (slopeSamples.length < 2) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX: null, acts, confirmDeltaFrames: null },
+        aimedSlope,
         {
           code: "unavailable",
           reason:
-            "a foreign window is topmost at the origin-click point; the " +
-            "time origin cannot be anchored without driving it",
-        },
-      );
+            "fewer than two directional slope probes produced a comp.time " +
+            "delta; a single unexplained sample cannot establish " +
+            "frames-per-px",
+        });
     }
-    const beforeClick = await compTime();
-    try {
-      await this.#mouse.click!(clickX, rulerY);
-    } catch (error) {
-      throw new TimelineError(
-        "indeterminate",
-        `the origin click was attempted but the delivery channel failed: ${errorText(error)}; ` +
-          "the outcome is unknown — re-observe before any retry",
-        { cause: error },
-      );
-    }
-    await this.#sleep(CALIBRATION.settleMs);
-    const afterClick = await compTime();
-    const moved =
-      beforeClick !== null && afterClick !== null && afterClick.frame !== beforeClick.frame;
-    if (afterClick !== null) {
-      frameAtClickX = afterClick.frame;
-    }
-    if (!moved || afterClick === null) {
-      return finish(
-        "indeterminate",
-        null,
-        { rowsProbed, hits, yielded, slopes, frameAtClickX },
-        aimedAt,
+    const framesPerPx = slopeSamples.reduce((a, b) => a + b, 0) / slopeSamples.length;
+    const spread = Math.max(...slopeSamples.map((s) => Math.abs(s - framesPerPx)));
+    if (
+      !Number.isFinite(framesPerPx) ||
+      framesPerPx <= 0 ||
+      spread / framesPerPx > CALIBRATION.slopeTolerance
+    ) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX: null, acts, confirmDeltaFrames: null },
+        aimedSlope,
         {
           code: "unavailable",
           reason:
-            "the origin click did not move comp.time; the post-click frame " +
-            "cannot anchor the time origin",
-        },
-      );
+            `slope samples are inconsistent or non-positive ` +
+            `(${slopeSamples.map((s) => s.toFixed(4)).join(", ")}); ` +
+            "contradictory measurements fail closed rather than averaging away",
+        });
     }
-    const originX = clickX - afterClick.frame / framesPerPx;
 
-    // The measured axis may extend past the pane (zoomed-out ruler or a
-    // comp longer than the visible span). Emit the intersection so the
-    // geometry always satisfies the pane-containment rule, with
-    // startFrame/endFrame describing exactly the visible mapping.
+    // --- Phase 3: click anchor + independent confirming click (T04) -----
+    const clickX1 = axisFromX + (axisToX - axisFromX) * CALIBRATION.confirmFromFrac;
+    const clickX2 = axisFromX + (axisToX - axisFromX) * CALIBRATION.confirmToFrac;
+    const aimedAt: TimelineOpRecord["aimedAt"] = {
+      paneAxPath: identity.paneAxPath,
+      rowAxPath: null,
+      points: [
+        { x: axisFromX, y: rulerY },
+        { x: axisToX, y: rulerY },
+        { x: clickX1, y: rulerY },
+        { x: clickX2, y: rulerY },
+      ],
+    };
+    if (!(await activeCompOk())) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX: null, acts, confirmDeltaFrames: null },
+        aimedAt,
+        { code: "unavailable", reason: "the active comp changed before the origin click" });
+    }
+    const anchor = await probe(
+      "click",
+      () => this.#mouse.click!(clickX1, rulerY),
+      { x: clickX1, y: rulerY },
+      { x: clickX1, y: rulerY },
+    );
+    if (stopped !== null) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX: null, acts, confirmDeltaFrames: null },
+        aimedAt, stopped);
+    }
+    // A click that did not move comp.time cannot anchor the origin.
+    if (anchor.after === null || anchor.delta === null || anchor.delta === 0) {
+      const notSent = acts[acts.length - 1]?.outcome === "not-sent";
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX: null, acts, confirmDeltaFrames: null },
+        aimedAt,
+        {
+          code: "unavailable",
+          reason: notSent
+            ? "the origin click was a proven non-post; the time origin cannot be anchored"
+            : "the origin click did not move comp.time; the post-click frame " +
+              "cannot anchor the time origin",
+        });
+    }
+    const frameAtClickX = anchor.after;
+    const originX = clickX1 - frameAtClickX / framesPerPx;
+    if (!Number.isFinite(originX)) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX, acts, confirmDeltaFrames: null },
+        aimedAt,
+        { code: "unavailable", reason: "the measured time origin is not finite" });
+    }
+
+    const confirm = await probe(
+      "click",
+      () => this.#mouse.click!(clickX2, rulerY),
+      { x: clickX2, y: rulerY },
+      { x: clickX2, y: rulerY },
+    );
+    if (stopped !== null) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX, acts, confirmDeltaFrames: null },
+        aimedAt, stopped);
+    }
+    const predictedFrame = (clickX2 - originX) * framesPerPx;
+    const confirmDelta =
+      confirm.after === null ? null : Math.abs(confirm.after - predictedFrame);
+    const confirmDeltaOk =
+      confirmDelta !== null &&
+      confirmDelta <= CALIBRATION.confirmToleranceFrames;
+    if (confirm.after === null || !confirmDeltaOk) {
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX, acts, confirmDeltaFrames: confirmDelta },
+        aimedAt,
+        {
+          code: "unavailable",
+          reason:
+            confirm.after === null
+              ? "the confirming click produced no readable comp.time; " +
+                "the anchor is unverified"
+              : `the confirming click observed frame ${confirm.after} but the ` +
+                `anchor predicts ${predictedFrame.toFixed(2)} ` +
+                `(delta ${(confirmDelta ?? Number.NaN).toFixed(2)} > ±${CALIBRATION.confirmToleranceFrames}); ` +
+                "the measured mapping is inconsistent — failing closed",
+        });
+    }
+
+    // --- Emit geometry clipped to the pane (T05 provenance) ------------
     const candidate = {
       x: originX,
       y: rulerY - CALIBRATION.rulerHeight / 2,
@@ -774,10 +1112,8 @@ export class TimelineController {
     const iw = ir - ix;
     const ih = ib - iy;
     if (iw < 20 || ih < 4) {
-      return finish(
-        "indeterminate",
-        null,
-        { rowsProbed, hits, yielded, slopes, frameAtClickX },
+      return finish("indeterminate", null,
+        { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX, acts, confirmDeltaFrames: confirmDelta },
         aimedAt,
         {
           code: "unavailable",
@@ -785,21 +1121,22 @@ export class TimelineController {
             `the measured ruler axis does not intersect the pane frame ` +
             `with usable area (visible ${Math.round(iw)}x${Math.round(ih)}pt); ` +
             "the timeline may be scrolled or zoomed past the comp",
-        },
-      );
+        });
     }
     const ruler: TimelineRulerGeometry = {
       frame: { x: ix, y: iy, width: iw, height: ih },
       startFrame: (ix - originX) * framesPerPx,
       endFrame: (ir - originX) * framesPerPx,
+      provenance: {
+        pid: identity.pid,
+        paneAxPath: identity.paneAxPath,
+        comp: request.comp,
+        calibratedAt: this.#now().toISOString(),
+      },
     };
-    return finish(
-      "performed",
-      ruler,
-      { rowsProbed, hits, yielded, slopes, frameAtClickX },
-      aimedAt,
-      null,
-    );
+    return finish("performed", ruler,
+      { rowsProbed, hits, yielded, slopes: slopeSamples, frameAtClickX, acts, confirmDeltaFrames: confirmDelta },
+      aimedAt, null);
   }
 
   /**
@@ -823,9 +1160,8 @@ export class TimelineController {
       throw new TypeError("scrub frame must be a finite number");
     }
 
-    const resolution = this.#resolve();
+    let resolution = this.#resolve();
     this.#requireOwned(resolution, op);
-    const paneFrame = resolution.target.surface.frame;
     let ruler = request.ruler;
     if (ruler === undefined) {
       const calibrated = await this.calibrateRuler({ comp: request.comp });
@@ -838,8 +1174,32 @@ export class TimelineController {
         );
       }
       ruler = calibrated.ruler;
+      // T05: re-resolve AFTER calibration — the pane, pid and comp the
+      // geometry was measured against must still be the live target.
+      // Pre-calibration pane frames are never reused for the drag.
+      resolution = this.#resolve();
+      this.#requireOwned(resolution, op);
     }
-    this.#requireRulerInsidePane(paneFrame, ruler);
+    const provenance = ruler.provenance;
+    if (provenance !== undefined) {
+      const provPid = resolution.target.pid;
+      const provPane = resolution.pane.path;
+      if (
+        provenance.pid !== provPid ||
+        provenance.paneAxPath !== provPane ||
+        provenance.comp !== request.comp
+      ) {
+        throw new TimelineError(
+          "stale-locator",
+          "the ruler geometry's provenance no longer matches the live " +
+            `target (pid ${provenance.pid} vs ${provPid}, pane ` +
+            `${provenance.paneAxPath} vs ${provPane}, comp ` +
+            `${JSON.stringify(provenance.comp)} vs ${JSON.stringify(request.comp)}); ` +
+            "the timeline drifted — re-run calibrateRuler",
+        );
+      }
+    }
+    this.#requireRulerInsidePane(resolution.target.surface.frame, ruler);
 
     const toX = this.#frameToX(ruler, request.frame);
     const y = ruler.frame.y + ruler.frame.height / 2;
