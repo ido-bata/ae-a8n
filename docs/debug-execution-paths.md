@@ -94,6 +94,6 @@ fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した
 ## D02 残作業
 
 1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。残りは `scripts/poc/**` 個別入口の route 分割（各 route の資格化とセット）。
-2. `watcher`/`orchestrator` 系（`isolated-session/run.mjs`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*.mjs`, `focus-watch.swift`）の現存稼働を実測し、owned のみ停止。
+2. ~~`watcher`/`orchestrator` 系の現存稼働を実測し、owned のみ停止。~~ → 2026-12-13 実測: `isolated-session/*`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*`, `focus-watch` に一致する process は 0 件（`ps aux` 全件走査）。停止対象なし。
 3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
 4. `inprocess/proof.mjs` / `probe/*.mjs` が CI・ローカル双方で実機を必要としないことを確認し、必要とするなら opt-in gate を明示。
