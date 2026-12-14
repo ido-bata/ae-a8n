@@ -115,22 +115,55 @@ export type TimelineRulerGeometry = {
   /** Comp-frame value displayed at `frame.x + frame.width` (right edge). */
   readonly endFrame: number;
   /**
-   * Freshness binding emitted by `calibrateRuler` (#660 T05): the
-   * pid, pane axPath, comp and timestamp the geometry was measured
-   * against. `scrub` re-resolves the pane and refuses `stale-locator`
-   * when any field no longer matches — pane-containment alone cannot
-   * see same-frame zoom/scroll/comp drift. Caller-supplied geometry
-   * may omit it; the supplied path then relies on the pane-frame
-   * containment check alone, which is the documented caller contract.
-   * Honest limit: neither provenance nor containment can detect a
-   * zoom/scroll that keeps the pane frame identical — freshness is
-   * bounded by re-resolving immediately before the drag, so callers
-   * should calibrate and scrub close together.
+   * Freshness binding emitted by `calibrateRuler` (#660 T05): the pid,
+   * pane axPath, comp name AND session-scoped item index, parent-window
+   * identity, pane surface frame, comp.info signature and timestamp the
+   * geometry was measured against. `scrub` re-resolves the pane and
+   * re-reads `project.state`/`comp.info` immediately before dispatch,
+   * refusing `stale-locator` on any drift — pane-containment alone
+   * cannot see same-frame zoom/scroll/comp drift. Caller-supplied
+   * geometry without provenance is refused: omission is not a
+   * permission path. Honest limit: no available readback exposes
+   * timeline zoom/scroll state, so a zoom change that leaves pid, pane
+   * frame, window, comp identity and comp.info identical is still
+   * undetectable — freshness is bounded by re-validating immediately
+   * before the drag, so callers should calibrate and scrub close
+   * together.
    */
   readonly provenance?: {
     readonly pid: number;
     readonly paneAxPath: string;
     readonly comp: string;
+    /**
+     * Session-scoped `project.items` index of the measured comp (#660
+     * residual): name equality cannot distinguish same-name comps, so
+     * freshness proof requires the real item identity. Every field
+     * below is REQUIRED — a provenance that omits a binding cannot
+     * prove freshness and scrub refuses it rather than treating
+     * omission as permission.
+     */
+    readonly compItemIndex: number;
+    /**
+     * Parent-window identity at calibration (`windowIndex`, falling
+     * back to `windowNumber`; null when the surface reports neither).
+     */
+    readonly windowId: number | null;
+    /**
+     * The pane surface frame the geometry was measured against. Scrub
+     * re-resolves the pane and refuses `stale-locator` when the live
+     * frame no longer matches — pane-containment alone cannot see
+     * same-frame drift.
+     */
+    readonly paneFrame: PanelFrame;
+    /**
+     * The `comp.info` signature the axis was scaled from. A comp edit
+     * that changes duration or frame rate invalidates the mapping even
+     * when name, pid and pane are unchanged.
+     */
+    readonly compSignature: {
+      readonly duration: number;
+      readonly frameRate: number;
+    };
     readonly calibratedAt: string;
   };
 };
@@ -165,25 +198,58 @@ export type TimelineReadback = {
    * comp's ruler and refuses `unsupported`. Other ops ignore it.
    */
   activeComp?():
-    | Promise<{ readonly name: string; readonly comp: boolean } | null>
-    | { readonly name: string; readonly comp: boolean }
+    | Promise<{
+        readonly name: string;
+        readonly comp: boolean;
+        /** Session-scoped project item index; see ProjectState.activeItem. */
+        readonly itemIndex?: number;
+      } | null>
+    | {
+        readonly name: string;
+        readonly comp: boolean;
+        readonly itemIndex?: number;
+      }
     | null;
 };
+
+/**
+ * Typed delivery outcome for one mouse act (#660 T02). Vehicles may
+ * return the legacy `boolean | void` shape — `true`/`void` means
+ * accepted, `false` means **proven non-post**: the vehicle guarantees
+ * nothing was delivered (no partial send). A vehicle that can deliver
+ * part of a gesture before failing must NOT return `false` — it
+ * returns `"partial"` (some events landed, the rest did not) or
+ * `"unknown"` (cannot prove either way), and callers treat both as
+ * `indeterminate` and stop. Throwing is equivalent to `"unknown"`.
+ */
+export type TimelineDeliveryOutcome =
+  | "posted"
+  | "not-sent"
+  | "partial"
+  | "unknown";
+
+export type TimelineMouseDelivery =
+  | boolean
+  | void
+  | TimelineDeliveryOutcome
+  | Promise<boolean | void | TimelineDeliveryOutcome>;
 
 /**
  * The mouse delivery seam. Both methods are optional so a build without
  * the vehicle refuses `unsupported` at preflight — before anything is
  * gated or posted. Coordinates arrive only from re-verified frames
  * (spec §6 "Coordinate fallback"). Production binds `MacGuiRecovery`'s
- * click vehicle for `click`; `drag` stays absent until the B-IME mouse
- * helpers (#372/#373) land, which is the honest `unsupported` answer.
+ * click vehicle for `click`; `drag` is the segmented `input-drag`
+ * vehicle whose `false` is a proven non-post by contract (pre-press
+ * census failure or `press` not-performed — a mid-gesture failure
+ * throws instead, which is `unknown`, never a safe miss).
  */
 export type TimelineMouseOps = {
-  click?(x: number, y: number): boolean | void | Promise<boolean | void>;
+  click?(x: number, y: number): TimelineMouseDelivery;
   drag?(
     from: TimelinePoint,
     to: TimelinePoint,
-  ): boolean | void | Promise<boolean | void>;
+  ): TimelineMouseDelivery;
 };
 
 /** What `scrub` is asked to do. */
@@ -218,7 +284,8 @@ export type CalibrateRulerRequest = {
 /**
  * One recorded probe act (#660 T02/T03): what was attempted, where,
  * and the typed delivery outcome — `posted` (vehicle accepted),
- * `not-sent` (vehicle proved non-delivery), `skipped-yield`
+ * `not-sent` (vehicle proved non-delivery), `partial` (some events
+ * landed — the gesture outcome is incomplete), `skipped-yield`
  * (foreign/unattributed topmost — nothing posted), `skipped-unreadable`
  * (no measurable pre/post oracle — nothing posted), `skipped-target`
  * (active-comp proof failed after the awaited read — the op stops),
@@ -232,6 +299,7 @@ export type RulerCalibrationAct = {
   readonly outcome:
     | "posted"
     | "not-sent"
+    | "partial"
     | "skipped-yield"
     | "skipped-unreadable"
     | "skipped-target"

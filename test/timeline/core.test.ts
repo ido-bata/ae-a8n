@@ -53,6 +53,31 @@ const RULER: TimelineRulerGeometry = {
   endFrame: 300,
 };
 
+/**
+ * A caller-supplied ruler carrying the T05 freshness binding the scrub
+ * contract now requires: pid, pane axPath, comp name + session item
+ * index, window id, pane frame and comp.info signature matching the
+ * fake host's live state.
+ */
+function freshRuler(
+  over: Partial<NonNullable<TimelineRulerGeometry["provenance"]>> = {},
+): TimelineRulerGeometry {
+  return {
+    ...RULER,
+    provenance: {
+      pid: PID,
+      paneAxPath: "0.1",
+      comp: "Comp 1",
+      compItemIndex: 1,
+      windowId: 1,
+      paneFrame: { ...TIMELINE_FRAME },
+      compSignature: { duration: COMP.duration, frameRate: COMP.frameRate },
+      calibratedAt: new Date().toISOString(),
+      ...over,
+    },
+  };
+}
+
 function mainWindow(over: Partial<GuiWindowInfo> = {}): GuiWindowInfo {
   return {
     title: "After Effects",
@@ -231,9 +256,10 @@ function fakeReadback(
     frame: 0,
     layerSelected: "",
     propertySelected: false,
-    activeComp: { name: COMP.name, comp: true } as {
+    activeComp: { name: COMP.name, comp: true, itemIndex: 1 } as {
       name: string;
       comp: boolean;
+      itemIndex?: number;
     } | null,
   };
   const readback: TimelineReadback = {
@@ -334,7 +360,7 @@ describe("scrub", () => {
       },
     };
     const { controller } = build({ mouse: wrappedMouse, readback });
-    const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: RULER });
+    const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: freshRuler() });
     expect(result.verdict).toBe("performed");
     expect(result.operationClass).toBe("mutate-gui");
     expect(result.channel).toBe("gui-act+dom-readback");
@@ -353,7 +379,7 @@ describe("scrub", () => {
     const { readback, state } = fakeReadback();
     state.frame = 0;
     const { controller } = build({ mouse, readback });
-    const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: RULER });
+    const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: freshRuler() });
     expect(result.verdict).toBe("indeterminate");
     expect(result.withinTolerance).toBe(false);
     expect(drags).toHaveLength(1); // exactly one act — resend prohibited
@@ -392,7 +418,10 @@ describe("scrub", () => {
       controller.scrub({
         comp: "Comp 1",
         frame: 150,
-        ruler: { ...RULER, frame: { x: 5000, y: 600, width: 1200, height: 40 } },
+        ruler: {
+          ...freshRuler(),
+          frame: { x: 5000, y: 600, width: 1200, height: 40 },
+        },
       }),
     ).rejects.toMatchObject({ code: "stale-locator" });
     expect(drags).toHaveLength(0);
@@ -1013,7 +1042,7 @@ describe("calibrateRuler", () => {
     host.mouse.drag = (from, to) => {
       probes += 1;
       if (probes === 2) {
-        state.activeComp = { name: "Other Comp", comp: true };
+        state.activeComp = { name: "Other Comp", comp: true, itemIndex: 2 };
       }
       return inner(from, to);
     };
@@ -1025,18 +1054,64 @@ describe("calibrateRuler", () => {
     expect(host.clicks).toHaveLength(0);
   });
 
+  it("stops when a same-name comp replaces the calibrated item", async () => {
+    const host = rulerHost();
+    let probes = 0;
+    const { controller, state } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+      },
+      topmostAt: OWNED,
+    });
+    // T01: the name still matches but the session item index changed —
+    // a different comp item, so every later probe would measure the
+    // wrong ruler. Name equality alone must not pass.
+    const inner = host.mouse.drag!.bind(host.mouse);
+    host.mouse.drag = (from, to) => {
+      probes += 1;
+      if (probes === 2) {
+        state.activeComp = { name: "Comp 1", comp: true, itemIndex: 2 };
+      }
+      return inner(from, to);
+    };
+    void probes;
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(result.calibration?.acts.some((a) => a.outcome === "skipped-target")).toBe(true);
+    expect(host.clicks).toHaveLength(0);
+  });
+
+  it("refuses before the first probe when the host reports no item index", async () => {
+    const host = rulerHost();
+    const { controller, state } = build({
+      mouse: host.mouse,
+      readback: {
+        comp: (name) => host.readback.comp(name),
+        compTime: (name) => host.readback.compTime(name),
+        activeComp: () => ({ name: "Comp 1", comp: true }),
+      },
+      topmostAt: OWNED,
+    });
+    void state;
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    // Without a session item identity the comp cannot be proven — the
+    // op refuses rather than measuring a possibly different comp.
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.ruler).toBeNull();
+    expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
+  });
+
   it("scrub refuses stale-locator on provenance pid mismatch", async () => {
     const host = rulerHost();
     const { mouse, drags } = fakeMouse();
     const { controller } = build({ mouse, topmostAt: OWNED });
     const stale: TimelineRulerGeometry = {
-      ...RULER,
-      provenance: {
-        pid: 9999,
-        paneAxPath: "0.1",
-        comp: "Comp 1",
-        calibratedAt: new Date().toISOString(),
-      },
+      ...freshRuler(),
+      provenance: { ...freshRuler().provenance!, pid: 9999 },
     };
     await expect(
       controller.scrub({ comp: "Comp 1", frame: 100, ruler: stale }),
@@ -1049,13 +1124,8 @@ describe("calibrateRuler", () => {
     const { mouse, drags } = fakeMouse();
     const { controller } = build({ mouse, topmostAt: OWNED });
     const stale: TimelineRulerGeometry = {
-      ...RULER,
-      provenance: {
-        pid: PID,
-        paneAxPath: "0.1",
-        comp: "Other Comp",
-        calibratedAt: new Date().toISOString(),
-      },
+      ...freshRuler(),
+      provenance: { ...freshRuler().provenance!, comp: "Other Comp" },
     };
     await expect(
       controller.scrub({ comp: "Comp 1", frame: 100, ruler: stale }),
@@ -1066,21 +1136,88 @@ describe("calibrateRuler", () => {
   it("scrub accepts a ruler whose provenance still matches the live target", async () => {
     const { mouse, drags } = fakeMouse();
     const { controller } = build({ mouse, topmostAt: OWNED });
-    const fresh: TimelineRulerGeometry = {
-      ...RULER,
-      provenance: {
-        pid: PID,
-        paneAxPath: "0.1",
-        comp: "Comp 1",
-        calibratedAt: new Date().toISOString(),
-      },
-    };
+    const fresh = freshRuler();
     const result = await controller.scrub({
       comp: "Comp 1",
       frame: 100,
       ruler: fresh,
     });
     expect(result.operation).toBe("timeline.scrub");
+    expect(drags).toHaveLength(1);
+  });
+
+  it("scrub refuses a caller ruler that carries no freshness provenance", async () => {
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({ mouse, topmostAt: OWNED });
+    // Omission is not a permission path (T05): a bare rect cannot
+    // prove which session/pane/comp/axis it was measured against.
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 100, ruler: RULER }),
+    ).rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toHaveLength(0);
+  });
+
+  it("scrub refuses when the active comp item drifts during the pre-dispatch read", async () => {
+    const { mouse, drags } = fakeMouse();
+    let flip: (() => void) | null = null;
+    const { controller, state } = build({
+      mouse,
+      topmostAt: OWNED,
+      readback: {
+        // The awaited comp.time origin read is exactly the window where
+        // the bound comp can change — the second freshness checkpoint
+        // must catch it before the drag posts.
+        compTime: () => {
+          flip?.();
+          flip = null;
+          return { comp: "Comp 1", time: 0, frame: 0 };
+        },
+      },
+    });
+    flip = () => {
+      state.activeComp = { name: "Comp 1", comp: true, itemIndex: 2 };
+    };
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 100, ruler: freshRuler() }),
+    ).rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toHaveLength(0);
+  });
+
+  it("scrub maps a proven non-post drag to refused and posts nothing else", async () => {
+    const clicks: { x: number; y: number }[] = [];
+    const drags: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
+    const mouse: TimelineMouseOps = {
+      click: (x, y) => {
+        clicks.push({ x, y });
+      },
+      drag: (from, to) => {
+        drags.push({ from, to });
+        return false; // vehicle contract: false = proven non-post
+      },
+    };
+    const { controller } = build({ mouse, topmostAt: OWNED });
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 100, ruler: freshRuler() }),
+    ).rejects.toMatchObject({ code: "refused" });
+    expect(drags).toHaveLength(1); // the attempt happened; no resend
+  });
+
+  it("scrub reports indeterminate when the drag outcome is unknown", async () => {
+    const clicks: { x: number; y: number }[] = [];
+    const drags: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
+    const mouse: TimelineMouseOps = {
+      click: (x, y) => {
+        clicks.push({ x, y });
+      },
+      drag: (from, to) => {
+        drags.push({ from, to });
+        throw new Error("channel lost mid-gesture");
+      },
+    };
+    const { controller } = build({ mouse, topmostAt: OWNED });
+    await expect(
+      controller.scrub({ comp: "Comp 1", frame: 100, ruler: freshRuler() }),
+    ).rejects.toMatchObject({ code: "indeterminate" });
     expect(drags).toHaveLength(1);
   });
 });

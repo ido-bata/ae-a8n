@@ -45,7 +45,7 @@ import {
   resolveAxPath,
 } from "../panels/docked/ax-node.js";
 import type { PanelFrame } from "../panels/types.js";
-import type { CompTime } from "../api/types.js";
+import type { CompInfo, CompTime } from "../api/types.js";
 import {
   TimelineError,
   type CalibrateRulerRequest,
@@ -59,6 +59,8 @@ import {
   type SelectRowRequest,
   type SelectRowResult,
   type TimelineErrorCode,
+  type TimelineDeliveryOutcome,
+  type TimelineMouseDelivery,
   type TimelineMouseOps,
   type TimelineOpRecord,
   type TimelinePoint,
@@ -209,6 +211,26 @@ function centerOf(frame: PanelFrame): TimelinePoint {
   };
 }
 
+/**
+ * Normalize a vehicle's delivery answer to the typed contract (#660
+ * T02): legacy `boolean | void` maps onto it — `true`/`void` is
+ * `posted`, `false` is `not-sent` and is only honest when the vehicle
+ * guarantees nothing was delivered (no partial send; see
+ * `TimelineMouseOps`). `"partial"`/`"unknown"` are explicit outcomes a
+ * partially-delivering vehicle must return instead of `false`.
+ */
+function normalizeDelivery(
+  outcome: boolean | void | TimelineDeliveryOutcome,
+): TimelineDeliveryOutcome {
+  if (outcome === undefined || outcome === true || outcome === "posted") {
+    return "posted";
+  }
+  if (outcome === false || outcome === "not-sent") {
+    return "not-sent";
+  }
+  return outcome;
+}
+
 function clampX(ruler: TimelineRulerGeometry, x: number): number {
   const lo = ruler.frame.x;
   const hi = ruler.frame.x + ruler.frame.width;
@@ -336,16 +358,16 @@ export class TimelineController {
   }
 
   /**
-   * Post one mouse event. A `false`/void contract: `false` is a provable
-   * non-post (the platform reported the click did not land) → `refused`;
-   * a thrown error means the outcome is unknown → `indeterminate`.
-   * Nothing is ever resent here (spec §10).
+   * Post one mouse event under the typed delivery contract (#660 T02).
+   * `not-sent` is a provable non-post → `refused`; `partial`/`unknown`
+   * mean the outcome cannot be proven → `indeterminate`. Nothing is
+   * ever resent here (spec §10).
    */
   async #post(
     channel: "click" | "drag",
-    run: () => boolean | void | Promise<boolean | void>,
+    run: () => TimelineMouseDelivery,
   ): Promise<void> {
-    let outcome: boolean | void;
+    let outcome: boolean | void | TimelineDeliveryOutcome;
     try {
       outcome = await run();
     } catch (error) {
@@ -356,11 +378,19 @@ export class TimelineController {
         { cause: error },
       );
     }
-    if (outcome === false) {
+    const delivery = normalizeDelivery(outcome);
+    if (delivery === "not-sent") {
       throw new TimelineError(
         "refused",
         `the platform ${channel} reported it did not land; nothing was posted — ` +
           "re-resolve and retry",
+      );
+    }
+    if (delivery !== "posted") {
+      throw new TimelineError(
+        "indeterminate",
+        `the ${channel} delivery outcome is ${delivery}: the gesture may ` +
+          "have partially landed — re-observe before any retry",
       );
     }
   }
@@ -494,6 +524,118 @@ export class TimelineController {
     }
   }
 
+  /**
+   * T05 freshness proof (#660 residual): the ruler geometry's
+   * provenance must bind to the LIVE target on every axis the readback
+   * surface can observe — pid, pane axPath, comp name AND the
+   * session-scoped item index (same-name comps are different items),
+   * parent-window identity, pane surface frame, and the comp.info
+   * signature the axis was scaled from. Missing provenance, a missing
+   * comp item identity, or any drift refuses `stale-locator` before
+   * input; a failed pre-read refuses `unavailable` for the same
+   * reason. Zoom/scroll state has no DOM readback — that residual is
+   * documented on `TimelineRulerGeometry.provenance`, not hidden.
+   */
+  async #requireFreshRuler(
+    resolution: DockedPaneResolution,
+    ruler: TimelineRulerGeometry,
+    comp: string,
+  ): Promise<void> {
+    const provenance = ruler.provenance;
+    if (provenance === undefined) {
+      throw new TimelineError(
+        "stale-locator",
+        "the ruler geometry carries no freshness provenance; without " +
+          "the pid/pane/comp/window/frame/signature binding its " +
+          "freshness cannot be proven — re-run calibrateRuler",
+      );
+    }
+    const surface = resolution.target.surface;
+    const windowId = surface.windowIndex ?? surface.windowNumber ?? null;
+    const drift: string[] = [];
+    if (provenance.pid !== resolution.target.pid) {
+      drift.push(`pid ${provenance.pid} vs ${resolution.target.pid}`);
+    }
+    if (provenance.paneAxPath !== resolution.pane.path) {
+      drift.push(`pane ${provenance.paneAxPath} vs ${resolution.pane.path}`);
+    }
+    if (provenance.comp !== comp) {
+      drift.push(
+        `comp ${JSON.stringify(provenance.comp)} vs ${JSON.stringify(comp)}`,
+      );
+    }
+    if ((provenance.windowId ?? null) !== windowId) {
+      drift.push(`window ${provenance.windowId ?? "none"} vs ${windowId ?? "none"}`);
+    }
+    if (
+      !frameContains(provenance.paneFrame, surface.frame) ||
+      !frameContains(surface.frame, provenance.paneFrame)
+    ) {
+      drift.push(
+        `pane frame ${JSON.stringify(provenance.paneFrame)} vs ${JSON.stringify(surface.frame)}`,
+      );
+    }
+    if (drift.length > 0) {
+      throw new TimelineError(
+        "stale-locator",
+        `the ruler geometry's provenance no longer matches the live ` +
+          `target (${drift.join("; ")}); the timeline drifted — ` +
+          "re-run calibrateRuler",
+      );
+    }
+    // Comp identity + axis signature need fresh DOM reads: a same-name
+    // comp swap changes itemIndex, a comp edit changes the signature.
+    // Unavailable reads refuse before mutation — an unverifiable
+    // freshness claim is not a permission.
+    let info: CompInfo;
+    try {
+      info = await this.#readback.comp(comp);
+    } catch (error) {
+      throw new TimelineError(
+        "unavailable",
+        `scrub could not re-read comp.info for ${JSON.stringify(comp)} ` +
+          `to verify ruler freshness: ${errorText(error)}`,
+        { cause: error },
+      );
+    }
+    if (
+      info.duration !== provenance.compSignature.duration ||
+      info.frameRate !== provenance.compSignature.frameRate
+    ) {
+      throw new TimelineError(
+        "stale-locator",
+        `comp.info changed since calibration (duration ` +
+          `${provenance.compSignature.duration}s/${provenance.compSignature.frameRate}fps ` +
+          `vs ${info.duration}s/${info.frameRate}fps); the measured axis ` +
+          "no longer describes the comp — re-run calibrateRuler",
+      );
+    }
+    let active: {
+      readonly name: string;
+      readonly comp: boolean;
+      readonly itemIndex?: number;
+    } | null = null;
+    try {
+      active = (await this.#readback.activeComp?.()) ?? null;
+    } catch {
+      active = null;
+    }
+    if (
+      active === null ||
+      active.comp !== true ||
+      active.name !== comp ||
+      active.itemIndex !== provenance.compItemIndex
+    ) {
+      throw new TimelineError(
+        "stale-locator",
+        `the active comp no longer matches the calibrated item ` +
+          `(expected ${JSON.stringify(comp)}#${provenance.compItemIndex}, ` +
+          `live ${active === null ? "none" : `${JSON.stringify(active.name)}#${active.itemIndex ?? "?"}`}); ` +
+          "the timeline may be bound to a different comp — re-run calibrateRuler",
+      );
+    }
+  }
+
   /** Enumerate the pane's rows fresh; `PanelError`s map to `TimelineError`. */
   #rows(locator: DockedPaneLocator) {
     try {
@@ -575,6 +717,12 @@ export class TimelineController {
       pid: initial.target.pid,
       paneAxPath: initial.pane.path,
       paneFrame: initial.target.surface.frame,
+      // Parent-window identity for the T05 freshness binding: the
+      // docked pane's windowIndex, falling back to windowNumber.
+      windowId:
+        initial.target.surface.windowIndex ??
+        initial.target.surface.windowNumber ??
+        null,
     };
 
     const finish = (
@@ -646,7 +794,7 @@ export class TimelineController {
      */
     const probe = async (
       kind: RulerCalibrationAct["kind"],
-      act: () => boolean | void | Promise<boolean | void>,
+      act: () => TimelineMouseDelivery,
       from: TimelinePoint,
       to: TimelinePoint,
     ): Promise<{ before: number | null; after: number | null; delta: number | null }> => {
@@ -719,7 +867,7 @@ export class TimelineController {
         return { before: beforeT.frame, after: null, delta: null };
       }
       actCount += 1;
-      let posted: boolean | void;
+      let posted: boolean | void | TimelineDeliveryOutcome;
       try {
         posted = await act();
       } catch (error) {
@@ -732,9 +880,24 @@ export class TimelineController {
         recordAct(kind, from, to, "failed");
         return { before: beforeT.frame, after: null, delta: null };
       }
-      if (posted === false) {
+      const delivery = normalizeDelivery(posted);
+      if (delivery === "not-sent") {
         // Proven non-post: safe miss, the sweep may continue.
         recordAct(kind, from, to, "not-sent");
+        return { before: beforeT.frame, after: null, delta: null };
+      }
+      if (delivery !== "posted") {
+        // "partial"/"unknown": the gesture may have partially landed —
+        // the effect is unproven, so the op stops rather than exploring
+        // on top of an unknown state (T02). No blind retry.
+        stopped = {
+          code: "indeterminate",
+          reason:
+            `probe ${kind} delivery outcome is ${delivery}: the act may ` +
+            "have partially landed; stopping rather than continuing " +
+            "exploration on an unproven state",
+        };
+        recordAct(kind, from, to, delivery === "partial" ? "partial" : "failed");
         return { before: beforeT.frame, after: null, delta: null };
       }
       await this.#sleep(this.#calibration.settleMs);
@@ -756,15 +919,32 @@ export class TimelineController {
       return { before: beforeT.frame, after: afterT.frame, delta };
     };
 
+    // Comp identity is proven by the session-scoped project item index
+    // (#660 residual T01/T05), not by name: the first successful read
+    // establishes `compItemIndex` and every later read must report the
+    // SAME index — a same-name comp swap mid-op fails the check and
+    // stops the calibration. A host that never reports itemIndex fails
+    // every check, so the op refuses before its first probe.
+    let compItemIndex: number | undefined;
     const activeCompOk = async (): Promise<boolean> => {
       try {
         const active = await this.#readback.activeComp?.();
-        return (
-          active !== null &&
-          active !== undefined &&
-          active.comp === true &&
-          active.name === request.comp
-        );
+        if (
+          active === null ||
+          active === undefined ||
+          active.comp !== true ||
+          active.name !== request.comp
+        ) {
+          return false;
+        }
+        const idx =
+          typeof active.itemIndex === "number" && active.itemIndex > 0
+            ? active.itemIndex
+            : undefined;
+        if (compItemIndex === undefined && idx !== undefined) {
+          compItemIndex = idx;
+        }
+        return idx !== undefined && idx === compItemIndex;
       } catch {
         return false;
       }
@@ -799,8 +979,9 @@ export class TimelineController {
           code: "unavailable",
           reason:
             `project.state does not report ${JSON.stringify(request.comp)} as the ` +
-            "active comp; the timeline pane may be bound to a different comp — " +
-            "calibration refuses rather than measuring the wrong ruler",
+            "active comp with a stable item identity; the timeline pane may be " +
+            "bound to a different (possibly same-name) comp — calibration " +
+            "refuses rather than measuring the wrong ruler",
         },
       );
     }
@@ -1131,6 +1312,16 @@ export class TimelineController {
         pid: identity.pid,
         paneAxPath: identity.paneAxPath,
         comp: request.comp,
+        // compItemIndex is established by the first activeCompOk and
+        // enforced identical thereafter — defined by the time the op
+        // reaches emit (every check would have failed otherwise).
+        compItemIndex: compItemIndex ?? 0,
+        windowId: identity.windowId,
+        paneFrame: identity.paneFrame,
+        compSignature: {
+          duration: compInfo.duration,
+          frameRate: compInfo.frameRate,
+        },
         calibratedAt: this.#now().toISOString(),
       },
     };
@@ -1180,25 +1371,11 @@ export class TimelineController {
       resolution = this.#resolve();
       this.#requireOwned(resolution, op);
     }
-    const provenance = ruler.provenance;
-    if (provenance !== undefined) {
-      const provPid = resolution.target.pid;
-      const provPane = resolution.pane.path;
-      if (
-        provenance.pid !== provPid ||
-        provenance.paneAxPath !== provPane ||
-        provenance.comp !== request.comp
-      ) {
-        throw new TimelineError(
-          "stale-locator",
-          "the ruler geometry's provenance no longer matches the live " +
-            `target (pid ${provenance.pid} vs ${provPid}, pane ` +
-            `${provenance.paneAxPath} vs ${provPane}, comp ` +
-            `${JSON.stringify(provenance.comp)} vs ${JSON.stringify(request.comp)}); ` +
-            "the timeline drifted — re-run calibrateRuler",
-        );
-      }
-    }
+    // T05 freshness, checkpoint 1: the geometry's provenance must bind
+    // to the live target — pid, pane axPath, comp name AND item index,
+    // window identity, pane frame, comp.info signature. Absent
+    // provenance is refused: omission is not a permission path.
+    await this.#requireFreshRuler(resolution, ruler, request.comp);
     this.#requireRulerInsidePane(resolution.target.surface.frame, ruler);
 
     const toX = this.#frameToX(ruler, request.frame);
@@ -1217,6 +1394,13 @@ export class TimelineController {
     } catch {
       // No oracle pre-act: the offset drag still lands on release.
     }
+    // T05 freshness, checkpoint 2 — immediately before dispatch: the
+    // awaited comp.time read is exactly the window where pane/comp
+    // drift can occur, so the full provenance chain is re-verified on
+    // a fresh resolution. Nothing may post against stale geometry.
+    resolution = this.#resolve();
+    this.#requireOwned(resolution, op);
+    await this.#requireFreshRuler(resolution, ruler, request.comp);
     fromX = clampX(ruler, fromX);
     if (fromX === toX) {
       // A zero-length drag is a click, not a scrub — nudge inside the ruler.

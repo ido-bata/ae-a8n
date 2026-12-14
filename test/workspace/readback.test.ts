@@ -93,7 +93,7 @@ describe("project.state", () => {
     expect(await project.state()).toEqual({
       itemCount: 1,
       dirty: false,
-      activeItem: { name: "Main", comp: true },
+      activeItem: { name: "Main", comp: true, itemIndex: 1 },
     });
   });
 });

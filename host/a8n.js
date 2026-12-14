@@ -726,9 +726,21 @@
     var active = project.activeItem;
     var activeItem = null;
     if (active !== null && active !== undefined) {
+      // Session-scoped item identity (#660 T01/T05): the 1-based index
+      // into project.items distinguishes same-name comps, which a name
+      // comparison cannot. Reference equality keeps the scan honest —
+      // no name or id guessing.
+      var itemIndex = 0;
+      for (var i = 1; i <= project.numItems; i++) {
+        if (project.item(i) === active) {
+          itemIndex = i;
+          break;
+        }
+      }
       activeItem = {
         name: String(active.name),
-        comp: active instanceof CompItem
+        comp: active instanceof CompItem,
+        itemIndex: itemIndex
       };
     }
     return {
