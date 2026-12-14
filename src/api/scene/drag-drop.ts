@@ -728,7 +728,11 @@ export function dragDropForTarget(
     seams.timelineLayers ??
     (async (): Promise<DragDropSnapshot> => {
       const state = await session.call<{
-        activeItem: { name: string; comp: boolean } | null;
+        activeItem: {
+          name: string;
+          comp: boolean;
+          itemIndex?: number;
+        } | null;
       }>("project.state", "project.state");
       const active = state.activeItem;
       if (active === null || active.comp !== true) {

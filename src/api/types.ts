@@ -81,6 +81,13 @@ export type ProjectState = {
   readonly activeItem: {
     readonly name: string;
     readonly comp: boolean;
+    /**
+     * Session-scoped 1-based index into `project.items` (#660): the
+     * real item identity that distinguishes same-name comps. Absent
+     * only when the host predates the field — consumers that need
+     * comp identity proof must refuse rather than fall back to name.
+     */
+    readonly itemIndex?: number;
   } | null;
 };
 
