@@ -34,8 +34,8 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { constants, userInfo } from "node:os";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { constants, homedir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -106,6 +106,73 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// ---------------------------------------------------------------------------
+// Persistence audit — duplicated from rules.mjs because this file is
+// published into the shared root and must stay self-contained: the
+// watchdog's pgid target cannot see a payload that registered launchd
+// persistence, so the surfaces are snapshotted around the job window and
+// the diff is written next to the verdict as evidence.
+// ---------------------------------------------------------------------------
+
+function captureText(argv) {
+  try {
+    const result = spawnSync(argv[0], argv.slice(1), {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10_000,
+    });
+    // Non-zero exit is "no such surface" (e.g. `crontab -l` with no
+    // crontab), matching rules.mjs's execFileSync-throws semantics.
+    if (result.error || result.status !== 0) {
+      return null;
+    }
+    return (result.stdout ?? "").trim();
+  } catch {
+    return null;
+  }
+}
+
+function persistenceSnapshot() {
+  const launchctlRaw = captureText(["launchctl", "list"]);
+  const launchctl =
+    launchctlRaw === null
+      ? null
+      : launchctlRaw
+          .split("\n")
+          .map((line) => line.trim().split(/\s+/).pop())
+          .filter((label) => typeof label === "string" && label.length > 0)
+          .sort();
+  let launchAgents = null;
+  try {
+    launchAgents = readdirSync(join(homedir(), "Library", "LaunchAgents")).sort();
+  } catch {
+    // Unreadable stays null — distinct from "empty".
+  }
+  return { launchctl, launchAgents, crontab: captureText(["crontab", "-l"]) };
+}
+
+function diffPersistence(before, after) {
+  const findings = [];
+  const added = (kind, beforeNames, afterNames) => {
+    if (!Array.isArray(beforeNames) || !Array.isArray(afterNames)) {
+      return;
+    }
+    for (const name of afterNames) {
+      if (!beforeNames.includes(name)) {
+        findings.push({ kind, name });
+      }
+    }
+  };
+  added("launchctl", before.launchctl, after.launchctl);
+  added("launchAgents", before.launchAgents, after.launchAgents);
+  if (before.crontab !== null && after.crontab !== null && before.crontab !== after.crontab) {
+    findings.push({ kind: "crontab", name: "crontab content changed" });
+  } else if (before.crontab === null && after.crontab !== null && after.crontab.length > 0) {
+    findings.push({ kind: "crontab", name: "crontab installed" });
+  }
+  return findings;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const here = dirname(fileURLToPath(import.meta.url));
@@ -143,6 +210,11 @@ async function main() {
     writeDone(options, { exit: 1, watchdog: "unavailable" });
     return;
   }
+
+  // Persistence audit: snapshot before the payload exists so the settle
+  // diff reports what appeared during the window — the escape the
+  // process-group watchdog cannot see.
+  const persistenceBefore = persistenceSnapshot();
 
   // detached: the child leads its own process group — the pgid the
   // watchdog's spawn-file record derives its kill target from. stdio
@@ -217,7 +289,18 @@ async function main() {
 
   const exitCode =
     outcome.code ?? (outcome.signal === null ? 1 : 128 + signalNumber(outcome.signal));
-  writeDone(options, { exit: exitCode, watchdog: enforced });
+  const persisted = diffPersistence(persistenceBefore, persistenceSnapshot());
+  if (persisted.length > 0) {
+    try {
+      writeFileSync(
+        join(here, `${options.id}.persisted.json`),
+        `${JSON.stringify({ id: options.id, persisted }, null, 2)}\n`,
+      );
+    } catch {
+      // Evidence write failure does not hide the DONE field below.
+    }
+  }
+  writeDone(options, { exit: exitCode, watchdog: enforced, persisted: persisted.length });
   for (const path of [spawnFile, watchdogDone]) {
     try {
       rmSync(path, { force: true });
@@ -233,7 +316,7 @@ function signalNumber(signal) {
   return Number.isInteger(value) ? value : 1;
 }
 
-function writeDone(options, { exit, watchdog }) {
+function writeDone(options, { exit, watchdog, persisted = 0 }) {
   const facts = sessionFacts();
   const text =
     `uid=${facts.uid}\n` +
@@ -241,7 +324,8 @@ function writeDone(options, { exit, watchdog }) {
     `asid=${facts.asid}\n` +
     `onconsole=${facts.onConsole}\n` +
     `exit=${exit}\n` +
-    `watchdog=${watchdog}\n`;
+    `watchdog=${watchdog}\n` +
+    `persisted=${persisted}\n`;
   // Publish by rename, same as the launcher it replaces: the controller
   // polls for the file and must never read a half-written result.
   const tmp = `${options.done}.tmp`;

@@ -31,7 +31,9 @@ import {
   assertJobRunnable,
   assertJobSession,
   consoleUid,
+  diffSessionPersistence,
   ensureSharedDir,
+  sessionPersistenceSnapshot,
   sharedDirStillUsable,
   jobFileIsTrusted,
 } from "./rules.mjs";
@@ -413,6 +415,10 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
   const admissionDir = join(root, "admission", id);
   await mkdir(admissionDir, { recursive: true });
   const spawnFilePath = join(admissionDir, "spawn.json");
+  // Persistence audit (#636): the watchdog's pgid target cannot see a
+  // payload that registered launchd persistence — snapshot before the
+  // spawn so the settle diff can report what appeared during the window.
+  const persistenceBefore = sessionPersistenceSnapshot();
   let watchdog;
   try {
     watchdog = await spawnIndependentWatchdog({
@@ -544,6 +550,7 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
   // evidence; null means the enforcer never reported, which is "unknown".
   watchdog.settle();
   const watchdogVerdict = await readIndependentVerdict(watchdog, WATCHDOG_VERDICT_WAIT_MS);
+  const persisted = diffSessionPersistence(persistenceBefore, sessionPersistenceSnapshot());
   await writeResult(resultPath, {
     id,
     ok: !failed,
@@ -564,6 +571,12 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
     deadline: {
       budgetMs: timeoutMs,
       watchdog: watchdogVerdict,
+    },
+    // Persistence surfaces that gained entries while the job ran —
+    // launchd services, LaunchAgents, crontab. The watchdog cannot kill
+    // what it cannot see; this is the report, not a cleanup.
+    containment: {
+      persisted,
     },
   });
   process.stdout.write(`[ae-a8n session agent] job ${id} finished\n`);
