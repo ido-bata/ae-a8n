@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { admitRouteOrBlock } from "../admission.mjs";
 import { sessionIsolation } from "./rules.mjs";
 
 function parseArgs(argv) {
@@ -71,6 +72,12 @@ function sessionIdentity() {
 }
 
 const options = parseArgs(process.argv.slice(2));
+// Debug-route admission (#636): this payload launches real After
+// Effects through the product API. Reached through run.mjs it inherits
+// the orchestrator's admission; invoked directly it must still hold a
+// qualified route — the session-isolation check below is a second
+// guard, not a substitute for route admission.
+await admitRouteOrBlock({ routeId: "isolated-session-ae-check" });
 const identity = sessionIdentity();
 const report = {
   startedAt: new Date().toISOString(),

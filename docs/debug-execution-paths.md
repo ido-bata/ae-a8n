@@ -36,13 +36,15 @@
 | Path | 分類 | 備考 |
 | --- | --- | --- |
 | `run.mjs`, `runner-agent.mjs`, `dispatch.mjs` | watcher/orchestrator | session 起動の親経路。最重要の admission 適用点 |
-| `ae-check.mjs`, `grant-check.mjs`, `permission-probe.mjs` | native-input（観測） | 権限 probe は TCC 状態を読む。変更はしないが route 記録対象 |
-| `analyze-focus.mjs` | native-input（観測） | focus 解析 |
+| `ae-check.mjs` | ae-bridge（payload） | 実 AE を product API で起動する e2e payload。orchestrator 経由に加え直接起動も可能なため独自 route `isolated-session-ae-check`（unqualified）で `admitRouteOrBlock` を先頭に配置 — session-isolation check は第二の guard であり admission の代替ではない |
+| `grant-check.mjs` | native-raw（payload） | TCC permission dialog を実際に raise する payload。直接起動を塞ぐため独自 route `isolated-session-grant-check`（unqualified）で admission。`grantCheck()` export は session-checks が import するため gate は `main()` のみ |
+| `permission-probe.mjs` | native-input（観測） | TCC 状態を読むだけで変更しない。観測系のため gate 対象外 — ただし `grant-check` の request 経路は上記の通り gate 済み |
+| `analyze-focus.mjs` | local-only | focus log の解析。ファイルを読むだけで OS/AE には触れない |
 | `rules.mjs` | local-only | 分離 session の rule 定義 |
 | `swift/hid/input-*.swift`（6 files） | native-input | mouse/drag/clipboard/post/sky/focus/source — 最も危険な層。`input-post` は `CGEventPostToPid`（ADR-0010 の配送車両） |
 | `swift/display/*.swift`（6 files） | native-input（観測+一部操作） | screen-record / focus-watch(**watcher**) / list-windows / cursor-pos / window-ops / menu-ax / menu-frame |
 | `swift/accessibility/*.swift`（4 files + sha256） | native-input | ax-host / ax-press / ax-prompt / ax-windows |
-| `ax-grant.command`, `ax-verify.command` | native-input | .command 直実行経路 — shell 経由の暗黙入口になりうる |
+| `ax-grant.command`, `ax-verify.command` | native-input（人間操作） | .command 直実行経路 — **人間が test user の Terminal で手動実行する権限付与 tool であり、agent の debug 実行境界の対象外**（TCC dialog を人間へ委ねる設計）。agent がこれらを起動する経路は存在しない。helper source の symlink/owner/mode/hash 検査は script 内で fail-closed |
 
 ## scripts/verify, inprocess, probe（11 files）
 
@@ -79,7 +81,7 @@
 | `scripts/prelaunch-gate.mjs` | cgroup-v2 route 用の pre-exec gate — `NODE_OPTIONS=--import` preload として target の第 1 命令を block し、armed marker + cgroup membership 確認後にのみ実行を許す。spawn-file mode と組み合わせて「T/D arm 前に target code が走る」窓を閉じる |
 | `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で quarantine、`reconcile()` まで再 admission 拒否 |
 
-`debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
+`debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` / `isolated-session-ae-check` / `isolated-session-grant-check` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
 
 fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）、`test/admission/watchdog.test.ts`（実 process を使った独立 enforcer 検証: settle→completed、T で timeout-terminated、**controller death 後も T/D が発火**、detached-helper escape が group kill を生き残ることの実証、SIGTERM 無視への SIGKILL fallback、suspicious pgid 拒否、spawn-file の `at` 起点計測と nonce echo、spawn 記録欠落時の spawn-timeout verdict）、`test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
 
@@ -90,6 +92,8 @@ fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した
 `status` / `prune` 等の local-only inspect 経路は admission 対象外（実機に触れない）。`scripts/poc/**` の個別入口は `native-raw-poc` route（unqualified）で既に BLOCKED 状態 — 個別 route 分割と wrapper 適用は各 route の資格化とセットで行う。#603/#596/#552 由来の実機入口（`input/press-552.mjs`, `input/focus-yield.mjs`, `session/*`）はこの record の対象内にあり、qualified route が発行されるまで起動不可。
 
 **2026-12-14 追記 — poc/probe 入口への admission 配線を実施**: 実機へ到達しうる `scripts/poc/**` 41 本全てと `scripts/probe/startup.mjs` の先頭で `admitRouteOrBlock` を呼び、route record 照合を launch/実入力の**前**に強制する（policy 上の BLOCKED から runtime refuse へ格上げ）。配線対象の選別は機構ベース — AE 起動・dist import・実入力 helper を持つ script のみ。`panel/extension.mjs` 等の local-only 5 本（file parse・extension source template）と `inprocess/proof.mjs`（file channel の prepare/ping のみ、AE 側起動は手動かつ script は process を生まない — fake AE を使う `test/driver/host/proof.test.ts` が実利用者）には適用しない。deny は `test/admission/poc-wiring.test.ts` が 13 入口を実 spawn して検証 — dist build 環境では `RouteAdmissionError: route "native-raw-poc" is unqualified` / `"ae-bridge-real-host" is unqualified` で exit 1、dist 無しでも fail-closed。
+
+**2026-12-14 追記② — isolated-session payload の直接起動を gate**: `ae-check.mjs`（実 AE を product API で起動）と `grant-check.mjs`（実 TCC dialog を raise）は orchestrator 経由だけでなく直接起動も可能だったため、各々に独自 route record（`isolated-session-ae-check` / `isolated-session-grant-check`、共に unqualified）を発行し先頭で `admitRouteOrBlock` を呼ぶ。`grantCheck()` は session-checks が import するため gate は `main()` のみ。`permission-probe.mjs`（TCC 読取のみ）・`analyze-focus.mjs`（log 解析）・`rules.mjs`（lib）・`swift/**` helper（orchestrator payload 経由でのみ起動）・`ax-*.command`（人間が test user Terminal で手動実行する権限付与 tool — agent 実行境界の対象外、helper 検査は script 内 fail-closed）は gate 対象外として分類を確定。deny は `poc-wiring.test.ts` が両 script を実 spawn して検証。
 
 **NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。独立 deadline enforcer（`deadline-watchdog.mjs`）は実装済みで controller-death を含む fault fixtures が green だが、real-host attempt に必要な**非逸脱 containment**（macOS では qualified-isolated-executor 相当）は依然 `unproven`。win32 の Job Object containment は ae-farm 由来の実機 qualification 済み機構を移植済みだが、ae-a8n の launch path への配線と route 資格化は未実施 — qualified な real-host route が存在しないため launch 経路自体が fail-closed で閉じている。
 
