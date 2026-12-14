@@ -6,7 +6,7 @@
  * session and no After Effects are needed to prove them.
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -36,6 +36,7 @@ import {
 } from "../scripts/isolated-session/diagnostics/permission-probe.mjs";
 
 import { inspectSharedRoot, planPrune } from "../scripts/isolated-session/run.mjs";
+import { parseArgs as qualifyArgs, pidsMatching } from "../scripts/isolated-session/diagnostics/containment-qualify.mjs";
 
 import {
   assertJobRunnable,
@@ -1121,4 +1122,150 @@ test("grant-check emits routing before any request can raise a dialog", () => {
   before("request:ax-grant", "raising Accessibility");
   // Automation was already granted, so its dialog is never announced.
   assert.ok(!order.some((entry) => entry.includes("raising Automation")));
+});
+
+// ---------------------------------------------------------------------------
+// terminal-job.mjs — the terminal substrate's in-session runner (#636).
+// It is published into the shared root's probe/ directory and must stay
+// self-contained: the target uid may not be able to read this checkout.
+// ---------------------------------------------------------------------------
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TERMINAL_JOB = join(REPO_ROOT, "scripts", "isolated-session", "terminal-job.mjs");
+const DEADLINE_WATCHDOG = join(REPO_ROOT, "scripts", "deadline-watchdog.mjs");
+
+function terminalJobFixture() {
+  const root = mkdtempSync(join(tmpdir(), "a8n-terminal-job-"));
+  const probe = join(root, "probe");
+  const results = join(root, "results");
+  mkdirSync(probe);
+  mkdirSync(results);
+  copyFileSync(TERMINAL_JOB, join(probe, "terminal-job.mjs"));
+  copyFileSync(DEADLINE_WATCHDOG, join(probe, "deadline-watchdog.mjs"));
+  return { root, probe, results };
+}
+
+function runTerminalJob(fixture, id, commandText, timeoutMs) {
+  const commandFile = join(fixture.root, `${id}.cmd`);
+  writeFileSync(commandFile, `${commandText}\n`);
+  const done = join(fixture.results, `${id}.done`);
+  const run = spawnSync(
+    process.execPath,
+    [
+      join(fixture.probe, "terminal-job.mjs"),
+      "--id", id,
+      "--command-file", commandFile,
+      "--root", fixture.root,
+      "--timeout-ms", String(timeoutMs),
+      "--done", done,
+      "--out", join(fixture.results, `${id}.out`),
+      "--err", join(fixture.results, `${id}.err`),
+    ],
+    { encoding: "utf8", timeout: 90_000 },
+  );
+  return { run, done };
+}
+
+test("terminal-job is self-contained: node builtins only", () => {
+  const source = readFileSync(TERMINAL_JOB, "utf8");
+  const imports = [...source.matchAll(/from "([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(imports.length > 0);
+  for (const specifier of imports) {
+    assert.ok(specifier.startsWith("node:"), `non-builtin import: ${specifier}`);
+  }
+});
+
+test("terminal-job runs a command and records session facts plus a watchdog verdict", () => {
+  const fixture = terminalJobFixture();
+  try {
+    const { run, done } = runTerminalJob(fixture, "j1", "echo terminal-job-marker", 10_000);
+    assert.equal(run.status, 0, run.stderr);
+    const text = readFileSync(done, "utf8");
+    const outcome = parseTerminalResult(text);
+    assert.equal(outcome.exitCode, 0);
+    assert.ok(Number.isInteger(outcome.uid) && outcome.uid >= 0);
+    assert.match(text, /^watchdog=completed$/m);
+    assert.match(readFileSync(join(fixture.results, "j1.out"), "utf8"), /terminal-job-marker/);
+    // The spawn record and settle marker are cleaned up; the verdict
+    // stays behind as enforcement evidence.
+    assert.ok(!existsSync(join(fixture.probe, "j1.spawn.json")));
+    assert.ok(!existsSync(join(fixture.probe, "j1.watchdog.done")));
+    const verdict = JSON.parse(readFileSync(join(fixture.probe, "j1.watchdog.json"), "utf8"));
+    assert.equal(verdict.outcome, "completed");
+    assert.equal(verdict.residual, "zero");
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("terminal-job's watchdog ends a hung command at its deadline", () => {
+  const fixture = terminalJobFixture();
+  try {
+    const started = Date.now();
+    const { run, done } = runTerminalJob(fixture, "j2", "sleep 120", 2_000);
+    const elapsed = Date.now() - started;
+    assert.equal(run.status, 0, run.stderr);
+    // The watchdog owns T measured from the spawn instant: the whole
+    // attempt — spawn, kill, residual probe, verdict — lands well inside
+    // the runner's settle budgets, nowhere near the payload's 120 s.
+    assert.ok(elapsed < 30_000, `took ${elapsed}ms — the deadline did not bound the job`);
+    const text = readFileSync(done, "utf8");
+    const outcome = parseTerminalResult(text);
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(text, /^watchdog=completed$/m);
+    const verdict = JSON.parse(readFileSync(join(fixture.probe, "j2.watchdog.json"), "utf8"));
+    assert.equal(verdict.residual, "zero");
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("run.mjs publishes the terminal payloads and routes the launcher through terminal-job", () => {
+  const source = readFileSync(join(REPO_ROOT, "scripts", "isolated-session", "run.mjs"), "utf8");
+  assert.match(source, /terminal-job\.mjs/);
+  assert.match(source, /deadline-watchdog\.mjs/);
+  assert.match(source, /--command-file/);
+  assert.match(source, /TERMINAL_SETTLE_MARGIN_MS/);
+});
+
+// ---------------------------------------------------------------------------
+// containment-qualify.mjs — the #636 qualification instrument. Only its
+// pure parts are checked here; the launch itself needs a second GUI
+// session, which is exactly what the instrument exists to measure.
+// ---------------------------------------------------------------------------
+
+test("containment-qualify requires a target user", () => {
+  assert.throws(() => qualifyArgs([]), /--user/);
+  assert.throws(() => qualifyArgs(["--user"]), /--user/);
+});
+
+test("containment-qualify parses its options", () => {
+  const options = qualifyArgs(["--user", "test", "--root", "/tmp/shared", "--escape-timeout-ms", "4000"]);
+  assert.equal(options.user, "test");
+  assert.equal(options.root, "/tmp/shared");
+  assert.equal(options.escapeTimeoutMs, 4_000);
+  assert.throws(() => qualifyArgs(["--user", "test", "--bogus"]), /unexpected argument/);
+  assert.throws(() => qualifyArgs(["--user", "test", "--escape-timeout-ms", "0"]), /positive integer/);
+});
+
+test("pidsMatching finds a marked survivor and reports none when absent", async () => {
+  const marker = `a8n-cq-selftest-${process.pid}`;
+  const sleeper = spawn(
+    "/bin/bash",
+    ["-c", `exec -a ${marker} sleep 30`],
+    { detached: true, stdio: "ignore" },
+  );
+  try {
+    // Give exec -a a moment to publish the marker into argv[0].
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const found = pidsMatching(marker);
+    assert.ok(found.includes(sleeper.pid), `expected ${sleeper.pid} in ${JSON.stringify(found)}`);
+    assert.deepEqual(pidsMatching(`${marker}-absent`), []);
+  } finally {
+    try {
+      process.kill(-sleeper.pid, "SIGKILL");
+    } catch {
+      sleeper.kill("SIGKILL");
+    }
+  }
 });

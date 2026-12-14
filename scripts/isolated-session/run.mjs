@@ -37,7 +37,7 @@
  *   - a result that does not name the requested session.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -74,6 +74,15 @@ import { admitRouteOrBlock } from "../admission.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = resolve(SELF, "..");
+
+/**
+ * Extra wait past the job's own deadline for the terminal lane's
+ * enforcement to settle: the watchdog's kill grace and verdict wait,
+ * the runner's settle cap, and slack — the same budgets
+ * terminal-job.mjs applies. The job itself is still bounded at
+ * `timeoutMs`; this margin only covers kill -> verdict -> DONE.
+ */
+const TERMINAL_SETTLE_MARGIN_MS = 60_000;
 
 function parseArgs(argv) {
   const options = {
@@ -266,6 +275,23 @@ export function runTerminal(options, targetUid) {
   const outPath = join(results, `${id}.out`);
   const errPath = join(results, `${id}.err`);
 
+  // The job runs as the target uid, which may not be able to read this
+  // checkout — publish the self-contained runner and the watchdog it
+  // arms into the shared root. Written under a temporary name and
+  // renamed: the directory is world-writable, and the rename (allowed
+  // to the directory owner under the sticky bit) replaces anything a
+  // foreign account may have squatted on the payload name.
+  const probe = join(root, "probe");
+  ensureSharedDir(probe, "probe");
+  for (const [source, name] of [
+    [join(HERE, "terminal-job.mjs"), "terminal-job.mjs"],
+    [join(HERE, "..", "deadline-watchdog.mjs"), "deadline-watchdog.mjs"],
+  ]) {
+    const staged = join(probe, `${name}.${randomUUID()}.tmp`);
+    writeFileSync(staged, readFileSync(source), { mode: 0o644 });
+    renameSync(staged, join(probe, name));
+  }
+
   // The command is written as data and read by a shell in the other session:
   // every word is quoted, so a path with a space or a quote stays one word.
   writeFileSync(commandPath, `${shellCommandLine(options.command)}\n`, { mode: 0o755 });
@@ -273,32 +299,19 @@ export function runTerminal(options, targetUid) {
     launcherPath,
     [
       "#!/bin/sh",
-      "# Runs one job in this session and writes down where it ran.",
-      `ROOT=${JSON.stringify(root)}`,
+      "# Runs one job in this session under the independent deadline",
+      "# watchdog and writes down where it ran.",
+      `NODE=${JSON.stringify(process.execPath)}`,
+      `WRAPPER=${JSON.stringify(join(probe, "terminal-job.mjs"))}`,
       `ID=${JSON.stringify(id)}`,
       `COMMAND=${JSON.stringify(commandPath)}`,
+      `ROOT=${JSON.stringify(root)}`,
+      `TIMEOUT=${options.timeoutMs}`,
+      `DONE=${JSON.stringify(donePath)}`,
       `OUT=${JSON.stringify(outPath)}`,
       `ERR=${JSON.stringify(errPath)}`,
-      `DONE=${JSON.stringify(donePath)}`,
-      'cd / || exit 127',
-      '/bin/sh "$COMMAND" > "$OUT" 2> "$ERR"',
-      "code=$?",
-      'asid=$(/bin/launchctl print "gui/$(/usr/bin/id -u)" 2>/dev/null | /usr/bin/sed -n "s/.*asid = \\([0-9]*\\).*/\\1/p" | /usr/bin/head -1)',
-      'onconsole=0',
-      // The console's owner, read from inside the job: 1 means this job ran
-      // on the desktop the human is looking at.
-      'if [ "$(/usr/bin/stat -f %u /dev/console)" = "$(/usr/bin/id -u)" ]; then onconsole=1; fi',
-      "{",
-      '  echo "uid=$(/usr/bin/id -u)"',
-      '  echo "username=$(/usr/bin/id -un)"',
-      '  echo "asid=$asid"',
-      '  echo "onconsole=$onconsole"',
-      '  echo "exit=$code"',
-      // Published by rename, so the controller never reads a half-written
-      // result. A direct write was measurable as a partial file under the
-      // 500 ms poll; the temporary name is in the same directory, so the
-      // rename stays atomic.
-      '} > "$DONE.tmp" && /bin/mv -f "$DONE.tmp" "$DONE"',
+      "cd / || exit 127",
+      'exec "$NODE" "$WRAPPER" --id "$ID" --command-file "$COMMAND" --root "$ROOT" --timeout-ms "$TIMEOUT" --done "$DONE" --out "$OUT" --err "$ERR"',
       "",
     ].join("\n"),
     { mode: 0o755 },
@@ -322,7 +335,11 @@ export function runTerminal(options, targetUid) {
     `[ae-a8n] job ${id} opened in Terminal.app in ${options.user}'s session; waiting for it to finish.\n`,
   );
 
-  const deadline = Date.now() + options.timeoutMs;
+  // The job's own deadline bounds the payload; this deadline additionally
+  // covers the watchdog's kill, residual probe and verdict before the DONE
+  // file lands. A launcher that never runs still ends here — but now the
+  // in-session job cannot outlive its budget either.
+  const deadline = Date.now() + options.timeoutMs + TERMINAL_SETTLE_MARGIN_MS;
   for (;;) {
     if (existsSync(donePath)) {
       assertTrustedSharedFile(donePath, targetUid, "job's result");
