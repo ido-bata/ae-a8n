@@ -20,4 +20,6 @@ export declare function runJob(options: {
   };
   jobs: string;
   root: string;
+  /** Fixture override for the /dev/console owner uid; production callers omit it so the live value is read. */
+  consoleUid?: number;
 }): Promise<void>;

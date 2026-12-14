@@ -313,8 +313,7 @@ async function isTrustedJob(path, trustedUid) {
 }
 
 /** Whether this account owns the console — including when that is unknowable. */
-function consoleIsOwn(uid) {
-  const consoleUidNow = consoleUid();
+function consoleIsOwn(uid, consoleUidNow) {
   return !Number.isInteger(consoleUidNow) || consoleUidNow < 0 || consoleUidNow === uid;
 }
 
@@ -346,7 +345,14 @@ function jobTimeoutMs(job) {
   return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
-export async function runJob({ id, job, resultPath, logs, session, jobs, root }) {
+export async function runJob({ id, job, resultPath, logs, session, jobs, root, consoleUid: consoleUidFixture }) {
+  // `consoleUid` (the /dev/console owner) is macOS-shaped: anywhere it
+  // cannot be read the answer is "unknown", which fails closed. The
+  // options-level override exists so fixtures on non-macOS hosts can
+  // exercise the deadline wiring; it is never reachable from a job
+  // file — `handleJob` does not forward it.
+  const readConsoleUid = () =>
+    consoleUidFixture === undefined ? consoleUid() : consoleUidFixture;
   const startedAt = new Date().toISOString();
   const logPath = join(logs, `${id}.log`);
   const command = Array.isArray(job.command) ? job.command : [];
@@ -375,7 +381,7 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root })
   // A fast user switch is how the human reaches this session, and it can put
   // this account on the console while the agent is running. Checking only at
   // startup would then run jobs on the screen the human is looking at.
-  if (consoleIsOwn(session.uid)) {
+  if (consoleIsOwn(session.uid, readConsoleUid())) {
     await writeResult(resultPath, {
       id,
       ok: false,
@@ -552,7 +558,7 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root })
     // What the console looked like when the job finished. The controller
     // checks this; a job that ran while the console moved here did not run in
     // isolation, whatever its exit code.
-    onConsole: consoleIsOwn(session.uid),
+    onConsole: consoleIsOwn(session.uid, readConsoleUid()),
     startedAt,
     endedAt: new Date().toISOString(),
     deadline: {

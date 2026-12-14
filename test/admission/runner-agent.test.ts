@@ -78,6 +78,11 @@ describe.skipIf(process.platform === "win32")("runner-agent independent deadline
       session: session(),
       jobs,
       root,
+      // /dev/console is macOS-shaped: on Linux CI it reads as "unknown",
+      // which fails closed before the deadline wiring is reached. The
+      // options-level fixture says "somebody else owns the console" so
+      // the POSIX watchdog path is what actually gets exercised.
+      consoleUid: 0,
     });
     const result = await readResult(resultPath);
     expect(result["ok"]).toBe(true);
@@ -108,6 +113,7 @@ describe.skipIf(process.platform === "win32")("runner-agent independent deadline
       session: session(),
       jobs,
       root,
+      consoleUid: 0,
     });
     const result = await readResult(resultPath);
     expect(result["timedOut"]).toBe(true);
