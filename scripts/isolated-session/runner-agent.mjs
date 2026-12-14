@@ -19,11 +19,12 @@
  * Result:     <root>/results/<id>.result.json
  * Log:        <root>/logs/<id>.log
  */
-import { readdir, readFile, writeFile, appendFile, lstat, rename, rm } from "node:fs/promises";
+import { readdir, readFile, writeFile, appendFile, lstat, mkdir, rename, rm } from "node:fs/promises";
 import { lstatSync } from "node:fs";
-import { execFile, execFileSync as syncExecFileSync } from "node:child_process";
+import { execFileSync as syncExecFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -34,10 +35,15 @@ import {
   sharedDirStillUsable,
   jobFileIsTrusted,
 } from "./rules.mjs";
-import { admitRouteOrBlock } from "../admission.mjs";
+import {
+  admitRouteOrBlock,
+  readIndependentVerdict,
+  spawnIndependentWatchdog,
+} from "../admission.mjs";
 
 const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 const POLL_MS = 500;
+const SELF = fileURLToPath(import.meta.url);
 /** The exit status `timeout(1)` uses, so a killed job is not read as exit 1. */
 const TIMEOUT_EXIT_CODE = 124;
 /**
@@ -46,6 +52,13 @@ const TIMEOUT_EXIT_CODE = 124;
  * would keep the agent's single poll loop stuck forever.
  */
 const KILL_GRACE_MS = 5_000;
+/**
+ * How long the agent waits for the independent watchdog's verdict after
+ * the job settles. The watchdog verifies residuals once the done marker
+ * lands; a verdict that never appears is recorded as `null` — absent
+ * evidence is "unknown", never a pass.
+ */
+const WATCHDOG_VERDICT_WAIT_MS = 15_000;
 
 function parseArgs(argv) {
   let root = DEFAULT_ROOT;
@@ -214,7 +227,7 @@ async function main() {
         continue;
       }
       try {
-        await handleJob({ id, jobPath, resultPath, logs, session, jobs });
+        await handleJob({ id, jobPath, resultPath, logs, session, jobs, root });
       } catch (error) {
         // Publishing the result can fail (a foreign file at the result path in
         // the sticky directory, a full disk). The command itself may already
@@ -240,7 +253,7 @@ async function main() {
  * alive and remembers the id. It never throws for a job that was refused:
  * that refusal *is* a result, and the controller is entitled to read it.
  */
-async function handleJob({ id, jobPath, resultPath, logs, session, jobs }) {
+async function handleJob({ id, jobPath, resultPath, logs, session, jobs, root }) {
   let job;
   try {
     job = JSON.parse(await readFile(jobPath, "utf-8"));
@@ -269,7 +282,7 @@ async function handleJob({ id, jobPath, resultPath, logs, session, jobs }) {
     });
     return;
   }
-  await runJob({ id, job, resultPath, logs, session, jobs });
+  await runJob({ id, job, resultPath, logs, session, jobs, root });
 }
 
 async function writeResult(path, payload) {
@@ -333,7 +346,7 @@ function jobTimeoutMs(job) {
   return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
-async function runJob({ id, job, resultPath, logs, session, jobs }) {
+export async function runJob({ id, job, resultPath, logs, session, jobs, root }) {
   const startedAt = new Date().toISOString();
   const logPath = join(logs, `${id}.log`);
   const command = Array.isArray(job.command) ? job.command : [];
@@ -381,44 +394,150 @@ async function runJob({ id, job, resultPath, logs, session, jobs }) {
   // carries no run timeout is still bounded: it may not outlive the moment
   // the caller stopped waiting for it.
   const timeoutMs = jobTimeoutMs(job) ?? Math.max(1_000, job.deadline - Date.now());
+  // Independent deadline enforcer (#636): the `timeout` option and the
+  // SIGKILL escalation below live in this process — if the agent dies
+  // they die with it. The detached watchdog owns T/D measured from the
+  // recorded spawn instant and still fires afterwards. It targets the
+  // child's process group (`detached` makes the child its own group
+  // leader), which is exactly the population this agent spawned.
+  // setsid'd or LaunchServices-detached descendants can still escape
+  // the group — that limit is what the verdict's residual probe
+  // reports, and non-escape containment remains the route record's
+  // separate, still-unproven question on macOS.
+  const admissionDir = join(root, "admission", id);
+  await mkdir(admissionDir, { recursive: true });
+  const spawnFilePath = join(admissionDir, "spawn.json");
+  let watchdog;
+  try {
+    watchdog = await spawnIndependentWatchdog({
+      spawnFilePath,
+      nonce: randomUUID(),
+      tMs: timeoutMs,
+      dMs: timeoutMs + KILL_GRACE_MS + WATCHDOG_VERDICT_WAIT_MS,
+      dir: admissionDir,
+      excludePids: [process.pid],
+    });
+  } catch (error) {
+    await writeResult(resultPath, {
+      id,
+      ok: false,
+      error:
+        "independent deadline watchdog unavailable: " +
+        `${error instanceof Error ? error.message : String(error)}; ` +
+        "the job was not run — an unbounded attempt is never admitted",
+      session,
+      startedAt,
+    });
+    return;
+  }
   let killedForTimeout = false;
+  const spawnedAt = Date.now();
   const outcome = await new Promise((done) => {
-    const child = execFile(
-      command[0],
-      command.slice(1),
-      {
-        cwd,
-        env: { ...process.env, ...(job.env ?? {}) },
-        maxBuffer: 64 * 1024 * 1024,
-        // The controller's --timeout bounds its own poll; without passing it
-        // on, a child that never returns (After Effects blocked on a dialog)
-        // would own the agent's only poll loop forever, and would keep After
-        // Effects open for every later run's preflight.
-        ...(timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGTERM" }),
-      },
-      (error, stdout, stderr) => {
-        done({ error, stdout, stderr });
-      },
-    );
+    // spawn(), not execFile(): only spawn honours `detached`, which is
+    // what makes the child its own process-group leader — the pgid the
+    // watchdog's --pgid target must address. execFile leaves the child
+    // in the agent's group, so the recorded pid would name a group that
+    // does not exist and every residual probe would lie "zero".
+    const child = spawn(command[0], command.slice(1), {
+      cwd,
+      env: { ...process.env, ...(job.env ?? {}) },
+      // Own process group so the watchdog's --pgid kill reaches the
+      // whole owned tree and nothing else. stdin is /dev/null: a job
+      // that reads stdin gets EOF instead of blocking on a pipe the
+      // agent never writes to.
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    // Publish the spawn record the pre-launched watchdog waits for;
+    // T/D are measured from `at`, so the deadline covers the whole run
+    // from the spawn instant rather than from watchdog arming. A spawn
+    // failure leaves no record: the watchdog reports spawn-timeout.
+    if (child.pid !== undefined) {
+      writeFile(spawnFilePath, JSON.stringify({ pid: child.pid, at: spawnedAt })).catch(() => {});
+    }
+    const stdoutChunks = [];
+    const stderrChunks = [];
+    let buffered = 0;
+    let bufferOverflow = false;
+    const collect = (chunks) => (chunk) => {
+      appendLog(logPath, id, chunk);
+      buffered += chunk.length;
+      // Same ceiling execFile's maxBuffer enforced: past it the child
+      // is killed rather than allowed to fill memory unboundedly.
+      if (buffered > 64 * 1024 * 1024) {
+        bufferOverflow = true;
+        child.kill("SIGKILL");
+        return;
+      }
+      chunks.push(chunk);
+    };
+    child.stdout?.on("data", collect(stdoutChunks));
+    child.stderr?.on("data", collect(stderrChunks));
+    let settled = false;
+    const finish = (error) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      done({
+        error,
+        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+        stderr: Buffer.concat(stderrChunks).toString("utf8"),
+      });
+    };
+    child.once("error", (error) => finish(error));
+    child.once("close", (code, signal) => {
+      if (bufferOverflow) {
+        finish(Object.assign(new Error("maxBuffer length exceeded"), { code: "ENOBUFS" }));
+        return;
+      }
+      if (code === 0) {
+        finish(null);
+        return;
+      }
+      // Mirror execFile's error shape: a numeric `code` for an exit
+      // status, `killed`/`signal` when the deadline path ended it.
+      finish(
+        Object.assign(
+          new Error(
+            signal !== null
+              ? `Command failed: killed by ${String(signal)}`
+              : `Command failed with exit code ${String(code)}`,
+          ),
+          {
+            ...(typeof code === "number" ? { code } : {}),
+            ...(signal !== null ? { signal, killed: true } : {}),
+          },
+        ),
+      );
+    });
     if (timeoutMs !== undefined) {
-      // `timeout` sends killSignal once. A child that ignores SIGTERM would
-      // then never exit, so the callback above would never run and the loop
-      // would still be stuck: escalate to SIGKILL, which cannot be ignored.
+      // The controller's --timeout bounds its own poll; without passing it
+      // on, a child that never returns (After Effects blocked on a dialog)
+      // would own the agent's only poll loop forever, and would keep After
+      // Effects open for every later run's preflight. SIGTERM once, then
+      // escalate to SIGKILL, which cannot be ignored — the process-group
+      // kill itself belongs to the independent watchdog at the same T.
+      const term = setTimeout(() => {
+        child.kill("SIGTERM");
+      }, timeoutMs);
       const escalate = setTimeout(() => {
         killedForTimeout = true;
         child.kill("SIGKILL");
       }, timeoutMs + KILL_GRACE_MS);
-      child.once("exit", () => clearTimeout(escalate));
+      child.once("close", () => {
+        clearTimeout(term);
+        clearTimeout(escalate);
+      });
     }
-    child.stdout?.on("data", (chunk) => {
-      appendLog(logPath, id, chunk);
-    });
-    child.stderr?.on("data", (chunk) => {
-      appendLog(logPath, id, chunk);
-    });
   });
   const failed = outcome.error !== null && outcome.error !== undefined;
   const timedOut = failed && (outcome.error.killed === true || outcome.error.code === "ETIMEDOUT" || killedForTimeout);
+  // Settle the attempt, then collect the watchdog's independent verdict.
+  // The verdict — not this process's own opinion — is the deadline
+  // evidence; null means the enforcer never reported, which is "unknown".
+  watchdog.settle();
+  const watchdogVerdict = await readIndependentVerdict(watchdog, WATCHDOG_VERDICT_WAIT_MS);
   await writeResult(resultPath, {
     id,
     ok: !failed,
@@ -436,8 +555,17 @@ async function runJob({ id, job, resultPath, logs, session, jobs }) {
     onConsole: consoleIsOwn(session.uid),
     startedAt,
     endedAt: new Date().toISOString(),
+    deadline: {
+      budgetMs: timeoutMs,
+      watchdog: watchdogVerdict,
+    },
   });
   process.stdout.write(`[ae-a8n session agent] job ${id} finished\n`);
 }
 
-await main();
+// Importable for fixtures: `main()` only runs when this file is the
+// entrypoint, so tests can exercise `runJob`'s deadline wiring without
+// tripping the admission-gated poll loop.
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === SELF) {
+  await main();
+}

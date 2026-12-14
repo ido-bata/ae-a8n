@@ -123,7 +123,7 @@ controller 側で実行しても別人の grant を測るだけで意味がな�
 ```bash
 node scripts/isolated-session/run.mjs \
   --user ae-test --substrate terminal -- \
-  node scripts/isolated-session/permission-probe.mjs
+  node scripts/isolated-session/diagnostics/permission-probe.mjs
 ```
 
 出力は JSON 1件。`permissions.*.state` は `granted | denied | unproven`

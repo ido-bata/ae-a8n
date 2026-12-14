@@ -476,7 +476,7 @@ Automation → System Events を人間が許可した後、`test` セッショ�
 #### フォーカス非干渉の測定（2026-11-03 03:16–03:18 UTC、3つの窓）
 
 - **観測方法**: `focus-watch5`（`scripts/isolated-session/swift/display/focus-watch.swift` を `swiftc -O` でビルド）を、**E2E を走らせるコンソールセッション（uid 501、`rebui`）** で起動した。0.2 秒ごとに (1) 前面アプリ名と pid（`NSWorkspace` が `nil` を返すため System Events から1秒ごとに補完）、(2) カーソル座標、(3) キーイベント数とその出自（キーボード / プログラム投稿）を記録する。疑似イベント（`type=-2`）はキーとして数えず、タップが外れた回数だけ `keys=gapped(N)` に残す。**キーの中身は読まず、書かない**。
-- **測定対象期間**: 各回について、監視を E2E の起動 **1秒前**に開始し、E2E の戻り直後に SIGTERM で止めた。したがってログの最初と最後のサンプルがそのまま測定区間で、E2E の launch〜close が全部入っている。解析は `node scripts/isolated-session/analyze-focus.mjs <log>`。
+- **測定対象期間**: 各回について、監視を E2E の起動 **1秒前**に開始し、E2E の戻り直後に SIGTERM で止めた。したがってログの最初と最後のサンプルがそのまま測定区間で、E2E の launch〜close が全部入っている。解析は `node scripts/isolated-session/diagnostics/analyze-focus.mjs <log>`。
 
 | 窓 (UTC) | 長さ | サンプル | 前面アプリ | フォーカス変化 | カーソル移動サンプル | 人間のキー入力 | プログラム投稿 | タップのギャップ | ログ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

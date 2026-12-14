@@ -1173,6 +1173,7 @@ describe("the in-session and packaged TCC probes cannot drift apart", () => {
         "..",
         "scripts",
         "isolated-session",
+        "diagnostics",
         "permission-probe.mjs",
       ),
       "utf-8",

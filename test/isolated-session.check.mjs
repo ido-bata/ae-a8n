@@ -33,7 +33,7 @@ import {
   parseTccLines,
   permissionProbe,
   summarizeAePrefs,
-} from "../scripts/isolated-session/permission-probe.mjs";
+} from "../scripts/isolated-session/diagnostics/permission-probe.mjs";
 
 import { inspectSharedRoot, planPrune } from "../scripts/isolated-session/run.mjs";
 
