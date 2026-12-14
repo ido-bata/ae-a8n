@@ -101,6 +101,40 @@
       "evidence": "unset — real-AE lane opt-in state unverified",
       "qualification": "unqualified",
       "blockedReason": "whether the proof path can reach a real AE instance is unverified; treated as real-host until proven otherwise"
+    },
+    {
+      "id": "isolated-session-ae-check",
+      "platform": "darwin",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "scripts/isolated-session/ae-check.mjs",
+      "owner": "ae-a8n",
+      "scope": ["isolated-session real-host end-to-end payload (launches After Effects via the product API)"],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "docs/debug-execution-paths.md — isolated-session payload entry",
+      "qualification": "unqualified",
+      "blockedReason": "payload launches real After Effects; reachable through the gated orchestrator but also directly invocable — requires its own qualified route record before any real-host run"
+    },
+    {
+      "id": "isolated-session-grant-check",
+      "platform": "darwin",
+      "backend": "native-raw",
+      "version": "any",
+      "entrypoint": "scripts/isolated-session/grant-check.mjs",
+      "owner": "ae-a8n",
+      "scope": ["TCC permission requests (screen recording, accessibility, automation) raised on the session it runs in"],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "docs/debug-execution-paths.md — isolated-session payload entry",
+      "qualification": "unqualified",
+      "blockedReason": "payload raises real OS permission dialogs; reachable through the gated orchestrator but also directly invocable — requires its own qualified route record before any run that can raise a request"
     }
   ]
 }

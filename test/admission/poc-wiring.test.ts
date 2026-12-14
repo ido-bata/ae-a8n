@@ -38,6 +38,11 @@ const DENIED_ENTRIES = [
   "scripts/poc/input/focus-yield.mjs",
   "scripts/poc/evidence/stills.mjs",
   "scripts/probe/startup.mjs",
+  // Isolated-session payloads are orchestrator-reached but directly
+  // invocable: ae-check launches real AE, grant-check raises real TCC
+  // dialogs. Each holds its own unqualified route record (#636).
+  "scripts/isolated-session/ae-check.mjs",
+  "scripts/isolated-session/grant-check.mjs",
 ] as const;
 
 function run(script: string): { status: number; output: string } {
