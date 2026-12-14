@@ -123,12 +123,13 @@ export type TimelineRulerGeometry = {
    * refusing `stale-locator` on any drift — pane-containment alone
    * cannot see same-frame zoom/scroll/comp drift. Caller-supplied
    * geometry without provenance is refused: omission is not a
-   * permission path. Honest limit: no available readback exposes
-   * timeline zoom/scroll state, so a zoom change that leaves pid, pane
-   * frame, window, comp identity and comp.info identical is still
-   * undetectable — freshness is bounded by re-validating immediately
-   * before the drag, so callers should calibrate and scrub close
-   * together.
+   * permission path. Zoom/scroll has no DOM readback either, so
+   * provenance alone cannot prove the axis: `scrub` re-measures the
+   * live frames-per-px slope with two bounded opposite ruler probes
+   * immediately before dispatch and refuses `stale-locator` when the
+   * measured slope disagrees with this geometry (#603 residual). The
+   * residual window is the probe→drag interval — a zoom landing inside
+   * it is caught by the postcondition, never silently.
    */
   readonly provenance?: {
     readonly pid: number;
@@ -435,6 +436,27 @@ export type ScrubResult = TimelineOpRecord & {
   readonly toleranceFrames: number;
   /** True only when a postcondition read proved |observed - requested| <= tolerance. */
   readonly withinTolerance: boolean | null;
+  /**
+   * The slope `scrub` measured immediately before dispatch (#603
+   * residual): two bounded opposite ruler probes re-measured the live
+   * frames-per-px because provenance cannot see zoom/scroll. `probes`
+   * are the measured legs (dx → comp.time delta → slope);
+   * `framesPerPx` is the dispatch slope and `claimedFramesPerPx` the
+   * supplied geometry's. `frameBeforeScrub` is the comp.time frame the
+   * scrub drag started from. Absent only when the op refused before
+   * the probe phase ran.
+   */
+  readonly axis?: {
+    readonly probes: readonly {
+      readonly fromX: number;
+      readonly toX: number;
+      readonly deltaFrames: number;
+      readonly framesPerPx: number;
+    }[];
+    readonly framesPerPx: number;
+    readonly claimedFramesPerPx: number;
+    readonly frameBeforeScrub: number | null;
+  };
 };
 
 export type SelectRowResult = TimelineOpRecord & {

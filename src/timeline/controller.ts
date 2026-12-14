@@ -131,6 +131,22 @@ const DEFAULT_INTERVAL_MS = 100;
 const DEFAULT_TOLERANCE_FRAMES = 1;
 /** Frame-containment slack when checking the ruler sits inside the pane. */
 const FRAME_TOLERANCE = 2;
+/**
+ * Axis re-verification probe placement (#603 residual): two drags that
+ * release at these fractions of the ruler width re-derive the live
+ * frame→x map immediately before the scrub drag. 30%/70% maximizes
+ * slope discrimination while staying clear of the edges.
+ */
+const AXIS_PROBE_A_FRAC = 0.3;
+const AXIS_PROBE_B_FRAC = 0.7;
+/** Minimum probe separation; below it the slope is unmeasurable. */
+const AXIS_PROBE_MIN_SPAN_PX = 8;
+/**
+ * Landing slack, in screen points, folded into the probe agreement
+ * tolerance: the drag release x and the rendered indicator x can differ
+ * by a few points, which the frame oracle amplifies by frames-per-px.
+ */
+const AXIS_PROBE_X_SLACK_PX = 4;
 
 /**
  * `calibrateRuler` tuning, ported from the measured PoC
@@ -1342,6 +1358,13 @@ export class TimelineController {
    * caller-supplied geometry. A supplied rect that drifted out of the
    * pane is `stale-locator`; the recalibration rule is to re-run
    * `calibrateRuler`, never to reuse or nudge the stale rect.
+   *
+   * Before the scrub drag posts, two bounded opposite ruler probes
+   * re-measure the live frames-per-px slope (#603 residual): drags are
+   * delta-semantic, so slope freshness is what zoom/scroll can break
+   * without tripping any provenance field. Measured-vs-claimed
+   * disagreement refuses `stale-locator` before the act; the measured
+   * slope then computes the drag's exact dx.
    */
   async scrub(request: ScrubRequest): Promise<ScrubResult> {
     const op: TimelineOperation = "scrub";
@@ -1378,40 +1401,265 @@ export class TimelineController {
     await this.#requireFreshRuler(resolution, ruler, request.comp);
     this.#requireRulerInsidePane(resolution.target.surface.frame, ruler);
 
-    const toX = this.#frameToX(ruler, request.frame);
+    // --- Live-slope re-verification (#603 residual) -------------------
+    // Provenance binds pid/pane/comp/window/frame/signature, but no
+    // readback exposes timeline zoom/scroll: a same-comp zoom leaves
+    // every checked field identical while moving the frame→x map. The
+    // ruler drag is delta-semantic (the #509 PoC measurement: a drag of
+    // dx points moves comp.time by dx * frames-per-px), so freshness
+    // reduces to the live slope. Two bounded opposite probes re-measure
+    // it immediately before dispatch; each measured delta is compared
+    // against the claimed geometry's prediction and disagreement refuses
+    // `stale-locator` BEFORE the scrub drag posts. The measured slope —
+    // not the claimed one — computes the scrub drag's dx, so landing
+    // accuracy does not depend on the caller's geometry being current.
     const y = ruler.frame.y + ruler.frame.height / 2;
-    const to: TimelinePoint = { x: toX, y };
+    const probePX = ruler.frame.x + ruler.frame.width * AXIS_PROBE_A_FRAC;
+    const probeQX = ruler.frame.x + ruler.frame.width * AXIS_PROBE_B_FRAC;
+    const probeDx = probeQX - probePX;
+    const spanFrames = ruler.endFrame - ruler.startFrame;
+    const claimedFpp = spanFrames / ruler.frame.width;
+    const probeTolerance =
+      this.#postcondition.toleranceFrames + Math.abs(claimedFpp) * AXIS_PROBE_X_SLACK_PX;
 
-    // Drag origin: the indicator's current position when the DOM oracle
-    // can name it (hybrid geometry), else a short offset left of the
-    // target — the release point is what lands the indicator either way.
-    let fromX = toX - Math.min(8, ruler.frame.width * 0.02);
-    let fromSource: "comp-time-readback" | "target-offset" = "target-offset";
+    const postedPoints: TimelinePoint[] = [];
+    const axisProbes: {
+      fromX: number;
+      toX: number;
+      deltaFrames: number;
+      framesPerPx: number;
+    }[] = [];
+    const finish = (
+      verdict: TimelineVerdict,
+      refusal: { code: TimelineErrorCode; reason: string } | null,
+      observedFrame: number | null,
+      withinTolerance: boolean | null,
+      frameBeforeScrub: number | null,
+    ): ScrubResult => ({
+      ...this.#record(
+        "timeline.scrub",
+        resolution,
+        { paneAxPath: resolution.pane.path, rowAxPath: null, points: postedPoints },
+        verdict,
+        refusal,
+      ),
+      requestedFrame: request.frame,
+      observedFrame,
+      toleranceFrames: this.#postcondition.toleranceFrames,
+      withinTolerance,
+      ...(axisProbes.length === 0
+        ? {}
+        : {
+            axis: {
+              probes: axisProbes.map((p) => ({ ...p })),
+              framesPerPx: axisProbes.reduce((a, p) => a + p.framesPerPx, 0) /
+                axisProbes.length,
+              claimedFramesPerPx: claimedFpp,
+              frameBeforeScrub,
+            },
+          }),
+    });
+
+    if (
+      !Number.isFinite(probeDx) ||
+      Math.abs(probeDx) < AXIS_PROBE_MIN_SPAN_PX
+    ) {
+      return finish(
+        "refused",
+        {
+          code: "unavailable",
+          reason:
+            "the ruler rect is too narrow to place two discriminating " +
+            "axis probes; the live frames-per-px cannot be verified — " +
+            "re-run calibrateRuler on a wider pane",
+        },
+        null,
+        null,
+        null,
+      );
+    }
+
+    // First successful comp.time read after each probe drag; the bounded
+    // wait throws `unavailable` when the oracle never answers.
+    const readFrameOnce = async (): Promise<number> => {
+      const wait = await this.#waitForPostcondition(
+        () => this.#readback.compTime(request.comp),
+        () => true,
+      );
+      const frame = wait.last?.frame;
+      if (frame === undefined || !Number.isFinite(frame)) {
+        throw new TimelineError(
+          "unavailable",
+          "comp.time answered without a finite frame during axis verification",
+        );
+      }
+      return frame;
+    };
+
+    // Probe pair: P→Q then Q→P. Opposite directions cancel the playhead
+    // displacement when the axis is linear, and a forward/reverse slope
+    // disagreement is itself drift evidence.
+    let frameNow: number | null = null;
+    let probeResults: { dx: number; delta: number }[] = [];
     try {
-      const current = await this.#readback.compTime(request.comp);
-      fromX = this.#frameToX(ruler, current.frame);
-      fromSource = "comp-time-readback";
-    } catch {
-      // No oracle pre-act: the offset drag still lands on release.
+      const baseline = await readFrameOnce();
+      frameNow = baseline;
+      // Freshness checkpoint after the awaited baseline read — the same
+      // drift window the pre-dispatch checkpoint covers: pane/comp
+      // drift during the read must not let probes measure a moved
+      // target. Nothing has posted yet, so a throw stays a clean refuse.
+      resolution = this.#resolve();
+      this.#requireOwned(resolution, op);
+      await this.#requireFreshRuler(resolution, ruler, request.comp);
+      const legs: { fromX: number; toX: number }[] = [
+        { fromX: probePX, toX: probeQX },
+        { fromX: probeQX, toX: probePX },
+      ];
+      probeResults = [];
+      for (const leg of legs) {
+        await this.#post("drag", () =>
+          this.#mouse.drag!({ x: leg.fromX, y }, { x: leg.toX, y }),
+        );
+        postedPoints.push({ x: leg.fromX, y }, { x: leg.toX, y });
+        await this.#sleep(this.#postcondition.intervalMs);
+        const after = await readFrameOnce();
+        const delta = after - frameNow;
+        probeResults.push({ dx: leg.toX - leg.fromX, delta });
+        axisProbes.push({
+          fromX: leg.fromX,
+          toX: leg.toX,
+          deltaFrames: delta,
+          framesPerPx: delta / (leg.toX - leg.fromX),
+        });
+        frameNow = after;
+      }
+    } catch (error) {
+      if (!(error instanceof TimelineError)) {
+        throw error;
+      }
+      if (postedPoints.length === 0 && axisProbes.length === 0) {
+        throw error;
+      }
+      // A probe drag already posted or the baseline read was lost after
+      // posting: the playhead may have moved and the slope is unverified
+      // — record indeterminate, never resend.
+      return finish(
+        "indeterminate",
+        { code: error.code, reason: error.message },
+        frameNow,
+        null,
+        null,
+      );
     }
-    // T05 freshness, checkpoint 2 — immediately before dispatch: the
-    // awaited comp.time read is exactly the window where pane/comp
-    // drift can occur, so the full provenance chain is re-verified on
-    // a fresh resolution. Nothing may post against stale geometry.
-    resolution = this.#resolve();
-    this.#requireOwned(resolution, op);
-    await this.#requireFreshRuler(resolution, ruler, request.comp);
-    fromX = clampX(ruler, fromX);
-    if (fromX === toX) {
-      // A zero-length drag is a click, not a scrub — nudge inside the ruler.
-      fromX = toX > ruler.frame.x ? toX - 1 : toX + 1;
-      fromX = clampX(ruler, fromX);
+    // frameNow is always set here: the catch above returns or rethrows.
+    const frameBeforeScrub = frameNow;
+
+    // Every probe delta must match the claimed prediction within
+    // tolerance; two points pinning the same slope is the freshness
+    // proof. A zero measured slope means the strip did not respond.
+    const measuredSlopes = probeResults.map((p) => p.delta / p.dx);
+    const slopesUsable = measuredSlopes.every((s) => Number.isFinite(s) && s !== 0);
+    if (!slopesUsable) {
+      return finish(
+        "refused",
+        {
+          code: "unavailable",
+          reason:
+            "the axis probes produced no measurable frames-per-px " +
+            `(deltas ${probeResults.map((p) => p.delta).join(", ")} over ` +
+            `${probeResults.map((p) => p.dx).join(", ")}px); the ruler ` +
+            "strip may not be the scrub surface — nothing further was posted",
+        },
+        frameBeforeScrub,
+        null,
+        null,
+      );
     }
-    const from: TimelinePoint = { x: fromX, y };
+    const measuredFpp = measuredSlopes.reduce((a, s) => a + s, 0) / measuredSlopes.length;
+    const slopeDisagreements = probeResults
+      .map((p, i) => ({
+        predicted: p.dx * claimedFpp,
+        measured: p.delta,
+        drift: Math.abs(p.delta - p.dx * claimedFpp),
+        slope: measuredSlopes[i]!,
+      }))
+      .filter((d) => d.drift > probeTolerance || Math.sign(d.slope) !== Math.sign(claimedFpp));
+    if (slopeDisagreements.length > 0) {
+      return finish(
+        "refused",
+        {
+          code: "stale-locator",
+          reason:
+            `the live ruler slope disagrees with the supplied geometry ` +
+            `(measured ${measuredSlopes.map((s) => s.toFixed(4)).join("/")} fpx vs ` +
+            `claimed ${claimedFpp.toFixed(4)} fpx, tolerance ` +
+            `${probeTolerance}f per probe); timeline zoom or scroll ` +
+            "drifted since calibration — re-run calibrateRuler",
+        },
+        frameBeforeScrub,
+        null,
+        null,
+      );
+    }
 
-    await this.#post("drag", () => this.#mouse.drag!(from, to));
-
+    // The measured slope decides the scrub drag's dx: landing =
+    // frameBeforeScrub + dx * measuredFpp (delta semantics). A frame
+    // whose required dx exceeds the ruler width cannot be reached in
+    // one gesture — refuse before posting rather than clamp short.
+    const frameDelta = request.frame - frameBeforeScrub;
     const tolerance = this.#postcondition.toleranceFrames;
+    if (Math.abs(frameDelta) > tolerance) {
+      const dxNeeded = frameDelta / measuredFpp;
+      const lo = ruler.frame.x + 0.5;
+      const hi = ruler.frame.x + ruler.frame.width - 0.5;
+      if (!Number.isFinite(dxNeeded) || Math.abs(dxNeeded) > hi - lo) {
+        return finish(
+          "refused",
+          {
+            code: "not-found",
+            reason:
+              `frame ${request.frame} needs a ${dxNeeded.toFixed(1)}px scrub ` +
+              `from frame ${frameBeforeScrub} but the ruler spans only ` +
+              `${(hi - lo).toFixed(1)}px; the requested position is not ` +
+              "reachable in one gesture — nothing further was posted",
+          },
+          frameBeforeScrub,
+          null,
+          frameBeforeScrub,
+        );
+      }
+      // Anchor the exact-dx pair to the strip edge in the drag
+      // direction; fractional dx is honest — clamping either end would
+      // silently change the landing frame.
+      const fromX = dxNeeded >= 0 ? lo : hi + dxNeeded;
+      const toX = dxNeeded >= 0 ? lo + dxNeeded : hi;
+      // Final freshness checkpoint after all probe awaits, immediately
+      // before the scrub drag posts. The probes already posted, so a
+      // drift here is a recorded refusal, not a thrown one.
+      try {
+        resolution = this.#resolve();
+        this.#requireOwned(resolution, op);
+        await this.#requireFreshRuler(resolution, ruler, request.comp);
+      } catch (error) {
+        if (error instanceof TimelineError) {
+          return finish(
+            "refused",
+            { code: error.code, reason: error.message },
+            frameBeforeScrub,
+            null,
+            frameBeforeScrub,
+          );
+        }
+        throw error;
+      }
+      const from: TimelinePoint = { x: fromX, y };
+      const to: TimelinePoint = { x: toX, y };
+      postedPoints.push(from, to);
+      await this.#post("drag", () => this.#mouse.drag!(from, to));
+    }
+    // |frameDelta| <= tolerance: the indicator is already within the
+    // spec tolerance — no act is posted (a zero-length drag would be a
+    // click, which is absolute-semantic and must not fire here).
     const wait = await this.#waitForPostcondition(
       () => this.#readback.compTime(request.comp),
       (t: CompTime) => Math.abs(t.frame - request.frame) <= tolerance,
@@ -1421,33 +1669,22 @@ export class TimelineController {
       observedFrame === null ? null : Math.abs(observedFrame - request.frame) <= tolerance;
     const met = wait.met && withinTolerance === true;
 
-    const record = this.#record(
-      "timeline.scrub",
-      resolution,
-      {
-        paneAxPath: resolution.pane.path,
-        rowAxPath: null,
-        points: [from, to],
-      },
+    return finish(
       met ? "performed" : "indeterminate",
       met
         ? null
         : {
             code: "indeterminate",
             reason:
-              `the drag was posted (${fromSource} origin) but comp.time did not ` +
-              `reach frame ${request.frame} within ${this.#postcondition.timeoutMs}ms ` +
+              `the drag was posted on the verified slope but comp.time did ` +
+              `not reach frame ${request.frame} within ${this.#postcondition.timeoutMs}ms ` +
               `(last observed ${observedFrame === null ? "none" : observedFrame}); ` +
               "no resend was attempted",
           },
-    );
-    return {
-      ...record,
-      requestedFrame: request.frame,
       observedFrame,
-      toleranceFrames: tolerance,
       withinTolerance,
-    };
+      frameBeforeScrub,
+    );
   }
 
   /**
