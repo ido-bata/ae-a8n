@@ -9,7 +9,7 @@
  * usual substrates:
  *
  *   node run.mjs --user ae-test --substrate terminal -- \
- *     node scripts/isolated-session/permission-probe.mjs
+ *     node scripts/isolated-session/diagnostics/permission-probe.mjs
  *
  * TCC grants belong to the responsible process — the innermost app bundle.
  * A probe run here measures the same grants the test's own commands inherit,

@@ -119,7 +119,7 @@ production code の変更を伴うため本 ticket では扱わない。
   `scripts/windows/agent.mjs` / `scripts/inprocess/proof.mjs`: AE プロセス制御を
   持たないか、既存 API 経由のみ。clean。
 - `scripts/isolated-session/*.mjs`（dispatch/runner-agent/
-  run/rules/grant-check/permission-probe/
+  run/rules/grant-check/diagnostics/permission-probe/
   ae-check）: job 配送・session 証明の infra であり、kill は自分が spawn
   した child の timeout escalation のみ。`run.mjs`
   は `assertNoRunningAfterEffects` で fail-closed。clean。

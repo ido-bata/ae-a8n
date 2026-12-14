@@ -44,7 +44,7 @@ import {
   readSession,
   run,
   summarizeAePrefs,
-} from "./permission-probe.mjs";
+} from "./diagnostics/permission-probe.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = resolve(SELF, "..");
