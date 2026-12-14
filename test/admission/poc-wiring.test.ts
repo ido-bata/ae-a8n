@@ -75,3 +75,24 @@ describe("real-host entry admission deny (#636 D02)", () => {
     });
   }
 });
+
+describe("orchestrator admission deny is behavioral, not a string match (#636)", () => {
+  // wiring.test.ts pins that the admitRouteOrBlock call exists and sits
+  // inside main(); this proves the refusal actually fires — the route
+  // is unqualified, so each orchestrator must exit non-zero with an
+  // admission error before touching a session or job.
+  for (const script of [
+    "scripts/isolated-session/run.mjs",
+    "scripts/isolated-session/runner-agent.mjs",
+    "scripts/isolated-session/dispatch.mjs",
+  ]) {
+    it(`${script} exits non-zero on the unqualified route`, () => {
+      const { status, output } = run(script);
+      expect(status, `expected non-zero exit; output:\n${output}`).not.toBe(0);
+      expect(
+        /unqualified|RouteAdmissionError|refused/i.test(output),
+        `expected an admission refusal, got:\n${output}`,
+      ).toBe(true);
+    });
+  }
+});
