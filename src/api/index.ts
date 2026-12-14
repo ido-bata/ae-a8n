@@ -20,43 +20,43 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { consoleSessionUid, type MacSession } from "../driver/mac-session.js";
+import { consoleSessionUid, type MacSession } from "../driver/runtime/mac-session.js";
 import {
   readLaunchProvenance,
   type LaunchProvenance,
-} from "../driver/launch-provenance.js";
+} from "../driver/hosts/launch-provenance.js";
 import { errorMessage } from "../errors.js";
-import type { TraceEvent } from "../trace/trace.js";
+import type { TraceEvent } from "../trace.js";
 import {
   buildCapabilityHandshake,
   newCapabilityHostNonce,
   type HandshakeResponse,
 } from "./capabilities.js";
-import { guiStateReport } from "./gui-state.js";
+import { guiStateReport } from "./lifecycle/gui-state.js";
 import {
   type Panel,
   panelCapabilities,
   panelForTarget,
   type PanelCapabilities,
   type PanelLocator,
-} from "./panels.js";
+} from "./dialogs/panels.js";
 import {
   type MenuBar,
   menuBarForTarget,
   menuCapabilities,
   type MenuCapabilities,
-} from "./menus.js";
+} from "./scene/menus.js";
 import {
   type DockedPane,
   dockedPaneForTarget,
   type DockedPaneLocator,
-} from "./docked-pane.js";
+} from "./dialogs/docked-pane.js";
 import {
   type Input,
   inputCapabilities,
   inputForTarget,
   inputSessionKind,
-} from "./input.js";
+} from "./scene/input.js";
 import type { GlobalInputAuthorization } from "../input/types.js";
 import type { InputCapabilities } from "../input/capabilities.js";
 import {
@@ -64,77 +64,79 @@ import {
   fileDialogCapabilities,
   fileDialogForTarget,
   type FileDialogCapabilities,
-} from "./file-dialog.js";
+} from "./dialogs/file-dialog.js";
 import {
   type ContextMenu,
   contextMenuCapabilities,
   contextMenuForTarget,
   type ContextMenuCapabilities,
-} from "./context-menu.js";
+} from "./dialogs/context-menu.js";
 import {
   type ProjectDialog,
   projectDialogCapabilities,
   projectDialogForTarget,
   type ProjectDialogCapabilities,
-} from "./project-dialog.js";
+} from "./dialogs/project-dialog.js";
 import {
   dragDropCapabilities,
   dragDropForTarget,
   type DragDrop,
   type DragDropCapabilities,
-} from "./drag-drop.js";
+} from "./scene/drag-drop.js";
 import {
   type RenderQueue,
   renderQueueCapabilities,
   renderQueueForTarget,
   type RenderQueueCapabilities,
-} from "./render-queue.js";
+} from "./rendering/render-queue.js";
 import {
   createRecordingController,
   recordingApiForController,
   type RecordingApi,
-} from "./record.js";
+} from "./scene/record.js";
 import {
   evidenceApiFor,
   type EvidenceApi,
-} from "./render-evidence.js";
+} from "./rendering/render-evidence.js";
 import type { RecordingController } from "../evidence/recording.js";
 import {
   type Timeline,
   timelineCapabilities,
   timelineForTarget,
   type TimelineCapabilities,
-} from "./timeline.js";
+} from "./scene/timeline.js";
 import {
   type Workspace,
   workspaceCapabilities,
   workspaceForTarget,
   type WorkspaceCapabilities,
-} from "./workspace.js";
+} from "./scene/workspace.js";
 import {
   type WindowOps,
   windowOpsCapabilities,
   windowOpsForTarget,
   type WindowOpsCapabilities,
   type WindowOpsOptions,
-} from "./window-ops.js";
+} from "./scene/window-ops.js";
 import {
   type CompView,
   compViewCapabilities,
   compViewForTarget,
   type CompViewCapabilities,
-} from "./comp-view.js";
+} from "./scene/comp-view.js";
 import {
   type EffectControls,
   effectControlsCapabilities,
   effectControlsForTarget,
   type EffectControlsCapabilities,
-} from "./effect-controls.js";
+} from "./scene/effect-controls.js";
 import {
   supervisionReport,
-  type PendingRequest,
-  type SupervisionReport,
-} from "../supervision/index.js";
+} from "../supervision/state.js";
+import type {
+  PendingRequest,
+  SupervisionReport,
+} from "../supervision/types.js";
 import { writeTeardownVerdict } from "../observability/teardown.js";
 import { observeOp } from "../observability/telemetry.js";
 import type { StillEvidenceContext } from "../evidence/stills.js";
@@ -149,24 +151,24 @@ import {
   HostError,
   contextualise,
 } from "./errors.js";
-import type { StopResult } from "../driver/driver.js";
+import type { StopResult } from "../driver/core.js";
 import type { HostOwnership } from "../driver/transport.js";
 import { HostQuitTimeoutError } from "../driver/script-invocation.js";
-import { activateDispatcherForSession } from "./dispatcher-activation.js";
-import { attachAfterEffects } from "./attach.js";
-import { openAfterEffects } from "./launch.js";
-import { openRebuiltSession } from "./rebuild.js";
-import { terminateSessionHost } from "./terminate.js";
+import { activateDispatcherForSession } from "./lifecycle/dispatcher-activation.js";
+import { attachAfterEffects } from "./lifecycle/attach.js";
+import { openAfterEffects } from "./lifecycle/launch.js";
+import { openRebuiltSession } from "./lifecycle/rebuild.js";
+import { terminateSessionHost } from "./lifecycle/terminate.js";
 import {
   grantedScopes,
   requireAuthorized,
   type Session,
-} from "./session.js";
+} from "./lifecycle/session.js";
 
 /** What `AfterEffects.close` did. */
 export type CloseResult = StopResult;
-export type { HostOwnership };
-import type { ExpectedModalSpec } from "../driver/expected-modals.js";
+export type { HostOwnership,};
+import type { ExpectedModalSpec } from "../driver/recover/expected-modals.js";
 import type {
   ActivateDispatcherOptions,
   ApplicationInfo,
@@ -191,23 +193,19 @@ import type {
 export * from "./errors.js";
 export type * from "./types.js";
 export type {
-  ExpectedModalResolution,
   ExpectedModalSpec,
-  ExpectedModalWindow,
-} from "../driver/expected-modals.js";
-export { grantedScopes } from "./session.js";
-export { TERMINATE_PERMIT } from "./types.js";
-export type { EvidenceApi } from "./render-evidence.js";
-export {
-  consumerArtifactKind,
-  consumerArtifacts,
-  consumerRefs,
-  joinOperationEvidence,
-} from "../evidence/consumer.js";
+} from "../driver/recover/expected-modals.js";
+;
+;
+export type { EvidenceApi,} from "./rendering/render-evidence.js";
+;
 export type {
   ConsumerArtifact,
+
   ConsumerArtifactKind,
+
   OperationEvidenceCheck,
+
   OperationEvidenceJoin,
 } from "../evidence/consumer.js";
 import {
@@ -220,374 +218,639 @@ import {
   Project,
   requireString,
 } from "./entities.js";
-export { Comp, Effect, Effects, Layer, MenuCommand, Parameter, Project };
+export { Comp,
+ Effect,
+ Effects,
+ Layer,
+ MenuCommand,
+ Parameter,
+ Project,};
 export {
   Panel,
-  panelCapabilities,
-  PanelError,
+
   type PanelCapabilities,
-  type PanelCapture,
+
   type PanelLocator,
-  type PanelMeasurement,
-  type PanelTarget,
-} from "./panels.js";
+} from "./dialogs/panels.js";
 export {
   MenuBar,
-  MenuError,
-  menuBarForTarget,
-  menuCapabilities,
-  type MenuBarItemInfo,
-  type MenuBarSnapshot,
+
   type MenuCapabilities,
-  type MenuCapability,
-  type MenuCheckReading,
-  type MenuCheckState,
-  type MenuErrorCode,
-  type MenuInvokeResult,
-  type MenuItemLocator,
-  type MenuItemNode,
-  type ResolvedMenuItem,
-} from "./menus.js";
+} from "./scene/menus.js";
 export {
   DockedPane,
-  DockedPaneObserver,
-  dockedPaneForTarget,
+
   type DockedPaneBounds,
+
   type DockedPaneLocator,
+
   type DockedPaneOps,
+
   type DockedPaneResolution,
+
   type DockedPaneRow,
+
   type DockedPaneSeams,
+
   type DockedPaneTree,
-} from "./docked-pane.js";
+} from "./dialogs/docked-pane.js";
 export {
   Input,
-  inputCapabilities,
-  inputForTarget,
-  inputSessionKind,
+
   type InputOps,
+
   type InputOpsContext,
+
   type InputOpsFactory,
+
   type InputSeams,
+
   type InputSessionKind,
+
   type InputSurfaceOps,
-} from "./input.js";
+} from "./scene/input.js";
 export {
-  INPUT_OPERATION_GATES,
-  INPUT_OPERATION_KINDS,
-  InputError,
   type ClipboardSnapshot,
+
   type ExpectedFocus,
+
   type FocusHolder,
+
   type GlobalInputAuthorization,
+
   type ImeModeSnapshot,
+
   type InputAuditRecord,
+
   type InputAuthorizationRequest,
+
   type InputAuthorizationVerdict,
+
   type InputCleanupAction,
+
   type InputCleanupReport,
+
   type InputCleanupResult,
+
   type InputErrorCode,
+
   type InputFocusEvidence,
+
   type InputMouseEvent,
+
   type InputOperationClass,
+
   type InputOperationGate,
+
   type InputOperationKind,
+
   type InputOperationScope,
+
   type InputPlan,
+
   type InputPlatform,
+
   type InputPoster,
+
   type InputStep,
+
   type InputStepKind,
+
   type InputStepRecord,
+
   type InputVerdict,
 } from "../input/types.js";
 export {
-  inputCapabilities as inputCapabilityReport,
   type InputCapabilities,
+
   type InputCapability,
+
   type InputGateState,
+
   type InputVerification,
 } from "../input/capabilities.js";
 export {
   FileDialog,
+
   FileDialogError,
+
   fileDialogCapabilities,
+
   fileDialogForTarget,
+
   matchFileDialog,
+
   type AwaitFileDialogOptions,
+
   type FileDialogActResult,
+
   type FileDialogCapabilities,
+
   type FileDialogCapability,
+
   type FileDialogErrorCode,
+
   type FileDialogMatch,
+
   type FileDialogMutationGate,
+
   type FileDialogOps,
+
   type FileDialogResolution,
+
   type FileDialogTitles,
+
   type FilenameEntryVerdict,
-} from "./file-dialog.js";
+} from "./dialogs/file-dialog.js";
 export {
   ContextMenu,
+
   ContextMenuError,
+
   contextMenuCapabilities,
+
   contextMenuForTarget,
+
   contextMenuExposedTitles,
+
   contextMenuItems,
+
   contextMenuMutationGate,
+
   contextMenuWindowKey,
+
   matchContextMenu,
+
   type ContextMenuActResult,
+
   type ContextMenuCapabilities,
+
   type ContextMenuCapability,
+
   type ContextMenuControllerOptions,
+
   type ContextMenuErrorCode,
+
   type ContextMenuItem,
+
   type ContextMenuMatch,
+
   type ContextMenuMutationGate,
+
   type ContextMenuMutationOp,
+
   type ContextMenuOps,
+
   type ContextMenuPostVerdict,
+
   type ContextMenuResolution,
+
   type ContextMenuSurface,
+
   type ContextMenuTargetLocator,
+
   type ContextMenuTitles,
+
   type OpenContextMenuOptions,
-} from "./context-menu.js";
+} from "./dialogs/context-menu.js";
 export {
   DragDrop,
+
   DragDropError,
+
   dragDropCapabilities,
+
   dragDropForTarget,
+
   dragDropMutationGate,
+
   type DragDropCapabilities,
+
   type DragDropCapability,
+
   type DragDropControllerOptions,
+
   type DragDropDelta,
+
   type DragDropElementRequest,
+
   type DragDropElementTarget,
+
   type DragDropErrorCode,
+
   type DragDropFilePayload,
+
   type DragDropFileProbe,
+
   type DragDropFileRequest,
+
   type DragDropMutationGate,
+
   type DragDropMutationOp,
+
   type DragDropOps,
+
   type DragDropPoint,
+
   type DragDropPollOptions,
+
   type DragDropProjectItem,
+
   type DragDropRequest,
+
   type DragDropResult,
+
   type DragDropSegmentCheck,
+
   type DragDropSnapshot,
+
   type DragDropSurfaceLocator,
+
   type DragDropTopmost,
+
   type DragDropVerdict,
+
   type GuiAppStateLike,
-} from "./drag-drop.js";
+} from "./scene/drag-drop.js";
 export {
   ProjectDialog,
+
   ProjectDialogError,
+
   projectDialogCapabilities,
+
   projectDialogForTarget,
+
   projectDialogMutationGate,
+
   type CancelProjectDialogRequest,
+
   type OpenProjectDialogRequest,
+
   type ProjectDialogCapabilities,
+
   type ProjectDialogCapability,
+
   type ProjectDialogChannel,
+
   type ProjectDialogControllerOptions,
+
   type ProjectDialogErrorCode,
+
   type ProjectDialogEvidence,
+
   type ProjectDialogFileStat,
+
   type ProjectDialogLegResult,
+
   type ProjectDialogMutationGate,
+
   type ProjectDialogMutationOp,
+
   type ProjectDialogOps,
+
   type ProjectDialogProjectInfo,
+
   type ProjectDialogRoundTripResult,
+
   type SaveProjectDialogRequest,
-} from "./project-dialog.js";
+} from "./dialogs/project-dialog.js";
 export {
   RenderQueue,
+
   RenderQueueError,
+
   renderQueueCapabilities,
+
   renderQueueForTarget,
+
   RENDER_QUEUE_ORACLE,
+
   type AddToRenderQueueOptions,
+
   type RenderQueueAddResult,
+
   type RenderQueueCapabilities,
+
   type RenderQueueCapability,
+
   type RenderQueueErrorCode,
+
   type RenderQueueItem,
+
   type RenderQueueOracle,
+
   type RenderQueueSnapshot,
+
   type RenderQueueWalkInfo,
-} from "./render-queue.js";
+} from "./rendering/render-queue.js";
 export {
   Timeline,
+
   TimelineError,
+
   timelineCapabilities,
-  timelineForTarget,
+
   type NavigateKeyframeRequest,
+
   type NavigateKeyframeResult,
+
   type ScrubRequest,
+
   type ScrubResult,
+
   type SelectRowRequest,
+
   type SelectRowResult,
+
   type TimelineCapabilities,
+
   type TimelineCapability,
+
   type TimelineErrorCode,
+
   type TimelineKeyTarget,
+
   type TimelineKeyframeVia,
+
   type TimelineMouseOps,
+
   type TimelineOpRecord,
+
   type TimelinePoint,
+
   type TimelinePostcondition,
+
   type TimelineRulerGeometry,
+
   type TimelineRowLocator,
+
   type TimelineRowVerify,
+
   type TimelineSeams,
+
   type TimelineVerdict,
-} from "./timeline.js";
+} from "./scene/timeline.js";
 export {
   Workspace,
+
   WorkspaceError,
+
   workspaceCapabilities,
+
   workspaceForTarget,
+
   DEFAULT_WORKSPACE_MENU_PATH,
+
   compareWorkspaceFrames,
+
   workspaceFramesMatch,
+
   WorkspaceXmlError,
+
   discoverWorkspaceXml,
+
   inspectWorkspaceXml,
+
   resolveWorkspacePreferencesDir,
+
   snapshotWorkspaceStore,
+
   workspaceXmlRef,
+
   extractWorkspaceNames,
+
   compareVersionDirNames,
+
   WORKSPACE_STORE_NAMES,
+
   assessFrameMonitors,
+
   classifyTopology,
+
   displaysForFrame,
+
   monitorEvidence,
+
   toMonitorDisplay,
+
   DISPLAY_CENSUS_SCRIPT,
+
   displayCensus,
+
   parseDisplayCensus,
+
   type WorkspaceArrangeDestination,
+
   type WorkspaceArrangeExpectation,
+
   type WorkspaceArrangeRequest,
+
   type WorkspaceArrangeResult,
+
   type WorkspaceCapability,
+
   type WorkspaceCapabilities,
+
   type WorkspaceDragRequest,
+
   type WorkspaceDragVerdict,
+
   type WorkspaceErrorCode,
+
   type WorkspaceIdentity,
+
   type WorkspaceMenuEntry,
+
   type WorkspaceMenuPath,
+
   type WorkspaceMonitorReport,
+
   type WorkspaceObservation,
+
   type WorkspaceObservationFailure,
+
   type WorkspacePanelFrame,
+
   type WorkspacePollOptions,
+
   type WorkspaceRestoreReport,
+
   type WorkspaceSeams,
+
   type WorkspaceSurfaceOps,
+
   type WorkspaceSwitchResult,
+
   type WorkspaceTarget,
+
   type WorkspaceXmlComparison,
+
   type WorkspaceXmlEvidence,
+
   type FrameMonitorInfo,
+
   type MonitorCensus,
+
   type MonitorDisplay,
+
   type MonitorEvidence,
+
   type MonitorTopology,
+
   type DisplayCensus,
+
   type DisplayInfo,
+
   type DiscoverOptions,
+
   type InspectedWorkspaceXml,
+
   type MissingWorkspaceStore,
+
   type ResolvePreferencesOptions,
+
   type WorkspaceDiscovery,
+
   type WorkspaceLayout,
+
   type WorkspaceStoreKind,
+
   type WorkspaceStoreSnapshot,
+
   type WorkspaceXmlErrorCode,
+
   type WorkspaceXmlFile,
+
   type WorkspaceXmlInspection,
+
   type WorkspaceXmlRef,
-} from "./workspace.js";
+} from "./scene/workspace.js";
 export {
   WindowOps,
+
   WindowOpsError,
+
   windowOpsCapabilities,
+
   windowOpsForTarget,
+
   windowOpsFramesMatch,
+
   windowOpsMutationGate,
+
   DEFAULT_WINDOW_OPS_POLL,
+
   type WindowOpsActRequest,
+
   type WindowOpsActResult,
+
   type WindowOpsActVerdict,
+
   type WindowOpsCapabilities,
+
   type WindowOpsCapability,
+
   type WindowOpsCensusView,
+
   type WindowOpsErrorCode,
+
   type WindowOpsListing,
+
   type WindowOpsMutationGate,
+
   type WindowOpsOp,
+
   type WindowOpsOpsContext,
+
   type WindowOpsOpsFactory,
+
   type WindowOpsOptions,
+
   type WindowOpsPollOptions,
+
   type WindowOpsSeams,
+
   type WindowOpsState,
+
   type WindowOpsSurfaceOps,
+
   type WindowOpsWindowInfo,
+
   type WindowOpResult,
-} from "./window-ops.js";
+} from "./scene/window-ops.js";
 export {
   CompView,
+
   CompViewError,
+
   compViewCapabilities,
-  compViewForTarget,
+
   type CompViewAxLocator,
+
   type CompViewCapabilities,
+
   type CompViewCapability,
+
   type CompViewCapture,
+
   type CompViewCaptureDelta,
+
   type CompViewErrorCode,
+
   type CompViewMouseOps,
+
   type CompViewOpRecord,
+
   type CompViewPanRequest,
+
   type CompViewSeams,
+
   type CompViewVerdict,
+
   type CompViewZoomRequest,
+
   type PanResult,
+
   type ZoomResult,
-} from "./comp-view.js";
+} from "./scene/comp-view.js";
 export {
   EffectControls,
+
   EffectControlsError,
+
   effectControlsCapabilities,
-  effectControlsForTarget,
+
   formatParameterValue,
+
   parameterValueMatches,
+
   type EffectControlsCapabilities,
+
   type EffectControlsCapability,
+
   type EffectControlsErrorCode,
+
   type EffectControlsMouseOps,
+
   type EffectControlsOpRecord,
+
   type EffectControlsReadback,
+
   type EffectControlsRowLocator,
+
   type EffectControlsSeams,
+
   type EffectControlsVerdict,
+
   type SetFoldedRequest,
+
   type SetFoldedResult,
+
   type SetParameterRequest,
+
   type SetParameterResult,
-} from "./effect-controls.js";
+} from "./scene/effect-controls.js";
 // The capability-handshake surface is exported once, from the package
 // entry point (src/index.ts → ./api/capabilities.js); re-exporting it here
 // too would duplicate the list and leak test-only symbols twice.
@@ -734,7 +997,7 @@ export class AfterEffects {
   /**
    * Rebuilds the session `options.sessionRoot` names after its owned
    * After Effects process is proven gone (#286,
-   * `specs/gui-supervision/spec.md` US5).
+   * `specs/gui-supervision.md` US5).
    *
    * Unlike `resume` — which rebinds to a host that is still running —
    * `rebuild` relaunches After Effects through the ordinary launch path,
@@ -1115,7 +1378,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with After Effects panels on this platform
-   * (#343, `specs/panel-interaction/spec.md`): per-capability support,
+   * (#343, `specs/panel-interaction.md`): per-capability support,
    * verification level and gate status. Unsupported combinations are
    * explicit answers — macOS-only in this slice; `resize`/`restore`
    * report `implemented` + `verified on real host` on darwin under the
@@ -1151,7 +1414,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with OS-level input on this platform and
-   * session kind (#374, `specs/ime-input/spec.md` §7): per-capability
+   * session kind (#374, `specs/ime-input.md` §7): per-capability
    * support, verification level and gate status. Session-stream and
    * shared-state input additionally report `unavailable` until an
    * explicit `GlobalInputAuthorization` exists — see `input()`.
@@ -1219,7 +1482,7 @@ export class AfterEffects {
       const provenance = readLaunchProvenance(driver.sessionRoot);
       processStartIdentity =
         provenance?.host.identity ??
-        (provenance?.host.startedAt != null
+        ((provenance?.host.startedAt !== null && provenance?.host.startedAt !== undefined)
           ? `startedAt=${provenance.host.startedAt}`
           : null);
     } catch {
@@ -1250,7 +1513,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with the macOS menu-bar surface on this
-   * platform (#360, `specs/workspace-editing/spec.md`): per-capability
+   * platform (#360, `specs/workspace-editing.md`): per-capability
    * support, verification level and gate status. `enumerate` and
    * `checkState` are observe-class; `invoke` is mutate-gui and reports
    * `unavailable` while the A-SAFETY gate keeps it refused.
@@ -1277,7 +1540,7 @@ export class AfterEffects {
 
   /**
    * A handle to one docked-region pane of the owned After Effects
-   * instance (#361, `specs/workspace-editing/spec.md` §6/§7): the Timeline,
+   * instance (#361, `specs/workspace-editing.md` §6/§7): the Timeline,
    * Comp or Render Queue area inside the main window's AX tree — a surface
    * with no window of its own, resolved through a bounded, depth/node/
    * time-limited subtree walk.
@@ -1298,7 +1561,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with the Render Queue surface on this
-   * platform (#365, `specs/workspace-editing/spec.md` §3 W3):
+   * platform (#365, `specs/workspace-editing.md` §3 W3):
    * `observe` is observe-class AX rows (`oracle: "limited"` — no DOM
    * readback exists); `addViaMenu` is mutate-gui and reports
    * `unavailable` while the A-SAFETY gate keeps menu invoke refused.
@@ -1344,7 +1607,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with context menus on this platform
-   * (#368, `specs/workspace-editing/spec.md` §3 W4+): `items` is
+   * (#368, `specs/workspace-editing.md` §3 W4+): `items` is
    * observe-class; `open`/`invokeItem` are mutate-gui and report
    * `unavailable` while the A-SAFETY gate keeps them refused — and the
    * CGEvent right-button post + context-menu AX surface are unverified
@@ -1368,7 +1631,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with drag-drop on this platform (#422,
-   * `specs/workspace-editing/spec.md` §9 "File/element drag-drop"):
+   * `specs/workspace-editing.md` §9 "File/element drag-drop"):
    * `drop-file` is implemented under the A-SAFETY decision in
    * `docs/gui-supervision-safety-gates.md` (#411 vehicle evidence);
    * `element-drag` is implemented for the declared proven targets
@@ -1421,7 +1684,7 @@ export class AfterEffects {
   }
 
   /**
-   * Screen recording lifecycle (#381, `specs/gui-evidence/spec.md` §5.4):
+   * Screen recording lifecycle (#381, `specs/gui-evidence.md` §5.4):
    * `record.start(scope, { maxDurationMs?, fps?, audio?, authorization? })`
    * opens a bounded segment (`seg-001`, …) and `record.stop(id)`
    * finalizes it — container probe, `coversOperations`, recorder
@@ -1453,7 +1716,7 @@ export class AfterEffects {
 
   /**
    * The session's GUI-evidence index surface (#385,
-   * `specs/gui-evidence/spec.md` §5.5; E4 of program #337): read the
+   * `specs/gui-evidence.md` §5.5; E4 of program #337): read the
    * `ae-a8n.gui-evidence/v1` document at
    * `<sessionRoot>/artifacts/evidence-index.json`, echo
    * `consumerRefs` (`testId`/`runId`/`suite` — caller-supplied, never
@@ -1473,7 +1736,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with the Timeline pane on this platform
-   * (#364, `specs/workspace-editing/spec.md` §3 W2): per-op support,
+   * (#364, `specs/workspace-editing.md` §3 W2): per-op support,
    * verification level and gate status. `rows` is observe-class;
    * `scrub`/`selectRow`/`navigateKeyframe` are mutate-gui and report
    * `unavailable` while the A-SAFETY gate keeps them refused — see
@@ -1501,7 +1764,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with After Effects workspaces on this
-   * platform (#363, W1 of `specs/workspace-editing/spec.md`):
+   * platform (#363, W1 of `specs/workspace-editing.md`):
    * per-capability support, verification level and gate status.
    * `observe`/`verifyRestore` are observe-class; `switchWorkspace` is
    * mutate-gui and `arrange` additionally needs the unimplemented
@@ -1531,7 +1794,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with OS windows on this platform (#366,
-   * W4+ of `specs/workspace-editing/spec.md` §9): per-op support,
+   * W4+ of `specs/workspace-editing.md` §9): per-op support,
    * verification level and gate status. `state` is observe-class;
    * `move`/`resize`/`minimize`/`restore`/`maximize`/`focus` are
    * mutate-gui and report `unavailable` while the A-SAFETY gate keeps
@@ -1566,7 +1829,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with the comp viewer on this platform
-   * (#367, `specs/workspace-editing/spec.md` §12 W4+): per-op support,
+   * (#367, `specs/workspace-editing.md` §12 W4+): per-op support,
    * verification level and gate status. `pan`/`zoom` are mutate-gui and
    * report `unavailable` while the A-SAFETY gate keeps them refused —
    * see `compViewCapabilities()`.
@@ -1599,7 +1862,7 @@ export class AfterEffects {
 
   /**
    * What this build can do with the Effect Controls pane on this
-   * platform (#367, `specs/workspace-editing/spec.md` §12 W4+): per-op
+   * platform (#367, `specs/workspace-editing.md` §12 W4+): per-op
    * support, verification level and gate status. `setFolded`/
    * `setParameter` are mutate-gui and report `unavailable` while the
    * A-SAFETY gate keeps them refused — see `effectControlsCapabilities()`.
@@ -1631,7 +1894,7 @@ export class AfterEffects {
 
   /**
    * The session's durable supervision report (#287,
-   * `specs/gui-supervision/spec.md`): the phase the monitor last proved
+   * `specs/gui-supervision.md`): the phase the monitor last proved
    * (`running`/`blocked`/`recovering`/`needs-human`/`quarantined`/`resumed`),
    * the blocking windows and host-level state behind it, the in-flight
    * request, and — separately — whether observation itself is healthy.

@@ -11,7 +11,9 @@ Layer: **Operating Model + Skill**
 
 Constitutional requirementは「1 worker = 1 particular sandbox」ではなく **Mutable Ownership Safety / Identity Integrity / Organizational Continuity** である。current modelはisolated mutable runtime + immutable snapshot/result + fencing identity（現在はgeneration-based fencing）でこれを実現する。
 
-より強いagent/runtimeが同等以上のguaranteeを別mechanismで提供する場合は、ADR-0017のrefinement contractに従って置換できる。Worker / Supervisor のlogical roleと observational / mutable / durable attempt の分類は `organization/execution-roles.md` と ADR-0019 をcanonical sourceとする。Herdrをselected runtime Practiceとして使う場合は `herdr-runtime` Skillを適用するが、Herdr lifecycle stateをcanonical task/result stateにしない。
+より強いagent/runtimeが同等以上のguaranteeを別mechanismで提供する場合は、ADR-0017のrefinement contractに従って置換できる。Worker / Supervisor のlogical roleと observational / mutable / durable attempt の分類は [`organization/execution-roles.md`](https://github.com/rebuildup/aude-skills/blob/main/organization/execution-roles.md) と ADR-0019 をcanonical sourceとする。Herdrをselected runtime Practiceとして使う場合は [`herdr-runtime`](https://github.com/rebuildup/aude-skills/blob/main/skills/herdr-runtime/SKILL.md) Skillを適用するが、Herdr lifecycle stateをcanonical task/result stateにしない。
+
+Opt-in時は [activity sharing](references/activity-sharing.md) に従い、実行lifecycleを同期する。
 
 ## Attempt-class routing
 
@@ -31,16 +33,16 @@ spawn前にroleだけでなくexecution attempt classを決める。
 - child -> parent はimmutable commit/ref/diff + validation result。
 - sandbox lifecycleはworker外のSupervisorが管理する。
 - worktree単体をexecution isolationとみなさない。
-- WSL/LinuxでSupervisorがlocal branchをworktreeへmaterializeする場合は`worktree-workflow` Skillに従ってWorktrunkを使用できるが、各workerのruntime isolationとimmutable result contractは別に維持する。
+- WSL/LinuxでSupervisorがlocal branchをworktreeへmaterializeする場合は[`worktree-workflow`](https://github.com/rebuildup/aude-skills/blob/main/skills/worktree-workflow/SKILL.md) Skillに従ってWorktrunkを使用できるが、各workerのruntime isolationとimmutable result contractは別に維持する。
 - durable planning unitはGitHub Issue、短命な内部subtaskはSupervisor taskとしてよい。
 - Issue dependency graphがdurable dependency SoTであり、Git branch topologyだけでdependencyを管理しない。
 - child lifecycleはparent model processではなくSupervisorが所有する。
 - durable worker task/resultはstale attemptを排除できるfencing identityを持つ。current implementationでは `execution_generation` を使用し、初期generationは `1`、recovery/reassignment時にSupervisorが原子的に進める。
 - result統合前にapplicableなcurrent fencing identityとの一致を検証し、stale identityを統合しない。
 - validation resultはvalidated SHA/snapshotにpinし、stack rebase/update後の別SHAへ流用しない。
-- long-running task / context limit / sandbox recreationでは `agent-recovery` Skillを適用する。
-- `security-audit` のcandidate validationではhunterとverifierを同一agentにせず、fresh verifierへimmutable candidate/evidenceを渡す。final record verificationが必要なprofileでも同じseparationを維持する。
-- spawn前に `policy-evaluation` Skillのexecution profileを判定し、mechanical / localized taskへ不要なfan-outを導入しない。
+- long-running task / context limit / sandbox recreationでは [`agent-recovery`](https://github.com/rebuildup/aude-skills/blob/main/skills/agent-recovery/SKILL.md) Skillを適用する。
+- [`security-audit`](https://github.com/rebuildup/aude-skills/blob/main/skills/security-audit/SKILL.md) のcandidate validationではhunterとverifierを同一agentにせず、fresh verifierへimmutable candidate/evidenceを渡す。final record verificationが必要なprofileでも同じseparationを維持する。
+- spawn前に [`policy-evaluation`](https://github.com/rebuildup/aude-skills/blob/main/skills/policy-evaluation/SKILL.md) Skillのexecution profileを判定し、mechanical / localized taskへ不要なfan-outを導入しない。
 
 ## Execution profile routing
 
@@ -53,7 +55,7 @@ orchestration strengthはtask sizeの印象ではなくexecution profileから�
 
 複数profileに該当する場合はsafeguardを合成する。特に `cross-boundary` かつ `judgment-heavy` のtaskはdependency decomposition / safe parallelismとevidence/rubric-first executionの両方を適用し、combined routingをorchestration前に記録する。
 
-execution profileは `quality-gate` のverification risk taxonomyを置換しない。orchestration/review強度とtest levelを別々に決定する。
+execution profileは [`quality-gate`](https://github.com/rebuildup/aude-skills/blob/main/skills/quality-gate/SKILL.md) のverification risk taxonomyを置換しない。orchestration/review強度とtest levelを別々に決定する。
 
 ## Adaptive fan-out / fan-in
 
@@ -70,13 +72,13 @@ competitive mutable implementationは、各attemptが独立mutable ownership bou
 
 追加spawnはReady work、uncertainty、WIP、provider/host resource、human review、CI/external wait、retry/stale率、回収costを見て判断する。idle capacityだけを理由にworkを分割しない。追加Workerのmarginal valueよりorchestration/integration bottleneckが大きい場合はfan-outを止める。
 
-短命でparent内部に閉じる観測・探索helperは、project-localでexternal routeが指定されていなければnative subagentを使用できる。独立lifecycle / mutable ownership / background continuity / provider separation / budget isolation / human attach、またはrole-specific external routeが必要ならtop-level Workerへ昇格する。起動前にroleのrouteをresolveし、実際のharness/providerがそのrouteに一致するようpreflight/permissionで保証する。Herdrを使う具体mappingと参照実装は `herdr-runtime` と `templates/agent-routing/` に従う。
+短命でparent内部に閉じる観測・探索helperは、project-localでexternal routeが指定されていなければnative subagentを使用できる。独立lifecycle / mutable ownership / background continuity / provider separation / budget isolation / human attach、またはrole-specific external routeが必要ならtop-level Workerへ昇格する。起動前にroleのrouteをresolveし、実際のharness/providerがそのrouteに一致するようpreflight/permissionで保証する。Herdrを使う具体mappingと参照実装は [`herdr-runtime`](https://github.com/rebuildup/aude-skills/blob/main/skills/herdr-runtime/SKILL.md) と `templates/agent-routing/` に従う。
 
 fan-in時はtask/attempt/base/fencing/result identityとapplicable evidenceを確認する。複数agentの同意だけをcorrectness evidenceにしない。
 
 ## Capacity / delivery-estimation coupling
 
-scheduleやroadmapを理由にWIP / spawn数 / agent数を増減する場合は、`agent-delivery-estimation` Skillを参照する。
+scheduleやroadmapを理由にWIP / spawn数 / agent数を増減する場合は、[`agent-delivery-estimation`](https://github.com/rebuildup/aude-skills/blob/main/skills/agent-delivery-estimation/SKILL.md) Skillを参照する。
 
 orchestration側から少なくとも次の観測可能情報を提供する。
 
@@ -107,7 +109,7 @@ predecessorが後から変更された場合はaffected downstream task/branch�
 ## Flow
 
 1. Issueのobjective / acceptance criteria / dependency / target releaseを読む。
-2. `policy-evaluation` に従ってexecution profileを判定し、fan-out / reviewer強度を決める。
+2. [`policy-evaluation`](https://github.com/rebuildup/aude-skills/blob/main/skills/policy-evaluation/SKILL.md) に従ってexecution profileを判定し、fan-out / reviewer強度を決める。
 3. canonical Issue dependency graphからtask graphを作る。
 4. linear hard dependency segmentでstacked PRが適切かを判断する。
 5. 各nodeのinput snapshot / predecessor snapshot / output contract / recovery boundaryを決める。
@@ -252,7 +254,7 @@ parent agentが停止してもsafeなchildを自動破棄しない。
 
 recovered CoordinatorはSupervisorからchildを再発見し、running/completed/failed/orphanedをreconcileする。completed resultはimmutable snapshot/result relationship、predecessor/base identity、applicableなcurrent fencing identityを確認してから統合する。
 
-Recovery時のticket/PR/release整合とdrift修復は [handoff continuity](references/requirement-continuity.md#recovery-lifecycle) と `github-delivery` に従う。
+Recovery時のticket/PR/release整合とdrift修復は [handoff continuity](references/requirement-continuity.md#recovery-lifecycle) と [`github-delivery`](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md) に従う。
 
 ## Fallback
 

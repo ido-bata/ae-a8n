@@ -1,6 +1,6 @@
 /**
  * The safety gate for real input delivery (#371,
- * `specs/ime-input/spec.md` §5, `docs/gui-supervision-safety-gates.md`).
+ * `specs/ime-input.md` §5, `docs/gui-supervision-safety-gates.md`).
  *
  * Session-stream key/text posting and shared-state mutation (clipboard,
  * IME mode) are global in effect: on a shared console session they can
@@ -47,6 +47,66 @@ export function inputMutationGate(): InputMutationGate {
       "and global-input authorization has no grant path — this gate is " +
       "the single flip point when that changes",
   });
+}
+
+/**
+ * An experimental, run-scoped input permit (#596).
+ *
+ * This is deliberately NOT an A-SAFETY disposition and never becomes a
+ * permanent permit: `inputMutationGate()` above stays the only
+ * production flip point and `ae.input()` never wires this gate. A
+ * verification/PoC script that has received explicit experimental
+ * authorization for one bounded run constructs this gate and injects
+ * it through `InputSeams.authorizeMutation` (`inputForTarget`), so the
+ * permit lives exactly as long as that run's handle and covers only
+ * the listed `(class, scope)` pairs. Every other pair still refuses,
+ * and the refusal names the permit so the audit trail shows the input
+ * was experimental, not permanently cleared. The caller-supplied
+ * `GlobalInputAuthorization` layer is unaffected — an experimental
+ * permit does not substitute for the per-operation grant.
+ */
+export type ExperimentalInputPermit = {
+  /** Identifies the authorized experiment; recorded in refusals. */
+  readonly permitId: string;
+  /** The exact `(class, scope)` pairs this run may mutate. */
+  readonly pairs: readonly {
+    readonly class: InputOperationClass;
+    readonly scope: string;
+  }[];
+};
+
+/**
+ * Build a gate that allows only the permit's listed pairs. An empty
+ * `pairs` list is a construction error — an experimental permit that
+ * covers nothing is a bug, not a policy.
+ */
+export function experimentalInputGate(
+  permit: ExperimentalInputPermit,
+): InputMutationGate {
+  if (permit.pairs.length === 0) {
+    throw new TypeError(
+      "experimentalInputGate requires at least one (class, scope) pair",
+    );
+  }
+  return (operationClass, scope) => {
+    const covered = permit.pairs.some(
+      (pair) => pair.class === operationClass && pair.scope === scope,
+    );
+    if (covered) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason:
+        `input ${scope} mutation is not covered by experimental permit ` +
+        `"${permit.permitId}": the permit lists only ` +
+        permit.pairs
+          .map((pair) => `${pair.class}@${pair.scope}`)
+          .join(", ") +
+        " — experimental permits are run-scoped and are not an A-SAFETY " +
+        "disposition (docs/gui-supervision-safety-gates.md)",
+    };
+  };
 }
 
 /**

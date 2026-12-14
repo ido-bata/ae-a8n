@@ -1,5 +1,5 @@
 /**
- * Panel target resolution (#343, `specs/panel-interaction/spec.md` §6.1).
+ * Panel target resolution (#343, `specs/panel-interaction.md` §6.1).
  *
  * Pure: given one Accessibility listing (`GuiAppState`) and the
  * WindowServer census for the same pid, a `PanelLocator` resolves to a
@@ -14,11 +14,11 @@ import {
   type GuiAppState,
   type GuiFrame,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import {
   censusWindowOcclusion,
   type WindowServerWindow,
-} from "../platform/darwin/window-census.js";
+} from "../platform/darwin/observe/window-census.js";
 import {
   PanelError,
   type PanelAttribution,
@@ -185,7 +185,7 @@ export function resolvePanelTarget(input: {
       );
     }
     const ax = state.windows.find(
-      (w) => w.frame != null && ws.bounds !== null && framesMatch(w.frame, ws.bounds),
+      (w) => (w.frame !== null && w.frame !== undefined) && ws.bounds !== null && framesMatch(w.frame, ws.bounds),
     );
     if (ax === undefined) {
       throw new PanelError(
@@ -204,7 +204,7 @@ export function resolvePanelTarget(input: {
   // resized or captured honestly.
   const candidates = state.windows
     .map((window, index) => ({ window, index: index + 1 }))
-    .filter(({ window }) => window.frame != null && locatorMatches(window, locator));
+    .filter(({ window }) => (window.frame !== null && window.frame !== undefined) && locatorMatches(window, locator));
 
   if (candidates.length === 0) {
     throw new PanelError(
@@ -244,7 +244,7 @@ function buildTarget(
   windowIndex?: number,
 ): PanelResolution {
   const frame = window.frame;
-  if (frame == null) {
+  if ((frame === null || frame === undefined)) {
     throw new PanelError(
       "not-found",
       "the matched window has no readable frame; it cannot be addressed as a panel",

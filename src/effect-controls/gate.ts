@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for Effect Controls mutations (#367,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§13).
+ * `specs/workspace-editing.md` §5/§13).
  *
  * Effect Controls fold/unfold and GUI parameter entry are `mutate-gui`
  * acts — clicks inside a re-verified pane frame plus, for value entry,

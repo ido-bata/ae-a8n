@@ -1,6 +1,6 @@
 /**
  * Multi-monitor / DPI workspace-restore contract (#370,
- * `specs/workspace-editing/spec.md` §8, §9 "Multi-monitor / DPI", §12 W4+;
+ * `specs/workspace-editing.md` §8, §9 "Multi-monitor / DPI", §12 W4+;
  * parent #345 / program #337).
  *
  * This module is the namespaced home for everything #370 adds on top of

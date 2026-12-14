@@ -1,6 +1,6 @@
 /**
  * Menu-driven Render Queue add (#365,
- * `specs/workspace-editing/spec.md` §3 Slice W3, §10).
+ * `specs/workspace-editing.md` §3 Slice W3, §10).
  *
  * The scenario: Composition > Add to Render Queue through the real AX
  * menu path (#360 invoke — itself `mutate-gui` and gate-pending), then
@@ -20,7 +20,9 @@
  *     re-walked is reported, not smoothed over.
  */
 
-import type { DockedPaneLocator } from "../panels/docked/index.js";
+import type {
+  DockedPaneLocator,
+} from "../panels/docked/resolve.js";
 import type { MenuItemLocator } from "../menus/types.js";
 import type { RenderQueueObserver } from "./observer.js";
 import {

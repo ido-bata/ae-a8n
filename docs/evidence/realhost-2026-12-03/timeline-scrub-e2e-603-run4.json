@@ -1,0 +1,200 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-03T05:55:51.658Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T05:55:51.690Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-03T05:55:51.691Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-03T05:56:26.555Z",
+      "pid": 3358,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-cal-mx756hyt",
+      "at": "2026-12-03T05:56:32.112Z",
+      "duration": 10,
+      "frameRate": 30
+    },
+    {
+      "name": "workspace-reset-error",
+      "at": "2026-12-03T05:56:34.553Z",
+      "error": "Command failed: /usr/bin/osascript -e \n        tell application \"System Events\"\n          tell (first process whose unix id is 3358)\n            set frontmost to true\n            delay 0.4\n           "
+    },
+    {
+      "name": "timeline-bind-error",
+      "at": "2026-12-03T05:56:41.838Z",
+      "error": "Command failed: /usr/bin/osascript -e \n        tell application \"System Events\"\n          tell (first process whose unix id is 3358)\n            set frontmost to true\n            delay 0.4\n           "
+    },
+    {
+      "name": "poc-cal-mx756hyt",
+      "at": "2026-12-03T05:56:45.605Z"
+    },
+    {
+      "name": "window-menu-dump",
+      "at": "2026-12-03T05:56:47.655Z",
+      "items": "ワークスペース「すべてのパネル」ワークスペースにショートカットを割り当てmissing valueExchange でエクステンションを検索...missing valueエクステンションmissing valueAI アシスタント (beta)Adobe StockFrame.io V4Lumetri スコープウィグラーエッセンシャルグラフィックスエフェクト＆プリセットオーディオコンテンツに応じた塗りつぶしスムーザーツールトラッカーブラシプレビュープロパティペイントマスク補間メタデータメディアブラウザーモーションスケッチライブラリ学習情報整列文字段落進行状況missing valueエフェクトコントロール: (なし)コンポジション: (なし)タイムライン: (なし)フッテージ: (なし)フローチャート: (なし)プロジェクトレイヤー: (なし)レンダーキューmissing valueCreate Nulls From Paths.jsxVR Comp Editor.jsxaulymo_v04.jsx\n"
+    },
+    {
+      "name": "project-state",
+      "at": "2026-12-03T05:56:48.034Z",
+      "itemCount": 1,
+      "dirty": true,
+      "activeItem": {
+        "name": "poc-cal-mx756hyt",
+        "comp": true
+      }
+    },
+    {
+      "name": "タイムライン",
+      "at": "2026-12-03T05:56:48.222Z",
+      "error": "menu-command not found: タイムライン"
+    },
+    {
+      "name": "Timeline",
+      "at": "2026-12-03T05:56:48.409Z",
+      "error": "menu-command not found: Timeline"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-03T05:56:50.020Z",
+      "title": "名称未設定プロジェクト *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "ax-window-settle",
+      "at": "2026-12-03T05:56:52.215Z",
+      "axWindowCount": 1,
+      "waitedMs": 2195
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-03T05:56:52.792Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "target-visibility",
+      "at": "2026-12-03T05:56:52.847Z",
+      "onScreen": true
+    },
+    {
+      "name": "pre-sweep-capture",
+      "at": "2026-12-03T05:56:53.056Z",
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-03/timeline-scrub-e2e-603-run4-presweep.png"
+    },
+    {
+      "name": "panel-toggle-diff-skipped",
+      "at": "2026-12-03T05:56:53.060Z",
+      "reason": "workspace-xml rect resolved"
+    },
+    {
+      "name": "panel-rect-from-workspace-xml",
+      "at": "2026-12-03T05:56:53.060Z",
+      "xmlRect": {
+        "x": 80,
+        "y": 404.019310215,
+        "width": 1710,
+        "height": 192.48068978499998
+      },
+      "file": "/Users/rebui/Library/Preferences/Adobe/After Effects/26.5/ModifiedWorkspaces-J/UserWorkspace_1.xml",
+      "expanded": {
+        "x": 80,
+        "y": 380.019310215,
+        "width": 1710,
+        "height": 280.480689785
+      }
+    },
+    {
+      "name": "sweep-region-from-diff",
+      "at": "2026-12-03T05:56:53.060Z",
+      "panelRect": {
+        "x": 80,
+        "y": 380.019310215,
+        "width": 1710,
+        "height": 280.480689785
+      },
+      "yTop": 374.019310215,
+      "yBottom": 666.5,
+      "sweepFromX": 835,
+      "sweepToX": 1035
+    },
+    {
+      "name": "ruler-band-plan",
+      "at": "2026-12-03T05:56:53.060Z",
+      "yTop": 374,
+      "yBottom": 667,
+      "step": 4,
+      "rows": 74,
+      "fallbackRows": 86
+    },
+    {
+      "name": "probe-y374-yield",
+      "at": "2026-12-03T05:56:53.653Z",
+      "y": 374,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91914,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y378-yield",
+      "at": "2026-12-03T05:56:54.117Z",
+      "y": 378,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91914,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "close-error",
+      "at": "2026-12-03T05:57:06.016Z",
+      "error": "the target session could not be inspected: the After Effects process 3358 is no longer the one this run started (A8N-AE-004); no GUI action was taken."
+    }
+  ],
+  "windowFrame": {
+    "x": 80,
+    "y": 60,
+    "width": 1710,
+    "height": 1073
+  },
+  "outcome": "failed",
+  "reason": "After Effects did not answer comp.time within 300000ms; a modal window may be blocking After Effects; the call took 6703ms in total",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

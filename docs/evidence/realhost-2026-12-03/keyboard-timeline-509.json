@@ -1,0 +1,1223 @@
+{
+  "schema": "a8n.poc-keyboard-timeline/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-03T08:24:55.538Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "baseSeconds": 3,
+  "layerNames": [
+    "kbtl-A",
+    "kbtl-B",
+    "kbtl-C"
+  ],
+  "keys": [
+    "right",
+    "left",
+    "pagedown",
+    "pageup",
+    "down",
+    "up",
+    "home",
+    "end"
+  ],
+  "foreignKeys": [
+    "right",
+    "down"
+  ],
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T08:24:55.571Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "helpers",
+      "at": "2026-12-03T08:24:55.572Z",
+      "postHelper": "/tmp/ae-a8n-poc-input-post",
+      "cursorHelper": "/tmp/ae-a8n-poc-cursor-pos"
+    },
+    {
+      "name": "extension-build",
+      "at": "2026-12-03T08:24:55.662Z",
+      "hostScript": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/ae-a8n-kbtl-qa9HgO/a8n-kbtl-host.jsx"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-03T08:25:19.737Z",
+      "pid": 60178,
+      "info": {
+        "version": "27.0x78",
+        "build": "78"
+      }
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-03T08:25:19.791Z",
+      "pid": 60178,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-kbtl-mx7ai24r",
+      "at": "2026-12-03T08:25:29.308Z"
+    },
+    {
+      "name": "workspace-reset",
+      "at": "2026-12-03T08:25:31.790Z",
+      "items": "clicked=すべてのパネル active=unknown"
+    },
+    {
+      "name": "poc-kbtl-mx7ai24r",
+      "at": "2026-12-03T08:25:32.750Z"
+    },
+    {
+      "name": "project-state",
+      "at": "2026-12-03T08:25:32.936Z",
+      "itemCount": 1,
+      "dirty": true,
+      "activeItem": {
+        "name": "poc-kbtl-mx7ai24r",
+        "comp": true
+      }
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-03T08:25:51.391Z",
+      "item": "final:タイムライン: (なし)"
+    },
+    {
+      "name": "タイムライン",
+      "at": "2026-12-03T08:25:53.302Z",
+      "error": "menu-command not found: タイムライン"
+    },
+    {
+      "name": "Timeline",
+      "at": "2026-12-03T08:25:53.944Z",
+      "error": "menu-command not found: Timeline"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:00.498Z",
+      "preKeys": 0,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:03.434Z",
+      "preKeys": 1,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:06.956Z",
+      "preKeys": 2,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:10.080Z",
+      "preKeys": 3,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:14.281Z",
+      "preKeys": 4,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:18.498Z",
+      "preKeys": 5,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:23.042Z",
+      "preKeys": 6,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:27.479Z",
+      "preKeys": 7,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:31.639Z",
+      "preKeys": 8,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:35.709Z",
+      "preKeys": 9,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-tab-search-right",
+      "at": "2026-12-03T08:26:39.919Z",
+      "preKeys": 10,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "focus-not-found",
+      "at": "2026-12-03T08:26:39.919Z",
+      "maxTabs": 10
+    },
+    {
+      "name": "probe-ae-active-canary-escape",
+      "at": "2026-12-03T08:26:42.499Z",
+      "preKeys": 0,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-ae-active-canary-down",
+      "at": "2026-12-03T08:26:45.054Z",
+      "preKeys": 0,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "probe-ae-active-canary-up",
+      "at": "2026-12-03T08:26:48.154Z",
+      "preKeys": 0,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects"
+    },
+    {
+      "name": "foreign-frontmost",
+      "at": "2026-12-03T08:26:51.951Z",
+      "frontmost": "Finder"
+    },
+    {
+      "name": "probe-finder-frontmost-right",
+      "at": "2026-12-03T08:26:55.040Z",
+      "preKeys": 0,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "Finder",
+      "frontmostAfter": "Finder"
+    },
+    {
+      "name": "probe-finder-frontmost-down",
+      "at": "2026-12-03T08:26:57.966Z",
+      "preKeys": 0,
+      "deltaFrames": 0,
+      "selectionDelta": false,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "Finder",
+      "frontmostAfter": "Finder"
+    },
+    {
+      "name": "save-canary-pre",
+      "at": "2026-12-03T08:26:58.016Z",
+      "ownedOnScreenWindows": 1
+    },
+    {
+      "name": "save-canary-post",
+      "at": "2026-12-03T08:27:04.065Z",
+      "receipt": {
+        "ok": true,
+        "summary": "key press s [cmd]",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      },
+      "windowsBefore": 1,
+      "windowsAfter": 1,
+      "addedWindows": [],
+      "removedWindows": 0
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-03T08:27:05.348Z"
+    }
+  ],
+  "probes": [
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "tab-search",
+      "key": "right",
+      "preKeys": [
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        },
+        {
+          "key": "tab"
+        }
+      ],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "ae-active-canary",
+      "key": "escape",
+      "preKeys": [],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press escape",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "ae-active-canary",
+      "key": "down",
+      "preKeys": [],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press down",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "ae-active-canary",
+      "key": "up",
+      "preKeys": [],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "frontmostBefore": "After Effects",
+      "frontmostAfter": "After Effects",
+      "receipt": {
+        "ok": true,
+        "summary": "key press up",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "finder-frontmost",
+      "key": "right",
+      "preKeys": [],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "y": 742.4375,
+        "x": 927.03125
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "Finder",
+      "frontmostAfter": "Finder",
+      "receipt": {
+        "ok": true,
+        "summary": "key press right",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    },
+    {
+      "phase": "finder-frontmost",
+      "key": "down",
+      "preKeys": [],
+      "frameBefore": 90,
+      "frameAfter": 90,
+      "deltaFrames": 0,
+      "selectedBefore": [
+        "kbtl-A"
+      ],
+      "selectedAfter": [
+        "kbtl-A"
+      ],
+      "selectionDelta": false,
+      "cursorBefore": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "cursorAfter": {
+        "x": 927.03125,
+        "y": 742.4375
+      },
+      "frontmostBefore": "Finder",
+      "frontmostAfter": "Finder",
+      "receipt": {
+        "ok": true,
+        "summary": "key press down",
+        "events": 2,
+        "channel": "pid",
+        "pid": 60178,
+        "imePassThrough": "unverified"
+      }
+    }
+  ],
+  "focusDepth": -1,
+  "saveCanary": {
+    "addedWindowCount": 0,
+    "added": []
+  },
+  "verdict": {
+    "aeActiveKeysWithFrameDelta": [],
+    "aeActiveKeysWithSelectionDelta": [],
+    "foreignFrontmostKeysWithAnyDelta": [],
+    "canaryKeysWithAnyDelta": [],
+    "probesWithCursorMotion": [],
+    "probesWithFrontmostChange": []
+  },
+  "outcome": "no-oracle-delta",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

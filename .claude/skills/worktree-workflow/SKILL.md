@@ -13,7 +13,7 @@ Worktrunk自体はConstitutionではない。採用理由はworkspace lifecycle 
 
 単にagentがnative `git worktree` に慣れていることはdeviation evidenceにならない。native WindowsをこのSkillの必須targetにはしない。
 
-このSkillは主に**authoring workspace lifecycle**を扱う。ADR-0020のverification-only executorへworktree作成を機械的に要求しない。Windows native等でproject/tooling constraintによりworktreeが使えない検証は`sandbox-runtime` / `quality-gate`のverification contractへrouteする。
+このSkillは主に**authoring workspace lifecycle**を扱う。ADR-0020のverification-only executorへworktree作成を機械的に要求しない。Windows native等でproject/tooling constraintによりworktreeが使えない検証は[`sandbox-runtime`](https://github.com/rebuildup/aude-skills/blob/main/skills/sandbox-runtime/SKILL.md) / [`quality-gate`](https://github.com/rebuildup/aude-skills/blob/main/skills/quality-gate/SKILL.md)のverification contractへrouteする。
 
 ## Current practice guarantees
 
@@ -22,7 +22,7 @@ Worktrunk自体はConstitutionではない。採用理由はworkspace lifecycle 
 - ticket branchはIssue番号のみ、release branchは`release-<major>-<minor>-<patch>`を維持する。
 - `wt merge main`等でGitHub PR lifecycle / protected main / explicit release authorization boundaryを迂回しない。ticket PRのautonomous landingもGitHub delivery contract経由で行う。
 - project-shared Worktrunk hookは`.config/wt.toml`へcommitする。
-- worktree path等のmachine preferenceはuser configであり、project truthにしない。
+- worktreeは物理project rootの `.tmp/worktrees/` に限定する。[配置契約](https://github.com/rebuildup/aude-skills/blob/main/skills/onboarding/references/temporary-artifacts.md) に従う。
 - WSLでは高頻度build/watch用worktreeをLinux filesystemへ置き、`/mnt/c`を標準にしない。
 
 ## Prerequisites
@@ -45,7 +45,7 @@ wt --version
 wt config show
 ```
 
-で利用可能性とconfig locationを確認する。
+で利用可能性とconfig locationを確認する。作成前に `worktree-path = "{{ repo_path }}/.tmp/worktrees/{{ branch | sanitize }}"` を有効化し、resolved pathを確認する。
 
 ## Standard operations
 
@@ -67,7 +67,7 @@ wt switch --create 123 --base=release-0-2-0
 - 指定release branchから派生: `wt switch --create <name> --base=release-x-y-z`
 - stacked ticketでimmediate predecessor branchから派生: `wt switch --create <dependent-issue> --base=<predecessor-issue>`
 
-default branchからの派生はtarget release trunkへ直接stackできないticketを作るため、`github-delivery` policy違反になる。作成元はcurrent expected baseでなければならない。stacked ticketではimmediate predecessor snapshot/branchとの関係を`github-delivery` / `parallel-orchestration` policyに従って決める。
+default branchからの派生はtarget release trunkへ直接stackできないticketを作るため、[`github-delivery`](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md) policy違反になる。作成元はcurrent expected baseでなければならない。stacked ticketではimmediate predecessor snapshot/branchとの関係を[`github-delivery`](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md) / [`parallel-orchestration`](https://github.com/rebuildup/aude-skills/blob/main/skills/parallel-orchestration/SKILL.md) policyに従って決める。
 
 worktree一覧:
 
@@ -90,7 +90,7 @@ branchが不要になった後のcleanup:
 wt remove <branch>
 ```
 
-削除前にPR / release landing state、未commit変更、必要artifactを確認する。
+削除前にPR / release landing state、未commit変更、必要artifactを確認する。[safe reclamation](references/resource-reclamation.md) の全手順（asset 保存・session/evidence 確認・直前再確認を含む）を完了し、確立できない場合は削除しない。
 
 ## Project configuration
 
@@ -104,7 +104,7 @@ wt config create --project
 
 universalなdev commandを決め打ちしない。initializerはpackage scripts、framework docs/config、existing startup commandを調査して、port override方法を特定する。
 
-Worktrunk専用のdev server例（Orca/plain gitでは展開されない）:
+Worktrunk専用のdev server例（plain gitでは展開されない）:
 
 ```toml
 # .config/wt.toml
@@ -119,7 +119,7 @@ url = "http://localhost:{{ branch | hash_port }}"
 
 ## Frontend independence
 
-worktreeを作るfrontendはWorktrunk以外（Orca、plain git等）も使われる。frontendごとにsetupが違うと、同じbranchでも作り方によって状態がずれる。そのため、作成・削除時の処理はfrontendに書かず、repository-controlledな入口（例：`mise run worktree:setup` / `mise run worktree:teardown`）に置く。frontendはその入口を呼ぶだけにする。
+worktreeを作るfrontendはWorktrunk以外（plain git等）も使われる。frontendごとにsetupが違うと、同じbranchでも作り方によって状態がずれる。そのため、作成・削除時の処理はfrontendに書かず、repository-controlledな入口（例：`mise run worktree:setup` / `mise run worktree:teardown`）に置く。frontendはその入口を呼ぶだけにする。
 
 ```toml
 # .config/wt.toml
@@ -132,10 +132,10 @@ teardown = "mise run worktree:teardown"
 
 - portなどworktreeごとの値は、frontendのtemplate（`hash_port` 等）ではなく入口の中でbranch名から決める。
 - 入口は何度実行しても同じ状態になるようにする。どのfrontendから、何回呼ばれても壊れないためである。
-- `.worktreeinclude` はliteralなpathだけで書く。globはOrcaが無視する。
+- `.worktreeinclude` はliteralなpathだけで書く。移植性のためglobを使わない。
 - 全frontendで使える入口がなければ、plain gitで作ったworktreeで手動実行できる形にする。
 
-参照実装はaude-skillsの `scripts/worktree/`、`mise.toml`、`.config/wt.toml`、`orca.yaml` にある。projectへ写してから、project固有のsetupを入口に足す。Orcaを併用する手順は `orca-frontend` Skillを参照する。
+参照実装はaude-skillsの `scripts/worktree/`、`mise.toml`、`.config/wt.toml` にある。projectへ写してから、project固有のsetupを入口に足す。
 
 ## Rust / Cargo build output and cache
 
@@ -152,7 +152,7 @@ concurrentにbuildされ得るworktree間では次を共有しない。
 
 Cargoのtarget directory lockingはparallel buildを直列化し得るうえ、divergent Git worktreeが同じbuild directoryを共有した場合のfingerprint/artifact correctness issueがcurrent Cargoで報告されている。したがって「全worktreeを1個のtargetへ向ける」を標準optimizationにしない。
 
-Cargo 1.91+の`build.build-dir`をexternal locationへ移す場合も、workspace pathごとに一意なdirectoryを使い、そのdirectoryのcleanup ownershipを定義する。異なるmutable worktreeへ同じbuild directoryを割り当てない。
+Cargo 1.91+の`build.build-dir`をcheckout外へ移す場合もprojectの `.tmp/` 内で一意なdirectoryとcleanup ownershipを定義する。異なるmutable worktreeへ同じbuild directoryを割り当てない。
 
 共有候補は次に限定する。
 
@@ -208,6 +208,10 @@ full `cargo clean` はcache corruption、toolchain/profile regime change、activ
 
 Cargo global cache auto-GCはregistry/git等のglobal cache用であり、current Cargoのtarget build artifact lifecycleの代替として扱わない。
 
+### Environment-provided retention
+
+環境が成果物の定期 hygiene・容量予算を提供する場合の判断は [`resource-efficiency`](https://github.com/rebuildup/aude-skills/blob/main/skills/resource-efficiency/SKILL.md) の build-artifacts reference に従う。
+
 ### Reduce what gets built
 
 target footprintが継続的に問題になるprojectでは、cleanupだけでなくartifact production自体を調べる。
@@ -217,21 +221,7 @@ target footprintが継続的に問題になるprojectでは、cleanupだけで�
 - `cargo build --timings` で高cost compile unitを調べる
 - virtual workspaceを含めappropriate Cargo resolverを確認する
 - unused default featuresがproject evidenceで確認できたdirect dependencyだけ`default-features = false` + explicit featuresを検討する
-- project MSRVがstring debug levelをsupportし、通常開発でfull debugger variable informationを必要としないなら、Cargo公式build-performance guidanceの次のshapeを優先候補として計測する
-
-```toml
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
-debug = false
-
-[profile.debugging]
-inherits = "dev"
-debug = true
-```
-
-通常devではworkspace memberをbacktraceに必要なline infoへ抑え、dependency debug infoを生成しない。full debugger sessionは`--profile debugging`へopt-inする。
+- project MSRVがstring debug levelをsupportし、通常開発でfull debugger variable informationを必要としないなら、Cargo dev profileのdebug info削減を [`references/cargo-dev-profile.md`](references/cargo-dev-profile.md) の契約に従って計測・適用する
 
 dependency default featureやlibrary feature surfaceはpublic behaviorへ影響し得るため、disk optimizationだけを理由に一括変更しない。
 
@@ -239,7 +229,7 @@ recursive cleaner等のthird-party toolはhost convenienceとして使ってよ�
 
 ## Port allocation
 
-Worktrunk専用の `{{ branch | hash_port }}` はbranch名からportを決める。Orca/plain gitと併用する場合は使わず、共通setup入口でportを決める。
+Worktrunk専用の `{{ branch | hash_port }}` はbranch名からportを決める。plain gitと併用する場合は使わず、共通setup入口でportを決める。
 
 ただしhash-based allocationは絶対的なuniqueness guaranteeではない。dev server / runtimeはbind failureを明示的に検出し、必要ならproject-specificなport reservationまたはcollision-resolutionを追加する。既に別processが占有しているportを「自分のbranch用」と仮定して継続してはいけない。
 
@@ -278,7 +268,7 @@ tethered processはworktree lifecycleへ結び付け、worktree removal後のorp
 - generated runtime state
 - credentials with broader authority than the worker requires
 
-Worktrunkの`sanitize_db` / `hash_port`等はdeterministic identifierとして利用できるが、実際のservice isolationは`sandbox-runtime` policyに従う。
+Worktrunkの`sanitize_db` / `hash_port`等はdeterministic identifierとして利用できるが、実際のservice isolationは[`sandbox-runtime`](https://github.com/rebuildup/aude-skills/blob/main/skills/sandbox-runtime/SKILL.md) policyに従う。
 
 ## Delivery boundary
 
@@ -333,3 +323,5 @@ Worktrunkから外れる場合は、少なくとも次を確認する。
 - Worktrunk固有hookがproject stackと不整合になる
 - host worktreeを使わないruntime modelへ移行する
 - comparative evalでWorktrunk-specific instructionの追加価値が消える
+
+Cleanup/prunable entries: [safe reclamation](references/resource-reclamation.md)。

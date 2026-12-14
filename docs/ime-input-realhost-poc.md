@@ -1,6 +1,6 @@
 # IME input 実機 PoC runbook（#379 残件）
 
-`specs/ime-input/spec.md` §8「Requires real host」の残項目を、owned AE
+`specs/ime-input.md` §8「Requires real host」の残項目を、owned AE
 launch が可能になった時点で **そのまま実行できる** 手順として固定する。
 技術 feasibility の事前調査結果は
 [`docs/evidence/ime-poc-2026-11-27/`](evidence/ime-poc-2026-11-27/README.md)
@@ -18,7 +18,7 @@ record）、#378（負例）、fixture ticket。**本 runbook は #376/#378 未�
   owned instance は exit 時に必ず quit（`ae.close()` / graceful quit）。
   foreign AE への mutation は即 abort。
 - **console session**: session-stream（HID/session tap）posting は
-  **isolated session（`runInSession` / `run-in-isolated-session.mjs`）または
+  **isolated session（`runInSession` / `run.mjs`）または
   無人の console** でのみ実行する。事前 PoC では active console で
   focus 競合により文字列が foreign app（Ghostty/ChatGPT）へ escape した
   — spec §5.3 の focus proof が必須である実証でもある。共有 console で

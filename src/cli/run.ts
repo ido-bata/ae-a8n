@@ -23,7 +23,7 @@ import type {
   TargetSpec,
 } from "../platform/contract.js";
 import { errorMessage } from "../errors.js";
-import type { CommsOptions } from "../platform/windows/comms.js";
+import type { CommsOptions } from "../platform/windows/worker/comms.js";
 import {
   selectAdapter,
   type AdapterSelection,
@@ -49,7 +49,7 @@ import {
   type SetupStepReport,
   type TargetInfo,
 } from "./envelope.js";
-import { humanAction } from "../supervision/next-actions.js";
+import { humanAction } from "../supervision/plan/next-actions.js";
 import { runAgentCommand } from "./agent.js";
 import { runDispatcherCommand } from "./dispatcher.js";
 import { runSuperviseCommand } from "./supervise.js";

@@ -1,7 +1,7 @@
 /**
  * The ES3 surface After Effects hands a host script.
  *
- * `host/a8n-host.js` is written against these globals and nothing else. The
+ * `host/a8n.js` is written against these globals and nothing else. The
  * real peer supplies Adobe's implementations; this module supplies ones with
  * the same observable behaviour, so the host script runs unmodified in tests.
  *
@@ -320,11 +320,11 @@ export type RunHostOptions = {
    */
   readonly engineGlobal?: Record<string, unknown>;
   /**
-   * The process environment behind `$.getenv` / `$.setenv`. Pass the same
+   * The process env behind `$.getenv` / `$.setenv`. Pass the same
    * map to every invocation so a variable outlives the script that set it, as
    * it does in a real AE process. Defaults to an empty one per run.
    */
-  readonly environment?: Map<string, string>;
+  readonly env?: Map<string, string>;
   /**
    * Called for every `alert()` the host script makes.
    *
@@ -382,7 +382,7 @@ export function runHostScript(
   const sandbox: Record<string, unknown> = { ...globals };
   const context = vm.createContext(sandbox);
   let includeDepth = 0;
-  const environment = options.environment ?? new Map<string, string>();
+  const env = options.env ?? new Map<string, string>();
 
   const removeJson = (target: vm.Context): void => {
     if (options.nativeJson !== true) {
@@ -439,9 +439,9 @@ export function runHostScript(
       }
     },
     // ExtendScript answers null for an unset variable (observed on 26.5x89).
-    getenv: (name: string): string | null => environment.get(String(name)) ?? null,
+    getenv: (name: string): string | null => env.get(String(name)) ?? null,
     setenv: (name: string, value: string): void => {
-      environment.set(String(name), String(value));
+      env.set(String(name), String(value));
     },
   };
 

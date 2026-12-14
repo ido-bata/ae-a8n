@@ -28,7 +28,7 @@ import {
   decodeKeyFile,
   isValidKey,
   type JobKey,
-} from "./auth.js";
+} from "./worker/auth.js";
 
 const run = promisify(execFile);
 

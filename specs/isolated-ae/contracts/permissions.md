@@ -86,7 +86,7 @@ Probe implementations today:
   Screen Recording / Accessibility preflight APIs for the caller's own
   responsible process; the isolated intent reports `unproven` until an
   in-session job exists.
-- repo-level isolated runner: `scripts/isolated-session/permission-probe.mjs`
+- repo-level isolated runner: `scripts/isolated-session/diagnostics/permission-probe.mjs`
   runs the same preflight APIs plus the Automation and AE-preference
   probes inside the target session, reached through
-  `run-in-isolated-session.mjs` (terminal/offstage/native substrates).
+  `run.mjs` (terminal/offstage/native substrates).

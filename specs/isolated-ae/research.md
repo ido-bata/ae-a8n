@@ -173,7 +173,7 @@ Explicitly not claimed:
 | A process started over SSH/WinRM cannot show a GUI | The controller must not launch AE itself | Launch through the in-session agent; assert the AE window exists in that session |
 | `AfterFX.exe -r` has no target pid | A script can reach the wrong instance | Session marker already implemented (`#43`, `#44`); repeat the proof on the isolated backend |
 | "Second script" dialog can persist (#41) | Blocks calls; cause unknown | Capture evidence per #41, never auto-dismiss |
-| Modal/consent dialogs (sign-in, licence, crash repair) | Must never be auto-approved | Recovery policy from `src/driver/recovery.ts` reused; report only |
+| Modal/consent dialogs (sign-in, licence, crash repair) | Must never be auto-approved | Recovery policy from `src/driver/recover/recovery.ts` reused; report only |
 | Windows quit semantics | `close()` must quit only the owned AE | Ownership by pid + 100 ns creation time (already on main, #39) |
 | Path whitespace in `-r` | Silent non-delivery | 8.3 short name or explicit `UnsupportedScriptPathError` (#17) |
 | Node on the Windows host | Setup must not hard-code a path | `doctor` reports it; `setup` proposes an install but never stores a machine-specific absolute path in the package |
@@ -182,7 +182,7 @@ Explicitly not claimed:
 
 - The run does not collect, transmit or store Adobe credentials.
 - Sign-in and licence dialogs are human actions; the recovery policy reports
-  them and refuses to press anything (`src/driver/recovery.ts`).
+  them and refuses to press anything (`src/driver/recover/recovery.ts`).
 - Concurrent use: the runner refuses to start a test AE when any AE is already
   running on the target machine. On the dedicated-host backend this is the
   target host's AE processes, not the developer's.

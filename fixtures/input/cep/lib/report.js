@@ -1,5 +1,5 @@
 /*
- * ae-a8n IME input fixture — result bridge (specs/ime-input/spec.md §4.1
+ * ae-a8n IME input fixture — result bridge (specs/ime-input.md §4.1
  * channel 1: fixture self-report through the extension's own Node side).
  *
  * Loaded by index.html before lib/panel.js. Two sinks, in order:
@@ -20,10 +20,10 @@
 (function (root) {
   "use strict";
 
-  var bufferedLines = [];
-  var fs = null;
-  var path = null;
-  var os = null;
+  const bufferedLines = [];
+  let fs = null;
+  let path = null;
+  let os = null;
 
   try {
     if (typeof require === "function") {
@@ -31,14 +31,14 @@
       path = require("path");
       os = require("os");
     }
-  } catch (error) {
+  } catch {
     // No Node context: the memory sink stays active and `sink` reports it.
     fs = null;
     path = null;
     os = null;
   }
 
-  var resultPath = null;
+  let resultPath = null;
   if (root !== undefined && root !== null &&
       typeof root.__A8N_INPUT_FIXTURE_RESULT__ === "string" &&
       root.__A8N_INPUT_FIXTURE_RESULT__ !== "") {
@@ -48,7 +48,7 @@
   }
 
   function emit(record) {
-    var line;
+    let line;
     try {
       line = JSON.stringify(record);
     } catch (error) {
@@ -76,7 +76,7 @@
     return line;
   }
 
-  var api = {
+  const api = {
     emit: emit,
     /** Which sink is active: "node-fs" or "memory". */
     sink: fs !== null && resultPath !== null ? "node-fs" : "memory",

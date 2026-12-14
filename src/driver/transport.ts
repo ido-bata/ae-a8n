@@ -174,19 +174,19 @@ export type PendingLaunch = {
  * - `extensionMethods`: consumer-declared static extension methods through
  *   `ae.call`. `true` allows every declared method; a list of names allows
  *   only those.
- * - `hostEnvironment`: `app.setEnvironment` inside the host process.
+ * - `hostEnv`: `app.setEnvironment` inside the host process.
  * - `menuCommands`: AE menu commands (`menuCommand`, `undo`, `redo`).
  */
 export type SessionAuthorization = {
   readonly extensionMethods?: boolean | readonly string[];
-  readonly hostEnvironment?: boolean;
+  readonly hostEnv?: boolean;
   readonly menuCommands?: boolean;
 };
 
 /** The operation classes a grant can name, in reporting order. */
 export const AUTHORIZATION_SCOPES = [
   "extensionMethods",
-  "hostEnvironment",
+  "hostEnv",
   "menuCommands",
 ] as const;
 export type AuthorizationScope = (typeof AUTHORIZATION_SCOPES)[number];

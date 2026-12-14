@@ -1,6 +1,6 @@
 /**
  * Session-scoped attempt ledger (#434,
- * `specs/release-acceptance/spec.md` §5).
+ * `specs/release-acceptance.md` §5).
  *
  * Append-only JSONL, one record per traced operation attempt — successes,
  * refusals, indeterminate outcomes and errors are all first-class entries;
@@ -23,7 +23,7 @@ import type {
   TraceEvent,
   TraceOutcome,
   TraceStepTiming,
-} from "../trace/trace.js";
+} from "../trace.js";
 
 export const ATTEMPT_LEDGER_SCHEMA_VERSION = 1;
 export const ATTEMPT_LEDGER_KIND = "ae-a8n.attempt-ledger/v1";

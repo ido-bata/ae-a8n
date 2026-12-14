@@ -1,6 +1,6 @@
 /**
  * Context-menu classification (#368,
- * `specs/workspace-editing/spec.md` §7 "Context menus").
+ * `specs/workspace-editing.md` §7 "Context menus").
  *
  * A context menu is recognised by *new-window diff plus declared
  * titles*:
@@ -31,8 +31,8 @@ import {
   isBlockingWindow,
   isPidAttributedWindow,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
-import { isHumanOnlyWindow } from "../driver/recovery.js";
+} from "../driver/recover/gui-recovery.js";
+import { isHumanOnlyWindow } from "../driver/recover/recovery.js";
 import type { ContextMenuItem, ContextMenuTitles } from "./types.js";
 
 export type ContextMenuMatch =
@@ -57,7 +57,7 @@ export type ContextMenuMatch =
 export function contextMenuWindowKey(window: GuiWindowInfo): string {
   const frame = window.frame;
   const frameKey =
-    frame == null
+    (frame === null || frame === undefined)
       ? "noframe"
       : [frame.x, frame.y, frame.width, frame.height].map((v) => String(Math.round(v))).join(",");
   return [window.title, window.role, window.subrole ?? "", frameKey].join("|");
@@ -117,7 +117,7 @@ export function matchContextMenu(
   window: GuiWindowInfo,
   titles: ContextMenuTitles,
 ): ContextMenuMatch {
-  if (!isPidAttributedWindow(window) || window.frame == null) {
+  if (!isPidAttributedWindow(window) || (window.frame === null || window.frame === undefined)) {
     return { kind: "not-a-window" };
   }
   if (isHumanOnlyWindow(window)) {

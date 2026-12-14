@@ -55,7 +55,7 @@ jobs:
           if [ -n "$SYNC_VERSION" ]; then
             args+=(--version "$SYNC_VERSION")
           fi
-          mise exec -- node scripts/github-packages-sync.js "${args[@]}"
+          mise exec -- node scripts/github/packages-sync.js "${args[@]}"
 
       - name: Verify the mirror
         env:
@@ -80,6 +80,6 @@ jobs:
           {
             echo "## GitHub Packages mirror"
             echo
-            echo "Synced from npmjs.com by \`scripts/github-packages-sync.js\`."
+            echo "Synced from npmjs.com by \`scripts/github/packages-sync.js\`."
             echo "npmjs.com remains the canonical registry; see docs/releasing.md."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,31 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-05T05:57:43.591Z",
+  "install": "/Applications/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-05T05:57:43.978Z",
+      "install": "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-05T05:57:43.981Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "failure-capture",
+      "at": "2026-12-05T06:02:07.896Z",
+      "path": "/Users/rebui/work/ae-a8n.603/docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run9-failure.png"
+    }
+  ],
+  "outcome": "failed",
+  "reason": "After Effects was started (pid 41336, started 2026-12-05T05:57:45.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100024)) but did not answer the readiness probe: no After Effects process this run started could be tied to it: app.info (ea8d3f51-4501-4f50-839d-810a39d8ca40) timed out and no host process wa",
+  "postflight": {
+    "remainingInScopePids": [
+      68981
+    ]
+  }
+}

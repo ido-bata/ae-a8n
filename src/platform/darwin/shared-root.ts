@@ -3,8 +3,8 @@
  * (`join("/Users", "Shared", "ae-a8n")` by default).
  *
  * This is the packaged counterpart of the repository harness's
- * `status`/`prune` inspection (`scripts/isolated-session/session-rules.mjs`
- * + `run-in-isolated-session.mjs`): it classifies what a stale job, an
+ * `status`/`prune` inspection (`scripts/isolated-session/rules.mjs`
+ * + `run.mjs`): it classifies what a stale job, an
  * orphaned result or an interrupted publish left behind so `doctor` can
  * report it. It never deletes, never signals a process and never guesses
  * ownership — the same fail-closed rules as the harness:
@@ -63,7 +63,7 @@ export type SharedRootReport = {
   /** Result files with no matching job file, or results still uncollected. */
   readonly orphanResults: readonly string[];
   /** Publish temporaries older than the publish window. */
-  readonly staleTemporaries: readonly string[];
+  readonly staleTmpEntries: readonly string[];
   /** The agent banner, when readable — proof it started, not that it lives. */
   readonly banner: SharedAgentBanner | null;
   /** Terminal-substrate and launcher leftovers, reported but never classified. */
@@ -260,7 +260,7 @@ export function inspectSharedRoot(
       present: false,
       jobs: [],
       orphanResults: [],
-      staleTemporaries: [],
+      staleTmpEntries: [],
       banner: null,
       otherArtifacts: [],
       logs: [],
@@ -313,7 +313,7 @@ export function inspectSharedRoot(
   );
 
   const jobs: SharedJobEntry[] = [];
-  const staleTemporaries: string[] = [];
+  const staleTmpEntries: string[] = [];
   const otherArtifacts: SharedOtherArtifact[] = [];
   for (const name of jobNames) {
     const kind = jobKind(name);
@@ -321,7 +321,7 @@ export function inspectSharedRoot(
     if (kind === "job-tmp" || kind === "cancel-tmp") {
       const mtime = mtimeMs(path);
       if (mtime !== null && now - mtime > SHARED_TMP_STALE_MS) {
-        staleTemporaries.push(`jobs/${name}`);
+        staleTmpEntries.push(`jobs/${name}`);
       }
       continue;
     }
@@ -362,7 +362,7 @@ export function inspectSharedRoot(
     if (kind === "result-tmp") {
       const mtime = mtimeMs(join(resultsDir, name));
       if (mtime !== null && now - mtime > SHARED_TMP_STALE_MS) {
-        staleTemporaries.push(`results/${name}`);
+        staleTmpEntries.push(`results/${name}`);
       }
       continue;
     }
@@ -375,5 +375,5 @@ export function inspectSharedRoot(
   }
   const logs = logNames.filter((name) => name.endsWith(".log"));
 
-  return { present: true, jobs, orphanResults, staleTemporaries, banner, otherArtifacts, logs };
+  return { present: true, jobs, orphanResults, staleTmpEntries, banner, otherArtifacts, logs };
 }

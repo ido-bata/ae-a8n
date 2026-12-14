@@ -18,8 +18,20 @@ coverage/
 .review-probe/
 node_modules
 
-# prebuilt darwin window-ops helpers (npm pack output, #542)
-vendor/
+# prebuilt darwin helper binaries: committed release artifacts (#615) so
+# `npm pack` ships identical helpers on every host. Only the three helper
+# dirs and their manifest are tracked; anything else under vendor/ stays
+# ignored build output.
+vendor/*
+!vendor/darwin-window-ops/
+!vendor/darwin-input-helpers/
+!vendor/darwin-menu-helpers/
+!vendor/darwin-helpers.manifest.json
 
 # PoC dialog-recovery screenshot scratch (regenerated per run)
 docs/evidence/**/recovery/
+.tmp/
+
+# Agent skill copies for tools not used on this repo (regenerable via skills CLI)
+/.kiro/
+/.minimax/

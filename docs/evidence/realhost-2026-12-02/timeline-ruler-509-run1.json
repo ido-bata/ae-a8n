@@ -1,0 +1,22 @@
+{
+  "schema": "a8n.poc-timeline-ruler/v1",
+  "issue": 509,
+  "recordedAt": "2026-12-02T06:58:49.658Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-02T06:58:49.813Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-02T06:58:49.815Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    }
+  ],
+  "outcome": "failed",
+  "reason": "AfterEffects.launch did not complete",
+  "launchError": "After Effects was started (pid 40575, started 2026-12-02T06:58:50.000Z, /Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100022)) but did not answer the readiness probe: After Effects did not become ready to run scripts within 120000ms — readiness timeout: the host process is present but never answ"
+}

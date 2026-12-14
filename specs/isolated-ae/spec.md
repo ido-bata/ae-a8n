@@ -22,7 +22,7 @@ It cannot yet be handed to a general user as a testing tool, because:
 2. Isolation exists on macOS only, and only as scripts, not yet as a
    supported, diagnosed, installable flow. The packaged macOS adapter
    (`src/platform/darwin`) enters the target session through
-   `src/driver/mac-session.ts` (`launchctl asuser` / already-inside), a
+   `src/driver/runtime/mac-session.ts` (`launchctl asuser` / already-inside), a
    different mechanism from the job-file dispatch in
    `scripts/isolated-session/`; the planned migration of the scripts into
    `src/platform/` has not happened (see plan.md §4).
@@ -179,7 +179,7 @@ cli / runner / reporter
         │        └── Windows adapter
         │
         ├── doctor / setup (platform-agnostic orchestration)
-        └── public API (src/api) ── driver ── host/a8n-host.js
+        └── public API (src/api) ── driver ── host/a8n.js
 ```
 
 Rules:
@@ -189,7 +189,7 @@ Rules:
 - The adapter contract does not pretend that unequal safety constraints are
   equal; capabilities are explicit (`canProveDestination`,
   `canProveOwnership`, `supportsNonInterference`).
-- `src/api` and `host/a8n-host.js` stay free of consumer-specific names.
+- `src/api` and `host/a8n.js` stay free of consumer-specific names.
 - The host script remains ES3, shipped verbatim, and runs unmodified against
   the in-repo fake host.
 

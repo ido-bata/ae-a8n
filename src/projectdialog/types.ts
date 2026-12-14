@@ -1,6 +1,6 @@
 /**
  * Open/Save dialog round-trip contract (#368,
- * `specs/workspace-editing/spec.md` §3 W4+, §5, §10).
+ * `specs/workspace-editing.md` §3 W4+, §5, §10).
  *
  * File > Open / Save run through After Effects' *native* pickers — the
  * same dialog machinery #365 fixed (`awaitFileDialog` bounded wait,

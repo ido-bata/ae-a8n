@@ -1,6 +1,6 @@
 /**
  * Consumer handoff — render-evidence join and the ae-test `Artifact`
- * mapping (#385, spec `specs/gui-evidence/spec.md` §3.3, §5.3, §5.5;
+ * mapping (#385, spec `specs/gui-evidence.md` §3.3, §5.3, §5.5;
  * E4 of program #337 / tracking #346).
  *
  * Two contracts live here, both pure functions over the

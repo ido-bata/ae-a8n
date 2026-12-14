@@ -1,6 +1,6 @@
 /**
  * Native file-dialog contract (#365,
- * `specs/workspace-editing/spec.md` §3 Slice W3, §5).
+ * `specs/workspace-editing.md` §3 Slice W3, §5).
  *
  * Open/Save/Import run through After Effects' *native* file pickers —
  * dialogs that belong to the OS panel, not to the ExtendScript DOM.
@@ -28,7 +28,7 @@
  *     and its gates are what this slice delivers.
  */
 
-import type { GuiWindowInfo } from "../driver/gui-recovery.js";
+import type { GuiWindowInfo } from "../driver/recover/gui-recovery.js";
 
 /** The button titles a file dialog is expected to show, caller-declared. */
 export type FileDialogTitles = {

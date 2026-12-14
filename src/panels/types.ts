@@ -1,6 +1,6 @@
 /**
  * Panel interaction contract — B-PLATFORM shared types (#343,
- * `specs/panel-interaction/spec.md` §6).
+ * `specs/panel-interaction.md` §6).
  *
  * These types are the coordination surface with A-RUNTIME (#342): target
  * identity, operation authorization and the capture artifact model are
@@ -41,7 +41,7 @@ export type PanelLocator = {
 
 /**
  * Who a resolved panel surface belongs to. Mirrors the census attribution
- * vocabulary of `src/driver/gui-recovery.ts`: only `"owned"` may drive a
+ * vocabulary of `src/driver/recover/gui-recovery.ts`: only `"owned"` may drive a
  * mutation; `"unproven"` is what an unavailable census degrades to.
  */
 export type PanelAttribution = "owned" | "foreign" | "unmatched" | "unproven";

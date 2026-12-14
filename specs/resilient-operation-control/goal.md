@@ -2,8 +2,9 @@
 
 - 対象: [#337](https://github.com/ido-bata/ae-a8n/issues/337)（Plan A / B、ae-a8n・ae-devtools・ae-test）
 - 要求・安全性契約: [spec.md](spec.md)
+- 実行タスク・能力単位の依存条件: [tasks.md](tasks.md)
 - 技術選定の初期計画: [plan.md](plan.md) / [#492](https://github.com/ido-bata/ae-a8n/issues/492)
-- 包括受入: [release-acceptance](../release-acceptance/spec.md) / [#436](https://github.com/ido-bata/ae-a8n/issues/436)
+- 包括受入: [release-acceptance](../release-acceptance.md) / [#436](https://github.com/ido-bata/ae-a8n/issues/436)
 - 状態: 実行目標。製品の達成・リリース承認は未成立。
 - 改訂（2026-12-01、#337）: 別GUIユーザー・offstage・fast user switching・Screen Sharingによる隔離セッションを標準経路・受入の必須条件とする方針を撤回する。達成判定は通常のユーザーGUIセッション内で行い、隔離はデータ（作業コピー・session root）レベルの性質として扱う。観測・入力方式の選定は [ADR-0010](../../docs/adr/0010-console-session-pixel-press.md) を正本とする。
 
@@ -38,7 +39,7 @@ G2 の復旧可能な正例には、起動阻害modalを解消してreadiness以
 
 ## 4. 自律作業の裁量と停止境界
 
-実行者はこの目標・specの不変条件・既存開発規定を満たすために、現行資産の突合、技術調査、PoC、代替方式へのPivot、設計変更、Issue分解、実装、不要な経路の撤去、統合、検証を自律的に選択する。planは既知の技術仮説と判断条件を伝える初期計画であり、順番どおりの消化をゴールとしない。必要な変更・採否根拠・受入条件はGitの適切な正本へ反映する。既存の安全性契約・要求・承認境界を緩和する裁量は含まない。
+実行タスク・依存順序・局所受入は [tasks.md](tasks.md) と対応Issueを正本とする。実行者の裁量は確定要求を満たす局所実装・技術調査・検証手段に限る。スコープ・依存条件・受入判定を変更する場合は実装前に正本の変更を別途確定する。planは既知の技術仮説と判断条件を伝える初期計画であり、順番どおりの消化をゴールとしない。必要な変更・採否根拠・受入条件はGitの適切な正本へ反映する。既存の安全性契約・要求・承認境界を緩和する裁量は含まない。
 
 独立作業の並行、局所検証とRC包括受入の分離、採用済み aude-skills の版・hash、ticket PRの自律統合は既存規定に従う。#492 は必要な方式確定を追跡するものであり、完了のための形式的なレビュー待ちではない。個別の方法が失敗したことは作業全体の停止条件ではない。
 

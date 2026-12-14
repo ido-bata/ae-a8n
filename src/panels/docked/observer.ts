@@ -1,5 +1,5 @@
 /**
- * Docked-pane observer (#361, `specs/workspace-editing/spec.md` §5/§7).
+ * Docked-pane observer (#361, `specs/workspace-editing.md` §5/§7).
  *
  * The `observe`-class orchestration half: resolve the parent window,
  * run the bounded AX walk inside its subtree, bound the result again on
@@ -20,8 +20,8 @@
  *     walk past the contract.
  */
 
-import type { GuiAppState, GuiFrame } from "../../driver/gui-recovery.js";
-import type { WindowServerWindow } from "../../platform/darwin/window-census.js";
+import type { GuiAppState, GuiFrame } from "../../driver/recover/gui-recovery.js";
+import type { WindowServerWindow } from "../../platform/darwin/observe/window-census.js";
 import { PanelError } from "../types.js";
 import {
   boundAxTree,
@@ -57,7 +57,7 @@ export type DockedPaneWalkRequest = {
 
 /**
  * Every OS touch the observer needs, injected. The production adapter
- * (`src/api/docked-pane.ts`) binds these to `MacGuiRecovery`; tests bind
+ * (`src/api/dialogs/docked-pane.ts`) binds these to `MacGuiRecovery`; tests bind
  * fakes. `walkPane` returns the script's raw line report.
  */
 export type DockedPaneOps = {
@@ -162,7 +162,7 @@ export class DockedPaneObserver {
       ...(locator.parent === undefined ? {} : { locator: locator.parent }),
     });
     const parentFrame = parent.window.frame;
-    if (parentFrame == null) {
+    if ((parentFrame === null || parentFrame === undefined)) {
       // pickDockedPaneParent only returns framed windows; this is a
       // defensive re-check, never a path that guesses geometry.
       throw new PanelError("not-found", "the resolved parent window lost its frame");

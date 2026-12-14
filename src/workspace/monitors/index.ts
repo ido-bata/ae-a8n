@@ -1,7 +1,7 @@
 /**
  * Multi-monitor / DPI pure logic for workspace restore (#370). No OS
  * access lives here — the census arrives through `WorkspaceSurfaceOps.
- * enumerateDisplays` (production: `src/platform/darwin/display-census.ts`
+ * enumerateDisplays` (production: `src/platform/darwin/observe/display-census.ts`
  * via `censusRunnerInSession`; tests: fakes), and every function is
  * deterministic geometry over `PanelFrame`/`MonitorDisplay`.
  */

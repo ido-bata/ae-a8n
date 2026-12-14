@@ -1,6 +1,6 @@
 /**
  * Timeline editing operation contract — B-WORKSPACE slice W2 (#364,
- * `specs/workspace-editing/spec.md` §3 W2, parent #345 / program #337).
+ * `specs/workspace-editing.md` §3 W2, parent #345 / program #337).
  *
  * This module fixes the vocabulary for the comp-editing surface:
  *
@@ -29,7 +29,9 @@ import type {
   LayerInfo,
   PropertyInfo,
 } from "../api/types.js";
-import type { DockedPaneRow } from "../panels/docked/index.js";
+import type {
+  DockedPaneRow,
+} from "../panels/docked/ax-node.js";
 import type { PanelFrame, PanelTarget } from "../panels/types.js";
 
 /** Stable refusal codes a caller may act on (spec §6 vocabulary). */
@@ -112,6 +114,59 @@ export type TimelineRulerGeometry = {
   readonly startFrame: number;
   /** Comp-frame value displayed at `frame.x + frame.width` (right edge). */
   readonly endFrame: number;
+  /**
+   * Freshness binding emitted by `calibrateRuler` (#660 T05): the pid,
+   * pane axPath, comp name AND session-scoped item index, parent-window
+   * identity, pane surface frame, comp.info signature and timestamp the
+   * geometry was measured against. `scrub` re-resolves the pane and
+   * re-reads `project.state`/`comp.info` immediately before dispatch,
+   * refusing `stale-locator` on any drift — pane-containment alone
+   * cannot see same-frame zoom/scroll/comp drift. Caller-supplied
+   * geometry without provenance is refused: omission is not a
+   * permission path. Zoom/scroll has no DOM readback either, so
+   * provenance alone cannot prove the axis: `scrub` re-measures the
+   * live frames-per-px slope with two bounded opposite ruler probes
+   * immediately before dispatch and refuses `stale-locator` when the
+   * measured slope disagrees with this geometry (#603 residual). The
+   * residual window is the probe→drag interval — a zoom landing inside
+   * it is caught by the postcondition, never silently.
+   */
+  readonly provenance?: {
+    readonly pid: number;
+    readonly paneAxPath: string;
+    readonly comp: string;
+    /**
+     * Session-scoped `project.items` index of the measured comp (#660
+     * residual): name equality cannot distinguish same-name comps, so
+     * freshness proof requires the real item identity. Every field
+     * below is REQUIRED — a provenance that omits a binding cannot
+     * prove freshness and scrub refuses it rather than treating
+     * omission as permission.
+     */
+    readonly compItemIndex: number;
+    /**
+     * Parent-window identity at calibration (`windowIndex`, falling
+     * back to `windowNumber`; null when the surface reports neither).
+     */
+    readonly windowId: number | null;
+    /**
+     * The pane surface frame the geometry was measured against. Scrub
+     * re-resolves the pane and refuses `stale-locator` when the live
+     * frame no longer matches — pane-containment alone cannot see
+     * same-frame drift.
+     */
+    readonly paneFrame: PanelFrame;
+    /**
+     * The `comp.info` signature the axis was scaled from. A comp edit
+     * that changes duration or frame rate invalidates the mapping even
+     * when name, pid and pane are unchanged.
+     */
+    readonly compSignature: {
+      readonly duration: number;
+      readonly frameRate: number;
+    };
+    readonly calibratedAt: string;
+  };
 };
 
 /**
@@ -137,22 +192,65 @@ export type TimelineReadback = {
     layer: string,
     path: readonly string[],
   ): Promise<PropertyInfo> | PropertyInfo;
+  /**
+   * `project.state.activeItem` — proves which comp the GUI timeline is
+   * actually bound to (#660 T01). `calibrateRuler` requires this seam:
+   * without it the op cannot prove the probes measure the requested
+   * comp's ruler and refuses `unsupported`. Other ops ignore it.
+   */
+  activeComp?():
+    | Promise<{
+        readonly name: string;
+        readonly comp: boolean;
+        /** Session-scoped project item index; see ProjectState.activeItem. */
+        readonly itemIndex?: number;
+      } | null>
+    | {
+        readonly name: string;
+        readonly comp: boolean;
+        readonly itemIndex?: number;
+      }
+    | null;
 };
+
+/**
+ * Typed delivery outcome for one mouse act (#660 T02). Vehicles may
+ * return the legacy `boolean | void` shape — `true`/`void` means
+ * accepted, `false` means **proven non-post**: the vehicle guarantees
+ * nothing was delivered (no partial send). A vehicle that can deliver
+ * part of a gesture before failing must NOT return `false` — it
+ * returns `"partial"` (some events landed, the rest did not) or
+ * `"unknown"` (cannot prove either way), and callers treat both as
+ * `indeterminate` and stop. Throwing is equivalent to `"unknown"`.
+ */
+export type TimelineDeliveryOutcome =
+  | "posted"
+  | "not-sent"
+  | "partial"
+  | "unknown";
+
+export type TimelineMouseDelivery =
+  | boolean
+  | void
+  | TimelineDeliveryOutcome
+  | Promise<boolean | void | TimelineDeliveryOutcome>;
 
 /**
  * The mouse delivery seam. Both methods are optional so a build without
  * the vehicle refuses `unsupported` at preflight — before anything is
  * gated or posted. Coordinates arrive only from re-verified frames
  * (spec §6 "Coordinate fallback"). Production binds `MacGuiRecovery`'s
- * click vehicle for `click`; `drag` stays absent until the B-IME mouse
- * helpers (#372/#373) land, which is the honest `unsupported` answer.
+ * click vehicle for `click`; `drag` is the segmented `input-drag`
+ * vehicle whose `false` is a proven non-post by contract (pre-press
+ * census failure or `press` not-performed — a mid-gesture failure
+ * throws instead, which is `unknown`, never a safe miss).
  */
 export type TimelineMouseOps = {
-  click?(x: number, y: number): boolean | void | Promise<boolean | void>;
+  click?(x: number, y: number): TimelineMouseDelivery;
   drag?(
     from: TimelinePoint,
     to: TimelinePoint,
-  ): boolean | void | Promise<boolean | void>;
+  ): TimelineMouseDelivery;
 };
 
 /** What `scrub` is asked to do. */
@@ -161,8 +259,86 @@ export type ScrubRequest = {
   readonly comp: string;
   /** Target current-time position, in comp frames (fractional allowed). */
   readonly frame: number;
-  /** Re-verified ruler geometry the drag coordinates are computed from. */
-  readonly ruler: TimelineRulerGeometry;
+  /**
+   * Re-verified ruler geometry the drag coordinates are computed from.
+   * Optional: absent means "resolve it now" — the controller runs the
+   * gated `calibrate-ruler` op first and uses the geometry it returns.
+   * A supplied rect that no longer sits inside the resolved pane frame
+   * is `stale-locator`; the recalibration rule is to re-run
+   * `calibrateRuler` (never to reuse or nudge a stale rect).
+   */
+  readonly ruler?: TimelineRulerGeometry;
+};
+
+/**
+ * What `calibrateRuler` is asked to do: measure the timeline ruler's
+ * geometry for `comp` on the resolved pane. The op performs exploratory
+ * ruler drags (each a `mutate-gui` act whose oracle is `comp.time`) —
+ * it is gated separately from `scrub` and stays refused until the
+ * A-SAFETY disposition covers the calibration probe class (#603).
+ */
+export type CalibrateRulerRequest = {
+  /** Composition name as AE knows it — supplies `comp.time`/`comp.info`. */
+  readonly comp: string;
+};
+
+/**
+ * One recorded probe act (#660 T02/T03): what was attempted, where,
+ * and the typed delivery outcome — `posted` (vehicle accepted),
+ * `not-sent` (vehicle proved non-delivery), `partial` (some events
+ * landed — the gesture outcome is incomplete), `skipped-yield`
+ * (foreign/unattributed topmost — nothing posted), `skipped-unreadable`
+ * (no measurable pre/post oracle — nothing posted), `skipped-target`
+ * (active-comp proof failed after the awaited read — the op stops),
+ * `failed` (unknown outcome — the op stops) or `refused-budget`
+ * (contract cap reached).
+ */
+export type RulerCalibrationAct = {
+  readonly kind: "sweep" | "slope" | "click";
+  readonly from: TimelinePoint | null;
+  readonly to: TimelinePoint | null;
+  readonly outcome:
+    | "posted"
+    | "not-sent"
+    | "partial"
+    | "skipped-yield"
+    | "skipped-unreadable"
+    | "skipped-target"
+    | "failed"
+    | "refused-budget";
+  /** comp.time frame delta when both pre- and post-reads answered. */
+  readonly deltaFrames: number | null;
+};
+
+export type RulerCalibrationEvidence = {
+  /** Candidate y rows evaluated inside the bounded ruler region. */
+  readonly rowsProbed: number;
+  /** Probes whose drag produced a nonzero comp.time delta. */
+  readonly hits: readonly number[];
+  /** Probes skipped because a foreign window was topmost at the point. */
+  readonly yielded: number;
+  /** Per-direction frames-per-px slopes that produced a delta. */
+  readonly slopes: readonly number[];
+  /** The frame `comp.time` reported after the origin click. */
+  readonly frameAtClickX: number | null;
+  /** Every attempted/skipped/refused act, in order (#660 T03). */
+  readonly acts: readonly RulerCalibrationAct[];
+  /**
+   * |observed − predicted| frames at the independent confirming click;
+   * null when the confirm never produced a readable frame.
+   */
+  readonly confirmDeltaFrames: number | null;
+};
+
+/** What `calibrateRuler` returns. */
+export type CalibrateRulerResult = TimelineOpRecord & {
+  /**
+   * The measured ruler geometry, usable as `ScrubRequest.ruler`.
+   * Null when no probed y moved `comp.time` (mechanism absent) or the
+   * origin click could not be anchored — `verdict`/`refusal` say why.
+   */
+  readonly ruler: TimelineRulerGeometry | null;
+  readonly calibration: RulerCalibrationEvidence | null;
 };
 
 /** Which DOM readback proves a row click selected the intended thing. */
@@ -234,6 +410,7 @@ export type TimelineOpRecord = {
   readonly operationId: string;
   readonly operation:
     | "timeline.scrub"
+    | "timeline.calibrate-ruler"
     | "timeline.select-row"
     | "timeline.navigate-keyframe";
   /** Always `mutate-gui`: every act in this slice is GUI input. */
@@ -259,6 +436,27 @@ export type ScrubResult = TimelineOpRecord & {
   readonly toleranceFrames: number;
   /** True only when a postcondition read proved |observed - requested| <= tolerance. */
   readonly withinTolerance: boolean | null;
+  /**
+   * The slope `scrub` measured immediately before dispatch (#603
+   * residual): two bounded opposite ruler probes re-measured the live
+   * frames-per-px because provenance cannot see zoom/scroll. `probes`
+   * are the measured legs (dx → comp.time delta → slope);
+   * `framesPerPx` is the dispatch slope and `claimedFramesPerPx` the
+   * supplied geometry's. `frameBeforeScrub` is the comp.time frame the
+   * scrub drag started from. Absent only when the op refused before
+   * the probe phase ran.
+   */
+  readonly axis?: {
+    readonly probes: readonly {
+      readonly fromX: number;
+      readonly toX: number;
+      readonly deltaFrames: number;
+      readonly framesPerPx: number;
+    }[];
+    readonly framesPerPx: number;
+    readonly claimedFramesPerPx: number;
+    readonly frameBeforeScrub: number | null;
+  };
 };
 
 export type SelectRowResult = TimelineOpRecord & {

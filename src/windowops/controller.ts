@@ -1,6 +1,6 @@
 /**
  * Window ops orchestration (#366, W4+ of
- * `specs/workspace-editing/spec.md` §9). Platform-neutral: every OS
+ * `specs/workspace-editing.md` §9). Platform-neutral: every OS
  * touch arrives through the injected `WindowOpsSurfaceOps`, so the
  * contract — resolve → authorize → act → bounded postcondition wait →
  * re-observe — is identical on macOS, Windows (when it lands) and in
@@ -45,7 +45,7 @@ import {
   type PanelLocator,
   type PanelTarget,
 } from "../panels/types.js";
-import type { GuiWindowInfo } from "../driver/gui-recovery.js";
+import type { GuiWindowInfo } from "../driver/recover/gui-recovery.js";
 import { attributePanelWindow } from "../panels/resolve.js";
 import type { FocusHolder } from "../input/types.js";
 import { resolveWindowTarget } from "./resolve.js";
@@ -425,7 +425,7 @@ export class WindowOpsController {
         const p = request.position;
         if (p === undefined) return () => false;
         return (w) =>
-          w?.frame != null &&
+          (w?.frame !== null && w?.frame !== undefined) &&
           Math.abs(w.frame.x - p.x) <= tol &&
           Math.abs(w.frame.y - p.y) <= tol;
       }
@@ -433,7 +433,7 @@ export class WindowOpsController {
         const s = request.size;
         if (s === undefined) return () => false;
         return (w) =>
-          w?.frame != null &&
+          (w?.frame !== null && w?.frame !== undefined) &&
           Math.abs(w.frame.width - s.width) <= tol &&
           Math.abs(w.frame.height - s.height) <= tol;
       }
@@ -448,7 +448,7 @@ export class WindowOpsController {
         return displayFrame === null
           ? () => false
           : (w) =>
-              w?.frame != null && windowOpsFramesMatch(w.frame, displayFrame, tol);
+              (w?.frame !== null && w?.frame !== undefined) && windowOpsFramesMatch(w.frame, displayFrame, tol);
       case "focus":
         // Pid-level focus proof (B-IME §5.3): the holder must be the
         // target pid. The window row is irrelevant to this predicate —

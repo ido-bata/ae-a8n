@@ -1,6 +1,22 @@
 ---
 name: onboarding
 description: 新規参入者が会話履歴や個人環境に依存せずprojectを理解・起動・検証・開発開始・作業復旧できるdocumentationを初期化・更新する時に使用する。
+keywords:
+  - new teammate
+  - newcomer
+  - bootstrap
+  - startup
+  - repo
+  - repository
+  - runbook
+  - project setup
+  - getting started
+  - developer onboarding
+  - codebase overview
+  - how to run
+  - project documentation
+  - new developer
+  - setup guide
 ---
 
 # Onboarding
@@ -24,27 +40,31 @@ onboarding documentationは「READMEがある」ことではなく、fresh contr
 11. common failureを切り分け
 12. 中断されたticketをIssue / PR / Git / checkpointから復旧
 
-## 2. Document structure
+## 2. Mandatory artifact placement
 
-project規模に合わせて最小限に構成する。
+必要性が成立したものだけを正規位置へ置く。作成リストではない。rootはrepository、package-rootは実在する独立packageのroot。別位置への複製は禁止。
 
-候補:
+| 内容 | 正規位置 |
+| --- | --- |
+| Goal・要求差分・計画・依存・受入条件 | GitHub Issue本文・native dependency。進行はIssue/PR。日付付きplan/task/sprint/migration memoをcommitしない |
+| review・候補SHAの検証結果・承認 | 対応するPR/Issue/CI。生データは `.tmp/runs/<attempt-id>/` |
+| 入口・貢献・ライセンス・agent dispatcher | rootの `README.md`、`CONTRIBUTING.md`、`LICENSE`、`AGENTS.md` |
+| 現行設計・永続仕様 | `docs/architecture.md`、独立契約のみ `docs/specs/<domain>.md`。Issueの計画・状態を複製しない |
+| 長期設計判断と理由 | `docs/adr/ADR-<number>.md`。通常の実装判断はIssue/PR |
+| 開発・障害対処・security・recovery | `docs/development.md`、`docs/troubleshooting.md`、`docs/security.md`、`docs/recovery.md`。独立したreader taskがなければ入口文書へ統合 |
+| release手順・継続利用するupgrade文書 | `docs/release.md`、版固有の独立契約のみ `docs/releases/v<version>.md`。公開履歴はGitHub Release、計画はGitHub Issue |
+| 公開・配布用asset（画像・動画等） | 所有application/packageの `public/<asset>`。独立した意味のあるasset群のみdomainを切る。内部build入力はnative SDK必須位置 |
+| 製品source・型・schema | package-rootの `src/<domain>`（native既定位置がある場合はそれ）。型・schemaは所有domainに隣接 |
+| test・fixture | 対象隣の `<subject>.test.<ext>` / native test module。外部consumerとして実行するtestのみ `tests/<behavior>.<ext>`。必要な恒久fixtureはtest隣の `<subject>.fixtures/`、生成fixtureは `.tmp/runs/<attempt-id>/` |
+| 過渡patch・migration | 一回の適用用は `.tmp/runs/<attempt-id>/`。継続適用が不可避な依存patchはpackage manager必須位置、永続data migrationはschema所有packageのnative path。適用完了・残存義務なしを確認後に撤去 |
+| Agent Skills | 導入済みは `.agents/skills/<name>/SKILL.md`、root `skills-lock.json`。harness adapterはnative path。配布用は `skills/<name>/SKILL.md` |
+| 運用設定・実行入口 | native manifest/lock/config、`.github/workflows/<responsibility>.yml`、mise採用時root `mise.toml`。native ownerがなければ `.config/<capability>.json`。codeは所有機能の隣、独立repo checkのみ `checks/<subject>/` |
 
-- `README.md`: project overview / first entry point
-- `CONTRIBUTING.md`: development workflow / GitHub workflow
-- `docs/architecture.md`: system boundaries / dependency direction / data flow
-- `docs/development.md`: bootstrap / run / test / validation
-- `docs/troubleshooting.md`: recurring failure / diagnosis
-- `docs/release.md`: planning / release batching / deployment
-- `docs/security.md`: security maintenance / reporting when appropriate
-- `docs/recovery.md`: checkpoint / recovery / external side-effect workflow when complexity justifies it
-- ADR directory
-- design/specification directory
-- project-local Agent Skills
+unit/integration/e2e/external/smokeは検証条件であり所有責務ではない。これらや generic scripts/utils/fixtures/patches/migration/evidence/plans を分類箱として新設しない。test種別はrunner設定・実行入口で選ぶ。単子階層は原則畳む。
 
-巨大な1 documentへ全て詰め込まない。入口から必要なdetailへprogressive disclosureできるようにする。
+初期化/再導入で既存tree・import・CI・配布を同じ変更で整合する。native必須位置や外部契約以外の例外はADRにexact path、根拠、適用範囲、解除条件を明示しownerの承認を得る。未承認の逸脱不可。導出可能な配置一覧を新設しない。`AGENTS.md` には本契約へのpointerと承認済み差分のみを置く。既存検査/CIで機械判定可能な違反と参照切断を拒否し、責務・必要性は差分reviewで確認する。検査をmaterializeせず採用完了にしない。
 
-documentationは作業contextの保存先ではなくreader-facing artifactとして扱う。新規作成・更新時は `writing-discipline` に従い、Select -> Compose -> Rereadで独立した文章へ整える。
+documentationは作業contextの保存先ではなくreader-facing artifactとして扱う。新規作成・更新時は [`writing-discipline`](https://github.com/rebuildup/writing-skills/blob/15b4c08/skills/writing-discipline/SKILL.md) に従い、Select -> Compose -> Rereadで独立した文章へ整える。
 
 ## 3. README minimum
 
@@ -57,9 +77,9 @@ READMEにはprojectに応じて最低限:
 - canonical bootstrap command
 - canonical run command
 - canonical validation entry point
-- internal docs index
+- reader taskに必要な正本へのlink（全fileの手書きindexは禁止）
 - contribution entry point
-- recovery entry point / `agent-recovery` Skillへの導線
+- recovery entry point / [`agent-recovery`](https://github.com/rebuildup/aude-skills/blob/main/skills/agent-recovery/SKILL.md) Skillへの導線
 
 を置く。
 
@@ -135,52 +155,7 @@ root agent instruction / CONTRIBUTING / development docsから、canonical polic
 
 ## 7. GitHub workflow guide
 
-週次planningと可変releaseを区別し、1 release train = 1 version = 1 branch、candidate freeze、明示的release承認を説明する。
-
-independent ticket:
-
-```text
-main
-└─ release-x-y-z
-   └─ <issue-number>
-```
-
-stacked hard dependency:
-
-```text
-main
-└─ release-x-y-z
-   └─ 123
-      └─ 124
-         └─ 125
-```
-
-明示する:
-
-- Issue/PRは日本語
-- commitは英語
-- ticket branchはIssue番号のみ
-- Issue dependency graphがcanonical dependency SoT
-- independent ticket PR baseはtarget release branch
-- stacked dependent ticket PR baseはimmediate predecessor ticket branch
-- stack membersは同じtarget release trunkを共有
-- branch作成→commit→remote publish/head確認→PR作成・state設定までを一手順にする
-- active branchにremote headとPRを必須とし、作業中はDraft、readyならReadyにする
-- readyなPRは最初からReadyにする
-- subagent/workerにも同じ公開・PR lifecycleを適用
-- PRにIssue・assignee・reviewer・labels・release/stackを紐づけ、mappingを永続化
-- predecessor変更後はdownstreamのbaseとcurrent-SHA validationを再確認
-- ticket PRはquality gate後にdependency順で自律landing（追加のmerge許可は不要）
-- stacked ticketはrelease trunk到達後にIssue closeする（predecessor landingだけではDoneにしない）
-- landing後はdependent PRを調整し、安全なticket branchを削除する
-- release差分が生じたらDraft release PRを作成し、readinessでReadyへ進める
-- release PRは`release-* -> main`のみ。bulk ticket landingから除外する
-- release mergeはcurrent interactionでのexplicit authorizationを必須とする
-- public repositoryの`main`はrulesetで保護し、release PR経由でのみ変更する
-- merge commitのみ許容（squash/rebaseは禁止）。repo設定とPR landing methodは`merge`で統一する
-- Draft -> Ready -> target release-trunk landing -> Issue close / Project Doneの条件
-
-意味のあるreviewerがいないrepositoryでは、形式的な自己reviewerを設定するのではなく、その事実と代替review pathを文書化する。
+現行profileと [github-delivery](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md) に従う。Issue/PR、dependency、branch、Ready/landing、release承認・公開・cleanupの実入口へ案内し、詳細規約は複製しない。project固有のreviewer不在・代替review経路、承認済み差分のみ文書化する。
 
 ## 8. Recovery discovery
 
@@ -189,13 +164,13 @@ fresh agentが以前のchatを読めなくても、次を発見できるよう�
 - current Issue / PR / target release
 - immediate stack predecessor / pinned predecessor SHA when applicable
 - ticket branch / checkpointの見つけ方
-- `agent-recovery` Skill
+- [`agent-recovery`](https://github.com/rebuildup/aude-skills/blob/main/skills/agent-recovery/SKILL.md) Skill
 - current/next validation command
 - active child/subagentの確認方法
 - external side-effect journalの場所
 - recovery時にuserへ確認すべき条件
 
-PR欠落・state driftはdurable Issue/branch/baseから修復。Ready ticketはlanding・Issue close・safe cleanupまで行う。release PRはzero-diff例外以外で保持し、explicit authorizationなしにmergeしない。詳細は`github-delivery`・`agent-recovery`。
+PR欠落・state driftはdurable Issue/branch/baseから修復。Ready ticketはlanding・Issue close・safe cleanupまで行う。release PRはzero-diff例外以外で保持し、explicit authorizationなしにmergeしない。詳細は[`github-delivery`](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md)・[`agent-recovery`](https://github.com/rebuildup/aude-skills/blob/main/skills/agent-recovery/SKILL.md)。
 
 native session resumeの手順だけを書いてrecovery guideとしない。sessionが失われても復旧できるdurable pathを記載する。
 
@@ -210,7 +185,7 @@ docsもquality gateの対象にする。
 - setup pathをfresh environmentで確認
 - GitHub workflow exampleがcurrent delivery policyと一致するか検証
 - public repositoryの`main` protection/rulesetが実際に有効か確認
-- repositoryのPR merge method設定がmerge commit onlyになっているか確認し、変更権限がなければ差分をblocker/limitationとして明示
+- [repository settings](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/references/repository-settings.md) に従って実値を照合し、設定変更を依頼された場合に限り権限内で修復・read-backする。調査のみならread-onlyで差分を報告する。未確認/未修復は明示
 - recovery pathをfresh agent/sandboxでdrill
 - version-sensitive instructionsをupgrade時にreview
 - conversation / task / execution contextなしで文章単体を理解できるかreader視点でreread
@@ -240,44 +215,11 @@ docsもquality gateの対象にする。
 
 ## 11. Temporary artifact contract
 
-一時的な検証・調査artifactはrepository root直下の `.tmp/` 以下へ集約する。
-
-対象例:
-
-- test result / report
-- 一次log
-- screenshot
-- trace
-- diagnostic file
-- generated verification artifact
-- temporary fixture
-- one-off investigation output
-
-禁止:
-
-- repository rootへ一時fileを直接散らす
-- `.tmp/` artifactを通常sourceとして参照する
-- 正式なdocumentation/test fixture等へ明示的に昇格していない一時artifactをcommitする
-
-`.tmp/` はGit ignoreする。正式artifactへ昇格する場合はcanonical locationへ移し、temporary originへ依存しない状態にする。
+一時的な開発・検証・調査artifactとagent worktreeはproject rootの `.tmp/` 以下に限定する。[temporary artifacts](references/temporary-artifacts.md) を正本とし、初期化・再導入で実設定と `.tmp/` ignoreをmaterializeする。書込境界を強制できない経路は起動しない。正式artifactだけcanonical locationへ昇格する。
 
 ## 12. External reference repository contract
 
-外部repositoryをsource/design/referenceとして調査する必要がある場合、target project root直下の `.reference/` 以下へcloneできる。
-
-`.reference/` はGit ignoreし、reference repositoryをproject本体の一部として扱わない。
-
-禁止:
-
-- project source treeへ直接組み込む
-- implicit build dependencyにする
-- implicit runtime dependencyにする
-- reference repository内の変更をtarget projectの成果物としてcommitする
-- `.reference/` の存在をfresh clone / build / test / runの必須条件にする
-
-必要な時だけcloneし、削除してもprojectが正常にbootstrap/build/test/runできる状態を維持する。
-
-source/code/designをcopyする場合は事前にlicense / redistribution / attribution / copied-source restrictionを確認する。
+調査用cloneは `.tmp/runs/<attempt-id>/references/<owner>/<repo>/` に限定する。rootの `.reference/` や `external/` を新設しない。削除後もfresh clone/build/test/runが成立すること。暗黙の依存・無断copyは禁止し、採用時はlicense・再配布・帰属を確認して正本の所有位置へ反映する。
 
 ## 13. Environment / `.gitignore` hygiene
 
@@ -304,7 +246,6 @@ GitHubのstored secret valueを後から読み戻せることをbootstrap/recove
 `.gitignore` はstackを調査して最低限次を検討する。
 
 - `.tmp/`
-- `.reference/`
 - actual dotenv files
 - dependencies
 - build outputs
@@ -341,13 +282,13 @@ GitHubのstored secret valueを後から読み戻せることをbootstrap/recove
 - secrets/trust/authenticationはどう供給されるか
 - supported host/runtimeでbootstrapできるか
 - home directory config / implicit persistent memoryに依存していないか
-- `.tmp/` / `.reference/` / actual envがignoredか
+- `.tmp/` / actual envがignoredか
 - env examples / lock/reproducibility configがcommittedか
 - mise等のrepository-controlled bootstrap pathとcanonical `mise exec` / `mise run` entry pointをfresh environmentで再現できるか
 - mise lockfile運用ならbounded request + `mise install --locked` で不足entryを検出できるか
 - external/untrusted PRでmise実行前のtrust review / bounded sandbox gateがあるか
 - native canonical version sourceとmiseに競合する二重pinがないか
-- `.reference/` がなくてもbuild/test/runできるか
+- `.tmp/` 内の調査cloneがなくてもbuild/test/runできるか
 - local validationとCIが同じcanonical semanticsを呼ぶか
 - documented bootstrap/run/validation commandをfresh environmentで実行できるか
 

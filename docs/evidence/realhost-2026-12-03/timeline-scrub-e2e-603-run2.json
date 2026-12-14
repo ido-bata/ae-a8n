@@ -1,0 +1,100 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-03T05:49:52.386Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T05:49:52.413Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-03T05:49:52.414Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-03T05:50:08.859Z",
+      "pid": 47458,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-cal-mx74yehu",
+      "at": "2026-12-03T05:50:14.212Z",
+      "duration": 10,
+      "frameRate": 30
+    },
+    {
+      "name": "workspace-reset",
+      "at": "2026-12-03T05:50:16.296Z",
+      "items": "clicked=すべてのパネル active=unknown offered=すべてのパネル|アニメーション|エッセンシャルグラフィックス|エフェクト|カラー|テキスト|デフォルト|ドッキングなし|ペイント|モーショントラッキング|ライブラリ|レビュー|学習|小さい画面|最小構成|標準|missing value|「デフォルト」を保存されたレイアウトにリセット|このワークスペースへの変更を保存|新規ワークスペースとして保存...|missing value|ワークスペースを編集...\n"
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-03T05:50:18.423Z",
+      "item": "タイムライン: (なし)|clicked-marked:✓=>タイムライン: (なし)"
+    },
+    {
+      "name": "poc-cal-mx74yehu",
+      "at": "2026-12-03T05:50:18.555Z"
+    },
+    {
+      "name": "window-menu-dump",
+      "at": "2026-12-03T05:50:20.539Z",
+      "items": "ワークスペース「すべてのパネル」ワークスペースにショートカットを割り当てmissing valueExchange でエクステンションを検索...missing valueエクステンションmissing valueAI アシスタント (beta)Adobe StockFrame.io V4Lumetri スコープウィグラーエッセンシャルグラフィックスエフェクト＆プリセットオーディオコンテンツに応じた塗りつぶしスムーザーツールトラッカーブラシプレビュープロパティペイントマスク補間メタデータメディアブラウザーモーションスケッチライブラリ学習情報整列文字段落進行状況missing valueエフェクトコントロール: (なし)コンポジション: (なし)タイムライン: (なし)フッテージ: (なし)フローチャート: (なし)プロジェクトレイヤー: (なし)レンダーキューmissing valueCreate Nulls From Paths.jsxVR Comp Editor.jsxaulymo_v04.jsx\n"
+    },
+    {
+      "name": "project-state",
+      "at": "2026-12-03T05:50:20.650Z",
+      "itemCount": 1,
+      "dirty": true,
+      "activeItem": {
+        "name": "poc-cal-mx74yehu",
+        "comp": true
+      }
+    },
+    {
+      "name": "タイムライン",
+      "at": "2026-12-03T05:50:20.767Z",
+      "error": "menu-command not found: タイムライン"
+    },
+    {
+      "name": "Timeline",
+      "at": "2026-12-03T05:50:20.931Z",
+      "error": "menu-command not found: Timeline"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-03T05:50:22.505Z",
+      "title": "名称未設定プロジェクト *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "window-park-error",
+      "at": "2026-12-03T05:50:22.628Z",
+      "error": "no attributed window of pid 47458 matched the locator {\"role\":\"AXLayoutArea\",\"subrole\":\"AXDialog\"} (0 window(s) observed) — note: the AX window listing is empty while the WindowServer census lists win"
+    },
+    {
+      "name": "target-visibility",
+      "at": "2026-12-03T05:50:22.661Z",
+      "onScreen": false
+    }
+  ],
+  "windowFrame": {
+    "x": 80,
+    "y": 60,
+    "width": 1710,
+    "height": 1073
+  },
+  "outcome": "interfered-foreign-window",
+  "reason": "target window is not on the visible Space"
+}

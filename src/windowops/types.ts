@@ -1,6 +1,6 @@
 /**
  * Window ops contract — W4+ slice (#366,
- * `specs/workspace-editing/spec.md` §9 "window ops cycle", §5, §10;
+ * `specs/workspace-editing.md` §9 "window ops cycle", §5, §10;
  * parent #345 / program #337).
  *
  * This module fixes the vocabulary the window-ops slice uses:
@@ -28,7 +28,7 @@
 
 import type { PanelAttribution, PanelFrame } from "../panels/types.js";
 import type { FocusHolder } from "../input/types.js";
-import type { WindowServerWindow } from "../platform/darwin/window-census.js";
+import type { WindowServerWindow } from "../platform/darwin/observe/window-census.js";
 
 /** The window ops this slice implements (issue #366). */
 export type WindowOpsOp =
@@ -260,7 +260,7 @@ export type WindowOpsCensusView = {
 
 /**
  * Every OS touch the window-ops controller needs, injected. The
- * production adapter (`src/api/window-ops.ts`, `src/windowops/darwin.ts`)
+ * production adapter (`src/api/scene/window-ops.ts`, `src/windowops/darwin.ts`)
  * binds these to the compiled `window-ops` helper inside the target
  * session plus the WindowServer census; tests bind fakes.
  */

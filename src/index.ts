@@ -57,11 +57,11 @@ export type { CloseResult } from "./api/index.js";
 export type { AttachFailureReason } from "./api/errors.js";
 
 /*
- * Panel interaction surface (#343, specs/panel-interaction/spec.md):
+ * Panel interaction surface (#343, specs/panel-interaction.md):
  * `ae.panel(locator)` plus the capability report. Mutation (resize /
  * restore) is gate-pending; observe operations run on owned targets.
  */
-export { panelCapabilities, PanelError } from "./api/panels.js";
+export { panelCapabilities, PanelError } from "./api/dialogs/panels.js";
 export type {
   PanelCapabilities,
   PanelCapability,
@@ -76,7 +76,7 @@ export type {
 } from "./panels/types.js";
 
 /*
- * OS-level input surface (#374, specs/ime-input/spec.md §5–§6, parent
+ * OS-level input surface (#374, specs/ime-input.md §5–§6, parent
  * #344 / program #337): `ae.input(locator)` plus the per-OS/session-kind
  * capability report. Every mutation routes through `runInputPlan` —
  * PanelTarget re-resolution, owned attribution, GUI lease, global-input
@@ -90,14 +90,14 @@ export {
   inputCapabilities,
   inputForTarget,
   inputSessionKind,
-} from "./api/input.js";
+} from "./api/scene/input.js";
 export {
   INPUT_OPERATION_GATES,
   INPUT_OPERATION_KINDS,
   InputError,
 } from "./input/types.js";
 /*
- * Tier evidence records (#376, specs/ime-input/spec.md §4・§5.6):
+ * Tier evidence records (#376, specs/ime-input.md §4・§5.6):
  * independent Tier-1a (CEP composition self-report), Tier-1b (OS IME
  * end-to-end) and Tier-2 (real key + committed result) records, the
  * spec §4.2 forbidden-evidence rejection, fixture JSONL ingest, and
@@ -183,7 +183,7 @@ export type {
 } from "./api/index.js";
 
 /*
- * Menu-bar surface (#360, specs/workspace-editing/spec.md): `ae.menuBar()`
+ * Menu-bar surface (#360, specs/workspace-editing.md): `ae.menuBar()`
  * plus the capability report. Enumerate and checkmark readback are
  * observe-class; invoke is mutate-gui and gate-pending.
  */
@@ -192,7 +192,7 @@ export {
   MenuError,
   menuBarForTarget,
   menuCapabilities,
-} from "./api/menus.js";
+} from "./api/scene/menus.js";
 export type {
   MenuBarItemInfo,
   MenuBarSnapshot,
@@ -208,7 +208,7 @@ export type {
 } from "./menus/types.js";
 
 /*
- * Docked-region pane surface (#361, specs/workspace-editing/spec.md §6/§7):
+ * Docked-region pane surface (#361, specs/workspace-editing.md §6/§7):
  * `ae.dockedPane(locator)` — observe-class bounded AX walk of a pane inside
  * the main window. Real-host AX fidelity is unverified; see
  * `panelCapabilities().dockedRegion`.
@@ -225,7 +225,7 @@ export type {
 
 /*
  * Render Queue + native file-dialog surface (#365,
- * specs/workspace-editing/spec.md §3 W3): `ae.renderQueue(locator)` —
+ * specs/workspace-editing.md §3 W3): `ae.renderQueue(locator)` —
  * observe-class AX rows (`oracle: "limited"`, no DOM readback exists)
  * plus gated menu-driven add; `ae.fileDialog()` — bounded wait for the
  * declared picker class, gated confirm/cancel, and filename entry that
@@ -267,7 +267,7 @@ export type {
 } from "./api/index.js";
 
 /*
- * Context-menu surface (#368, specs/workspace-editing/spec.md §3 W4+):
+ * Context-menu surface (#368, specs/workspace-editing.md §3 W4+):
  * `ae.contextMenu()` — gated right-click inside a re-verified frame
  * (CGEvent right-button via `input-mouse` on macOS), bounded new-window
  * classification like a dialog, gated item invoke. Whether the
@@ -304,7 +304,7 @@ export type {
 } from "./api/index.js";
 
 /*
- * Drag-drop surface (#422, specs/workspace-editing/spec.md §9
+ * Drag-drop surface (#422, specs/workspace-editing.md §9
  * "File/element drag-drop"): `ae.dragDrop()` — gated, lease-held
  * NSDraggingSession file drops and segmented element drags through the
  * `input-drag` helper, census-gated drop points, `project.items`
@@ -381,7 +381,7 @@ export type {
 } from "./api/index.js";
 
 /*
- * GUI evidence recording surface (#381, specs/gui-evidence/spec.md §5.4):
+ * GUI evidence recording surface (#381, specs/gui-evidence.md §5.4):
  * `ae.record.start/stop` plus the `ScreenRecorder` seam OS backends
  * (#382/#384) implement. The lifecycle is platform-neutral; with no
  * backend registered starts refuse honestly.
@@ -416,7 +416,7 @@ export type {
   RecordingStopResult,
   RecordingApi,
   ScreenRecorder,
-} from "./api/record.js";
+} from "./api/scene/record.js";
 export type {
   CaptureScope,
   EvidenceArtifact,
@@ -453,7 +453,7 @@ export type {
 } from "./evidence/types.js";
 
 /*
- * Timeline editing surface (#364, specs/workspace-editing/spec.md §3 W2):
+ * Timeline editing surface (#364, specs/workspace-editing.md §3 W2):
  * `ae.timeline(locator)` — timeline scrub, layer/property row selection
  * and keyframe navigation. Every act is mutate-gui (GUI input + DOM
  * readback oracle), gated pending A-SAFETY clearance; `rows` is
@@ -484,7 +484,7 @@ export type {
 } from "./api/index.js";
 
 /*
- * Workspace editing surface (#363, W1 of specs/workspace-editing/spec.md;
+ * Workspace editing surface (#363, W1 of specs/workspace-editing.md;
  * parent #345 / program #337): `ae.workspace()` plus the capability
  * report and the read-only workspace-XML reader (#362). Observe-class
  * operations run on owned targets; switch/arrange are mutate-gui and
@@ -568,7 +568,7 @@ export type {
 } from "./api/index.js";
 
 /*
- * Window ops surface (#366, W4+ of specs/workspace-editing/spec.md §9;
+ * Window ops surface (#366, W4+ of specs/workspace-editing.md §9;
  * parent #345 / program #337): `ae.windowOps(locator)` — observe-class
  * `state` plus gated mutate-gui `move`/`resize`/`minimize`/`restore`/
  * `maximize`/`focus`. Every act re-resolves the window, refuses
@@ -608,7 +608,7 @@ export type {
 
 /*
  * Comp-view pan/zoom + Effect Controls surface (#367, W4+ of
- * specs/workspace-editing/spec.md; parent #345 / program #337):
+ * specs/workspace-editing.md; parent #345 / program #337):
  * `ae.compView(locator)` and `ae.effectControls(locator)`. Every act is
  * mutate-gui (GUI input + capture-diff/geometry or DOM readback
  * oracle), gated pending A-SAFETY clearance; value entry additionally
@@ -748,13 +748,13 @@ export type {
   TransportSelection,
 } from "./api/types.js";
 
-export { TraceRecorder } from "./trace/trace.js";
+export { TraceRecorder } from "./trace.js";
 export { TERMINATE_PERMIT } from "./api/types.js";
-export type { TraceEvent, TraceStatus } from "./trace/trace.js";
+export type { TraceEvent, TraceStatus } from "./trace.js";
 export type { DiagnosticCode } from "./doctor/diagnostics.js";
 
-export { AeDriver } from "./driver/driver.js";
-export type { DriverOptions, HostCondition, StopOptions, StopResult } from "./driver/driver.js";
+export { AeDriver } from "./driver/core.js";
+export type { DriverOptions, HostCondition, StopOptions, StopResult } from "./driver/core.js";
 export type {
   HostAttestation,
   HostOwnership,
@@ -767,13 +767,13 @@ export {
   darwinDiagnosticSources,
   diagnosticSourcesFor,
   unsupportedDiagnosticSources,
-} from "./driver/session-diagnostics.js";
+} from "./driver/runtime/session-diagnostics.js";
 export type {
   CrashReportEntry,
   DiagnosticSources,
   DiagnosticsFile,
   EvidenceAttribution,
-} from "./driver/session-diagnostics.js";
+} from "./driver/runtime/session-diagnostics.js";
 export { ScriptInvocationTransport } from "./driver/script-invocation.js";
 export {
   DispatcherTransport,
@@ -783,7 +783,7 @@ export {
   type DispatcherChannelStatus,
   type DispatcherHeartbeat,
   type DispatcherTransportOptions,
-} from "./driver/dispatcher-transport.js";
+} from "./driver/dispatch/dispatcher-transport.js";
 export {
   NATIVE_REQUIRES_CONSENT_OPERATIONS,
   nativeOperationRequiresConsent,
@@ -825,13 +825,13 @@ export {
 export {
   launchProvenancePath,
   readLaunchProvenance,
-} from "./driver/launch-provenance.js";
-export type { LaunchProvenance } from "./driver/launch-provenance.js";
+} from "./driver/hosts/launch-provenance.js";
+export type { LaunchProvenance } from "./driver/hosts/launch-provenance.js";
 export {
   AfterEffectsNotInstalledError,
   resolveInstall,
   type AfterEffectsInstall,
-} from "./driver/install-path.js";
+} from "./driver/hosts/install-path.js";
 
 /*
  * macOS GUI observation and recovery surface (#109, #111).
@@ -862,7 +862,7 @@ export {
   type GuiLeaseController,
   type GuiRecoveryOptions,
   type GuiWindowInfo,
-} from "./driver/gui-recovery.js";
+} from "./driver/recover/gui-recovery.js";
 export {
   DIALOG_TAXONOMY,
   describeDialogEvidence,
@@ -892,17 +892,17 @@ export {
   type RecoveryContext,
   type RecoveryOutcome,
   type RecoveryWindowChoice,
-} from "./driver/recovery.js";
+} from "./driver/recover/recovery.js";
 export {
   createHostRecovery,
   type CreateHostRecoveryOptions,
   type HostRecoveryTarget,
-} from "./driver/host-recovery.js";
+} from "./driver/recover/host-recovery.js";
 export {
   WindowsHostRecovery,
   type WindowsHostRecoveryOptions,
-} from "./driver/windows-host-recovery.js";
-export type { WindowsGuiSession } from "./driver/windows-gui-recovery.js";
+} from "./driver/windows/host-recovery.js";
+export type { WindowsGuiSession } from "./driver/windows/gui-recovery.js";
 export {
   listAppInstances,
   MacSessionError,
@@ -913,7 +913,7 @@ export {
   type MacAppInstance,
   type MacSession,
   type MacSessionKind,
-} from "./driver/mac-session.js";
+} from "./driver/runtime/mac-session.js";
 export {
   acquireGuiLease,
   auditGuiEvent,
@@ -931,7 +931,7 @@ export {
   type GuiLeaseSession,
   type PidAliveProbe,
   type PidStartProbe,
-} from "./platform/darwin/gui-lease.js";
+} from "./platform/darwin/desktop/gui-lease.js";
 export {
   censusForPid,
   execFileCensusRunner,
@@ -942,10 +942,10 @@ export {
   type CensusRunner,
   type WindowCensus,
   type WindowServerWindow,
-} from "./platform/darwin/window-census.js";
+} from "./platform/darwin/observe/window-census.js";
 
 /*
- * Dialog perception substrate (#462, specs/dialog-perception/spec.md,
+ * Dialog perception substrate (#462, specs/dialog-perception.md,
  * ADR-0009): the AX∪census surface union and the honest `DialogReading`
  * every surface produces. Evidence-only — nothing here presses.
  */
@@ -964,7 +964,7 @@ export type {
 } from "./platform/dialog-reading.js";
 
 /*
- * GUI supervision contract (#278–#288, specs/gui-supervision/spec.md).
+ * GUI supervision contract (#278–#288, specs/gui-supervision.md).
  *
  * `ae.supervisionState()` reads the live session's report; the standalone
  * functions serve consumers that only know the session directory — a CLI
@@ -974,24 +974,32 @@ export type {
 export {
   supervisionReport,
   supervisionStatePath,
+} from "./supervision/state.js";
+export {
   waitForSupervisionPhase,
-  type WaitForPhaseOptions,
-  type WaitOutcome,
-} from "./supervision/index.js";
+} from "./supervision/plan/wait.js";
+export type {
+  WaitForPhaseOptions,
+  WaitOutcome,
+} from "./supervision/plan/wait.js";
 export {
   startDetachedSupervisor,
   type DetachedSupervisor,
   type DetachedSupervisorOptions,
-} from "./supervision/detached.js";
+} from "./supervision/plan/detached.js";
 export {
   NEXT_ACTION_REASON_CODES,
   nextAction,
+} from "./supervision/plan/next-actions.js";
+export {
   supervisionNextActions,
-  type NextAction,
-  type NextActionInput,
-  type NextActionReason,
-  type NextActionReasonCode,
-} from "./supervision/index.js";
+} from "./supervision/plan/guidance.js";
+export type {
+  NextAction,
+  NextActionInput,
+  NextActionReason,
+  NextActionReasonCode,
+} from "./supervision/plan/next-actions.js";
 export type {
   BlockingInfo,
   DialogTier,

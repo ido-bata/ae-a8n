@@ -11,8 +11,8 @@ description: 既存の延長ではない、根本的に新しいアイデアや�
 
 次の場合はこのSkillを使わず、通常どおり答える。
 
-- 既存の選択肢から選べばよい設計判断（`engineering-decisions`）
-- 実装前に要件を整理する作業（`design-refinement`）
+- 既存の選択肢から選べばよい設計判断（[`engineering-decisions`](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md)）
+- 実装前に要件を整理する作業（[`design-refinement`](https://github.com/rebuildup/aude-skills/blob/main/skills/design-refinement/SKILL.md)）
 - 案を幅広く列挙してほしいという依頼
 - 事実や実験で答えが決まる問い
 

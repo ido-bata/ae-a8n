@@ -112,7 +112,7 @@ Verified against the contract's threat model, not assumed:
   surrogates; such args surface as `ScriptNotSentError` before any file
   is written. The canonical encoder and its shared vectors are kept
   byte-identical with ae-devtools via `native-consent-vectors.json`
-  (vendored by `scripts/sync-consent-vectors.mjs`, #247).
+  (vendored by `scripts/verify/consent-vectors.mjs`, #247).
 - Grant `args` patterns must live in the same canonical domain;
   anything else (floats, `undefined`, lone surrogates, functions) is a
   `TypeError` at validation. An absent `args` pattern is an explicit

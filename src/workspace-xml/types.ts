@@ -1,7 +1,7 @@
 /**
  * Shared types for the read-only After Effects workspace XML reader (#362).
  *
- * Scope authority: `specs/workspace-editing/spec.md` §8 — workspace
+ * Scope authority: `specs/workspace-editing.md` §8 — workspace
  * persistence is XML under the per-version preferences folder, and file
  * inspection is an `observe`-class channel that must stay read-only.
  *

@@ -4,7 +4,7 @@
  * opens nothing unless you pass a project, creates nothing, and quits only
  * an instance this run started.
  *
- * This is the same sequence scripts/check-consumer-smoke.js automates against
+ * This is the same sequence scripts/check/consumer-smoke.js automates against
  * the packed tarball; run it by hand against an installed package:
  *
  *   node examples/smoke.ts ["$PWD/project.aep"]   # an absolute path

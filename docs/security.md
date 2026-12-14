@@ -22,13 +22,13 @@
 - **脅威**: job 発行後に target ユーザーが logout/login し直す、uid が
   再利用される、console ownership が入れ替わると、「隔離された session で
   動いた」という記録が嘘になる。
-- **防御**: `scripts/isolated-session/session-rules.mjs` が各段階で再証明
+- **防御**: `scripts/isolated-session/rules.mjs` が各段階で再証明
   する — `assertTargetSession`（対象 session が存在し target uid のもので
   console でない）、`assertOutcomeSession` / `assertResultSession`
   （結果が要求した session で作られたこと）、`assertReportIsolation`
   （console owner が読めない報告は隔離の証拠にしない）、
   `sessionIsolation`（console owner 不明は `unknown` であって isolated
-  ではない）。`src/driver/mac-session.ts` は Apple Event / AX を送る前に
+  ではない）。`src/driver/runtime/mac-session.ts` は Apple Event / AX を送る前に
   同じ証明を行い、証明が変われば拒否する。
 - **残存リスク**: 証明は「確認した時点」のもの。証明と送信の間の
   TOCTOU は原理上残るが、送信直前の再確認で窓を最小化している。
@@ -54,7 +54,7 @@
 - **脅威**: timeout/cancel 後の job が後の agent pass で再実行される、
   中断した setup が半端な状態を「成功」として残す。
 - **防御**: `assertJobRunnable`（deadline・cancelled を検査）、
-  `run-in-isolated-session.mjs` / `session-agent.mjs` の状態遷移、
+  `run.mjs` / `runner-agent.mjs` の状態遷移、
   UNKNOWN 結果の非再送保証（`ae-a8n` 全体の契約）。
 - **残存リスク**: 外部 kill（SIGKILL）で中間状態が残る場合の recovery
   UI は T038 の範囲であり、stale job の手動 `recover` 経路が網羅的かは
@@ -65,7 +65,7 @@
 - **脅威**: recovery が console 側・license/sign-in ダイアログ・無関係な
   modal を操作し、物理デスクトップへ fallback したり、timeout した
   script を二度送ったりする。
-- **防御**: `src/driver/gui-recovery.ts` は「非 console session の
+- **防御**: `src/driver/recover/gui-recovery.ts` は「非 console session の
   positive に識別された modal」のみを対象とし、license/sign-in は
   denylist、physical desktop への fallback は存在しない。timeout した
   script は再送しない（UNKNOWN 非再送）。

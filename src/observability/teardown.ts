@@ -1,5 +1,5 @@
 /**
- * Teardown verdict (#434, `specs/release-acceptance/spec.md` §10).
+ * Teardown verdict (#434, `specs/release-acceptance.md` §10).
  *
  * When a session ends — `ae.close()` success or failure — this aggregates
  * the session's own evidence into one structured verdict written to
@@ -30,22 +30,22 @@ import {
   defaultGuiLeaseRoot,
   guiLeasePaths,
   type GuiAuditRecord,
-} from "../platform/darwin/gui-lease.js";
+} from "../platform/darwin/desktop/gui-lease.js";
 import { inspectMonitorLease } from "../supervision/lease.js";
 import { readSupervisionState } from "../supervision/state.js";
-import type { Session } from "../api/session.js";
+import type { Session } from "../api/lifecycle/session.js";
 import type { CloseResult } from "../api/index.js";
-import type { TraceEvent } from "../trace/trace.js";
+import type { TraceEvent } from "../trace.js";
 import {
   readLaunchProvenance,
   type LaunchProvenance,
-} from "../driver/launch-provenance.js";
+} from "../driver/hosts/launch-provenance.js";
 import {
   psProcesses,
   sameProcess,
   windowsProcesses,
   type HostProcess,
-} from "../driver/host-processes.js";
+} from "../driver/hosts/host-processes.js";
 
 export const TEARDOWN_SCHEMA_VERSION = 1;
 export const TEARDOWN_KIND = "ae-a8n.teardown/v1";

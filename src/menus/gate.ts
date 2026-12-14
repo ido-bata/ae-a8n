@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for menu invoke (#360,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §13).
+ * `specs/workspace-editing.md` §13).
  *
  * Menu invoke is a `mutate-gui` class. The audit cleared exactly one GUI
  * mutation — the macOS `ae-a8n ui.alert` press — and the workspace spec

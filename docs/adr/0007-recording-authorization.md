@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-24
-- Issue: [#383](https://github.com/ido-bata/ae-a8n/issues/383) (program #337, tracking #346), spec `specs/gui-evidence/spec.md` §5.7
-- Affects: `src/evidence/recording.ts`, `src/evidence/types.ts`, `src/api/record.ts`
+- Issue: [#383](https://github.com/ido-bata/ae-a8n/issues/383) (program #337, tracking #346), spec `specs/gui-evidence.md` §5.7
+- Affects: `src/evidence/recording.ts`, `src/evidence/types.ts`, `src/api/scene/record.ts`
 
 ## Context
 

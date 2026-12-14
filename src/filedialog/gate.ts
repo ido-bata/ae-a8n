@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for file-dialog acts (#365,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§13).
+ * `specs/workspace-editing.md` §5/§13).
  *
  * Confirm, cancel and filename entry are all `mutate-gui` — filename
  * entry additionally `shared-state` (prior-state save/restore is the

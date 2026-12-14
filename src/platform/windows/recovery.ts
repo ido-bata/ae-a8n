@@ -9,8 +9,8 @@
  * killed — there is no code here that could do any of those things.
  */
 
-import { parseCsvLine } from "./probe.js";
-import type { CommandResult, ProbeCommand } from "./probe.js";
+import { parseCsvLine } from "./session/probe.js";
+import type { CommandResult, ProbeCommand } from "./session/probe.js";
 import type { RecoveryFinding } from "../contract.js";
 import { chooseAction, type DialogWindow } from "../recovery-policy.js";
 

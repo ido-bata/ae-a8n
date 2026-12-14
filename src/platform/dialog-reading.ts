@@ -1,5 +1,5 @@
 /**
- * Dialog perception types (specs/dialog-perception/spec.md, #462,
+ * Dialog perception types (specs/dialog-perception.md, #462,
  * ADR-0009).
  *
  * Platform-neutral contract for the universal dialog substrate: every

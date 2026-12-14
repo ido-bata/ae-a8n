@@ -32,7 +32,7 @@
 **Files:** create `src/runner/run-id.ts`, `src/runner/package-info.ts`,
 `src/runner/artifacts.ts`, `src/runner/state.ts`, `src/runner/test-run.ts`,
 `test/runner-test.test.ts`; extend `src/cli/run.ts`, `src/cli/envelope.ts`,
-`src/cli/render.ts`, `src/platform/contract.ts`, `src/driver/mac-session.ts`,
+`src/cli/render.ts`, `src/platform/contract.ts`, `src/driver/runtime/mac-session.ts`,
 `src/platform/darwin/adapter.ts`, `src/doctor/diagnostics.ts`.
 
 **Deliverable:** `ae-a8n test [--json] [--timeout <ms>] [--keep] -- <command>`
@@ -121,7 +121,7 @@ a grep test asserting `src/cli`, `src/doctor`, `src/setup`, `src/runner`,
 
 ### T086 — Windows read-only environment probe
 
-**Files:** create `src/platform/windows/probe.ts`,
+**Files:** create `src/platform/windows/session/probe.ts`,
 `test/windows-probe.test.ts`; extend `src/doctor/checks/*` with the codes
 `A8N-ENV-*`, `A8N-SESSION-*`, `A8N-PERM-*` for Windows.
 
@@ -150,8 +150,8 @@ without starting AE, so it belongs to T089. The real-host run is recorded in
 
 ### T087 — Windows remote-host setup and in-session agent
 
-**Files:** create `src/platform/windows/remote.ts`,
-`src/platform/windows/agent.ts`, `src/platform/windows/setup-steps.ts`,
+**Files:** create `src/platform/windows/worker/remote.ts`,
+`src/platform/windows/worker/agent.ts`, `src/platform/windows/setup-steps.ts`,
 `test/windows-remote.test.ts`, `test/windows-agent.test.ts`.
 
 **Deliverable:** controller side (file channel over SSH/SFTP or a mounted
@@ -176,7 +176,7 @@ not be completion.
 
 ### T088 — Windows isolated runner
 
-**Files:** create `src/platform/windows/runner.ts`,
+**Files:** create `src/platform/windows/worker/runner.ts`,
 `test/windows-runner.test.ts`; extend `src/runner/*`.
 
 **Deliverable:** one `test` invocation opens the target session through the
@@ -192,7 +192,7 @@ host identity, AE version, agent version and job/result hashes.
 **Delivered 2026-11-10 (#70, PR #77):** the run lock, the validated executor,
 the run manifest, `WindowsAdapter`/`WindowsSession`, the idempotent setup
 steps and the in-session agent entry (`agent-main.ts` +
-`scripts/windows-agent.mjs`). Deliberate boundaries: `provesOwnership` and
+`scripts/windows/agent.mjs`). Deliberate boundaries: `provesOwnership` and
 `provesDestination` stay `false` until T089/T090, and `recover()` reports that
 GUI recovery is unimplemented rather than returning a clean empty result. The
 controller submits the command; the agent runs it in the dedicated session, so
@@ -224,7 +224,7 @@ and refuses nothing). Level: `automated test` + `fake/mock only`.
 ### T089 — Windows recovery and consent policy
 
 **Files:** create `src/platform/windows/recovery.ts`,
-`test/windows-recovery.test.ts`; reuse `src/driver/recovery.ts` policy.
+`test/windows-recovery.test.ts`; reuse `src/driver/recover/recovery.ts` policy.
 
 **Deliverable:** detect crash-repair, licence, sign-in and "another script"
 dialogs; report them with codes; dismiss only `OK/Cancel/Close/Dismiss` and
@@ -239,7 +239,7 @@ licence/sign-in class always reports and never presses; an unknown dialog is
 **Delivered 2026-11-10 (#71, PR #79):** `src/platform/recovery-policy.ts` is the
 platform-neutral policy (measured allow list, human-only classes, unknown =>
 `A8N-SEC-001`). (PR #50 was later closed; the macOS path kept its own measured
-classes in `src/driver/recovery.ts`, which #135 extended with per-action
+classes in `src/driver/recover/recovery.ts`, which #135 extended with per-action
 process-identity revalidation.)
 `src/platform/windows/recovery.ts` reads only the passive `tasklist /V` window
 state. A responding or absent AE is reported; `Not Responding`, an unknown
@@ -330,7 +330,7 @@ stays open until the blocked rows run.
 
 ### T093 — Cross-platform release gate
 
-**Files:** `.github/workflows/*`, `scripts/check-release.js`,
+**Files:** `.github/workflows/*`, `scripts/release/check.js`,
 `docs/releasing.md`, `test/release-gate.test.ts`.
 
 **Deliverable:** the release gate requires both platforms' real-host evidence
@@ -393,8 +393,8 @@ here rather than reusing a taken ID.
 
 **Delivered 2026-11-12 (branch `93`, #93):** signed `target: {id, host, user}` on the job; a non-target agent returns `not-for-us` before claiming, so it can neither claim nor refuse the job for the real target. Absent `target` keeps the one-agent rule. `automated test`; T092 re-run still required.
 
-**Files:** extend `src/platform/windows/job.ts` (`JOB_KEYS`, encode/decode),
-the claim path in `src/platform/windows/agent.ts`; tests in
+**Files:** extend `src/platform/windows/worker/job.ts` (`JOB_KEYS`, encode/decode),
+the claim path in `src/platform/windows/worker/agent.ts`; tests in
 `test/windows-job.test.ts`, `test/windows-agent.test.ts`.
 
 **Deliverable:** the signed job carries `target: { id, host, user }`; an agent
@@ -429,8 +429,8 @@ the `attached` case.
 
 **Delivered 2026-11-12 (branch `93`, #93):** `deadline` is signed into the job (`createdAt + timeoutMs`) and `validateJob` refuses past it inside the age window. `automated test`; T092 re-run still required.
 
-**Files:** `src/platform/windows/job.ts` (the signed payload), the age check in
-`src/platform/windows/agent.ts`, the controller's publish path.
+**Files:** `src/platform/windows/worker/job.ts` (the signed payload), the age check in
+`src/platform/windows/worker/agent.ts`, the controller's publish path.
 
 **Deliverable:** the controller's deadline is part of the signed job and the
 agent refuses a job past it. `recover --force` cannot re-enable an executable
@@ -461,7 +461,7 @@ proof is still `unproven` when it cannot be established.
 **Delivered 2026-11-12 (branch `93`, #93):** `RunBinding.agent` carries the signed result's agent (else the verified heartbeat's); `#verifyDestination` proves against it and stays `unproven` with no verified identity. The `ae-a8n-cli`/`sessionId: 0` placeholder is comment-marked as never proof. `automated test`; T092 re-run still required.
 
 **Files:** `src/platform/select.ts` (`{ id: "ae-a8n-cli", sessionId: 0 }`),
-`src/platform/windows/runner.ts`'s comparison, `src/platform/windows/remote.ts`
+`src/platform/windows/worker/runner.ts`'s comparison, `src/platform/windows/worker/remote.ts`
 (the signed result and presence heartbeat).
 
 **Deliverable:** the expected identity comes from the signed result or the
@@ -477,7 +477,7 @@ cannot still says `unproven` and never `proven`.
 
 **Delivered 2026-11-12 (branch `93`, #93) — partial, documented:** no SMB mount was available, so the issue's claim-check alternative was implemented: a won `createExclusive` is confirmed by reading the claim back, and any unauthenticated existing claim is replaced only when the read-back shows exactly the agent's own bytes. The residual interleave window is named in `docs/windows-verification.md` §2026-11-12 and stays a T092 measurement.
 
-**Files:** `src/platform/windows/channel.ts` (`createExclusive`), or a claim
+**Files:** `src/platform/windows/session/channel.ts` (`createExclusive`), or a claim
 check that does not depend on it.
 
 **Deliverable:** measure exclusive create on the real SMB mount and record the
@@ -506,7 +506,7 @@ account, and does not turn a foreign grant into an acceptance.
 
 **Delivered 2026-11-12 (branch `93`, #93):** agents publish `agents/<id>.<instance>.json` (random instance id per process); the controller scans and authenticates every heartbeat and refuses when two live instances claim the configured id. `automated test`.
 
-**Files:** `src/platform/windows/presence.ts`, the controller's staleness check.
+**Files:** `src/platform/windows/session/presence.ts`, the controller's staleness check.
 
 **Deliverable:** one presence file per agent, so a second agent cannot refresh
 the first's heartbeat.
@@ -520,7 +520,7 @@ two agents on a channel are both visible, or neither is claimed alive.
 
 **Delivered 2026-11-12 (branch `93`, #93):** a claim blocks only after it decodes and verifies for that job; anything else is replaced by the agent's signed claim proven by read-back. Signed claims — including stranded ones — still block; wrong-job signed claims still quarantine. `automated test`.
 
-**Files:** the claim path in `src/platform/windows/agent.ts`.
+**Files:** the claim path in `src/platform/windows/worker/agent.ts`.
 
 **Deliverable:** the claim's signature is decoded and checked before the claim
 decision is made final; an unsigned claim cannot block a run.
@@ -552,7 +552,7 @@ hostile writer, an unreachable clock) and the level it leaves unproven.
 finding 4 in `/tmp/a8n-ocr-findings.md`'s numbering — recorded here because
 the file is not in the repository.
 
-**Files:** `src/platform/windows/acl.ts`, `src/platform/windows/comms.ts`,
+**Files:** `src/platform/windows/acl.ts`, `src/platform/windows/worker/comms.ts`,
 `test/windows-acl.test.ts`.
 
 **Deliverable:** `channelAclVerdict` refuses a writable ACE granted to any
@@ -588,7 +588,7 @@ any of them may be called `verified on real host`.
 
 **Source:** `docs/evidence/review-2026-11-11/FINDINGS.md`, finding 57.
 
-**Files:** `src/platform/windows/comms.ts` (`openComms`), a new POSIX check
+**Files:** `src/platform/windows/worker/comms.ts` (`openComms`), a new POSIX check
 next to the Windows ACL reader; tests in `test/windows-remote-comms.test.ts`.
 
 **Deliverable:** `openComms` stops gating the channel check on the controller's
@@ -611,8 +611,8 @@ actually uses.
 
 **Source:** `docs/evidence/review-2026-11-11/FINDINGS.md`, finding 58.
 
-**Files:** `src/platform/windows/job.ts` (`JobResult`), the result publication
-in `src/platform/windows/agent.ts`, the artifact read in `openComms`; tests in
+**Files:** `src/platform/windows/worker/job.ts` (`JobResult`), the result publication
+in `src/platform/windows/worker/agent.ts`, the artifact read in `openComms`; tests in
 `test/windows-job.test.ts`, `test/windows-agent.test.ts`,
 `test/windows-remote-comms.test.ts`.
 
@@ -633,7 +633,7 @@ carries it.
 
 **Source:** `docs/evidence/review-2026-11-11/FINDINGS.md`, finding 64.
 
-**Files:** `src/platform/windows/manifest.ts`, `src/platform/windows/runner.ts`
+**Files:** `src/platform/windows/session/manifest.ts`, `src/platform/windows/worker/runner.ts`
 (the writer); tests in `test/windows-manifest.test.ts` (or the runner test that
 already reads a manifest).
 

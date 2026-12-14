@@ -1,5 +1,5 @@
 /**
- * Durable supervision state (specs/gui-supervision/spec.md §Durable shared
+ * Durable supervision state (specs/gui-supervision.md §Durable shared
  * state, #280).
  *
  * One schema-versioned JSON document per session directory is the single
@@ -34,7 +34,7 @@ import {
   SUPERVISION_PHASES,
   SUPERVISION_SCHEMA_VERSION,
 } from "./types.js";
-import { supervisionNextActions } from "./guidance.js";
+import { supervisionNextActions } from "./plan/guidance.js";
 
 export const SUPERVISION_STATE_FILE = "supervision.json";
 

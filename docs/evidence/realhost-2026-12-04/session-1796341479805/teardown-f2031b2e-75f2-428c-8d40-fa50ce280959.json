@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "ae-a8n.teardown/v1",
+  "sessionId": "f2031b2e-75f2-428c-8d40-fa50ce280959",
+  "sessionRoot": "/Users/rebui/work/ae-a8n.596/docs/evidence/realhost-2026-12-04/session-1796341479805",
+  "evaluatedAt": "2026-12-03T23:45:13.275Z",
+  "verdict": "unverifiable",
+  "items": [
+    {
+      "area": "process",
+      "verdict": "clean",
+      "detail": "close={\"quit\":true,\"ownership\":{\"kind\":\"owned\",\"evidence\":\"pid 42543 is still the only instance\"}}; session.close trace ok"
+    },
+    {
+      "area": "input",
+      "verdict": "unverifiable",
+      "detail": "1 input op(s) ran but none recorded a cleanupAllRestored verdict; input state restoration is unproven"
+    },
+    {
+      "area": "leases",
+      "verdict": "clean",
+      "detail": "0 audit row(s) for pid 42543: 0 acquire, 0 release/reap"
+    },
+    {
+      "area": "recorder",
+      "verdict": "clean",
+      "detail": "no recording ops ran; no evidence index expected"
+    },
+    {
+      "area": "supervision",
+      "verdict": "clean",
+      "detail": "monitor lease free; supervision.json retained as durable state (phase=running) — it expires per its TTL and is required by resume/rebuild, not session residue"
+    },
+    {
+      "area": "artifacts",
+      "verdict": "clean",
+      "detail": "artifacts retained at /Users/rebui/work/ae-a8n.596/docs/evidence/realhost-2026-12-04/session-1796341479805/artifacts (evidence, not residue)"
+    }
+  ],
+  "reportPath": null
+}

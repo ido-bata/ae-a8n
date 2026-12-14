@@ -1,7 +1,7 @@
 /**
  * Render-channel evidence binding — `render-frame` / `render-sequence`
  * `EvidenceArtifact` records for AE-produced output (#385, parent
- * program #337 US-B4 / tracking #346, spec `specs/gui-evidence/spec.md`
+ * program #337 US-B4 / tracking #346, spec `specs/gui-evidence.md`
  * §3.2, §5.1, §5.3, §5.5; slice E4).
  *
  * This module does NOT render anything: `comp.renderFrame` in
@@ -47,7 +47,7 @@ import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { errorMessage } from "../errors.js";
-import type { TraceRecorder } from "../trace/trace.js";
+import type { TraceRecorder } from "../trace.js";
 import { artifactDedupKey, GuiEvidenceIndex, type EvidenceTraceRow } from "./index.js";
 import { artifactRelativePath } from "./stills.js";
 import { operationCoverage } from "./correlate.js";
@@ -140,7 +140,7 @@ async function hashFileStreaming(
 
 /**
  * The minimal trace-event shape the render correlator needs. `TraceEvent`
- * from `src/trace/trace.ts` is structurally assignable.
+ * from `src/trace.ts` is structurally assignable.
  */
 export type RenderTraceEventLike = {
   readonly seq?: number;

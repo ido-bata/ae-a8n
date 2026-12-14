@@ -15,7 +15,7 @@ This does **not** establish host-process ownership, non-interference, unattended
 Use a disposable macOS/Windows user account with AE installed. In this repository, Node >=22:
 
 ```sh
-node scripts/inprocess-proof.mjs prepare "<absolute-path-to-private-empty-channel>"
+node scripts/inprocess/proof.mjs prepare "<absolute-path-to-private-empty-channel>"
 ```
 
 The program prints `<channel>/bridge-start.jsx`. In the **already running AE**, choose **File → Scripts → Run Script File** and select it. Adobe's normal *Allow Scripts to Write Files and Access Network* preference must be enabled by the human as required; never modify permission databases.
@@ -23,8 +23,8 @@ The program prints `<channel>/bridge-start.jsx`. In the **already running AE**, 
 From the same OS user account, run twice:
 
 ```sh
-node scripts/inprocess-proof.mjs ping "<same-channel>" 8000
-node scripts/inprocess-proof.mjs ping "<same-channel>" 8000
+node scripts/inprocess/proof.mjs ping "<same-channel>" 8000
+node scripts/inprocess/proof.mjs ping "<same-channel>" 8000
 ```
 
 Each result must contain a different `requestId` and a genuine `aeVersion`. Check AE's own version, system focus, TCC prompts on macOS, activity/CPU during host load, and the files in `inbox`/`outbox`. Record exact AE build, OS, source SHA and timestamps in the evidence directory. Do **not** mark a fake reply as a real AE result.

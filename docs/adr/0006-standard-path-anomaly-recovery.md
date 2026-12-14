@@ -2,7 +2,7 @@
 
 - Status: **Proposed**
 - Issue: [#342](https://github.com/ido-bata/ae-a8n/issues/342) (parent program [#337](https://github.com/ido-bata/ae-a8n/issues/337) A-RUNTIME, user stories US-A1/A2/A4)
-- Spec: [`specs/gui-supervision/spec.md`](../../specs/gui-supervision/spec.md), [ADR-0005](0005-session-supervision.md)
+- Spec: [`specs/gui-supervision.md`](../../specs/gui-supervision.md), [ADR-0005](0005-session-supervision.md)
 - Builds on: #278/#284/#285/#287/#295 (supervision, taxonomy, recovery), #330/#332 (census attribution), #336 (session diagnostics), #339 (boot supervision), #340 (terminate/rebuild separation), #341 (machine-readable `nextActions`)
 
 ## Problem
@@ -40,7 +40,7 @@ Contract rules:
 
 ### 3. Anomaly classification is recorded, not guessed
 
-`classifyAnomaly` (`src/driver/anomaly.ts`) maps already-collected facts to one `AnomalyKind`: `known-safe-modal`, `expected-modal`, `human-required-modal`, `unpressable-dialog`, `unknown-modal`, `process-gone`, `host-unresponsive`, `comms-lost`, `host-busy`, `cep-anomaly`, `unknown`. Precedence: explicit `reported` (evidence-driven, e.g. a future CEP detector) → registered expectation → window tier → host condition. It is pure — it never inspects windows, processes or pixels.
+`classifyAnomaly` (`src/driver/recover/anomaly.ts`) maps already-collected facts to one `AnomalyKind`: `known-safe-modal`, `expected-modal`, `human-required-modal`, `unpressable-dialog`, `unknown-modal`, `process-gone`, `host-unresponsive`, `comms-lost`, `host-busy`, `cep-anomaly`, `unknown`. Precedence: explicit `reported` (evidence-driven, e.g. a future CEP detector) → registered expectation → window tier → host condition. It is pure — it never inspects windows, processes or pixels.
 
 The unresolved-timeout path carries the kind into the operation's trace `result.anomaly` alongside `hostCondition`, and `classifyOperationRetry(method)` records `result.retryClass` (`read-only` / `verified-retry` / `unknown-side-effect`) on every failed operation row. `verified-retry` is reserved: membership requires recorded idempotency evidence, same rule as dialog tiers; no built-in method holds it today. These fields are the contract downstream consumers (ae-test, ae-devtools) branch on for resend decisions — the driver still never resends.
 

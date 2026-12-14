@@ -3,7 +3,7 @@
  * The guided grant/check loop for the permissions a session needs
  * (contracts/permissions.md §2–§3, issue #57 T021/T022).
  *
- *   node run-in-isolated-session.mjs --user ae-test --substrate terminal -- \
+ *   node run.mjs --user ae-test --substrate terminal -- \
  *     node scripts/isolated-session/grant-check.mjs [--wait-ms 300000]
  *
  * Run it **inside the target user's session**, as a child of the app that
@@ -35,6 +35,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { admitRouteOrBlock } from "../admission.mjs";
 import {
   classifyAutomation,
   probeAutomation,
@@ -43,7 +44,7 @@ import {
   readSession,
   run,
   summarizeAePrefs,
-} from "./permission-probe.mjs";
+} from "./diagnostics/permission-probe.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = resolve(SELF, "..");
@@ -296,7 +297,12 @@ export function grantCheck({
   return report;
 }
 
-function main() {
+async function main() {
+  // Debug-route admission (#636): this loop raises real TCC permission
+  // dialogs on the session it runs in. Reached through run.mjs it
+  // inherits the orchestrator's admission; invoked directly it must
+  // still hold a qualified route before any request is raised.
+  await admitRouteOrBlock({ routeId: "isolated-session-grant-check" });
   if (process.platform !== "darwin") {
     process.stderr.write("grant-check: this loop is macOS-only; the Windows permission surface is the interactive desktop session.\n");
     process.exitCode = 2;
@@ -317,10 +323,8 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === SELF) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     process.stderr.write(`grant-check failed: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
-  }
+  });
 }

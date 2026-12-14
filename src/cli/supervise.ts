@@ -1,6 +1,6 @@
 /**
  * `ae-a8n supervise`: read the durable supervision state of a session
- * directory (#287, specs/gui-supervision/spec.md §API / CLI surface).
+ * directory (#287, specs/gui-supervision.md §API / CLI surface).
  *
  * This command is a reader, nothing more: it never starts a monitor,
  * never presses a button, and never mutates the session it reports on.
@@ -30,11 +30,13 @@ import { resolve } from "node:path";
 
 import {
   supervisionReport,
-  type ObservationHealth,
-  type SupervisionPhase,
-  type SupervisionReport,
-} from "../supervision/index.js";
-import { terminateSessionHost } from "../api/terminate.js";
+} from "../supervision/state.js";
+import type {
+  ObservationHealth,
+  SupervisionPhase,
+  SupervisionReport,
+} from "../supervision/types.js";
+import { terminateSessionHost } from "../api/lifecycle/terminate.js";
 import { AfterEffectsError } from "../api/errors.js";
 import {
   TERMINATE_PERMIT,
@@ -46,7 +48,7 @@ import {
   inspectAction,
   nextAction,
   type NextAction,
-} from "../supervision/next-actions.js";
+} from "../supervision/plan/next-actions.js";
 import { errorMessage } from "../errors.js";
 import { buildEnvelope, type CliEnvelope } from "./envelope.js";
 import { EXIT, type ExitCode } from "./exit-code.js";

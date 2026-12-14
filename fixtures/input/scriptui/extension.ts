@@ -1,5 +1,5 @@
 /**
- * ae-a8n IME input fixture — ScriptUI surface (specs/ime-input/spec.md
+ * ae-a8n IME input fixture — ScriptUI surface (specs/ime-input.md
  * §4.3 Tier-2, §8 "Fixture code"; issue #375, parent #344 / program #337).
  *
  * A consumer-style `HostExtension` module (same contract as
@@ -22,7 +22,7 @@
  * Method sources are ES3 function expressions: no closures over Node
  * state, no ES5+ syntax — they run inside After Effects.
  */
-import type { HostExtension } from "../../../src/extensions/manifest.js";
+import type { HostExtension } from "../../../src/extension-manifest.js";
 
 const STATE_KEY = "__a8nInputFixtureScriptui";
 

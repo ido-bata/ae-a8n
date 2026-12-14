@@ -1,9 +1,9 @@
 /**
  * Honest input capability reporting (spec §7, #371/#372).
  *
- * The macOS helpers landed in #372 (`scripts/isolated-session/input-*.swift`
+ * The macOS helpers landed in #372 (`scripts/isolated-session/swift/hid/input-*.swift`
  * + `src/input/darwin.ts`) and the Windows helpers in #373
- * (`src/platform/windows/input-*-script.ts` + `input.ts`): they exist,
+ * (`src/platform/windows/input/*-script.ts` + `input.ts`): they exist,
  * compile, and pass argument validation tests — `implemented`/
  * `automated test` — but every mutation path still sits behind the
  * closed gate and real delivery is unverified on both OSes (no real
@@ -82,7 +82,7 @@ const CLOSED_REASON =
   "logic are implemented and fake-tested, delivery is not proven";
 
 const DARWIN_HELPER_REASON =
-  "macOS helpers implemented (#372): scripts/isolated-session/input-*.swift " +
+  "macOS helpers implemented (#372): scripts/isolated-session/swift/hid/input-*.swift " +
   "+ src/input/darwin.ts over runInSession — compile/validation tested, " +
   "real delivery unverified, gate closed";
 
@@ -111,7 +111,7 @@ export function inputCapabilities(
     return caps;
   }
   // #373 landed the Windows delivery helpers (`src/platform/windows/
-  // input-*-script.ts` + `input.ts`): SendInput key/text/mouse posting,
+  // input/*-script.ts` + `input.ts`): SendInput key/text/mouse posting,
   // Win32 clipboard, TSF profile query/activate, and GetGUIThreadInfo +
   // UIA focus readback/request. They are `implemented` +
   // `automated test` (script validation, fake-channel behavior) —
@@ -129,7 +129,7 @@ export function inputCapabilities(
       reason:
         "GetGUIThreadInfo + UIA FocusedElement readback and a UIA " +
         "SetFocus/SetForegroundWindow request exist in " +
-        "src/platform/windows/input-focus-script.ts, fake-channel " +
+        "src/platform/windows/input/focus-script.ts, fake-channel " +
         "tested; delivery and UIPI/foreground-lock behavior are " +
         "unverified — no Windows host lane",
     },
@@ -139,7 +139,7 @@ export function inputCapabilities(
       gate: "closed",
       reason:
         "SendInput VK/scan/KEYEVENTF posting exists in " +
-        "src/platform/windows/input-send-script.ts with modifier " +
+        "src/platform/windows/input/send-script.ts with modifier " +
         "readback; UIPI/integrity interaction and real delivery are " +
         "unverified — no Windows host lane",
     },
@@ -177,7 +177,7 @@ export function inputCapabilities(
       gate: "closed",
       reason:
         "Win32 clipboard read/write exists in " +
-        "src/platform/windows/input-clipboard-script.ts with " +
+        "src/platform/windows/input/clipboard-script.ts with " +
         "save/restore records; only the text flavor is restorable and " +
         "shared-state authorization still gates it",
     },
@@ -197,7 +197,7 @@ export function inputCapabilities(
       gate: "closed",
       reason:
         "TSF ITfInputProcessorProfileMgr query/list/activate/" +
-        "deactivate exists in src/platform/windows/input-ime-script.ts " +
+        "deactivate exists in src/platform/windows/input/ime-script.ts " +
         "(COM interop, GUIDs per msctf.idl); a machine without a " +
         "Japanese IME reports unavailable — needs-human until a real " +
         "host answers, and activation behavior is unverified",

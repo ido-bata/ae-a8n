@@ -1,11 +1,11 @@
 /**
  * macOS delivery for the input contract (#372,
- * `specs/ime-input/spec.md` §5–§7, parent #344 / program #337).
+ * `specs/ime-input.md` §5–§7, parent #344 / program #337).
  *
  * This module is the darwin half of `src/input/`: it turns the
  * `InputPoster` / `InputClipboardOps` / `InputImeOps` / `InputFocusOps`
  * ports that `runInputPlan` injects into calls to the compiled helpers
- * in `scripts/isolated-session/` (`input-post`, `input-clipboard`,
+ * in `scripts/isolated-session/swift/hid/` (`input-post`, `input-clipboard`,
  * `input-source`, `input-focus`), executed inside the target session via
  * `runInSession` — the same boundary `gui-recovery` uses.
  *
@@ -18,10 +18,11 @@
  *     today) → the three-step focus proof BEFORE the first post. Nothing
  *     in this file checks the gate itself; do not call the ops
  *     directly from a mutation path.
- *   - `requestFocus` is intentionally unimplemented: #372 ships focus
- *     *readback* only. Any session-stream op will therefore refuse
- *     `focus-unproven` until a focus-request channel lands — that is
- *     the honest fail-closed state, not a bug.
+ *   - `requestFocus` activates the target app and sets window/element
+ *     AX focus through `input-focus request` (#657). The helper's
+ *     receipt is evidence only — `proveSessionStreamFocus` still
+ *     decides on its own readback, and every mutation class stays
+ *     refused by `inputMutationGate()` today.
  *   - `CGEventPostToPid` (`to-pid`) exists in the helper for the T001
  *     experiment but is deliberately NOT exposed on the poster: its IME
  *     pass-through behavior is unverified, and the contract has no
@@ -43,11 +44,12 @@ import { join } from "node:path";
 import {
   runInSession,
   type MacSession,
-} from "../driver/mac-session.js";
+} from "../driver/runtime/mac-session.js";
 import type { InputFocusOps } from "./focus.js";
 import type { InputClipboardOps, InputImeOps } from "./runner.js";
 import type {
   ClipboardSnapshot,
+  ExpectedFocus,
   FocusHolder,
   InputMouseEvent,
   InputPoster,
@@ -84,7 +86,7 @@ export type DarwinInputExec = (
 /**
  * The production exec: `runInSession` against a directory of compiled
  * helpers. The helpers must be built first (`swiftc -O` per
- * `scripts/isolated-session/input-*.swift`); this adapter never compiles
+ * `scripts/isolated-session/swift/hid/input-*.swift`); this adapter never compiles
  * or downloads anything itself.
  */
 export function sessionInputExec(options: {
@@ -415,11 +417,56 @@ export function darwinImeAvailability(
 // MARK: - InputFocusOps
 
 /**
- * Focus readback via `input-focus read`. `requestFocus` throws: #372
- * ships readback only, so session-stream ops refuse `focus-unproven`
- * rather than posting into an unproven holder.
+ * The `input-focus request` receipt: what the helper says it set.
+ * Evidence only — `proveSessionStreamFocus` re-reads the holder and
+ * stays the verdict (spec §5.3).
+ */
+type FocusRequestReceipt = {
+  readonly activated?: unknown;
+  readonly elementSet?: unknown;
+};
+
+/**
+ * Focus readback via `input-focus read`; request via `input-focus
+ * request` (#657): activate the app, set the main window's
+ * AXMain/AXFocused, and — when `expected.element` names an elementPath —
+ * set that element's AXFocused. A receipt that does not confirm the
+ * request throws `DarwinInputError`, which the proof maps to
+ * `focus-unproven` before anything posts.
+ *
+ * `restoreFocus` re-activates the previous holder's pid — pid-level
+ * granularity only: which element inside that app held focus is not
+ * restored, and the cleanup record says so through the same receipt
+ * contract rather than claiming element-level restore.
  */
 export function darwinFocusOps(exec: DarwinInputExec): InputFocusOps {
+  const request = (pid: number, element: string | null): void => {
+    if (!Number.isInteger(pid) || pid <= 0) {
+      throw new DarwinInputError("input-focus", 2, "request expects a positive integer pid");
+    }
+    const args = ["request", "--pid", String(pid)];
+    if (element !== null) {
+      args.push("--element", element);
+    }
+    const result = run(exec, "input-focus", args);
+    const parsed = parseJson<FocusRequestReceipt>("input-focus", result.stdout);
+    if (parsed.activated !== true) {
+      throw new DarwinInputError(
+        "input-focus",
+        1,
+        "the helper receipt does not confirm app activation — " +
+          "refusing rather than posting into an unproven holder",
+      );
+    }
+    if (element !== null && parsed.elementSet !== true) {
+      throw new DarwinInputError(
+        "input-focus",
+        1,
+        "the helper receipt does not confirm the element AXFocused set — " +
+          "refusing rather than posting into an unproven element",
+      );
+    }
+  };
   return {
     readFocusHolder() {
       const result = run(exec, "input-focus", ["read"]);
@@ -438,14 +485,11 @@ export function darwinFocusOps(exec: DarwinInputExec): InputFocusOps {
       };
       return holder;
     },
-    requestFocus() {
-      throw new DarwinInputError(
-        "input-focus",
-        2,
-        "focus request is not implemented on darwin in this slice " +
-          "(#372 ships readback only); session-stream ops will refuse " +
-          "focus-unproven — fail-closed by design",
-      );
+    requestFocus(expected: ExpectedFocus) {
+      request(expected.pid, expected.element);
+    },
+    restoreFocus(holder: FocusHolder) {
+      request(holder.pid, null);
     },
   };
 }
@@ -454,7 +498,7 @@ export function darwinFocusOps(exec: DarwinInputExec): InputFocusOps {
 
 /**
  * One CGEvent mouse click through `input-mouse` — the context-menu
- * right-click vehicle (#368, `specs/workspace-editing/spec.md` §9).
+ * right-click vehicle (#368, `specs/workspace-editing.md` §9).
  * Deliberately NOT part of `InputPoster`: the input contract's mouse
  * taxonomy (drag/scroll/hover) is B-IME's and stays absent here; this
  * is the single click channel the workspace context-menu slice needs.
@@ -523,7 +567,7 @@ export function darwinMouseClickToPid(
 
 /**
  * The `input-drag` vehicle channels for the drag-drop contract (#422,
- * `specs/workspace-editing/spec.md` §9). Deliberately NOT part of
+ * `specs/workspace-editing.md` §9). Deliberately NOT part of
  * `InputPoster`: these post real drags — `press`/`move`/`release` are
  * one CGEvent segment each so the controller can re-check the census
  * between them, and `filedrag` runs the whole NSDraggingSession
@@ -632,6 +676,122 @@ export function darwinDragChannels(
       }
       return { verdict, operation };
     },
+  };
+}
+
+// MARK: - Atomic segmented drag (timeline scrub, #603)
+
+export type SegmentedDragPoint = { readonly x: number; readonly y: number };
+
+/**
+ * The topmost-window probe the segmented drag re-checks between
+ * segments — same contract as the drag-drop `topmostAt` gate: the
+ * z-order answer at a global point, `null` when nothing covers it,
+ * throw when the census cannot answer (fail-closed).
+ */
+export type SegmentedDragTopmost = (
+  point: SegmentedDragPoint,
+) => { readonly pid: number } | null;
+
+/**
+ * Composes the segmented `input-drag` channels into one atomic drag —
+ * press, interpolated moves, release — for callers whose contract is a
+ * single `drag(from, to)` (the timeline scrub vehicle, #603). The
+ * safety shape mirrors the drag-drop element drags (spec §10): the
+ * topmost census window at every segment point must belong to the
+ * owned pid, and a foreign topmost aborts the gesture.
+ *
+ * Verdict contract for the caller:
+ *   - resolves `true` — every segment posted (`performed` receipts);
+ *   - resolves `false` — provable non-post: the pre-press census check
+ *     failed or `press` reported `not-performed`; nothing was dragged;
+ *   - throws — the outcome is unknown or the gesture was aborted
+ *     mid-drag (a best-effort release at the last verified point is
+ *     attempted first). Callers must treat a throw as `indeterminate`
+ *     and never resend blindly.
+ */
+export function darwinSegmentedDrag(options: {
+  readonly channels: Pick<DarwinDragChannels, "press" | "move" | "release">;
+  readonly topmostAt: SegmentedDragTopmost;
+  readonly ownedPid: number;
+  /** Interpolated move segments between press and release. Default 10. */
+  readonly segments?: number;
+}): (from: SegmentedDragPoint, to: SegmentedDragPoint) => Promise<boolean> {
+  const { channels, topmostAt, ownedPid } = options;
+  const segments = Math.max(1, Math.floor(options.segments ?? 10));
+
+  const topmostPid = (point: SegmentedDragPoint): number | null | "error" => {
+    try {
+      return topmostAt(point)?.pid ?? null;
+    } catch {
+      return "error";
+    }
+  };
+
+  const requireOwnedTopmost = (point: SegmentedDragPoint, phase: string): void => {
+    const pid = topmostPid(point);
+    if (pid === "error" || pid === null || pid !== ownedPid) {
+      throw new Error(
+        `segmented drag ${phase} at ${point.x},${point.y}: topmost window is ` +
+          `${pid === "error" ? "unverifiable (census failed)" : `pid ${pid ?? "none"}`}, ` +
+          `not the owned pid ${ownedPid}`,
+      );
+    }
+  };
+
+  const verdict = async (
+    action: "move" | "release",
+    point: SegmentedDragPoint,
+  ): Promise<void> => {
+    const v = await Promise.resolve(channels[action](point));
+    if (v !== "performed") {
+      throw new Error(`input-drag ${action} verdict ${v} at ${point.x},${point.y}`);
+    }
+  };
+
+  return async (from, to) => {
+    // Pre-press: a failed census check or foreign topmost is a provable
+    // non-post — nothing has been dragged yet, so `false` (refused) is
+    // honest and retryable.
+    const pre = topmostPid(from);
+    if (pre === "error" || pre === null || pre !== ownedPid) {
+      return false;
+    }
+
+    let lastVerified = from;
+    try {
+      // `press` reporting not-performed means the drag session never
+      // began — a provable non-post even inside the try.
+      const pressed = await Promise.resolve(channels.press(from));
+      if (pressed === "not-performed") {
+        return false;
+      }
+      if (pressed !== "performed") {
+        throw new Error(`input-drag press verdict ${pressed} at ${from.x},${from.y}`);
+      }
+      for (let i = 1; i <= segments; i += 1) {
+        const t = i / segments;
+        const point = {
+          x: from.x + (to.x - from.x) * t,
+          y: from.y + (to.y - from.y) * t,
+        };
+        requireOwnedTopmost(point, `segment ${i}`);
+        await verdict("move", point);
+        lastVerified = point;
+      }
+      requireOwnedTopmost(to, "release");
+      await verdict("release", to);
+      return true;
+    } catch (error) {
+      // The button may still be down — release at the last verified
+      // owned point so no drag is left hanging, then report unknown.
+      try {
+        await Promise.resolve(channels.release(lastVerified));
+      } catch {
+        // Release failure is folded into the indeterminate report.
+      }
+      throw error;
+    }
   };
 }
 

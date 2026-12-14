@@ -1,6 +1,6 @@
 /**
  * Comp-view operation orchestration (#367,
- * `specs/workspace-editing/spec.md` §12 W4+ deferred list "comp-view
+ * `specs/workspace-editing.md` §12 W4+ deferred list "comp-view
  * pan/zoom"). Platform-neutral: pane resolution arrives through the
  * injected `DockedPaneObserver` (#361), mouse delivery through
  * `CompViewMouseOps`, the evidence oracle through `CompViewCaptureOps`,
@@ -42,13 +42,19 @@
 import { randomUUID } from "node:crypto";
 
 import { PanelError } from "../panels/types.js";
-import type { DockedPaneObserver } from "../panels/docked/index.js";
+import type {
+  DockedPaneObserver,
+} from "../panels/docked/observer.js";
 import type {
   DockedPaneLocator,
   DockedPaneResolution,
-} from "../panels/docked/index.js";
-import { resolveAxPath } from "../panels/docked/index.js";
-import type { DockedAxNode } from "../panels/docked/index.js";
+} from "../panels/docked/resolve.js";
+import {
+  resolveAxPath,
+} from "../panels/docked/ax-node.js";
+import type {
+  DockedAxNode,
+} from "../panels/docked/ax-node.js";
 import type { PanelFrame } from "../panels/types.js";
 import { inputAuthorizationVerdict } from "../input/gate.js";
 import { INPUT_OPERATION_GATES } from "../input/types.js";

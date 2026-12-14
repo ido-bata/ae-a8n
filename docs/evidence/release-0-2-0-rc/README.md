@@ -183,7 +183,7 @@ shasum -a 1 ido-bata-ae-a8n-0.2.0.tgz   # → 記録値と一致
 
 # 2. 受入 channel を prepare（consumer extension の packaged host script を
 #    stage し、activate.jsx を生成。人間の activation はまだ）
-node scripts/check-dispatcher-acceptance.js \
+node scripts/check/dispatcher-acceptance.js \
   --prepare-only \
   --channel-dir /absolute/path/dedicated-channel \
   --install-dir "/Applications/Adobe After Effects 2026"
@@ -204,7 +204,7 @@ node dist/cli.js dispatcher status --channel-dir /absolute/path/dedicated-channe
 
 # 5. consumer 受入 real lane を実行（pack→clean install→全 scenario。
 #    人間の activation 待ちは A8N_ACCEPTANCE_WAIT_MS で調整可・既定10分）
-node scripts/check-dispatcher-acceptance.js \
+node scripts/check/dispatcher-acceptance.js \
   --project /absolute/path/fixture.aep \
   --channel-dir /absolute/path/dedicated-channel \
   --install-dir "/Applications/Adobe After Effects 2026"
