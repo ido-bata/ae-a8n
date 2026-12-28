@@ -17,6 +17,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { chmodSync, lstatSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { auditedOutcome, watchdogStatus } from "./terminal-job.mjs";
 export { diffSessionPersistence, sessionPersistenceSnapshot } from "./terminal-job.mjs";
 
