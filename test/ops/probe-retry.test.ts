@@ -141,7 +141,12 @@ describe("readiness probe retry (#631)", () => {
 
   it("gives up once the readiness budget is spent, with retry evidence preserved", async () => {
     const transport = new FlakyDeliveryTransport(1_000, () => deliveryError(-609));
-    const driver = makeDriver(transport, { readinessTimeoutMs: 120, probeRetryPollMs: 10 });
+    // Each retry cycle costs a poll sleep plus a delivery round-trip; on
+    // Windows the timer granularity alone is ~15.6ms, so a 120ms budget
+    // can fit fewer than the three attempts this test asserts (#680).
+    // 500ms leaves the asserted count deterministic on a loaded runner
+    // while still expiring inside the test.
+    const driver = makeDriver(transport, { readinessTimeoutMs: 500, probeRetryPollMs: 10 });
 
     const error = (await driver.start().catch((thrown: unknown) => thrown)) as Error;
 

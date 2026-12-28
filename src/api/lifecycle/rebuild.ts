@@ -809,6 +809,11 @@ export async function openRebuiltSession(
     },
   });
 
+  // Trace rows are queued writes; the rebuild record above is the last one
+  // this call adds, so flush before returning — a caller that cleans the
+  // session root must not race an in-flight append (#680).
+  await opened.session.trace.writes?.drainUntil(performance.now() + 1_000);
+
   return {
     ...opened,
     rebuild: {

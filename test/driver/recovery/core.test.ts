@@ -117,14 +117,21 @@ class BlockedTransport implements HostTransport {
  * already spent.
  */
 class StallingTransport extends BlockedTransport {
+  readonly #stallMs: number;
+
+  constructor(stallMs: number) {
+    super();
+    this.#stallMs = stallMs;
+  }
+
   override invoke(_entryScriptPath: string, _options?: InvokeOptions): Promise<void> {
     this.invocations += 1;
     const inbox = join(root, "inbox");
     const file = readdirSync(inbox).find((name) => name.endsWith(".request.json"));
     this.pendingId = file === undefined ? null : file.replace(".request.json", "");
-    // Block the loop well past the driver's 200ms default timeout. The
-    // deadline timer is due mid-wait but cannot run until this returns.
-    const until = Date.now() + 500;
+    // Block the loop well past the driver's call budget. The deadline
+    // timer is due mid-wait but cannot run until this returns.
+    const until = Date.now() + this.#stallMs;
     while (Date.now() < until) {
       /* spin */
     }
@@ -142,7 +149,13 @@ function startDriver(transport: HostTransport, recovery?: HostRecovery): AeDrive
     transport,
     sessionRoot: root,
     trace,
-    defaultTimeoutMs: 200,
+    // The dispatch budget covers queue, send and response phases (#675), so
+    // it must also absorb pre-dispatch scheduling jitter: on a loaded CI
+    // runner the request/bootstrap writes alone can exceed a few hundred
+    // ms, which would surface ScriptNotSentError instead of the timeout
+    // under test. 1s leaves that margin while the blocked host still never
+    // answers inside it.
+    defaultTimeoutMs: 1_000,
     ...(recovery === undefined ? {} : { recovery, recoveryGraceMs: 800 }),
   });
   return driver;
@@ -305,7 +318,10 @@ describe("a timeout followed by a recovery", () => {
     // only runs once the result file already exists. The timeout must
     // still surface — the late result is reconciled through recovery,
     // never silently adopted as a plain `ok`.
-    const transport = new StallingTransport();
+    // The stall must clear the driver's 1s dispatch budget with margin —
+    // the budget also covers pre-dispatch jitter on a loaded runner —
+    // while the result still lands after it (#680).
+    const transport = new StallingTransport(3_000);
     const driver = startDriver(transport);
     await expect(driver.call("app.info", {})).rejects.toBeInstanceOf(TimeoutError);
     expect(transport.invocations).toBe(1);

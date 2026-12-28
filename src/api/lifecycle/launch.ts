@@ -448,8 +448,12 @@ export async function openAfterEffects(
   let recovery: HostRecovery | undefined;
   let expectedModalsActive = false;
   const recoverOption = sessionOption?.recover;
-  const recoveryUnavailable = (reason: string): void => {
+  const recoveryUnavailable = async (reason: string): Promise<void> => {
     if (recoverOption === true) {
+      // Trace rows are queued writes; flush them before the refusal
+      // returns so a caller that cleans the session root cannot race an
+      // in-flight append.
+      await trace.writes?.drainUntil(performance.now() + 1_000);
       throw new AfterEffectsError(`${reason} Nothing was started.`, op);
     }
     trace.record("session.recovery", "error", 0, {
@@ -467,7 +471,7 @@ export async function openAfterEffects(
       // only what the measured-class policy allows (today: nothing).
       const sessionId = measureWindowsSessionId();
       if (sessionId === null) {
-        recoveryUnavailable(
+        await recoveryUnavailable(
           "session.recover: this process's interactive session could not be measured, so " +
             "there is no proven desktop to recover in.",
         );
@@ -513,7 +517,7 @@ export async function openAfterEffects(
           }
         }
       } catch (error) {
-        recoveryUnavailable(errorMessage(error));
+        await recoveryUnavailable(errorMessage(error));
       }
       if (targetSession !== null) {
         recovery = createHostRecovery({
@@ -560,6 +564,7 @@ export async function openAfterEffects(
       source = readFileSync(hostScript, "utf-8");
     } catch (error) {
       const reason = errorMessage(error);
+      await trace.writes?.drainUntil(performance.now() + 1_000);
       throw new AfterEffectsError(
         `host script not readable: ${hostScript} (${reason})`,
         op,
@@ -567,6 +572,7 @@ export async function openAfterEffects(
     }
     const declared = readExtensionHeader(source);
     if (declared === null) {
+      await trace.writes?.drainUntil(performance.now() + 1_000);
       throw new AfterEffectsError(
         `${hostScript} was not built by "ae-a8n extension build"; ` +
           "its header names no extension contract, so nothing was started",
@@ -657,6 +663,10 @@ export async function openAfterEffects(
   try {
     probe = await driver.start();
   } catch (error) {
+    // The failed start already queued its trace rows; flush them before
+    // this launch settles — on every exit below — so a caller that cleans
+    // the session root cannot race an in-flight append (#680).
+    await trace.writes?.drainUntil(performance.now() + 1_000);
     if (attach !== undefined) {
       throw attachStartFailure(op, error);
     }
@@ -678,8 +688,13 @@ export async function openAfterEffects(
   if (env !== undefined) {
     // Never change the env of an AE someone else is running
     // without the consumer's explicit grant (#145).
-    requireAuthorized(session, "session.hostEnv", "hostEnv");
-    await session.call("session.hostEnv", "app.setEnvironment", { variables: env });
+    try {
+      requireAuthorized(session, "session.hostEnv", "hostEnv");
+      await session.call("session.hostEnv", "app.setEnvironment", { variables: env });
+    } catch (error) {
+      await trace.writes?.drainUntil(performance.now() + 1_000);
+      throw error;
+    }
   }
   // On the dispatcher transport the exposed set is what the heartbeat
   // reported as actually registered inside After Effects (#146) — which
@@ -691,6 +706,7 @@ export async function openAfterEffects(
       // launch() verified the staged manifest against the heartbeat, so a
       // missing bound set means the verification never ran — fail closed
       // rather than expose the staged declaration as if it were active.
+      await trace.writes?.drainUntil(performance.now() + 1_000);
       throw new AfterEffectsError(
         "the dispatcher session bound without a verified extension set; nothing was started",
         op,
