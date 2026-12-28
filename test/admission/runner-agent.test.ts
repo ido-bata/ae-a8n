@@ -85,14 +85,28 @@ describe.skipIf(process.platform === "win32")("runner-agent independent deadline
       consoleUid: 0,
     });
     const result = await readResult(resultPath);
-    expect(result["ok"]).toBe(true);
+    expect(result["stdout"]).toBe("fixture-ok\n");
+    const { persisted } = result["containment"] as { persisted: unknown[] };
+    expect(Array.isArray(persisted)).toBe(true);
+    // A completed child is not proof that host audit surfaces were readable.
+    if (persisted.length === 0) {
+      expect(result).toMatchObject({ ok: true, exitCode: 0, quarantine: false });
+    } else {
+      expect(result).toMatchObject({ ok: false, exitCode: 1, quarantine: true });
+    }
     const deadline = result["deadline"] as Record<string, unknown>;
     expect(deadline["budgetMs"]).toBe(10_000);
     const verdict = deadline["watchdog"] as Record<string, unknown> | null;
     expect(verdict).not.toBeNull();
     expect(verdict?.["outcome"]).toBe("completed");
     expect(verdict?.["residual"]).toBe("zero");
-    expect(verdict?.["target"]).toMatchObject({ pgid: expect.any(Number) });
+    const binding = deadline["binding"] as { nonce: string; watchdogPid: number; pgid: number };
+    expect(binding).toMatchObject({ nonce: expect.any(String), watchdogPid: expect.any(Number), pgid: expect.any(Number) });
+    expect(verdict).toMatchObject({
+      nonce: binding.nonce,
+      watchdogPid: binding.watchdogPid,
+      target: { pgid: binding.pgid },
+    });
   }, 30_000);
 
   it("hung job: T fires, the process group is killed, verdict is timeout-terminated", async () => {
@@ -116,14 +130,16 @@ describe.skipIf(process.platform === "win32")("runner-agent independent deadline
       consoleUid: 0,
     });
     const result = await readResult(resultPath);
-    expect(result["timedOut"]).toBe(true);
+    expect(result).toMatchObject({ ok: false, timedOut: true, exitCode: 124 });
     const deadline = result["deadline"] as Record<string, unknown>;
     const verdict = deadline["watchdog"] as Record<string, unknown> | null;
     expect(verdict).not.toBeNull();
     // Which side of the done-marker/T-timer race wrote the verdict is
-    // timing-dependent; what must hold is that the enforcer ran, the
-    // group is proven empty, and no deadline was missed or spawn lost.
+    // timing-dependent. Pending cleanup is never a clean closure.
     expect(["completed", "timeout-terminated", "cleanup-pending"]).toContain(verdict?.["outcome"]);
+    if (verdict?.["outcome"] === "cleanup-pending") {
+      expect(result["quarantine"]).toBe(true);
+    }
     expect(verdict?.["residual"]).toBe("zero");
     // The spawned sleeps must actually be gone — residual zero is the
     // watchdog's own probe, and this is the independent host check.

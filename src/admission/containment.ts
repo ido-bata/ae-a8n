@@ -34,8 +34,8 @@
 import type { RouteBackend, RouteContainment } from "./routes.js";
 
 export type ContainmentVerdict =
-  /** The declared containment can be enforced for this route's scope. */
-  | "enforced"
+  /** Platform match only; no process has been created or contained. */
+  | "candidate"
   /** Partial containment — admissible only for the narrowed scope stated. */
   | "partial"
   /** Cannot be proven enforceable — route must stay BLOCKED. */
@@ -108,7 +108,7 @@ export function assessContainment(
     case "cgroup-v2":
       return platform === "linux"
         ? {
-            verdict: "enforced",
+            verdict: "candidate",
             detail:
               "delegated cgroup v2 with migration denied + cgroup.kill is " +
               "the contract's preferred Linux mechanism — enforcement still " +
@@ -121,7 +121,7 @@ export function assessContainment(
     case "job-object":
       return platform === "win32"
         ? {
-            verdict: "enforced",
+            verdict: "candidate",
             detail:
               "Job Object with KILL_ON_JOB_CLOSE + breakaway prevention is " +
               "the contract's preferred Windows mechanism — enforcement " +

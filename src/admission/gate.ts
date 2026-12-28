@@ -1,20 +1,18 @@
 /**
  * Route admission gate for the execution boundary (#641 D03).
  *
- * One gate per execution attempt. It combines the three contract
- * halves that must hold *before* launch:
+ * A record check alone cannot grant permission to launch a process.
+ * The gate checks:
  *
  *   1. route record admission (`admitRoute`) — owner/scope/version/
  *      platform/qualification, fail-closed on anything missing;
  *   2. containment assessment (`assessContainment`) — the declared
  *      boundary must actually be enforceable for this backend+platform;
  *   3. quarantine — a residual or unverifiable closure on any attempt
- *      quarantines the gate; re-admission takes explicit reconcile.
+ *      quarantines the gate; this local record cannot release the target.
  *
- * The gate also owns the deadline enforcer lifecycle for admitted
- * routes: `begin` returns a `DeadlineEnforcer` the caller must wire to
- * its terminate/residual effects, and `recordClosure` feeds the
- * contract's residual taxonomy back into quarantine.
+ * A process-backed route needs an executor that owns creation and
+ * termination, not an admission result followed by an unrelated spawn.
  */
 
 import { dirname, join } from "node:path";
@@ -106,11 +104,20 @@ export class RouteGate {
         `containment not enforceable: ${containment.detail}`,
       );
     }
-    return { route: admission.route, containment };
+    // Bind the no-process exemption to the actual in-process entrypoint.
+    // In particular, AfterFX.exe -r can forward to an existing instance
+    // outside a Job Object even if the forwarding process is a member.
+    const route = admission.route;
+    if (route.id !== "runner-fake-host" || route.backend !== "fake-host" ||
+        route.entrypoint !== "src/testing/" || route.owner !== "ae-a8n" ||
+        route.containment !== "none" || route.allowlist.length !== 0) {
+      throw new RouteAdmissionError(routeId, "no launch-bound executor for this workload");
+    }
+    return { route, containment };
   }
 
   /**
-   * Arm the independent deadline enforcer for an admitted route. The
+   * Arm the in-process timer (not independent launch enforcement). The
    * caller supplies the terminate effect (owned-population kill) and
    * residual probe (zero-membership verification); both are owned by
    * the execution boundary, never by target code.
@@ -146,8 +153,4 @@ export class RouteGate {
     }
   }
 
-  /** Operator reconciliation after the residual population is resolved. */
-  reconcile(): void {
-    this.#quarantineReason = undefined;
-  }
 }

@@ -16,9 +16,10 @@
  * disagree with the same fact reported by the other.
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, lstatSync, mkdirSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, lstatSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { auditedOutcome, watchdogStatus } from "./terminal-job.mjs";
+export { diffSessionPersistence, sessionPersistenceSnapshot } from "./terminal-job.mjs";
 
 // System-wide macOS exchange directory, never the console user's home.
 export const SHARED_SESSION_ROOT = join("/Users/Shared", "ae-a8n");
@@ -836,7 +837,7 @@ export function parseTerminalResult(text) {
   for (const line of String(text).split("\n")) {
     const match = /^([a-z]+)=(.*)$/.exec(line.trim());
     if (match !== null) {
-      fields.set(match[1], match[2]);
+      fields.set(match[1], fields.has(match[1]) ? "" : match[2]);
     }
   }
   const uidText = fields.get("uid") ?? "";
@@ -851,7 +852,8 @@ export function parseTerminalResult(text) {
   const exitCode = number(exitText);
   const onConsole = fields.get("onconsole");
   const asidKnown = asidText.trim().length > 0 && Number.isInteger(asid);
-  const persistedCount = number(persistedText);
+  const persistedCount = /^(?:0|[1-9]\d*)$/.test(persistedText) ? Number(persistedText) : null;
+  const audit = auditedOutcome(exitCode, persistedCount, fields.get("watchdog"));
   return {
     // A file the controller has just seen is not necessarily a whole file:
     // the job publishes it by rename, but a reader can still catch an older
@@ -867,110 +869,18 @@ export function parseTerminalResult(text) {
     username: fields.get("username") ?? "unknown",
     asid: asidKnown ? asid : null,
     onConsole: onConsole === "1",
-    exitCode: Number.isInteger(exitCode) ? exitCode : 1,
+    exitCode: audit.exitCode || (fields.get("quarantine") === "0" ? 0 : 1),
+    quarantine: audit.quarantine || fields.get("quarantine") !== "0",
     // Persistence findings the in-session runner's audit counted. Absent
     // (older DONE files, other substrates) or unparseable reads as null —
     // unknown, not zero; only an explicit `persisted=N` is a real count.
-    persisted: Number.isInteger(persistedCount) && persistedCount >= 0 ? persistedCount : null,
+    persisted: Number.isSafeInteger(persistedCount) ? persistedCount : null,
   };
 }
 
 
-// ---------------------------------------------------------------------------
-// Persistence audit — what the process-group watchdog cannot see.
-//
-// The deadline enforcer kills the owned process group at T and verifies
-// residuals at D, but a payload that registered a launchd service
-// (`launchctl bootstrap`, a dropped LaunchAgent, a crontab line) survives
-// everything: launchd revives it after the kill, after logout, after
-// reboot. That is the containment escape the T/D contract does not cover,
-// so the in-session runners snapshot the persistence surfaces before the
-// payload spawns and diff them after it settles. Findings are reported as
-// "appeared during the window" — honest evidence for review, not a
-// proven payload attribution and not a retroactive kill.
-// ---------------------------------------------------------------------------
-
-/** The account's home as the OS reports it — the LaunchAgents parent. */
-function userHome() {
-  try {
-    return homedir();
-  } catch {
-    return null;
-  }
-}
-
-function captureText(argv, exec) {
-  try {
-    return exec(argv[0], argv.slice(1), {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 10_000,
-    }).trim();
-  } catch {
-    // Unreadable is data too: null, never an empty string that could be
-    // mistaken for "the surface is clean".
-    return null;
-  }
-}
-
-/**
- * The persistence surfaces a same-uid payload could leave behind:
- * launchd service labels in this session's gui domain, LaunchAgents the
- * account owns, and the account's crontab. `exec` and `home` are
- * injectable so the rule is testable without a session.
- */
-export function sessionPersistenceSnapshot({ exec = execFileSync, home } = {}) {
-  const resolvedHome = home ?? userHome();
-  const launchctlRaw = captureText(["launchctl", "list"], exec);
-  const launchctl =
-    launchctlRaw === null
-      ? null
-      : launchctlRaw
-          .split("\n")
-          .map((line) => line.trim().split(/\s+/).pop())
-          .filter((label) => typeof label === "string" && label.length > 0)
-          .sort();
-  let launchAgents = null;
-  try {
-    launchAgents = readdirSync(join(resolvedHome, "Library", "LaunchAgents")).sort();
-  } catch {
-    // No LaunchAgents directory is itself a fact; null keeps "unreadable"
-    // distinct from "empty".
-  }
-  return {
-    launchctl,
-    launchAgents,
-    crontab: captureText(["crontab", "-l"], exec),
-  };
-}
-
-/**
- * Entries present in `after` but not `before`. A surface unreadable on
- * either side yields no findings for that surface — absence of evidence
- * is reported by the null fields themselves, not converted into a pass.
- */
-export function diffSessionPersistence(before, after) {
-  const findings = [];
-  const added = (kind, beforeNames, afterNames) => {
-    if (!Array.isArray(beforeNames) || !Array.isArray(afterNames)) {
-      return;
-    }
-    for (const name of afterNames) {
-      if (!beforeNames.includes(name)) {
-        findings.push({ kind, name });
-      }
-    }
-  };
-  added("launchctl", before.launchctl, after.launchctl);
-  added("launchAgents", before.launchAgents, after.launchAgents);
-  if (
-    before.crontab !== null &&
-    after.crontab !== null &&
-    before.crontab !== after.crontab
-  ) {
-    findings.push({ kind: "crontab", name: "crontab content changed" });
-  } else if (before.crontab === null && after.crontab !== null && after.crontab.length > 0) {
-    findings.push({ kind: "crontab", name: "crontab installed" });
-  }
-  return findings;
+/** A runner refusal or a nonzero child status cannot become success. */
+export function auditedAgentOutcome(exit, persisted, deadline) {
+  const count = Array.isArray(persisted) ? persisted.length : null;
+  return auditedOutcome(exit, count, watchdogStatus(deadline));
 }

@@ -258,7 +258,7 @@ function runOffstage(options) {
  * The job writes down which session it ran in; the controller believes that
  * account only when it names the session it asked for.
  */
-export function runTerminal(options, targetUid) {
+function runTerminal(options, targetUid) {
   const root = resolve(options.root);
   const jobs = join(root, "jobs");
   const results = join(root, "results");
@@ -374,15 +374,10 @@ export function runTerminal(options, targetUid) {
         `[ae-a8n] the job finished in ${outcome.username}'s session (uid ${outcome.uid}, asid ${outcome.asid}), ` +
           `exit ${outcome.exitCode}\n`,
       );
-      if (typeof outcome.persisted === "number" && outcome.persisted > 0) {
-        // The watchdog killed the process group, but the persistence
-        // audit found surfaces that gained entries during the window —
-        // launchd can revive what the kill cannot see. Say so loudly;
-        // the detail is in probe/<id>.persisted.json.
+      if (outcome.quarantine) {
         process.stderr.write(
-          `[ae-a8n] WARNING: the job left ${outcome.persisted} persistence finding(s) ` +
-            "(launchd service / LaunchAgent / crontab appeared during the run). " +
-            "Inspect probe/*.persisted.json — the process-group kill cannot remove these.\n",
+          `[ae-a8n] QUARANTINE: watchdog closure or persistence audit failed (findings: ${outcome.persisted ?? "unknown"}). ` +
+            "Inspect probe/ evidence; observation does not prevent persistence.\n",
         );
       }
       return outcome.exitCode;

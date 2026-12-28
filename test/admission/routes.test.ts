@@ -110,6 +110,23 @@ describe("admitRoute", () => {
 });
 
 describe("RouteGate", () => {
+  it.each([
+    ["win32", "job-object"],
+    ["linux", "cgroup-v2"],
+    ["darwin", "qualified-isolated-executor"],
+    ["win32", "process-group"],
+  ] as const)("rejects a record-only %s/%s launch", (platform, containment) => {
+    const gate = new RouteGate(recordWith([{ ...BASE_ROUTE, containment }]), platform);
+    expect(() => gate.admit("r1", "ae-a8n")).toThrow(RouteAdmissionError);
+  });
+
+  it("cannot relabel a bridge entrypoint as an in-process fake", () => {
+    const gate = new RouteGate(recordWith([{
+      ...BASE_ROUTE, id: "ae-bridge-real-host", backend: "fake-host",
+    }]), "win32");
+    expect(() => gate.admit("ae-bridge-real-host", "ae-a8n")).toThrow(RouteAdmissionError);
+  });
+
   it("refuses admission when containment is unproven even if qualified", () => {
     // qualified record + containment "none" on darwin native backend →
     // assessContainment says unproven → gate refuses before launch.
@@ -123,26 +140,22 @@ describe("RouteGate", () => {
   });
 
   it("admits fake-host routes (containment not applicable)", () => {
-    const gate = new RouteGate(
-      recordWith([{ ...BASE_ROUTE, backend: "fake-host" }]),
-      "darwin",
-    );
-    const admitted = gate.admit("r1", "ae-a8n");
-    expect(admitted.route.id).toBe("r1");
+    const gate = RouteGate.bundled();
+    const admitted = gate.admit("runner-fake-host", "ae-a8n");
+    expect(admitted.route.id).toBe("runner-fake-host");
     expect(admitted.containment.verdict).toBe("not-applicable");
   });
 
-  it("quarantines on present/unknown residuals and refuses re-admission until reconcile", () => {
-    const gate = new RouteGate(
-      recordWith([{ ...BASE_ROUTE, backend: "fake-host" }]),
-      "darwin",
-    );
-    gate.admit("r1", "ae-a8n");
-    gate.recordClosure("r1", "unknown");
+  it("cannot clear unknown residuals by recording a later local success", () => {
+    const gate = RouteGate.bundled();
+    const id = "runner-fake-host";
+    gate.admit(id, "ae-a8n");
+    gate.recordClosure(id, "unknown");
     expect(gate.quarantined).toContain("residual=unknown");
-    expect(() => gate.admit("r1", "ae-a8n")).toThrow(/quarantined/);
-    gate.reconcile();
-    expect(() => gate.admit("r1", "ae-a8n")).not.toThrow();
+    expect(() => gate.admit(id, "ae-a8n")).toThrow(/quarantined/);
+    gate.recordClosure(id, "zero");
+    expect(gate).not.toHaveProperty("reconcile");
+    expect(() => gate.admit(id, "ae-a8n")).toThrow(/quarantined/);
   });
 
   it("does not quarantine on zero residuals", () => {
@@ -163,9 +176,9 @@ describe("assessContainment", () => {
     expect(assessContainment("darwin", "cua-driver", "none").verdict).toBe("unproven");
   });
 
-  it("platform mechanisms map to their native enforcement", () => {
-    expect(assessContainment("linux", "ae-bridge", "cgroup-v2").verdict).toBe("enforced");
-    expect(assessContainment("win32", "ae-bridge", "job-object").verdict).toBe("enforced");
+  it("platform mechanisms are candidates, not evidence of enforcement", () => {
+    expect(assessContainment("linux", "ae-bridge", "cgroup-v2").verdict).toBe("candidate");
+    expect(assessContainment("win32", "ae-bridge", "job-object").verdict).toBe("candidate");
     expect(assessContainment("darwin", "ae-bridge", "cgroup-v2").verdict).toBe("unproven");
   });
 

@@ -22,4 +22,4 @@ export declare function runJob(options: {
   root: string;
   /** Fixture override for the /dev/console owner uid; production callers omit it so the live value is read. */
   consoleUid?: number;
-}): Promise<void>;
+}): Promise<{ ok: boolean; exitCode: number; quarantine: boolean } | undefined>;

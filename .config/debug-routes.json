@@ -30,9 +30,26 @@
       "deadline": "T/D unset — no independent enforcer wired",
       "tmpRoot": ".tmp",
       "postcondition": "unset",
-      "evidence": "none — real-host acceptance pending #641 D04",
+      "evidence": "NOT_RUN — no qualified real-host executor",
       "qualification": "unqualified",
-      "blockedReason": "no enforceable non-escape containment or independent deadline enforcer is wired into the launch path yet; macOS host-native escape (setsid/launchd/XPC) is unproven"
+      "blockedReason": "No launch-bound AE executor or independent T/D. AfterFX.exe -r can forward to an existing instance outside the Job; attach and helper ownership are unproven. macOS process groups cannot contain setsid/launchd/XPC escape."
+    },
+    {
+      "id": "win32-synthetic",
+      "platform": "win32",
+      "backend": "orchestrator",
+      "version": "any",
+      "entrypoint": "node scripts/admission.mjs --win32-synthetic",
+      "owner": "ae-a8n",
+      "scope": ["fixed headless Windows PowerShell Thread.Sleep(30000) only; no caller-selected workload, AE, attach or GUI"],
+      "allowlist": [],
+      "containment": "job-object",
+      "deadline": "T=2000ms terminate Job; D=5000ms exclusive for active=0; monotonic clock starts before suspended creation",
+      "tmpRoot": ".tmp",
+      "postcondition": "run ID, PID and creation FILETIME; resume before T, forced termination and zero active Job processes before D",
+      "evidence": "docs/debug-execution-paths.md: 2f5b1549d347f5066bdc21f2170a9173 missed T. Fixed sleeper b53b317fded4fe67e27e72998deeaa6f met Job T/D after grant and controller exit. Complete independent reconciliation unverified.",
+      "qualification": "unqualified",
+      "blockedReason": "Standalone fixture, not a RouteGate executor. Job membership and closure of a fixed sleeper cannot qualify a real-host route."
     },
     {
       "id": "cua-driver-semantic",
@@ -75,15 +92,15 @@
       "version": "any",
       "entrypoint": "scripts/isolated-session/run.mjs, runner-agent.mjs, dispatch.mjs",
       "owner": "ae-a8n",
-      "scope": [],
+      "scope": ["isolated-session dispatch, agent polling and terminal jobs"],
       "allowlist": [],
-      "containment": "none",
-      "deadline": "none",
+      "containment": "process-group",
+      "deadline": "Agent and terminal payloads only: T=timeoutMs, D=T+20000ms from spawn record; not an outer session deadline",
       "tmpRoot": ".tmp",
-      "postcondition": "unset",
-      "evidence": "docs/debug-execution-paths.md — watcher/orchestrator entries unverified",
+      "postcondition": "Bound watchdog verdict and no persistence findings required; group zero is not whole-session closure",
+      "evidence": "docs/debug-execution-paths.md — no qualified outer executor",
       "qualification": "unqualified",
-      "blockedReason": "orchestrators can transition into real-host routes; until they route every child execution through RouteGate admission they remain unqualified"
+      "blockedReason": "PGID enforcement cannot prevent setsid/launchd/XPC escape or persistence. Independent outer cleanup and protected-state noninterference are unproven."
     },
     {
       "id": "inprocess-proof",

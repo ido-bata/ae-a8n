@@ -22,9 +22,23 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  isWatchdogVerdictFor,
   readWatchdogVerdict,
   spawnDeadlineWatchdog,
 } from "../../src/admission/watchdog.js";
+import { assessContainment } from "../../src/admission/containment.js";
+
+it("watchdog reader requires handle nonce and PID", () => {
+  const handle = { nonce: "attempt", pid: 12 };
+  const verdict = {
+    nonce: handle.nonce, watchdogPid: handle.pid, target: { pgid: 34 },
+    platform: process.platform, firedAt: null, verifiedAt: 10, residual: "zero", outcome: "completed",
+  };
+  expect(isWatchdogVerdictFor(handle, verdict)).toBe(true);
+  for (const mismatch of [{ nonce: "stale" }, { nonce: undefined }, { watchdogPid: 17 }, { watchdogPid: undefined }]) {
+    expect(isWatchdogVerdictFor(handle, { ...verdict, ...mismatch })).toBe(false);
+  }
+});
 
 const POSIX = process.platform !== "win32";
 const SCRIPT = join(
@@ -166,15 +180,8 @@ function killGroup(pgid: number): void {
     expect(groupAlive(groupId)).toBe(false);
   }, 20000);
 
-  it("detached-helper escape: setsid'd grandchild survives the group kill (documented limitation)", async () => {
+  it("group closure cannot qualify a route with detached helpers", async () => {
     const dir = tempDir("ae-a8n-wd-");
-    const escapee = spawn(
-      process.execPath,
-      ["-e", "setInterval(() => {}, 1000)"],
-      { detached: true, stdio: "ignore" },
-    );
-    const escapeePid = escapee.pid as number;
-    escapee.unref();
     const { groupId } = spawnSleeperGroup();
     const watchdog = spawnDeadlineWatchdog({
       pgid: groupId,
@@ -186,13 +193,8 @@ function killGroup(pgid: number): void {
     });
     const verdict = await readWatchdogVerdict(watchdog, 10_000);
     expect(verdict?.residual).toBe("zero");
-    // Group-residual zero does NOT prove non-escape containment — the
-    // detached escapee is still alive. This is why real-host routes
-    // stay refused until a qualified containment mechanism exists.
-    expect(isAlive(escapeePid)).toBe(true);
-    killGroup(escapeePid);
-    await waitFor(() => !isAlive(escapeePid));
-    expect(isAlive(escapeePid)).toBe(false);
+    // Do not create an uncontained escapee to demonstrate this limitation.
+    expect(assessContainment("darwin", "ae-bridge", "process-group").verdict).toBe("unproven");
   }, 20000);
 
   it("hung terminate: SIGTERM ignored, SIGKILL at grace still verifies at D", async () => {

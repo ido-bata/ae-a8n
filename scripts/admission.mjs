@@ -104,23 +104,22 @@ export async function readIndependentVerdict(watchdog, timeoutMs) {
 
 const JOBWATCHDOG_MODULE = join(REPO_ROOT, "dist", "admission", "jobwatchdog.js");
 
-/**
- * Spawn the Windows Job Object watchdog (#636) — the win32 counterpart
- * of `spawnIndependentWatchdog`. Pre-launch mode: it creates the named
- * job, waits for the launcher's spawn record, assigns the suspended
- * target, and only then arms T/D. Check `watchdog.assigned` before
- * treating the attempt as contained; on false the target must be
- * killed and the attempt refused — containment is never assumed.
- *
- * @param {object} options see src/admission/jobwatchdog.ts `spawnJobObjectWatchdog`
- */
-export async function spawnJobObjectWatchdog(options) {
+/** Fixed headless workload only; not a route admission or AE launcher. */
+export async function runWin32SyntheticJob(...args) {
+  if (args.length) throw new Error("BLOCKED: no synthetic job options allowed");
   if (!existsSync(JOBWATCHDOG_MODULE)) {
     throw new Error(
       "debug admission job watchdog unavailable (dist/admission/jobwatchdog.js missing) — " +
         "run `npm run build`; refusing (fail-closed)",
     );
   }
-  const { spawnJobObjectWatchdog: spawn } = await importDist(JOBWATCHDOG_MODULE);
-  return spawn({ ...options, dir: options.dir ?? join(REPO_ROOT, ".tmp", "admission") });
+  const { runWin32SyntheticJob: run } = await importDist(JOBWATCHDOG_MODULE);
+  return run();
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  if (process.argv.length !== 3 || process.argv[2] !== "--win32-synthetic") {
+    throw new Error("BLOCKED: expected node scripts/admission.mjs --win32-synthetic");
+  }
+  console.log(JSON.stringify(await runWin32SyntheticJob()));
 }

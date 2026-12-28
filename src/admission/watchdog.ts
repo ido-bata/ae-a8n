@@ -15,12 +15,12 @@
  * answered separately by `containment.ts` — still `unproven` for
  * real-host routes, which is why they stay refused.
  *
- * Scope: POSIX only. Windows uses the Job Object enforcer in
- * `jobwatchdog.ts` + `scripts/job-watchdog.ps1` instead; win32 routes
- * still require that path's `assigned` confirmation before launch.
+ * Scope: POSIX only. The Windows Job Object fixture in `jobwatchdog.ts`
+ * cannot accept arbitrary targets or authorize real-host execution.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,10 +45,11 @@ export type WatchdogVerdict = {
   readonly platform: string;
   readonly watchdogPid: number;
   /** Launch nonce echoed by the watchdog; callers accept only matching verdicts. */
-  readonly nonce?: string;
+  readonly nonce: string;
 };
 
 export type DeadlineWatchdog = {
+  readonly nonce: string;
   /** Watchdog process id (its own session; survives caller death). */
   readonly pid: number | undefined;
   /** Path the watchdog writes its verdict JSON to. */
@@ -123,7 +124,7 @@ export function spawnDeadlineWatchdog(options: {
 }): DeadlineWatchdog {
   if (process.platform === "win32") {
     throw new Error(
-      "independent deadline watchdog is POSIX-only; win32 requires the Job Object enforcer (not yet ported)",
+      "independent deadline watchdog is POSIX-only; win32 supports only the fixed Job Object fixture",
     );
   }
   const hasDirectTarget =
@@ -137,6 +138,8 @@ export function spawnDeadlineWatchdog(options: {
     throw new Error("spawnFilePath carries the pid; do not pass pgid");
   }
   const verdictPath = join(options.dir, "watchdog-verdict.json");
+  const nonce = options.nonce ?? randomUUID();
+  if (!nonce.trim()) throw new Error("watchdog nonce must not be empty");
   const donePath = join(options.dir, "watchdog-done");
   const script = options.scriptPath ?? watchdogScriptPath();
   const targetArgs =
@@ -153,7 +156,8 @@ export function spawnDeadlineWatchdog(options: {
       ...(options.spawnFilePath === undefined
         ? []
         : ["--spawn-file", options.spawnFilePath]),
-      ...(options.nonce === undefined ? [] : ["--nonce", options.nonce]),
+      "--nonce",
+      nonce,
       ...(options.excludePids === undefined || options.excludePids.length === 0
         ? []
         : ["--exclude-pid", options.excludePids.join(",")]),
@@ -177,6 +181,7 @@ export function spawnDeadlineWatchdog(options: {
   );
   child.unref();
   return {
+    nonce,
     pid: child.pid,
     verdictPath,
     donePath,
@@ -209,7 +214,7 @@ export async function readWatchdogVerdict(
         const parsed: unknown = JSON.parse(
           readFileSync(watchdog.verdictPath, "utf8"),
         );
-        if (isVerdict(parsed)) {
+        if (isWatchdogVerdictFor(watchdog, parsed)) {
           return parsed;
         }
       } catch {
@@ -247,7 +252,11 @@ function isTarget(value: unknown): value is WatchdogVerdict["target"] {
   return [pgid, cgroup, job].filter(Boolean).length === 1;
 }
 
-function isVerdict(value: unknown): value is WatchdogVerdict {
+/** Keep negative verdicts as evidence, but never accept a different launch. */
+export function isWatchdogVerdictFor(
+  watchdog: Pick<DeadlineWatchdog, "nonce" | "pid">,
+  value: unknown,
+): value is WatchdogVerdict {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -264,7 +273,14 @@ function isVerdict(value: unknown): value is WatchdogVerdict {
     (record["verifiedAt"] === null || typeof record["verifiedAt"] === "number") &&
     typeof record["residual"] === "string" &&
     RESIDUALS.includes(record["residual"] as WatchdogVerdict["residual"]) &&
-    (record["nonce"] === undefined || typeof record["nonce"] === "string")
+    record["platform"] === process.platform &&
+    typeof watchdog.nonce === "string" &&
+    watchdog.nonce.trim().length > 0 &&
+    record["nonce"] === watchdog.nonce &&
+    watchdog.pid !== undefined &&
+    Number.isSafeInteger(watchdog.pid) &&
+    watchdog.pid > 1 &&
+    record["watchdogPid"] === watchdog.pid
   );
 }
 

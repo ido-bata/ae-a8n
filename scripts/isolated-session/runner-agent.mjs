@@ -26,10 +26,12 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
+import { watchdogStatus } from "./terminal-job.mjs";
 
 import {
   assertJobRunnable,
   assertJobSession,
+  auditedAgentOutcome,
   consoleUid,
   diffSessionPersistence,
   ensureSharedDir,
@@ -229,19 +231,23 @@ async function main() {
         continue;
       }
       try {
-        await handleJob({ id, jobPath, resultPath, logs, session, jobs, root });
+        const audit = await handleJob({ id, jobPath, resultPath, logs, session, jobs, root });
+        if (audit?.quarantine) {
+          process.stderr.write(`[ae-a8n session agent] QUARANTINE: closure audit failed for ${id}; stopping.\n`);
+          process.exitCode = 1;
+          return;
+        }
       } catch (error) {
         // Publishing the result can fail (a foreign file at the result path in
         // the sticky directory, a full disk). The command itself may already
-        // have run, so the id is recorded: re-running it on the next poll
-        // would run it twice. The agent stays alive for later jobs; this one's
-        // controller times out.
-        ignored.add(entry);
+        // have run; closure is unknown. Do not accept another job.
         process.stderr.write(
           `[ae-a8n session agent] could not publish a result for ${id}: ${
             error instanceof Error ? error.message : String(error)
-          }. The job is not re-run; the controller will time out.\n`,
+          }. QUARANTINE: stopping the agent.\n`,
         );
+        process.exitCode = 1;
+        return;
       }
     }
     await new Promise((done) => setTimeout(done, POLL_MS));
@@ -251,8 +257,7 @@ async function main() {
 /**
  * Reads, checks and runs one job, and publishes its result.
  *
- * Throws when the result could not be published — the caller keeps the agent
- * alive and remembers the id. It never throws for a job that was refused:
+ * Throws when the result could not be published. A refusal is not an error:
  * that refusal *is* a result, and the controller is entitled to read it.
  */
 async function handleJob({ id, jobPath, resultPath, logs, session, jobs, root }) {
@@ -284,7 +289,7 @@ async function handleJob({ id, jobPath, resultPath, logs, session, jobs, root })
     });
     return;
   }
-  await runJob({ id, job, resultPath, logs, session, jobs, root });
+  return runJob({ id, job, resultPath, logs, session, jobs, root });
 }
 
 async function writeResult(path, payload) {
@@ -420,15 +425,19 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
   // spawn so the settle diff can report what appeared during the window.
   const persistenceBefore = sessionPersistenceSnapshot();
   let watchdog;
+  const nonce = randomUUID();
   try {
     watchdog = await spawnIndependentWatchdog({
       spawnFilePath,
-      nonce: randomUUID(),
+      nonce,
       tMs: timeoutMs,
       dMs: timeoutMs + KILL_GRACE_MS + WATCHDOG_VERDICT_WAIT_MS,
       dir: admissionDir,
       excludePids: [process.pid],
     });
+    if (watchdog.nonce !== nonce || !Number.isSafeInteger(watchdog.pid) || watchdog.pid <= 1) {
+      throw new Error("missing watchdog launch identity");
+    }
   } catch (error) {
     await writeResult(resultPath, {
       id,
@@ -493,6 +502,7 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
       settled = true;
       done({
         error,
+        pgid: child.pid,
         stdout: Buffer.concat(stdoutChunks).toString("utf8"),
         stderr: Buffer.concat(stderrChunks).toString("utf8"),
       });
@@ -531,6 +541,7 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
       // escalate to SIGKILL, which cannot be ignored — the process-group
       // kill itself belongs to the independent watchdog at the same T.
       const term = setTimeout(() => {
+        killedForTimeout = true;
         child.kill("SIGTERM");
       }, timeoutMs);
       const escalate = setTimeout(() => {
@@ -544,21 +555,27 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
     }
   });
   const failed = outcome.error !== null && outcome.error !== undefined;
-  const timedOut = failed && (outcome.error.killed === true || outcome.error.code === "ETIMEDOUT" || killedForTimeout);
   // Settle the attempt, then collect the watchdog's independent verdict.
   // The verdict — not this process's own opinion — is the deadline
   // evidence; null means the enforcer never reported, which is "unknown".
   watchdog.settle();
-  const watchdogVerdict = await readIndependentVerdict(watchdog, WATCHDOG_VERDICT_WAIT_MS);
+  const deadline = {
+    budgetMs: timeoutMs,
+    binding: { nonce, watchdogPid: watchdog.pid, pgid: outcome.pgid },
+    watchdog: await readIndependentVerdict(watchdog, WATCHDOG_VERDICT_WAIT_MS).catch(() => null),
+  };
+  const timedOut = killedForTimeout || outcome.error?.killed === true ||
+    outcome.error?.code === "ETIMEDOUT" || watchdogStatus(deadline) === "timeout-terminated";
   const persisted = diffSessionPersistence(persistenceBefore, sessionPersistenceSnapshot());
+  // Preserve timeout(1)'s status even if the persistence audit also fails.
+  const childExit = timedOut ? TIMEOUT_EXIT_CODE : failed ? outcome.error.code || 1 : 0;
+  const audit = auditedAgentOutcome(childExit, persisted, deadline);
   await writeResult(resultPath, {
     id,
-    ok: !failed,
-    // A killed job has no exit status of its own; 124 is `timeout(1)`'s, so a
-    // timeout cannot be read as the child's ordinary exit 1.
-    exitCode: timedOut ? TIMEOUT_EXIT_CODE : typeof outcome.error?.code === "number" ? outcome.error.code : failed ? 1 : 0,
+    ...audit,
     ...(timedOut ? { timedOut: true } : {}),
-    error: failed ? String(outcome.error.message ?? outcome.error) : undefined,
+    error: failed ? String(outcome.error.message ?? outcome.error) :
+      audit.quarantine ? "Watchdog closure or persistence audit failed" : undefined,
     stdout: outcome.stdout ?? "",
     stderr: outcome.stderr ?? "",
     session,
@@ -568,18 +585,14 @@ export async function runJob({ id, job, resultPath, logs, session, jobs, root, c
     onConsole: consoleIsOwn(session.uid, readConsoleUid()),
     startedAt,
     endedAt: new Date().toISOString(),
-    deadline: {
-      budgetMs: timeoutMs,
-      watchdog: watchdogVerdict,
-    },
-    // Persistence surfaces that gained entries while the job ran —
-    // launchd services, LaunchAgents, crontab. The watchdog cannot kill
-    // what it cannot see; this is the report, not a cleanup.
+    deadline,
+    // Changes and unreadable surfaces are observations, not cleanup.
     containment: {
       persisted,
     },
   });
   process.stdout.write(`[ae-a8n session agent] job ${id} finished\n`);
+  return audit;
 }
 
 // Importable for fixtures: `main()` only runs when this file is the
