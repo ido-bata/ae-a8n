@@ -37,11 +37,6 @@ import { assertOracleAdmission } from "./admission.mjs";
 import { runProbe } from "./probe.mjs";
 import { judgeExpectedAddition } from "./judge.mjs";
 
-if (process.platform !== "darwin") {
-  console.error("u4-comp: macOS only (probe uses osascript DoScriptFile)");
-  process.exit(2);
-}
-
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) {
   args[process.argv[i].replace(/^--/, "")] = process.argv[i + 1];
@@ -84,6 +79,14 @@ try {
   admission = assertOracleAdmission({ appPath: APP_PATH });
 } catch (error) {
   console.error(`u4-comp: ${error.message}`);
+  process.exit(2);
+}
+
+// Capability refusal comes after admission: an unauthorized or
+// mismatched run is refused with the admission reason on every
+// platform, before any platform-specific capability is even considered.
+if (process.platform !== "darwin") {
+  console.error("u4-comp: macOS only (probe uses osascript DoScriptFile)");
   process.exit(2);
 }
 
