@@ -7,6 +7,10 @@
  */
 
 export { FakeAfterEffectsTransport } from "./fake-transport.js";
+export { SyntheticTarget, type SyntheticAttempt, type SyntheticAudit } from "./target.js";
+export { SyntheticProbeAuthority, type SyntheticGrant, type SyntheticPlan } from "./probe.js";
+export { superviseProbe, syntheticProbeClient } from "./channel.js";
+export { managedJob } from "./managed-job.js";
 export type { FakeTransportOptions } from "./fake-transport.js";
 
 export {

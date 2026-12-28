@@ -6,7 +6,8 @@
  * session and no After Effects are needed to prove them.
  */
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { runInNewContext } from "node:vm";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -36,7 +37,8 @@ import {
 } from "../scripts/isolated-session/diagnostics/permission-probe.mjs";
 
 import { inspectSharedRoot, planPrune } from "../scripts/isolated-session/run.mjs";
-import { parseArgs as qualifyArgs, pidsMatching } from "../scripts/isolated-session/diagnostics/containment-qualify.mjs";
+import { evaluateContainment } from "../scripts/isolated-session/diagnostics/containment-evidence.mjs";
+import { watchdogStatus } from "../scripts/isolated-session/terminal-job.mjs";
 
 import {
   assertJobRunnable,
@@ -46,6 +48,7 @@ import {
   assertReportIsolation,
   assertResultSession,
   assertTargetSession,
+  auditedAgentOutcome,
   classifyJobArtifact,
   describeMissingSession,
   isStaleTmp,
@@ -430,7 +433,8 @@ test("the job's own account of where it ran is read as data", () => {
     username: "test",
     asid: 100040,
     onConsole: false,
-    exitCode: 0,
+    exitCode: 1,
+    quarantine: true,
     persisted: null,
   });
 });
@@ -1184,14 +1188,18 @@ test("terminal-job runs a command and records session facts plus a watchdog verd
   const fixture = terminalJobFixture();
   try {
     const { run, done } = runTerminalJob(fixture, "j1", "echo terminal-job-marker", 10_000);
-    assert.equal(run.status, 0, run.stderr);
     const text = readFileSync(done, "utf8");
     const outcome = parseTerminalResult(text);
-    assert.equal(outcome.exitCode, 0);
+    assert.equal(run.status, outcome.exitCode, run.stderr);
     assert.ok(Number.isInteger(outcome.uid) && outcome.uid >= 0);
     assert.match(text, /^watchdog=completed$/m);
-    // The persistence audit ran around the job window and found nothing.
-    assert.match(text, /^persisted=0$/m);
+    // A fixture host may lack one or more macOS audit surfaces.
+    assert.notEqual(outcome.persisted, null);
+    assert.equal(outcome.exitCode, outcome.persisted === 0 ? 0 : 1);
+    if (outcome.persisted > 0) {
+      const report = JSON.parse(readFileSync(join(fixture.probe, "j1.persisted.json"), "utf8"));
+      assert.equal(report.persisted.length, outcome.persisted);
+    }
     assert.match(readFileSync(join(fixture.results, "j1.out"), "utf8"), /terminal-job-marker/);
     // The spawn record and settle marker are cleaned up; the verdict
     // stays behind as enforcement evidence.
@@ -1211,7 +1219,6 @@ test("terminal-job's watchdog ends a hung command at its deadline", () => {
     const started = Date.now();
     const { run, done } = runTerminalJob(fixture, "j2", "sleep 120", 2_000);
     const elapsed = Date.now() - started;
-    assert.equal(run.status, 0, run.stderr);
     // The watchdog owns T measured from the spawn instant: the whole
     // attempt — spawn, kill, residual probe, verdict — lands well inside
     // the runner's settle budgets, nowhere near the payload's 120 s.
@@ -1219,7 +1226,9 @@ test("terminal-job's watchdog ends a hung command at its deadline", () => {
     const text = readFileSync(done, "utf8");
     const outcome = parseTerminalResult(text);
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(text, /^watchdog=completed$/m);
+    assert.equal(run.status, outcome.exitCode, run.stderr);
+    assert.match(text, /^watchdog=timeout-terminated$/m);
+    assert.equal(outcome.exitCode, 124);
     const verdict = JSON.parse(readFileSync(join(fixture.probe, "j2.watchdog.json"), "utf8"));
     assert.equal(verdict.residual, "zero");
   } finally {
@@ -1236,45 +1245,48 @@ test("run.mjs publishes the terminal payloads and routes the launcher through te
 });
 
 // ---------------------------------------------------------------------------
-// containment-qualify.mjs — the #636 qualification instrument. Only its
-// pure parts are checked here; the launch itself needs a second GUI
-// session, which is exactly what the instrument exists to measure.
+// Retired instruments: no filesystem, subprocess or session API in the
+// evaluation context. Do not run a real workload to test denial.
 // ---------------------------------------------------------------------------
 
-test("containment-qualify requires a target user", () => {
-  assert.throws(() => qualifyArgs([]), /--user/);
-  assert.throws(() => qualifyArgs(["--user"]), /--user/);
-});
-
-test("containment-qualify parses its options", () => {
-  const options = qualifyArgs(["--user", "test", "--root", "/tmp/shared", "--escape-timeout-ms", "4000"]);
-  assert.equal(options.user, "test");
-  assert.equal(options.root, "/tmp/shared");
-  assert.equal(options.escapeTimeoutMs, 4_000);
-  assert.throws(() => qualifyArgs(["--user", "test", "--bogus"]), /unexpected argument/);
-  assert.throws(() => qualifyArgs(["--user", "test", "--escape-timeout-ms", "0"]), /positive integer/);
-});
-
-test("pidsMatching finds a marked survivor and reports none when absent", async () => {
-  const marker = `a8n-cq-selftest-${process.pid}`;
-  const sleeper = spawn(
-    "/bin/bash",
-    ["-c", `exec -a ${marker} sleep 30`],
-    { detached: true, stdio: "ignore" },
-  );
-  try {
-    // Give exec -a a moment to publish the marker into argv[0].
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const found = pidsMatching(marker);
-    assert.ok(found.includes(sleeper.pid), `expected ${sleeper.pid} in ${JSON.stringify(found)}`);
-    assert.deepEqual(pidsMatching(`${marker}-absent`), []);
-  } finally {
-    try {
-      process.kill(-sleeper.pid, "SIGKILL");
-    } catch {
-      sleeper.kill("SIGKILL");
+test("containment diagnostics unconditionally refuse before touching the OS", () => {
+  for (const name of ["containment-qualify.mjs", "containment-job.mjs"]) {
+    const source = readFileSync(join(REPO_ROOT, "scripts", "isolated-session", "diagnostics", name), "utf8");
+    for (const args of [[], ["--user", "test"], ["--scenario", "escape"]]) {
+      let message = "";
+      const stub = { argv: ["node", name, ...args], stderr: { write(text) { message += text; } } };
+      runInNewContext(source, { process: stub });
+      assert.equal(stub.exitCode, 1);
+      assert.match(message, /^BLOCKED:/);
     }
   }
+});
+
+test("containment requires both records to match the run, including start identity", () => {
+  const run = { nonce: "unique", job: "j1", candidate: "revision", pid: 42, start: "t1" };
+  const verdict = { ...run, residual: "zero" };
+  const census = { ...run, complete: true, count: 0, owned: [] };
+  const unknown = { residual: "unknown", quarantine: true };
+  assert.deepEqual(evaluateContainment(run, verdict, census), { residual: "zero", quarantine: false });
+  for (const key of Object.keys(run)) {
+    const wrong = { [key]: key === "pid" ? 43 : "other" };
+    assert.deepEqual(evaluateContainment(run, { ...verdict, ...wrong }, census), unknown);
+    assert.deepEqual(evaluateContainment(run, verdict, { ...census, ...wrong }), unknown);
+    const absent = { [key]: undefined };
+    assert.deepEqual(evaluateContainment({ ...run, ...absent }, { ...verdict, ...absent }, { ...census, ...absent }), unknown);
+  }
+  assert.deepEqual(evaluateContainment(run, null, census), unknown);
+  assert.deepEqual(evaluateContainment(run, verdict, null), unknown);
+  for (const partial of [
+    { complete: false }, { count: 1 }, { owned: null },
+    { count: 1, owned: [{ pid: 42, start: "reused" }] },
+    { count: 1, owned: [{ pid: 12, marker: "unique" }] },
+  ]) {
+    assert.deepEqual(evaluateContainment(run, verdict, { ...census, ...partial }), unknown);
+  }
+  const present = { residual: "present", quarantine: true };
+  assert.deepEqual(evaluateContainment(run, { ...verdict, residual: "present" }, census), present);
+  assert.deepEqual(evaluateContainment(run, verdict, { ...census, count: 1, owned: [{ pid: 12, start: "t2" }] }), present);
 });
 
 // ---------------------------------------------------------------------------
@@ -1283,11 +1295,11 @@ test("pidsMatching finds a marked survivor and reports none when absent", async 
 // leave behind to be revived after the kill.
 // ---------------------------------------------------------------------------
 
-test("diffSessionPersistence reports only what appeared during the window", () => {
+test("diffSessionPersistence reports additions, removals and crontab changes", () => {
   const before = {
     launchctl: ["com.apple.foo", "com.example.bar"],
     launchAgents: ["existing.plist"],
-    crontab: null,
+    crontab: "",
   };
   const after = {
     launchctl: ["com.apple.foo", "com.example.bar", "com.evil.persist"],
@@ -1298,58 +1310,94 @@ test("diffSessionPersistence reports only what appeared during the window", () =
   assert.deepEqual(findings, [
     { kind: "launchctl", name: "com.evil.persist" },
     { kind: "launchAgents", name: "payload.plist" },
-    { kind: "crontab", name: "crontab installed" },
+    { kind: "crontab", name: "crontab content changed" },
+  ]);
+  assert.deepEqual(diffSessionPersistence(after, before), [
+    { kind: "launchctl", name: "com.evil.persist", removed: true },
+    { kind: "launchAgents", name: "payload.plist", removed: true },
+    { kind: "crontab", name: "crontab content changed" },
   ]);
   // Identical snapshots produce nothing.
   assert.deepEqual(diffSessionPersistence(before, before), []);
 });
 
-test("diffSessionPersistence skips unreadable list surfaces but still catches a new crontab", () => {
-  const findings = diffSessionPersistence(
-    { launchctl: null, launchAgents: null, crontab: null },
-    { launchctl: ["a"], launchAgents: ["x.plist"], crontab: "content" },
-  );
-  // launchctl/LaunchAgents baselines were unreadable, so no diff is
-  // claimed for them; a null crontab is "no crontab" (crontab -l exits
-  // nonzero), so content appearing is a real finding.
-  assert.deepEqual(findings, [{ kind: "crontab", name: "crontab installed" }]);
-});
-
-test("sessionPersistenceSnapshot reads launchctl, LaunchAgents and crontab", () => {
-  const home = mkdtempSync(join(tmpdir(), "a8n-persist-"));
-  try {
-    mkdirSync(join(home, "Library", "LaunchAgents"), { recursive: true });
-    writeFileSync(join(home, "Library", "LaunchAgents", "job.plist"), "<plist/>");
-    const exec = (file) => {
-      if (file === "launchctl") {
-        return "123\t0\tcom.example.one\n-\t0\tcom.example.two\n";
-      }
-      if (file === "crontab") {
-        return "";
-      }
-      throw new Error(`unexpected exec ${file}`);
-    };
-    const snapshot = sessionPersistenceSnapshot({ exec, home });
-    assert.deepEqual(snapshot.launchctl, ["com.example.one", "com.example.two"]);
-    assert.deepEqual(snapshot.launchAgents, ["job.plist"]);
-    assert.equal(snapshot.crontab, "");
-    // An exec that throws (crontab absent) yields null, not "".
-    const noCrontab = sessionPersistenceSnapshot({
-      exec: (file) => {
-        if (file === "crontab") {
-          throw new Error("no crontab");
-        }
-        return file === "launchctl" ? "-\t0\tcom.example.one\n" : "";
-      },
-      home,
-    });
-    assert.equal(noCrontab.crontab, null);
-  } finally {
-    rmSync(home, { recursive: true, force: true });
+test("diffSessionPersistence blocks unreadability on either or both sides", () => {
+  const clean = { launchctl: [], launchAgents: [], crontab: "" };
+  for (const kind of Object.keys(clean)) {
+    const unreadable = { ...clean, [kind]: null };
+    for (const [a, b] of [[clean, unreadable], [unreadable, clean], [unreadable, unreadable]]) {
+      assert.deepEqual(diffSessionPersistence(a, b), [{ kind, unreadable: true }]);
+    }
   }
 });
 
-test("parseTerminalResult exposes the persisted count, absent as null", () => {
+test("sessionPersistenceSnapshot rejects errors and malformed launchctl output", () => {
+  const fixture = { home: "/fixture", list: () => ["job.plist"] };
+  const header = "PID\tStatus\tLabel\n";
+  const exec = (file) => file === "launchctl" ? `${header}123\t0\tcom.example.one\n-\t0\tcom.example.two\n` : "";
+  assert.deepEqual(sessionPersistenceSnapshot({ ...fixture, exec }), {
+    launchctl: ["com.example.one", "com.example.two"], launchAgents: ["job.plist"], crontab: "",
+  });
+  const fail = () => { throw new Error("unreadable"); };
+  assert.deepEqual(sessionPersistenceSnapshot({ ...fixture, exec: fail, list: fail }), {
+    launchctl: null, launchAgents: null, crontab: null,
+  });
+  for (const text of ["", "invalid\n", `${header}truncated\n`, `${header}1\t0\tlabel`]) {
+    assert.equal(sessionPersistenceSnapshot({ ...fixture, exec: () => text }).launchctl, null);
+  }
+});
+
+const binding = { nonce: "attempt", watchdogPid: 12, pgid: 34 };
+const watchdog = {
+  nonce: binding.nonce, watchdogPid: binding.watchdogPid, target: { pgid: binding.pgid },
+  platform: process.platform, firedAt: null, verifiedAt: 10, residual: "zero", outcome: "completed",
+};
+const deadline = { binding, watchdog };
+
+test("watchdog closure requires bound zero evidence even with a clean persistence audit", () => {
+  const invalid = [
+    { nonce: "stale" }, { watchdogPid: 22 }, { target: { pgid: 35 } }, { target: null },
+    { target: { pgid: 34, job: "other" } }, { verifiedAt: null }, { firedAt: undefined },
+    { residual: "present" }, { residual: "unknown" }, { outcome: "cleanup-pending" },
+    { outcome: "deadline-violation" }, { outcome: "spawn-timeout" },
+  ];
+  const records = invalid.map((patch) => ({ binding, watchdog: { ...watchdog, ...patch } }));
+  for (const record of [undefined, {}, { binding, watchdog: null }, ...records]) {
+    assert.equal(watchdogStatus(record), "unknown");
+    assert.deepEqual(auditedAgentOutcome(0, [], record), { ok: false, exitCode: 1, quarantine: true });
+    assert.deepEqual(auditedAgentOutcome(124, [], record), { ok: false, exitCode: 124, quarantine: true });
+  }
+  for (const outcome of ["completed", "timeout-terminated"]) {
+    const timed = { binding, watchdog: { ...watchdog, outcome, firedAt: 5 } };
+    assert.equal(watchdogStatus(timed), "timeout-terminated");
+    assert.deepEqual(auditedAgentOutcome(0, [], timed), { ok: false, exitCode: 124, quarantine: false });
+  }
+});
+
+test("runner-agent requires an explicit clean persistence audit for success", () => {
+  assert.deepEqual(auditedAgentOutcome(0, [], deadline), { ok: true, exitCode: 0, quarantine: false });
+  for (const findings of [undefined, null, {}, [{ unreadable: true }], [{ name: "new" }]]) {
+    assert.deepEqual(auditedAgentOutcome(0, findings, deadline), { ok: false, exitCode: 1, quarantine: true });
+    assert.equal(auditedAgentOutcome(124, findings, deadline).exitCode, 124);
+  }
+});
+
+test("parseTerminalResult rejects missing or pending watchdog closure with zero persistence findings", () => {
+  const done = "uid=502\nasid=1\nonconsole=0\nexit=0\npersisted=0\nquarantine=0\n";
+  for (const tail of ["", "watchdog=cleanup-pending", "watchdog=unknown", "watchdog=completed\nwatchdog=completed"]) {
+    const result = parseTerminalResult(done + tail);
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.quarantine, true);
+  }
+  assert.equal(parseTerminalResult(`${done}watchdog=timeout-terminated`).exitCode, 124);
+});
+
+test("parseTerminalResult fails closed unless persisted is explicitly zero", () => {
+  const done = "uid=502\nasid=1\nonconsole=0\nexit=0\nwatchdog=completed\nquarantine=0\n";
+  assert.equal(parseTerminalResult(`${done}persisted=0\n`).exitCode, 0);
+  for (const tail of ["", "persisted=1", "persisted=abc", "persisted=0e0", "persisted=1\npersisted=0"]) {
+    assert.equal(parseTerminalResult(done + tail).exitCode, 1);
+  }
   const withField = parseTerminalResult("uid=502\nasid=1\nonconsole=0\nexit=0\npersisted=2\n");
   assert.equal(withField.persisted, 2);
   const without = parseTerminalResult("uid=502\nasid=1\nonconsole=0\nexit=0\n");

@@ -1,136 +1,150 @@
-/**
- * Windows Job Object watchdog contract (#636): argument/refusal paths
- * are exercised through pwsh where available (the C# P/Invoke only
- * resolves on Windows, but arg validation runs before any Win32 call).
- * `spawnJobObjectWatchdog`'s ready-marker contract is tested with a
- * short timeout — on non-Windows hosts the script cannot assign, so
- * `assigned` must resolve false rather than hang or pass silently.
- */
-
-import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
+import { release } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-
 import { describe, expect, it } from "vitest";
+import {
+  parseSyntheticClosure,
+  runWin32SyntheticJob,
+  SyntheticLease,
+} from "../../src/admission/jobwatchdog.js";
 
-import { spawnJobObjectWatchdog } from "../../src/admission/jobwatchdog.js";
+const scripts = fileURLToPath(new URL("../../scripts/", import.meta.url));
+const runId = "a".repeat(32);
+const sample = {
+  runId, pid: 123, startFileTime: "133876543210987654",
+  tMs: 2000, dMs: 5000, resumedMs: 5, forcedMs: 2000, zeroMs: 2020, active: 0,
+  frequency: 10000, armedTicks: 42, resumedTicks: 50, requestTicks: 20000,
+  returnedTicks: 20040, zeroTicks: 20200, terminated: true,
+};
 
-const SCRIPT = fileURLToPath(
-  new URL("../../scripts/job-watchdog.ps1", import.meta.url),
+describe("Win32 synthetic closure", () => {
+  it("keeps a lost attempt across restarts until the matching in-budget receipt", () => {
+    const dir = join(scripts, "..", ".tmp", "runs", randomBytes(16).toString("hex"));
+    const restart = () => new SyntheticLease(dir, "a".repeat(64));
+    const next = "b".repeat(32);
+    restart().claim(runId);
+    const output = JSON.stringify(sample);
+    expect(() => restart().claim(next)).toThrow(/QUARANTINE/);
+    expect(() => restart().settle(next, output)).toThrow();
+    expect(() => new SyntheticLease(dir, "b".repeat(64)).settle(runId, output)).toThrow();
+    expect(() => restart().settle(runId, "")).toThrow();
+    expect(() => restart().settle(runId, JSON.stringify({ ...sample, requestTicks: 20001 }))).toThrow();
+    expect(() => restart().claim(next)).toThrow(/QUARANTINE/);
+    restart().settle(runId, output);
+    restart().claim(next);
+    expect(() => restart().settle(runId, output)).toThrow();
+    expect(() => restart().claim(runId)).toThrow(/QUARANTINE/);
+  });
+
+  it("requires a fresh, complete and ordered observation", () => {
+    expect(parseSyntheticClosure(JSON.stringify(sample), runId)).toEqual(sample);
+    for (const invalid of [
+      { runId: "b".repeat(32) }, { pid: 0 }, { startFileTime: undefined },
+      { tMs: 1 }, { dMs: 10000 }, { resumedMs: 2000 }, { forcedMs: 1999 },
+      { zeroMs: 2000 }, { zeroMs: 5000 }, { active: 1 }, { active: undefined },
+      { requestTicks: 20001 }, { requestTicks: 20030, forcedMs: 2003 },
+      { armedTicks: 51 }, { returnedTicks: 19999 }, { terminated: false },
+      { zeroTicks: 50000, zeroMs: 5000 }, { frequency: 0 },
+    ]) {
+      expect(() => parseSyntheticClosure(JSON.stringify({ ...sample, ...invalid }), runId)).toThrow();
+    }
+  });
+
+  it("refuses the old CLI and API before spawning the owner", async () => {
+    const args = ["--win32-synthetic", "--spawn-file", "stale.json"];
+    const cli = spawnSync(process.execPath, ["admission.mjs", ...args], {
+      cwd: scripts, encoding: "utf8", timeout: 5000,
+    });
+    expect(cli.status).toBe(1);
+    expect(cli.stderr).toContain("BLOCKED");
+    // @ts-expect-error JS callers cannot redirect the owner or supply a PID either.
+    await expect(runWin32SyntheticJob({ spawnFilePath: "stale.json" })).rejects.toThrow("BLOCKED");
+  });
+
+  it.skipIf(process.platform === "win32")("blocks off Windows", async () => {
+    await expect(runWin32SyntheticJob()).rejects.toThrow("BLOCKED");
+  });
+});
+
+it("compiles the owner and refuses legacy arguments without invoking Win32", (ctx) => {
+  const check = `
+    $ErrorActionPreference = 'Stop'
+    Add-Type -Path ./job-boundary.cs
+    if ([SyntheticJob].GetMethod('RunManagedFixture')) { exit 6 }
+    & ./job-launcher.ps1 --exe other.exe
+    if ($LASTEXITCODE -ne 2) { exit 3 }
+    & ./job-watchdog.ps1 --spawn-file stale.json
+    if ($LASTEXITCODE -ne 2) { exit 4 }
+    & ./job-watchdog.ps1 --win32-synthetic ${runId} --ready stale.json
+    if ($LASTEXITCODE -ne 2) { exit 5 }
+    exit 0
+  `;
+  const shell = process.platform === "win32"
+    ? String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` : "pwsh";
+  const result = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-Command", check], {
+    cwd: scripts, encoding: "utf8", timeout: 90_000,
+  });
+  if (process.platform !== "win32" && result.error && "code" in result.error && result.error.code === "ENOENT") ctx.skip();
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stderr.match(/BLOCKED/g)).toHaveLength(3);
+}, 95_000);
+
+// Explicit opt-in on a supported Windows host; no AE, GUI, or arbitrary command.
+const nativeJob = it.runIf(
+  process.platform === "win32" && process.arch === "x64" &&
+  release().startsWith("10.") && Number(release().split(".")[2]) >= 14393 &&
+  process.env["AE_A8N_WIN32_SYNTHETIC"] === "1",
 );
 
-function pwshAvailable(): boolean {
-  try {
-    execFileSync("pwsh", ["-NoProfile", "-Command", "exit 0"], {
-      timeout: 10_000,
-      stdio: "ignore",
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
+nativeJob("terminates the fixed sleeper in its creation Job and observes zero by D", async () => {
+  const result = await runWin32SyntheticJob();
+  expect(result.active).toBe(0);
+  expect(result.resumedMs).toBeLessThan(result.tMs);
+  console.info("synthetic timing", result);
+  expect(result.requestTicks).toBeLessThanOrEqual(2 * result.frequency);
+  expect(result.zeroMs).toBeLessThan(result.dMs);
+}, 40_000);
 
-const hasPwsh = pwshAvailable();
-
-function runPs1(args: readonly string[]): { status: number | null; stderr: string } {
-  try {
-    execFileSync("pwsh", ["-NoProfile", "-File", SCRIPT, ...args], {
-      encoding: "utf8",
-      timeout: 20_000,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { status: 0, stderr: "" };
-  } catch (error) {
-    const e = error as { status?: number | null; stderr?: string };
-    return { status: e.status ?? null, stderr: e.stderr ?? "" };
-  }
-}
-
-const BASE_ARGS = [
-  "--spawn-file",
-  "/tmp/spawn.json",
-  "--name",
-  "ae-a8n-test",
-  "--t",
-  "60000",
-  "--d",
-  "70000",
-  "--verdict",
-  "/tmp/v.json",
-  "--done",
-  "/tmp/done",
-  "--ready",
-  "/tmp/ready.json",
-];
-
-describe.skipIf(!hasPwsh)("job-watchdog.ps1 argument contract", () => {
-  it("refuses T > D before any Win32 call", () => {
-    const args = BASE_ARGS.map((a) => (a === "60000" ? "80000" : a));
-    const result = runPs1(args);
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("T <= D");
+nativeJob("a disconnected controller without a complete grant cannot start the workload", () => {
+  const result = spawnSync(process.execPath, ["job-owner.mjs", runId], {
+    cwd: scripts, encoding: "utf8", input: runId.slice(0, 31), timeout: 7_000,
   });
-
-  it("refuses a missing spawn-file", () => {
-    const args = BASE_ARGS.filter(
-      (a, i) => a !== "--spawn-file" && BASE_ARGS[i - 1] !== "--spawn-file",
-    );
-    const result = runPs1(args);
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("spawn-file");
-  });
-
-  it("refuses an invalid job name", () => {
-    const args = BASE_ARGS.map((a) =>
-      a === "ae-a8n-test" ? "bad name!" : a,
-    );
-    const result = runPs1(args);
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("--name");
-  });
-
-  it("refuses missing required arguments", () => {
-    // Drop the trailing --ready <path> pair.
-    const result = runPs1(BASE_ARGS.slice(0, -2));
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("--ready");
-  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("ownership not transferred");
+  expect(result.stdout).toBe("");
 });
 
-describe("spawnJobObjectWatchdog", () => {
-  it("resolves assigned=false when the watchdog cannot confirm (non-Windows)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ae-a8n-jw-"));
-    const watchdog = spawnJobObjectWatchdog({
-      spawnFilePath: join(dir, "worker-spawn.json"),
-      name: "ae-a8n-test",
-      tMs: 60_000,
-      dMs: 70_000,
-      dir,
-      readyTimeoutMs: 5_000,
-    });
-    // On macOS pwsh the script reaches the Win32 call and dies without a
-    // ready marker; on hosts without pwsh the spawn itself fails. Either
-    // way assignment must be false — never a silent pass.
-    await expect(watchdog.assigned).resolves.toBe(false);
-    watchdog.child.kill("SIGKILL");
-  }, 20_000);
-
-  it("writes verdict/done/ready paths inside the job directory", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ae-a8n-jw-"));
-    const watchdog = spawnJobObjectWatchdog({
-      spawnFilePath: join(dir, "worker-spawn.json"),
-      name: "ae-a8n-paths",
-      tMs: 60_000,
-      dMs: 70_000,
-      dir,
-      readyTimeoutMs: 100,
-    });
-    expect(watchdog.verdictPath).toBe(join(dir, "watchdog-verdict.json"));
-    expect(watchdog.donePath).toBe(join(dir, "watchdog-done"));
-    expect(watchdog.readyPath).toBe(join(dir, "job-watchdog-ready.json"));
-    watchdog.child.kill("SIGKILL");
+nativeJob("the owner enforces T/D after the controller exits", async () => {
+  // The controller's pipe closes on exit. Give the owner an exclusive
+  // output handle instead; only this fixture reads it, never admission.
+  const nonce = randomBytes(16).toString("hex");
+  const dir = join(scripts, "..", ".tmp", "runs", `controller-${nonce}`);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, "closure.json");
+  const controller = `
+    const { spawn } = require("node:child_process");
+    const fd = require("node:fs").openSync(process.argv[2], "wx", 0o600);
+    const owner = spawn(process.execPath, ["job-owner.mjs", process.argv[1]],
+      { detached: true, windowsHide: true, stdio: ["pipe", fd, fd] });
+    owner.once("spawn", () => owner.stdin.end(process.argv[1], () => process.exit(73)));
+  `;
+  const result = spawnSync(process.execPath, ["-e", controller, nonce, path], {
+    cwd: scripts, encoding: "utf8", windowsHide: true, timeout: 5_000,
   });
-});
+  expect(result.status, result.stderr).toBe(73);
+  expect(result.stderr).toBe("");
+  const limit = performance.now() + 30_000;
+  let output = readFileSync(path, "utf8");
+  expect(output).toBe("");
+  while (!output.endsWith("\n") && performance.now() < limit) {
+    await sleep(50);
+    output = readFileSync(path, "utf8");
+  }
+  const closure = parseSyntheticClosure(output, nonce);
+  console.info("controller exited before waiting", closure);
+  expect(closure.active).toBe(0);
+}, 40_000);

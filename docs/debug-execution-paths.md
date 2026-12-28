@@ -1,8 +1,6 @@
 # 実機検証入口の棚卸し（#641 D02 / #636 継続）
 
-`debug-execution` 契約（#636）に基づく、native 実機の起動・観測・操作・検証に到達しうる全入口の一覧。分類は入口の**機構**と**現行の認可状態**を分けて記録する。認可状態が `unverified` の入口は、qualified route が証明されるまで起動前 BLOCKED であり、実機実行の許可を意味しない。
-
-計測基準: `release-0-8-0`（PR #640 merge 後）。ファイル列挙は `find scripts/` の実測、native surface は `CGEvent` / `AXUIElement` / `ScreenCapture` / `screencapture` / `osascript` / swift helper 呼出の grep 実測。
+[`debug-routes.json`](../.config/debug-routes.json) で `qualified` なのは、OS process を生成しない `runner-fake-host` だけ。**全実機 route は `unqualified`、起動前 BLOCKED。実機検証は NOT_RUN**。Windows の固定 fixture も資格化の対象を代替しない。
 
 ## 分類
 
@@ -13,7 +11,7 @@
 | `watcher` | 常駐・監視ループを持ち、条件成立時に実機操作へ遷移しうる |
 | `local-only` | 実機に触れない（fake host・純粋ロジック・文書検査） |
 
-認可状態: `unverified` = #636 契約下での route 記録・独立期限・containment が未証明。**全 `unverified` 入口は現時点で起動禁止**。
+分類は機構を表す。個別 wrapper のない helper や手動手順も、agent による実機操作・観測の許可を意味しない。
 
 ## scripts/poc/**（48 files — 実機 PoC 群）
 
@@ -31,23 +29,23 @@
 | `evidence/*.mjs`（3 files） | ae-bridge + native-input | stills/overhead は capture 系 |
 | `ops/*.mjs`（5 files） | ae-bridge + watcher 性 | supervision-322 / unknown-hold / ledger-durable / isolation-profile / windowops / visual-anchor |
 
-## scripts/isolated-session/**（29 files — 分離 session 基盤）
+## scripts/isolated-session/**（分離 session 基盤）
 
 | Path | 分類 | 備考 |
 | --- | --- | --- |
 | `run.mjs`, `runner-agent.mjs`, `dispatch.mjs` | watcher/orchestrator | session 起動の親経路。最重要の admission 適用点 |
 | `ae-check.mjs` | ae-bridge（payload） | 実 AE を product API で起動する e2e payload。orchestrator 経由に加え直接起動も可能なため独自 route `isolated-session-ae-check`（unqualified）で `admitRouteOrBlock` を先頭に配置 — session-isolation check は第二の guard であり admission の代替ではない |
 | `grant-check.mjs` | native-raw（payload） | TCC permission dialog を実際に raise する payload。直接起動を塞ぐため独自 route `isolated-session-grant-check`（unqualified）で admission。`grantCheck()` export は session-checks が import するため gate は `main()` のみ |
-| `diagnostics/permission-probe.mjs` | native-input（観測） | TCC 状態を読むだけで変更しない。観測系のため gate 対象外 — ただし `grant-check` の request 経路は上記の通り gate 済み |
+| `diagnostics/permission-probe.mjs` | native-input（観測） | TCC 状態の読取。独自 gate はなく、実機観測の資格もない |
 | `diagnostics/analyze-focus.mjs` | local-only | focus log の解析。ファイルを読むだけで OS/AE には触れない |
 | `rules.mjs` | local-only | 分離 session の rule 定義 |
-| `terminal-job.mjs` | orchestrator payload | terminal lane の in-session runner。run.mjs が shared root `probe/` へ publish し、独立 deadline watchdog を arm してから payload を detached spawn する（追記④）。self-contained — target uid が checkout を読めないため node builtin のみ |
-| `diagnostics/containment-job.mjs` | diagnostic payload | containment qualification の scenario payload（facts/escape）。`containment-qualify.mjs` が probe/ へ publish して job として実行 |
-| `diagnostics/containment-qualify.mjs` | qualification instrument | #636 containment の実測器。operator-run で route gate 対象外 — `runTerminal` を library として呼び実 launch chain を通して evidence JSON を生成（追記④） |
+| `terminal-job.mjs` | orchestrator payload | `run.mjs` が shared root `probe/` へ publish する terminal lane の runner。子の process group のみを監視 |
+| `diagnostics/containment-qualify.mjs`, `diagnostics/containment-job.mjs` | 起動禁止 | 直接実行でも `BLOCKED`、exit 1。診断自体を閉じ込める外側の境界がなく、operator 例外もない |
+| `diagnostics/containment-evidence.mjs` | local-only | 保存済み verdict と全 owned process の census を nonce・job・candidate・PID・start で照合。不明・残存は quarantine。双方ゼロでも逸脱防止の証明ではない |
 | `swift/hid/input-*.swift`（6 files） | native-input | mouse/drag/clipboard/post/sky/focus/source — 最も危険な層。`input-post` は `CGEventPostToPid`（ADR-0010 の配送車両） |
 | `swift/display/*.swift`（6 files） | native-input（観測+一部操作） | screen-record / focus-watch(**watcher**) / list-windows / cursor-pos / window-ops / menu-ax / menu-frame |
 | `swift/accessibility/*.swift`（4 files + sha256） | native-input | ax-host / ax-press / ax-prompt / ax-windows |
-| `ax-grant.command`, `ax-verify.command` | native-input（人間操作） | .command 直実行経路 — **人間が test user の Terminal で手動実行する権限付与 tool であり、agent の debug 実行境界の対象外**（TCC dialog を人間へ委ねる設計）。agent がこれらを起動する経路は存在しない。helper source の symlink/owner/mode/hash 検査は script 内で fail-closed |
+| `ax-grant.command`, `ax-verify.command` | native-input（人間操作） | test user 用の手動手順。helper の整合性検査は agent の実行認可ではない |
 
 ## scripts/verify, inprocess, probe（11 files）
 
@@ -55,8 +53,8 @@
 | --- | --- | --- |
 | `verify/session-checks.mjs` | local-only（`npm test` の一部） | CI で常時実行。実機には触れない設計を維持すること |
 | `verify/acceptance-metrics.js`, `consent-vectors.mjs`, `evidence-gate.js`, `guarantee-boundary.js` | local-only | 証跡・consent ベクトルの検査 |
-| `inprocess/proof.mjs` + `proof-host.jsx` | ae-bridge | in-process dispatch の証明経路。実 AE が必要な lane は opt-in のはず — 要確認 |
-| `probe/script-trust.mjs`, `probe/startup.mjs` | ae-bridge | AE 起動 probe。real-host 実行時は admission 必須 |
+| `inprocess/proof.mjs` + `proof-host.jsx` | ae-bridge | file channel の prepare/ping 自体は AE を起動しない。実 AE 側の `inprocess-proof` は未資格 |
+| `probe/script-trust.mjs`, `probe/startup.mjs` | local-only / ae-bridge | 前者は plist 読取、後者は `ae-bridge-real-host` で起動前に拒否 |
 
 ## CI / workflow 入口
 
@@ -72,47 +70,172 @@
 
 ## D03 admission 機構（実装済み・`src/admission/`）
 
-棚卸し結果を機械可読な route record（`.config/debug-routes.json`）に落とし、launch 前の fail-closed 判定を `src/admission/` に実装した。3 層構成:
+`RouteGate` は `runner-fake-host` の ID、backend、`src/testing/`、owner、containment `none`、空の allowlist を照合する。実機 route を `fake-host` に書き換えたり、機構名と `qualified` を宣言したりしても、生成から終了までを担う executor にはならない。
 
 | Module | 責務 |
 | --- | --- |
-| `routes.ts` | route record の parse/検証と `admitRoute` — owner/scope/platform/backend version/qualification を照合し、未記録・不明・未資格は全て拒否 |
-| `containment.ts` | 宣言された containment が当該 platform/backend で**強制可能か**を評価。macOS の process-group は setsid/launchd/XPC 脱出を封じないため host-native GUI では `unproven`（=BLOCKED） |
+| `routes.ts` | `admitRoute` は ID・owner・platform・backend version・qualification を照合する。scope は記録であり実行の強制ではない |
+| `containment.ts` | Windows Job Object と Linux cgroup v2 は対応 OS で `candidate`、macOS process group は `unproven` |
 | `enforcer.ts` | in-process deadline enforcer — monotonic T/D、terminate/residual probe は caller 所有の effect として注入、target code から disarm/extend 不可。`settle()` は T のみ解除し D の残存証明は維持。late D は `deadline-violation`。**controller と同一 process のため controller death を生き残れない** — real-host attempt の唯一の deadline 機構には使えない |
-| `watchdog.ts` + `scripts/deadline-watchdog.mjs` | **独立 deadline enforcer** — detached process として spawn され、自身の session を持つため caller/orchestrator の死亡後も T で owned population を terminate、D で residual を検証して verdict JSON を書く。pgid / cgroup-v2 subtree / spawn-file（起動前 arm、T/D は spawn 記録の `at` から計測）の 3 target mode、nonce による stale verdict 排除。POSIX のみ — win32 は `jobwatchdog.ts` の Job Object enforcer を使う |
-| `jobwatchdog.ts` + `scripts/job-watchdog.ps1` + `scripts/job-launcher.ps1` | **win32 独立 enforcer + containment** — named Job Object（KILL_ON_JOB_CLOSE、breakaway 不許可）を target 起動前に作成し、suspended create → spawn record → `BasicProcessIdList` membership 確認 → `assigned` marker で launcher を resume、という atomic 境界で T/D を arm。`assigned` 未確認なら refuse。ae-farm #20 で Win11 実機 qualification 済みの機構の移植 |
+| `watchdog.ts` + `scripts/deadline-watchdog.mjs` | POSIX の独立 process。pgid / cgroup-v2 subtree / spawn-file に対応。verdict の platform・nonce・watchdog PID を照合 |
+| `jobwatchdog.ts` + `scripts/job-watchdog.ps1` + `scripts/job-boundary.cs` | Windows 固定 fixture 専用。旧 `scripts/job-launcher.ps1` は exit 2 で拒否 |
 | `scripts/prelaunch-gate.mjs` | cgroup-v2 route 用の pre-exec gate — `NODE_OPTIONS=--import` preload として target の第 1 命令を block し、armed marker + cgroup membership 確認後にのみ実行を許す。spawn-file mode と組み合わせて「T/D arm 前に target code が走る」窓を閉じる |
-| `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で quarantine、`reconcile()` まで再 admission 拒否 |
+| `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で隔離し、ローカルの成功報告では解除しない |
 
-`.config/debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` / `isolated-session-ae-check` / `isolated-session-grant-check` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
-
-fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）、`test/admission/watchdog.test.ts`（実 process を使った独立 enforcer 検証: settle→completed、T で timeout-terminated、**controller death 後も T/D が発火**、detached-helper escape が group kill を生き残ることの実証、SIGTERM 無視への SIGKILL fallback、suspicious pgid 拒否、spawn-file の `at` 起点計測と nonce echo、spawn 記録欠落時の spawn-timeout verdict）、`test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
+`test/admission/routes.test.ts` は record の読み込み、未資格・誤った fake 指定・機構名だけの拒否を検査する。実機での強制や復旧の証拠ではない。
 
 ## D04 実機入口の境界接続（実施済み範囲）
 
-実機へ遷移しうる orchestrator 3 本（`run.mjs` / `runner-agent.mjs` / `dispatch.mjs`）を `scripts/admission.mjs` 経由で `RouteGate` に接続した。helper は `dist/admission/` を動的 import し、gate が無い・record が未資格なら **fail-closed で拒否**する（`npm run build` が remedy）。実測: `node scripts/isolated-session/dispatch.mjs --uid 501 -- echo hi` は route の `blockedReason` を表示して exit 1 — 実作業前に BLOCKED されることを確認済み。配線は `test/admission/wiring.test.ts` が pin する。
+`run.mjs` の実行経路、`runner-agent.mjs` の polling、`dispatch.mjs` の送信は `isolated-session-orchestrator` を要求する。実機に到達する PoC、startup probe、`ae-check.mjs`、`grant-check.mjs` の直接入口も `scripts/admission.mjs` で照合する。`dist/admission/` がなくても拒否する。配線の検査は `test/admission/wiring.test.ts` と `test/admission/poc-wiring.test.ts`。
 
-`status` / `prune` 等の local-only inspect 経路は admission 対象外（実機に触れない）。`scripts/poc/**` の個別入口は `native-raw-poc` route（unqualified）で既に BLOCKED 状態 — 個別 route 分割と wrapper 適用は各 route の資格化とセットで行う。#603/#596/#552 由来の実機入口（`input/press-552.mjs`, `input/focus-yield.mjs`, `session/*`）はこの record の対象内にあり、qualified route が発行されるまで起動不可。
+### macOS：子の期限と session 全体の隔離は別
 
-**2026-12-14 追記 — poc/probe 入口への admission 配線を実施**: 実機へ到達しうる `scripts/poc/**` 41 本全てと `scripts/probe/startup.mjs` の先頭で `admitRouteOrBlock` を呼び、route record 照合を launch/実入力の**前**に強制する（policy 上の BLOCKED から runtime refuse へ格上げ）。配線対象の選別は機構ベース — AE 起動・dist import・実入力 helper を持つ script のみ。`panel/extension.mjs` 等の local-only 5 本（file parse・extension source template）と `inprocess/proof.mjs`（file channel の prepare/ping のみ、AE 側起動は手動かつ script は process を生まない — fake AE を使う `test/driver/host/proof.test.ts` が実利用者）には適用しない。deny は `test/admission/poc-wiring.test.ts` が 13 入口を実 spawn して検証 — dist build 環境では `RouteAdmissionError: route "native-raw-poc" is unqualified` / `"ae-bridge-real-host" is unqualified` で exit 1、dist 無しでも fail-closed。
+`runner-agent.mjs` と `terminal-job.mjs` は子の生成前に独立 watchdog を spawn-file mode で起動する。生成記録の `at` を起点に T = `timeoutMs`、D = T + 20 秒。nonce・watchdog PID・platform・対象 PGID が一致し、残存ゼロを確認した verdict だけを完了または timeout と扱う。timeout は exit 124 を維持する。
 
-**2026-12-14 追記② — isolated-session payload の直接起動を gate**: `ae-check.mjs`（実 AE を product API で起動）と `grant-check.mjs`（実 TCC dialog を raise）は orchestrator 経由だけでなく直接起動も可能だったため、各々に独自 route record（`isolated-session-ae-check` / `isolated-session-grant-check`、共に unqualified）を発行し先頭で `admitRouteOrBlock` を呼ぶ。`grantCheck()` は session-checks が import するため gate は `main()` のみ。`diagnostics/permission-probe.mjs`（TCC 読取のみ）・`diagnostics/analyze-focus.mjs`（log 解析）・`rules.mjs`（lib）・`swift/**` helper（orchestrator payload 経由でのみ起動）・`ax-*.command`（人間が test user Terminal で手動実行する権限付与 tool — agent 実行境界の対象外、helper 検査は script 内 fail-closed）は gate 対象外として分類を確定。deny は `poc-wiring.test.ts` が両 script を実 spawn して検証。
+両経路は launchd label と `~/Library/LaunchAgents` の名前の増減、crontab の変更を前後で比較する。読取不能も検出事項に含める。agent の `containment.persisted` または terminal の DONE と `probe/<id>.persisted.json` に結果を残す。検出あり・監査結果不明・終了確認不成立は **失敗かつ quarantine**。変更の帰属や防止を証明する監査ではない。
 
-**2026-12-14 追記③ — runner-agent の独立 deadline enforcer 配線**: `runner-agent.mjs` の `runJob` が job 実行の前に `spawnIndependentWatchdog`（`scripts/deadline-watchdog.mjs`、detached・自身の session）を spawn-file mode で arm し、child spawn 直後に `{pid, at}` を記録する。T/D は spawn instant から計測され、agent 死亡後も発火する。対象は child の process group — `spawn` + `detached` で child が group leader になる（**`execFile` は `detached` を適用しない**ことが実測で判明したため spawn へ移行; この defect は pgid が存在せず residual probe が常に "zero" を返す false-pass になり得た）。job 終了時に `settle()` → verdict を result の `deadline.watchdog` に記録し、verdict 不在は `null`（unknown、pass 扱いしない）。enforcer を arm できない場合は job を refuse（unbounded attempt は admit しない）。fixture: `test/admission/runner-agent-deadline.test.ts` が実 process で completed verdict と group kill + residual=zero + stray process 無しを検証。
+`setsid`、launchd、XPC 経由の仕事は PGID の外へ出られる。別ユーザーの GUI login だけでは足りない。診断にも、controller 死亡・切断後に独立した期限で外側から全体を停止・検査できる専用 VM または同等の検証済み supervisor が必要。guest の証跡で host desktop を資格化しない。
 
-**2026-12-15 追記④ — terminal substrate の OS-level T/D 配線と containment 計測器**: `run.mjs` の terminal lane は agent を経由せず Terminal.app 配下で `/bin/sh` を直接実行していたため、payload が hang しても controller の in-process deadline が待機を打ち切るだけで session 内の process は無制限に残った。`scripts/isolated-session/terminal-job.mjs`（shared root の `probe/` へ run.mjs が atomic publish する self-contained runner — target uid が checkout を読めないため node builtin のみ）を新設し、launcher を `node terminal-job.mjs` 経由に変更した。runner は `deadline-watchdog.mjs`（同じく probe/ へ publish）を spawn-file mode で child spawn 前に arm し、`detached` spawn の process group を T で kill、D で residual 検証する。DONE file の契約（uid/username/asid/onconsole/exit）は不変で `watchdog=<verdict>` を追加。enforcer を arm できない場合は job を実行しない（fail-closed）。controller の待機 deadline は job budget + settle margin（60s）に拡張 — payload 自体の bound は `timeoutMs` のまま。fixture: `test/isolated-session.check.mjs` が quick job の verdict 記録と `sleep 120` が T=2s で kill され residual=zero になることを実 process で検証。
+### Windows：固定 synthetic fixture のみ
 
-containment の**実測**には `scripts/isolated-session/diagnostics/containment-qualify.mjs` を新設した。operator-run の計測器で（route gate の対象外 — qualified 判定の証拠を作る行為自体が pre-qualification であり、gate すると deadlock する）、`runTerminal` を library として呼び実際の launch chain（offstage → Terminal.app → terminal-job → watchdog）を通して 2 scenario を実行する: `facts`（session 帰属の baseline）と `escape`（group 内 sleeper + setsid-detached sleeper — pgid watchdog が見えない escape が **target uid の session 内に留まるか**を host-side pgrep と uid census で記録）。結果は verdict JSON・survivor pid・uid 帰属を含む evidence JSON として `docs/evidence/` へ出力する。実行には test user の GUI session（fast user switch login）が前提 — 現時点では未ログインのため **NOT_RUN**。
+Windows 10.0.26300.10253 x64、Node 26.15.1、Windows PowerShell 5.1
+の既存 SSH session で `runWin32SyntheticJob()` を直接実行。`detached: true`
+では標準出力が空で `3858bf6767155a8db7c09030f62797b0` の closure は不明。
+`Write-Output 675` 単独でも同じ設定で空、非 detached で `675` を受信。
+旧試行は成功に再分類しない。
 
-**2026-12-15 追記⑤ — persistence audit（pgid watchdog が見えない escape の計測）**: deadline enforcer は process group を T で kill するが、payload が `launchctl bootstrap`・LaunchAgent・crontab を登録すれば launchd が kill 後・logout 後・reboot 後に復活させる — T/D 契約がカバーしない containment escape。`rules.mjs` に `sessionPersistenceSnapshot`/`diffSessionPersistence` を追加し、in-session runner（`runner-agent.mjs` native lane、`terminal-job.mjs` terminal lane — self-contained 制約のため同一ロジックを inline 複製）が payload spawn 前と settle 後に launchd service labels・`~/Library/LaunchAgents`・crontab を snapshot/diff する。発見は「window 中に出現」として正直に記録（payload 帰属の証明でも retroactive kill でもない）: runner-agent は result の `containment.persisted`、terminal-job は DONE の `persisted=N` + `probe/<id>.persisted.json`、`run.mjs` は >0 で stderr WARNING。unreadable surface は null のまま — 「clean」とは読まない。
+変更後の `22698d2eb160a56f0e08f2f2f39eeda9` は PID 76352、
+作成 FILETIME `134427802096879110`、再開 45 ms、強制終了 2,002 ms、
+Job 内 active=0 を 2,004 ms に観測。別照会で対象 PID なし、同 PID の
+TCP listen・UDP endpoint は各 0。実行したファイルの SHA-256：
 
-**残存**: route の `qualified` 化はこの計測+persistence audit evidence + AE payload 自身の route（`isolated-session-ae-check` 等）の個別資格化が前提。win32 Job Object の launch path 配線は未実施（Windows debug entrypoint 未存在）。
+- `src/admission/jobwatchdog.ts`: `e91253130b8e9317d06d48062f08843cb002c1c429fff09d1b1d9a2f5764da60`
+- `scripts/job-watchdog.ps1`: `36c136f76b52816babb0fb101db20264dd14410142e3bd05b85a42eb3665686c`
+- `scripts/job-boundary.cs`: `e50cd9050e7290f2a3a8c9f4af41951255bad7aaa0d08c21e02daaa5391153e4`
 
-**NOT_RUN（正直な記録）**: 実機での reconnect/復旧シナリオ実施、qualified route による実 launch、containment の実測証明は未実施。独立 deadline enforcer（`deadline-watchdog.mjs`）は実装済みで controller-death を含む fault fixtures が green、runner-agent の native substrate には job 単位で配線済み（追記③）だが、real-host attempt に必要な**非逸脱 containment**（macOS では qualified-isolated-executor 相当）は依然 `unproven`。qualified な real-host route が存在しないため launch 経路自体が fail-closed で閉じている。
+非 detached の PowerShell を直接生成した構成では、controller 終了時に
+継承 pipe と専用ファイルの両方で結果を取得できなかった。現行構成では
+`scripts/job-owner.mjs` を detached で生成し、その Node プロセスが
+PowerShell を非 detached で待つ。controller は期限の強制に関与しない。
 
-## D02 残作業
+実装 tree `8e2107481145ba8a9dbaaecb63661370f54081fa` で
+`AE_A8N_WIN32_SYNTHETIC=1` を設定し、`test/admission/jobwatchdog.test.ts`
+を Windows 上で実行した。5 成功、Windows 以外限定の 1 件は対象外。
+controller が owner 生成直後に exit 73 で終了する試験では、独立した観測側が
+run `2f5b1549d347f5066bdc21f2170a9173`、PID 79068、作成 FILETIME
+`134427819501133974`、再開 45 ms、強制終了 2,003 ms、active=0 を
+2,006 ms に確認。別照会でも対象 PID なし、同 PID の TCP listen・UDP 各 0。
+専用出力ファイルを読むのは試験だけで、実行許可にも終了対象選定にも使わない。
+切断、window・lease、保護状態への非干渉、実 AE の転送先と helper は未検証。
 
-1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `.config/debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。`scripts/poc/**` 41 本 + `scripts/probe/startup.mjs` への wrapper 適用も実施済み（2026-12-14 追記）— 残りは各 route の個別資格化。
-2. ~~`watcher`/`orchestrator` 系の現存稼働を実測し、owned のみ停止。~~ → 2026-12-13 実測: `isolated-session/*`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*`, `focus-watch` に一致する process は 0 件（`ps aux` 全件走査）。停止対象なし。
-3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
-4. `inprocess/proof.mjs` / `probe/*.mjs` の実機依存を確認: `probe/startup.mjs` は AE launch を行うため admission 配線済み。`inprocess/proof.mjs` は file channel のみで process を生まず、fake AE test が利用者のため配線対象外と判断（route record は `unqualified` のまま — AE 側到達性が証明されるまで）。`probe/script-trust.mjs` は plist 読取のみで実機非依存。
+`node scripts/admission.mjs --win32-synthetic` は `RouteGate` の許可を発行しない単独の検査入口。必要なのは x64 Windows 10 1607 以降の標準構成、`C:\Windows` 配下の Windows PowerShell と `Add-Type`、Node、ビルド済み `dist/admission/jobwatchdog.js`。AE や GUI は不要。追加引数・任意コマンド・外部 PID を受け付けない。
+
+独立した PowerShell owner が無名・非継承・breakaway 不許可の Job Object に `KILL_ON_JOB_CLOSE` を設定する。固定の PowerShell `Thread.Sleep(30000)` を `PROC_THREAD_ATTRIBUTE_JOB_LIST` で生成時に Job に入れ、停止状態で所属と PID・作成 FILETIME を確認する。期限監視の開始後にのみ再開する。
+
+旧版の `forcedMs` は `TerminateJobObject` の**直前**の経過時間を切り捨てた値。
+2,002 ms と 2,003 ms はどちらも T 違反。D 内の回収で相殺しない。
+
+実装 tree `417fb31b6198d299b79a25109ea8ac9fc8b2e836` の固定負荷は
+`CreateSleeper` 直前の `Stopwatch.StartNew()` が起点。計測周波数は
+10,000,000 ticks/s（1 tick = 100 ns、実行スケジューラの精度ではない）。
+T = 2,000 ms のうち末尾 100 ms を停止要求用に確保する。要求直前の値が
+20,000,000 ticks を超えた場合、または active=0 の観測が D = 50,000,000
+ticks 以上の場合は受理しない。下表はすべて起点からの生の ticks。
+
+| run | arm | resume 復帰 | 停止要求直前 | 復帰（成功） | Job 内ゼロ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `2d9616a096c74babd59ce65755860db6` | 422031 | 429911 | 19034521 | 19046795 | 19054101 |
+| `b53b317fded4fe67e27e72998deeaa6f` | 389092 | 396461 | 19030438 | 19041029 | 19046088 |
+
+専用 stdin で完全な run ID と EOF が揃った時点で固定負荷の開始を委任する。
+途中で切れた場合は PowerShell を生成しない。後者の試験は送信完了後に
+controller が exit 73 で終了する。切断で動作中の時計を初期化しない。
+通常の合成入口は実行前に checkout 内に排他的な claim を保存する。
+別候補・別 run・期限違反・未完了の結果では解放しない。これは Job の照合で、
+独立したホスト全体の監査ではない。別 checkout を通じた再入場、owner 自身、
+外部 helper、window、port、ホストの lease、保護状態を D 内に独立照合した
+証拠はない。試験用の出力ファイルは実機の復旧権限にならない。
+
+`AfterFX.exe -r` は Job 外の既存 AE に処理を転送しうる。起動元の Job が空でも、転送先・attach 先・別経路で生成される helper の所有や終了は証明できない。実 AE には既存ユーザー環境から隔離した専用環境、転送・外部 attach を防ぐ起動経路、helper を含む独立した期限と非逸脱境界が必要。保護対象への非干渉と PID・開始時刻で識別した全 owned process の残存ゼロを別々に確認するまで BLOCKED とする。
+
+### 実 AE 用の最小構成案（未導入）
+
+対象は Windows での情報取得と使い捨て comp 操作だけ。最短候補は
+`installDir` を固定した `script-invocation` を、別の実行先へ転送できない
+専有単位内で使用する経路。現状の共有ホストでは起動しない。
+
+| 経路 | 実装と既存証跡 | 起動を許可できない理由 |
+| --- | --- | --- |
+| Windows script | `ScriptInvocationTransport` は初回に引数なしで起動し、各送信では `AfterFX.exe -r` を別に起動する。前後の全インスタンス一覧、起動 PID、生成時刻、実行ファイルを照合し、所有確認時のみ `app.quit` を要求する。 | `-r` は PID を指定できない。初回 probe の送り先と、Job 外のプロセスに転送されないことは保証できない。以後の `session.require` も受信後の検査。 |
+| Windows dispatcher | `in-ae-dispatcher` は heartbeat の instance と版を検査し、各要求に `target` を付ける。再起動で別 instance になれば拒否。 | 起動は行わず `ownership()` は `attached`。activation の nonce と PID が一致しても所有権ではない。`activateDispatcher` 自体は Windows で `-r` を使う。ae-test の `owned` 条件を満たさない。 |
+| macOS script | `open` と `osascript` で対象ユーザーの bundle へ送信する。 | 別 uid と PGID では LaunchServices・XPC の仕事を外側から回収できない。dispatcher もユーザー別の既存チャネルに限られる。 |
+
+[旧配布物の記録](evidence/windows-2026-11-18/README.md) は対話セッションの
+Windows build 29708、AE 26.5.3、ae-a8n 0.3.0。初回起動に 76,950ms を要した。
+[所有確認の後続試験](windows-verification.md#process-ownership-39) には shim なしで
+`owned` と終了を観測した例もある。これらは現行 build、起動前の隔離、
+独立強制回収の証明ではない。起動に操作の 500ms や合成 Job の T を流用しない。
+
+現機では `D:\4_apps\adobe` 配下の 2026 は 26.5.4、2027 は 27.0.1。
+対話シェルは Session 1 で、SSH の子に対話デスクトップの専有は引き継がれない。
+`AdobeUpdateService` の稼働だけでは対象操作の依頼先とは判断できない。
+子の生成を許可した実 AE で、各 helper・サービスの起動元、実行先、
+Job 所属、終了、window と endpoint の集合を対応付けた証拠はない。
+既存 SSH は Session 0。Windows 11 Home build 26300 では `vmcompute` は稼働中で
+`HypervisorPresent=True`。一方、`vmms`、`Get-VM`、`vmrun`、`VBoxManage` は
+照会結果になく、専有対話環境の世代を固定して外から停止・照合できることは
+確認できない。`hcsdiag list` の稼働 VM は WSL、`wsl --list --verbose` では
+Ubuntu だけ。ホスト側 Windows の AE をこの Linux VM ごと停止することは
+できない。Mac の Lima に登録された instance はない。停止中の別設備や
+別の管理基盤の不存在までは確認できていない。
+
+`@ido-bata/ae-a8n/testing` の `SyntheticTarget` は管理面の契約試験専用。
+管理者が物理対象ごとに一つの保存先を割り当て、job 名、候補、checkout に
+依存せず先着一件だけを取得する。管理面が世代と nonce を発行し、照合中も
+取得を拒否する。`managedJob` で取得した世代は、同じ管理者が保持する子の
+終了確認、独立観測、再資格化のすべてを取得時の D 内に要求する。管理者の
+喪失後はファイルを開き直しても解除できない。再起動後の独立再資格化は未実装。
+合成試験で使う配置鍵と同一ユーザーが書けるファイルは製品の信頼境界にならない。
+このクラスを製品の起動許可や Windows Job の解放証明には使わない。
+
+Windows の `MANAGED_FAKE_TEST` は試験用コンパイルに限り、管理親を
+`PROC_THREAD_ATTRIBUTE_JOB_LIST` で停止状態から所属させる。親の外側の
+PowerShell 内で専用スレッドが単調時計と非継承の無名 Job を保持し、
+所属確認と監視開始の後だけ再開する。親が消えても `TerminateJobObject` と
+active 数の照合を続ける。最後のハンドルが閉じれば `KILL_ON_JOB_CLOSE` が
+働く。所有 PowerShell の消失試験では、外の試験用 Job がその PowerShell と
+子孫を初命令前から包含し、内側 Job のハンドルを複製せず active 数を照合する。
+生存したままの停止には外側の期限強制が別途必要。これで最外の試験機構自身の
+喪失や実機の再資格化まで証明したことにはならない。通常配布の
+`--win32-synthetic` にプログラムや作業ディレクトリを渡すことはできない。
+
+実機で必要な最小経路は、対象セッションを専有し、情報取得と使い捨て comp の
+作成だけを許可する経路である。`AfterFX.exe -r` は転送先 PID を固定できない。
+起動前の別インスタンス排除と、作成後に Job 外へ転送されない制約の両方が必要。
+同じ Job の子は停止対象だが、外部サービスに依頼した helper は含まれない。
+対象外への依頼を拒否するか、外側の所有単位でまとめて停止・照合する必要がある。
+送信後の応答遮断時には、同じ bridge の応答とは独立した観測元から
+対象プロジェクトと操作 ID の一致を確認し、未確認なら再送も次の起動もしない。
+
+以下は独立停止機能のある専有ゲストが既存枠で利用できる場合の一案である。
+
+1. 既存の管理機能で破棄可能な Windows ゲストを 1 台だけ借りる。永続ユーザー
+   データを持たない専用イメージ、利用許諾済みの AE、対話セッション、
+   独立管理面が必要。共有ドライブ・クリップボード・ホスト統合・外部操作経路は
+   分離し、ライセンス通信を含めて外部副作用が制限できなければ開始しない。
+2. 管理面で VM ID、起動世代、イメージ、パッケージ、owner、runner、許可操作、
+   nonce、T/D を固定する。ゲスト起動前に別管理者プロセスの自動停止を予約。
+   予約の読戻しが成立するまで委任しない。転送先や helper をゲスト外に
+   作れないことを負例で確認する。attach と共有セッションは対象外。
+3. 管理面の単調時計で起動から回収までを測る。通信断、owner 停止、ゲスト停止、
+   強制停止 API 失敗を合成負荷で先に試験する。D は停止と独立照合の実測から
+   事前に定める。Job の 2 秒と 5 秒を転用しない。VM 電源断、仮想 NIC、ディスク、
+   lease、管理プロセス、保護対象の差分を独立照合し、不明なら管理面で隔離する。
+4. 資格成立後だけゲストごとに A/B/C を行う。B の応答遮断前に固有名の comp と
+   検証用フレームを作成し、ゲスト外の読取専用検証器で出力を照合する。B の
+   再送や同一 bridge の自己申告で補わない。照合済みの停止後だけ C に進む。
+
+費用単位は専有ゲスト時間、イメージと差分ディスクの容量、AE 利用枠、管理面の
+利用枠。既存枠の有無と単価は未確認。既存端末の機能追加や再起動は行わない。
+復元対象は管理面の専用割当とネットワーク設定のみ。既存ユーザー環境を
+ロールバック対象にしない。Mac の撮影・CPUI 入力・Undo の資格には転用しない。

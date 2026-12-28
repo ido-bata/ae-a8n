@@ -33,10 +33,11 @@
  * question.
  */
 
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { constants, homedir, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Same budgets runner-agent uses: kill grace, then verdict wait. */
@@ -107,70 +108,104 @@ function sleep(ms) {
 }
 
 // ---------------------------------------------------------------------------
-// Persistence audit — duplicated from rules.mjs because this file is
-// published into the shared root and must stay self-contained: the
+// Shared with the native runner via rules.mjs. This file is published
+// into the shared root and must stay self-contained. The
 // watchdog's pgid target cannot see a payload that registered launchd
 // persistence, so the surfaces are snapshotted around the job window and
 // the diff is written next to the verdict as evidence.
 // ---------------------------------------------------------------------------
 
-function captureText(argv) {
+function captureText(argv, exec) {
   try {
-    const result = spawnSync(argv[0], argv.slice(1), {
+    return exec(argv[0], argv.slice(1), {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 10_000,
     });
-    // Non-zero exit is "no such surface" (e.g. `crontab -l` with no
-    // crontab), matching rules.mjs's execFileSync-throws semantics.
-    if (result.error || result.status !== 0) {
-      return null;
-    }
-    return (result.stdout ?? "").trim();
   } catch {
     return null;
   }
 }
 
-function persistenceSnapshot() {
-  const launchctlRaw = captureText(["launchctl", "list"]);
-  const launchctl =
-    launchctlRaw === null
-      ? null
-      : launchctlRaw
-          .split("\n")
-          .map((line) => line.trim().split(/\s+/).pop())
-          .filter((label) => typeof label === "string" && label.length > 0)
-          .sort();
+function serviceLabels(text) {
+  if (typeof text !== "string" || !text.endsWith("\n")) return null;
+  const lines = text.slice(0, -1).split("\n");
+  if (!/^PID\s+Status\s+Label$/.test(lines.shift())) return null;
+  const labels = [];
+  for (const line of lines) {
+    const match = /^(?:-|\d+)\s+(?:-|-?\d+)\s+(\S.*)$/.exec(line);
+    if (!match) return null;
+    labels.push(match[1]);
+  }
+  return labels.sort();
+}
+
+export function sessionPersistenceSnapshot({ exec = execFileSync, home, list = readdirSync } = {}) {
+  const launchctl = serviceLabels(captureText(["launchctl", "list"], exec));
   let launchAgents = null;
   try {
-    launchAgents = readdirSync(join(homedir(), "Library", "LaunchAgents")).sort();
+    launchAgents = list(join(home ?? homedir(), "Library", "LaunchAgents")).sort();
   } catch {
     // Unreadable stays null — distinct from "empty".
   }
-  return { launchctl, launchAgents, crontab: captureText(["crontab", "-l"]) };
+  return { launchctl, launchAgents, crontab: captureText(["crontab", "-l"], exec) };
 }
 
-function diffPersistence(before, after) {
+// Observed changes are not attribution. An unreadable surface is a
+// blocking finding, never an empty list (including on both reads).
+export function diffSessionPersistence(before, after) {
   const findings = [];
-  const added = (kind, beforeNames, afterNames) => {
-    if (!Array.isArray(beforeNames) || !Array.isArray(afterNames)) {
-      return;
+  const valid = (names) => Array.isArray(names) && new Set(names).size === names.length &&
+    [...names].every((name) => typeof name === "string" && name.length > 0);
+  for (const kind of ["launchctl", "launchAgents"]) {
+    const old = before?.[kind];
+    const current = after?.[kind];
+    if (!valid(old) || !valid(current)) {
+      findings.push({ kind, unreadable: true });
+      continue;
     }
-    for (const name of afterNames) {
-      if (!beforeNames.includes(name)) {
-        findings.push({ kind, name });
-      }
+    for (const name of current) {
+      if (!old.includes(name)) findings.push({ kind, name });
     }
-  };
-  added("launchctl", before.launchctl, after.launchctl);
-  added("launchAgents", before.launchAgents, after.launchAgents);
-  if (before.crontab !== null && after.crontab !== null && before.crontab !== after.crontab) {
+    for (const name of old) {
+      if (!current.includes(name)) findings.push({ kind, name, removed: true });
+    }
+  }
+  if (typeof before?.crontab !== "string" || typeof after?.crontab !== "string") {
+    findings.push({ kind: "crontab", unreadable: true });
+  } else if (before.crontab !== after.crontab) {
     findings.push({ kind: "crontab", name: "crontab content changed" });
-  } else if (before.crontab === null && after.crontab !== null && after.crontab.length > 0) {
-    findings.push({ kind: "crontab", name: "crontab installed" });
   }
   return findings;
+}
+
+// A done marker can race the deadline: even "completed" is a timeout
+// when the watchdog already fired. Zero only covers the specified PGID.
+export function watchdogStatus(deadline) {
+  const binding = deadline?.binding;
+  const verdict = deadline?.watchdog;
+  const validPid = (pid) => Number.isSafeInteger(pid) && pid > 1;
+  if (typeof binding?.nonce !== "string" || !binding.nonce.trim() ||
+      !validPid(binding.watchdogPid) || !validPid(binding.pgid) ||
+      binding.watchdogPid === binding.pgid ||
+      verdict?.nonce !== binding.nonce || verdict.watchdogPid !== binding.watchdogPid ||
+      verdict.target?.pgid !== binding.pgid || Object.keys(verdict.target).length !== 1 ||
+      verdict.platform !== process.platform || verdict.residual !== "zero" ||
+      !Number.isFinite(verdict.verifiedAt) || verdict.verifiedAt < 0 ||
+      !["completed", "timeout-terminated"].includes(verdict.outcome)) {
+    return "unknown";
+  }
+  if (verdict.firedAt === null && verdict.outcome === "completed") return "completed";
+  return Number.isFinite(verdict.firedAt) && verdict.firedAt >= 0 && verdict.firedAt <= verdict.verifiedAt
+    ? "timeout-terminated" : "unknown";
+}
+
+export function auditedOutcome(exit, count, status) {
+  const timeout = status === "timeout-terminated";
+  const quarantine = count !== 0 || (status !== "completed" && !timeout);
+  const code = Number.isInteger(exit) && exit >= 0 && exit <= 255 ? exit : 1;
+  const exitCode = timeout ? 124 : code || (quarantine ? 1 : 0);
+  return { ok: exitCode === 0, exitCode, quarantine };
 }
 
 async function main() {
@@ -189,12 +224,14 @@ async function main() {
   // cannot start means the job does not run — an unbounded attempt is
   // never admitted (same fail-closed rule as runner-agent).
   let watchdog;
+  const nonce = randomUUID();
   try {
     watchdog = spawn(
       process.execPath,
       [
         watchdogScript,
         "--spawn-file", spawnFile,
+        "--nonce", nonce,
         "--t", String(tMs),
         "--d", String(dMs),
         "--verdict", verdictPath,
@@ -214,7 +251,7 @@ async function main() {
   // Persistence audit: snapshot before the payload exists so the settle
   // diff reports what appeared during the window — the escape the
   // process-group watchdog cannot see.
-  const persistenceBefore = persistenceSnapshot();
+  const persistenceBefore = sessionPersistenceSnapshot();
 
   // detached: the child leads its own process group — the pgid the
   // watchdog's spawn-file record derives its kill target from. stdio
@@ -259,15 +296,14 @@ async function main() {
     // The probe then reports whatever it finds; the verdict path is
     // still read below.
   }
-  let verdict = "none";
+  let verdict = null;
   const verdictDeadline = Date.now() + VERDICT_WAIT_MS;
   while (Date.now() < verdictDeadline) {
     if (existsSync(verdictPath)) {
       try {
-        const parsed = JSON.parse(readFileSync(verdictPath, "utf8"));
-        verdict = typeof parsed?.outcome === "string" ? parsed.outcome : "unreadable";
+        verdict = JSON.parse(readFileSync(verdictPath, "utf8"));
       } catch {
-        verdict = "unreadable";
+        // Missing or malformed evidence is not successful enforcement.
       }
       break;
     }
@@ -277,7 +313,10 @@ async function main() {
   // If the child outlived even the settle cap the watchdog failed to
   // enforce; kill the group ourselves so this runner cannot leave it
   // running either, and say so in the record.
-  let enforced = verdict;
+  let enforced = watchdogStatus({
+    binding: { nonce, watchdogPid: watchdog.pid, pgid: child.pid },
+    watchdog: verdict,
+  });
   if (outcome.signal === "SETTLE_CAP" && child.pid !== undefined) {
     try {
       process.kill(-child.pid, "SIGKILL");
@@ -289,7 +328,7 @@ async function main() {
 
   const exitCode =
     outcome.code ?? (outcome.signal === null ? 1 : 128 + signalNumber(outcome.signal));
-  const persisted = diffPersistence(persistenceBefore, persistenceSnapshot());
+  const persisted = diffSessionPersistence(persistenceBefore, sessionPersistenceSnapshot());
   if (persisted.length > 0) {
     try {
       writeFileSync(
@@ -316,16 +355,19 @@ function signalNumber(signal) {
   return Number.isInteger(value) ? value : 1;
 }
 
-function writeDone(options, { exit, watchdog, persisted = 0 }) {
+function writeDone(options, { exit, watchdog, persisted = null }) {
   const facts = sessionFacts();
+  const audit = auditedOutcome(exit, persisted, watchdog);
+  process.exitCode = audit.exitCode;
   const text =
     `uid=${facts.uid}\n` +
     `username=${facts.username}\n` +
     `asid=${facts.asid}\n` +
     `onconsole=${facts.onConsole}\n` +
-    `exit=${exit}\n` +
+    `exit=${process.exitCode}\n` +
     `watchdog=${watchdog}\n` +
-    `persisted=${persisted}\n`;
+    `quarantine=${Number(audit.quarantine)}\n` +
+    `persisted=${persisted ?? "unknown"}\n`;
   // Publish by rename, same as the launcher it replaces: the controller
   // polls for the file and must never read a half-written result.
   const tmp = `${options.done}.tmp`;
@@ -333,9 +375,11 @@ function writeDone(options, { exit, watchdog, persisted = 0 }) {
   renameSync(tmp, options.done);
 }
 
-main().catch((error) => {
-  process.stderr.write(
-    `ae-a8n terminal job refused: ${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  process.exitCode = 1;
-});
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    process.stderr.write(
+      `ae-a8n terminal job refused: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    process.exitCode = 1;
+  });
+}

@@ -23,6 +23,7 @@ import {
   assertOutcomeSession,
   assertResultSession,
   assertTargetSession,
+  auditedAgentOutcome,
   consoleAsid,
   describeMissingSession,
   ensureSharedDir,
@@ -321,7 +322,11 @@ async function main() {
       if (typeof result.stderr === "string" && result.stderr.length > 0) {
         process.stderr.write(result.stderr);
       }
-      process.exitCode = result.exitCode ?? 0;
+      const audit = auditedAgentOutcome(result.exitCode, result.containment?.persisted, result.deadline);
+      if (audit.quarantine || result.quarantine !== false) {
+        process.stderr.write("[ae-a8n dispatch] QUARANTINE: watchdog closure or persistence audit failed\n");
+      }
+      process.exitCode = audit.exitCode || (result.ok === true && result.quarantine === false ? 0 : 1);
       return;
     }
     if (Date.now() >= deadline) {

@@ -166,6 +166,8 @@ jobs:
         run: npm run lint
 
       - name: Test (the full suite, natively)
+        env:
+          AE_A8N_WIN32_SYNTHETIC: "1"
         run: npm test
 
       - name: Build
