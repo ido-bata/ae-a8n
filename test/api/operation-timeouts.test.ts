@@ -8,15 +8,27 @@
  * operation twice or edit anything the caller did not ask for.
  */
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type * as FilePromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TimeoutError } from "../../src/driver/core.js";
+import { ExecutionRequestStore, executionStatePath } from "../../src/driver/request-store.js";
+import { assertDispatchBudget } from "../../src/driver/transport.js";
 import type { HostOwnership, HostTransport, InvokeOptions } from "../../src/driver/transport.js";
 import { AfterEffects, AfterEffectsError } from "../../src/index.js";
 import { FakeAfterEffectsTransport } from "../../src/testing/index.js";
+
+const logWrite = vi.hoisted(() => vi.fn<() => Promise<void> | undefined>());
+vi.mock("node:fs/promises", async importOriginal => {
+  const fs = await importOriginal<typeof FilePromises>();
+  return {
+    ...fs,
+    appendFile: (...args: Parameters<typeof fs.appendFile>) => logWrite() ?? fs.appendFile(...args),
+  };
+});
 
 /**
  * Behaves like `DoScriptFile` on a real AE: a script runs to completion even
@@ -124,7 +136,160 @@ async function timesOut(promise: Promise<unknown>): Promise<AfterEffectsError> {
   return error as AfterEffectsError;
 }
 
+describe("public lifecycle deadlines", () => {
+  it.each([false, true])("does not renew a queued invocation's budget (expired before send: %s)", async expired => {
+    const ae = await launch();
+    const invoke = transport.invoke.bind(transport);
+    const start = process.hrtime.bigint();
+    const elapsed = () => Number(process.hrtime.bigint() - start) / 1e6;
+    const sentAt: number[] = [];
+    let abortedAt: number | undefined;
+    let finished!: () => void;
+    const late = new Promise<void>(resolve => { finished = resolve; });
+    transport.invoke = async (entry, options = {}) => {
+      options.signal?.addEventListener("abort", () => { abortedAt = elapsed(); }, { once: true });
+      try {
+        await sleep(expired ? 700 : 250);
+        assertDispatchBudget(options);
+        sentAt.push(elapsed());
+        await invoke(entry);
+        await sleep(550);
+      } finally {
+        finished();
+      }
+    };
+    logWrite.mockReset().mockImplementation(() => Promise.reject(new Error("record unavailable")));
+    try {
+      const failure = await timesOut(ae.showModalDialog("queued", { timeoutMs: 500 }));
+      const returned = elapsed();
+      await late;
+      console.info({ expired, sentAt, abortedAt, returned, settled: elapsed() });
+      expect(sentAt).toHaveLength(expired ? 0 : 1);
+      expect(transport.ran.filter(method => method === "ui.alert")).toHaveLength(expired ? 0 : 1);
+      expect(returned).toBeGreaterThanOrEqual(490);
+      expect(returned).toBeLessThanOrEqual(500);
+      expect(failure.cause).toMatchObject({ delivery: "unknown", closure: "unverified" });
+      expect(logWrite).toHaveBeenCalled();
+    } finally {
+      logWrite.mockReset();
+      transport.invoke = invoke;
+      await ae.close();
+    }
+  });
+
+  it.each(["stalled", "failed"])("preserves delivery across epoch loss with %s trace writes", async fault => {
+    const ae = await launch();
+    const invoke = transport.invoke.bind(transport);
+    const session = join(root, "session");
+    const snapshot = mkdtempSync(join(root, "at-send-"));
+    let release!: () => void;
+    const stalled = new Promise<void>(resolve => { release = resolve; });
+    logWrite.mockReset().mockImplementation(() =>
+      fault === "stalled" ? stalled : Promise.reject(new Error("disk unavailable")));
+    try {
+      await ae.version();
+      expect(logWrite).toHaveBeenCalled();
+      let attempts = 0;
+      transport.invoke = (entry, options) => {
+        attempts++;
+        // Recover only the durable bytes available when the transport took
+        // ownership. Neither a late response nor trace flush may be needed.
+        copyFileSync(executionStatePath(session), executionStatePath(snapshot));
+        return invoke(entry, options).then(() => new Promise<void>(() => {}));
+      };
+      const error = await timesOut(ae.showModalDialog("lost", { timeoutMs: 350 }));
+      expect(error.cause).toMatchObject({ delivery: "unknown", closure: "unverified" });
+      const { requestId } = error.cause as TimeoutError;
+      expect(requestId).toBeTruthy();
+      for (const dir of [snapshot, session]) {
+        const recovered = new ExecutionRequestStore(dir, { epoch: "replacement" });
+        expect(recovered.unresolvedRequests()).toContainEqual(expect.objectContaining({
+          id: requestId, method: "ui.alert", state: "unknown",
+        }));
+      }
+      expect(attempts).toBe(1);
+      expect(sent("ui.alert")).toBe(1);
+      if (fault === "stalled") expect(logWrite).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      logWrite.mockReset();
+      transport.invoke = invoke;
+      await ae.close();
+    }
+  });
+
+  it("does not wait for stalled evidence writes before returning a timeout", async () => {
+    const ae = await launch();
+    const invoke = transport.invoke.bind(transport);
+    let release!: () => void;
+    const stalled = new Promise<void>(resolve => { release = resolve; });
+    logWrite.mockClear().mockImplementation(() => stalled);
+    try {
+      await ae.version();
+      expect(logWrite).toHaveBeenCalled();
+      transport.invoke = () => new Promise<void>(() => {});
+      const start = performance.now();
+      await timesOut(ae.project({ timeoutMs: 200 }));
+      expect(performance.now() - start).toBeLessThan(700);
+    } finally {
+      release();
+      logWrite.mockReset();
+      transport.invoke = invoke;
+      await ae.close();
+    }
+  });
+
+  it("expires a silent launch without starting a census or sending a late probe", async () => {
+    let release!: () => void;
+    transport.launch = () => new Promise<void>(resolve => { release = resolve; });
+    const diagnostics = vi.fn(() => "unknown");
+    Object.assign(transport, { hostState: diagnostics, pendingLaunch: diagnostics });
+    const start = performance.now();
+    const failure = await timesOut(AfterEffects.launch({
+      sessionRoot: join(root, "session"), transport, readinessTimeoutMs: 200,
+    }));
+    const elapsed = performance.now() - start;
+    release();
+    await sleep(20);
+    expect(failure.cause).toMatchObject({ phase: "process-spawn", timeoutMs: 200, closure: "unverified" });
+    expect(elapsed).toBeLessThan(700);
+    expect(diagnostics).not.toHaveBeenCalled();
+    expect(transport.ran).toEqual([]);
+  });
+});
+
 describe("ae.project()", () => {
+  it("bounds an 8s public call even when host diagnostics would block for 30s (#324)", async () => {
+    const ae = await launch();
+    let diagnostics = 0;
+    Object.assign(transport, {
+      hostState() {
+        diagnostics++;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000);
+        return "unknown";
+      },
+    });
+    // Drop the response after the fake host has run the original script.
+    const invoke = transport.invoke.bind(transport);
+    transport.invoke = async (entry, options) => {
+      await invoke(entry, options);
+      return new Promise<void>(() => {});
+    };
+    const start = process.hrtime.bigint();
+    const error = await timesOut(ae.showModalDialog("deadline", { timeoutMs: 8_000 }));
+    const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
+    console.info({ elapsed, diagnostics, attempts: sent("ui.alert") });
+    expect(elapsed).toBeGreaterThanOrEqual(7_990);
+    expect(elapsed).toBeLessThanOrEqual(8_500);
+    expect(diagnostics).toBe(0);
+    expect(error.cause).toMatchObject({
+      timeoutMs: 8_000, phase: "invoke", delivery: "unknown", closure: "unverified",
+    });
+    expect(transport.ran.filter((method) => method === "ui.alert")).toHaveLength(1);
+    transport.invoke = invoke;
+    await ae.close();
+  }, 45_000);
+
   it("returns the project a timed-out openProject went on to open, without opening it again", async () => {
     const ae = await launch();
     transport.delays.set("project.open", 300);

@@ -336,6 +336,7 @@ export class ExecutionRequestStore {
       readonly state: Exclude<ExecutionRequestState, "in-flight">;
       readonly outcome: ExecutionRequestOutcome;
     },
+    deferTimeout = false,
   ): void {
     const at = this.#now().toISOString();
     this.#doc = {
@@ -346,16 +347,32 @@ export class ExecutionRequestStore {
           : request,
       ),
     };
+    if (deferTimeout && outcome.state === "timed-out") {
+      // The durable in-flight row already recovers as UNKNOWN. Never let
+      // a delayed timeout flush replace a newer generation or later write.
+      const revision = this.#revision;
+      setImmediate(() => {
+        if (revision !== this.#revision) return;
+        try {
+          this.#persist(true);
+        } catch {
+          // Keep the unresolved dispatch record on disk.
+        }
+      }).unref();
+      return;
+    }
     this.#persist();
   }
 
-  #persist(): void {
+  #persist(deferred = false): void {
     // Fencing: a different writer token belongs to another generation.
     // Same epoch + foreign token is a contract violation — refuse rather
     // than interleave two writers of one generation. A different epoch is
     // a legitimate successor (the constructor already reconciled its
     // unresolved requests to `unknown`).
     const disk = readExecutionState(this.#sessionDir);
+    if (deferred && (disk.kind !== "state" || disk.doc.epoch !== this.#epoch ||
+        disk.doc.fencingToken !== this.#fencingToken || disk.doc.revision !== this.#revision)) return;
     if (disk.kind === "state" && disk.doc.fencingToken !== null) {
       const foreign = disk.doc.fencingToken !== this.#fencingToken;
       const sameEpoch = disk.doc.epoch === this.#epoch;

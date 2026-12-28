@@ -406,21 +406,25 @@ describe("the readiness budget", () => {
     }
   }
 
-  it("hands readinessTimeoutMs to the transport's awaitScriptable", async () => {
+  it("hands the remaining readiness budget to the transport's awaitScriptable", async () => {
     const scripted = new ScriptableFake();
     const ae = await AfterEffects.launch({
       sessionRoot,
       transport: scripted,
       readinessTimeoutMs: 300_000,
     });
-    expect(scripted.seen).toBe(300_000);
+    // The spawn phase already spent part of the monotonic budget, so the
+    // transport sees what is left — never a renewed full budget.
+    expect(scripted.seen).toBeLessThanOrEqual(300_000);
+    expect(scripted.seen).toBeGreaterThan(299_000);
     await ae.close();
   });
 
   it("keeps the driver default when the option is absent", async () => {
     const scripted = new ScriptableFake();
     const ae = await AfterEffects.launch({ sessionRoot, transport: scripted });
-    expect(scripted.seen).toBe(180_000);
+    expect(scripted.seen).toBeLessThanOrEqual(180_000);
+    expect(scripted.seen).toBeGreaterThan(179_000);
     await ae.close();
   });
 

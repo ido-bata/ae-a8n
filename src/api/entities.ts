@@ -376,6 +376,7 @@ export class MenuCommand {
         removed: execution.removed.map((layer) => layer.id),
       },
     });
+    await this.#session.settleTrace();
     return execution;
   }
 }

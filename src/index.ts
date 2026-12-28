@@ -9,6 +9,8 @@
  * separate entry point on purpose: it is a test surface, not automation.
  */
 
+export { executionCoverage, type ExecutionCoverage, type ExecutionScope, type QualificationRecord } from "./admission/qualification.js";
+
 export {
   AfterEffects,
   Comp,

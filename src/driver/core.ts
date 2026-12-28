@@ -53,7 +53,7 @@ import type {
   OwnedProcess,
   PendingLaunch,
 } from "./transport.js";
-import { ScriptNotSentError } from "./transport.js";
+import { assertDispatchBudget, ScriptNotSentError } from "./transport.js";
 import { DISPATCHER_TRANSPORT_KIND } from "./transport.js";
 import {
   transportPathProfile,
@@ -139,6 +139,8 @@ const EMPTY_RESULT_HINT =
   '(Settings > Scripting & Expressions > "Allow Scripts to Write Files and Access Network").';
 
 export class TimeoutError extends Error {
+  readonly delivery = "unknown";
+  readonly closure = "unverified";
   readonly method: string;
   readonly timeoutMs: number;
   /** What the host looked like at the deadline, when the driver could classify it. */
@@ -164,6 +166,8 @@ export class TimeoutError extends Error {
     hostCondition?: HostCondition,
     elapsedMs?: number,
     blockingDialogClass?: string,
+    readonly phase?: "invoke" | "response" | "process-spawn" | "scriptable-wait" | "handshake",
+    readonly requestId?: string,
   ) {
     super(
       `After Effects did not answer ${method} within ${timeoutMs}ms` +
@@ -453,6 +457,8 @@ export type DriverOptions = {
 };
 
 export type CallOptions = {
+  /** Public operation origin; internal lifecycle recovery has a separate budget. */
+  readonly operationStart?: number;
   readonly timeoutMs?: number;
   /** Recorded in the trace but not sent to the host. */
   readonly opName?: string;
@@ -486,8 +492,28 @@ const SUPERVISION_WAIT_PHASES: ReadonlySet<SupervisionPhase> = new Set([
 
 /** Minimum interval between supervision report reads inside a result wait. */
 const SUPERVISION_POLL_MS = 1_000;
-/** Least time the probe gets once the host has said it is ready. */
-const PROBE_AFTER_READY_MS = 10_000;
+
+// Leave time for the mandatory settlement write and caller notification.
+// Never spend the entire budget on the host, even when it ignores abort.
+function waitCutoff(start: number, budget: number): number {
+  return start + budget - Math.min(10, budget / 50);
+}
+
+function armInvocation(cutoff: number, expire: () => void): () => void {
+  // Windows timers can wake a full scheduler tick late. Yield to I/O in the
+  // last tick rather than rounding another timeout up or blocking the loop.
+  const lead = process.platform === "win32" ? 16 : 1;
+  let pending: NodeJS.Immediate | undefined;
+  const check = () => {
+    if (performance.now() >= cutoff) expire();
+    else pending = setImmediate(check);
+  };
+  const timer = setTimeout(check, Math.max(0, cutoff - performance.now() - lead));
+  return () => {
+    clearTimeout(timer);
+    if (pending) clearImmediate(pending);
+  };
+}
 /**
  * Interval between readiness probe retries when delivery fails transiently
  * (#631). Short enough that a cold-starting host is caught soon after its
@@ -734,6 +760,9 @@ export class AeDriver {
    * started" from "AE rejected this operation".
    */
   async start(): Promise<{ version: string; build?: string }> {
+    const probeStart = performance.now();
+    const probeDeadline = probeStart + this.#readinessTimeoutMs;
+    let spawned: PendingLaunch | null = null;
     if (this.#started) {
       throw new Error("driver already started");
     }
@@ -767,13 +796,27 @@ export class AeDriver {
       return lines.length === 0 ? {} : { appStateSweep: [...lines] };
     };
     const timeReadinessPhase = async <T>(
-      stepId: string,
+      stepId: "process-spawn" | "scriptable-wait" | "extendscript-response" | "handshake",
       fn: () => T | Promise<T>,
     ): Promise<T> => {
       const started = Date.now();
       const startedAt = new Date(started).toISOString();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const expired = () => new TimeoutError("session.launch", this.#readinessTimeoutMs,
+        "unknown", Math.ceil(performance.now() - probeStart), undefined,
+        stepId === "extendscript-response" ? "response" : stepId);
       try {
-        const value = await fn();
+        const remaining = probeDeadline - performance.now();
+        if (remaining <= 0) throw expired();
+        // The bridge already has its own deadline and must settle UNKNOWN
+        // before control returns. A stalled launch has no such timer.
+        const value = stepId === "extendscript-response" ? await fn() : await Promise.race([
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(expired()), Math.ceil(remaining));
+          }),
+          fn(),
+        ]);
+        if (performance.now() >= probeDeadline) throw expired();
         readiness.push({ stepId, startedAt, durationMs: Date.now() - started });
         return value;
       } catch (error) {
@@ -784,6 +827,8 @@ export class AeDriver {
           actual: { error: nameOf(error) },
         });
         throw error;
+      } finally {
+        clearTimeout(timer);
       }
     };
     try {
@@ -805,7 +850,7 @@ export class AeDriver {
       // for attached/adopted hosts and whenever the session started
       // nothing, so no record ever names a process this driver did not
       // spawn. A write failure must not fail the launch.
-      const spawned = this.#transport.pendingLaunch?.() ?? null;
+      spawned = this.#transport.pendingLaunch?.() ?? null;
       if (spawned !== null) {
         this.#recordSpawnProvenance(spawned);
       }
@@ -825,10 +870,10 @@ export class AeDriver {
       if (awaitScriptable !== undefined) {
         readinessPhase = "scriptable-wait";
         const scriptable = await timeReadinessPhase("scriptable-wait", () =>
-          awaitScriptable(this.#readinessTimeoutMs),
+          awaitScriptable(Math.max(0, probeDeadline - performance.now())),
         );
         if (!scriptable) {
-          const failure = await this.#classifyReadiness(readinessPhase, null, true);
+          const failure = await this.#classifyReadiness(readinessPhase, null, true, probeDeadline);
           throw new HostUnavailableError(
             `After Effects did not become ready to run scripts within ${this.#readinessTimeoutMs}ms ` +
               `— readiness ${failure.code}: ${failure.detail}; no script was sent`,
@@ -861,19 +906,19 @@ export class AeDriver {
       // the step timings, and each retry decision records the host state
       // it was made from, so a failed wait distinguishes "process gone"
       // from "alive but never scriptable" without guessing.
-      const probeDeadline = began + this.#readinessTimeoutMs;
       let info: { version: string; build?: string } | null = null;
       let probeAttempt = 0;
       while (info === null) {
+        const operationStart = performance.now();
+        if (operationStart >= probeDeadline) {
+          throw new HostUnavailableError("readiness budget exhausted before probe dispatch");
+        }
         probeAttempt += 1;
         try {
           info = (await timeReadinessPhase("extendscript-response", () =>
             this.#call("app.info", {}, {
-              // Waiting for the host to be ready has used some of the budget, but
-              // the probe itself only needs the answer time of one script.
-              timeoutMs: this.#transport.awaitScriptable === undefined
-                ? this.#readinessTimeoutMs
-                : Math.max(Math.min(PROBE_AFTER_READY_MS, this.#readinessTimeoutMs), this.#readinessTimeoutMs - (Date.now() - began)),
+              operationStart,
+              timeoutMs: probeDeadline - operationStart,
               opName: "session.probe",
               // #648: a spawned host that dies mid-probe must not burn the
               // remaining readiness budget — the answer is already known.
@@ -889,8 +934,9 @@ export class AeDriver {
             error instanceof ScriptInvocationError &&
             (TRANSIENT_DELIVERY_ERROR.test(error.stderr) ||
               TRANSIENT_DELIVERY_ERROR.test(error.message));
+          if (!transient || performance.now() >= probeDeadline) throw error;
           const hostState = this.#transport.hostState?.() ?? "unknown";
-          if (!transient || hostState === "gone" || Date.now() >= probeDeadline) {
+          if (hostState === "gone" || performance.now() >= probeDeadline) {
             throw error;
           }
           readiness.push({
@@ -903,7 +949,7 @@ export class AeDriver {
               error: nameOf(error),
             },
           });
-          await sleep(this.#probeRetryPollMs);
+          await sleep(Math.min(this.#probeRetryPollMs, probeDeadline - performance.now()));
         }
       }
       readinessPhase = "handshake";
@@ -957,6 +1003,7 @@ export class AeDriver {
               readinessPhase,
               error,
               error instanceof TimeoutError,
+              probeDeadline,
             );
       // Whatever the boot hook started observes a launch that failed;
       // release it. The durable document it published stays behind —
@@ -977,7 +1024,7 @@ export class AeDriver {
       // (`modal-blocked:<class>`), a host that was never proven present
       // (`still-launching`), an actively refused probe (`probe-failure`),
       // or a silent-but-present host (`timeout`).
-      const pending = this.#transport.pendingLaunch?.() ?? null;
+      const pending = performance.now() >= probeDeadline ? spawned : this.#transport.pendingLaunch?.() ?? null;
       const failedStages = this.#readinessStages(readiness, readinessPhase, pending !== null);
       const detail = {
         args: { transport: this.#transport.kind },
@@ -1048,11 +1095,24 @@ export class AeDriver {
     phase: string,
     cause: unknown,
     timedOut: boolean,
+    deadline: number,
   ): Promise<ReadinessFailure> {
+    const exhausted: ReadinessFailure = {
+      phase, reason: "timeout", code: "timeout",
+      detail: "readiness deadline exhausted; live host state and closure unverified",
+    };
+    if (performance.now() >= deadline) return exhausted;
     try {
       const report =
         this.#bootSupervision?.report?.() ?? this.#supervision?.report() ?? null;
-      const observation = await this.#readinessObservation();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const observation = await Promise.race([
+        new Promise<undefined>(resolve => {
+          timer = setTimeout(() => resolve(undefined), Math.ceil(deadline - performance.now()));
+        }),
+        this.#readinessObservation(),
+      ]).finally(() => clearTimeout(timer));
+      if (performance.now() >= deadline) return exhausted;
       const attach = (failure: ReadinessFailure): ReadinessFailure =>
         observation === undefined ? failure : { ...failure, observation };
       if (report?.status === "observed") {
@@ -1712,7 +1772,7 @@ export class AeDriver {
     }
     const timeoutMs = options.timeoutMs ?? this.#defaultTimeoutMs;
     const op = options.opName ?? method;
-    const began = Date.now();
+    const began = options.operationStart ?? performance.now();
     const id = nextRequestId();
 
     const request: RequestEnvelope = {
@@ -1764,6 +1824,8 @@ export class AeDriver {
         params,
         request,
         timeoutMs,
+        began,
+        options.operationStart !== undefined,
         options.abortOnHostGone === true,
       );
     } catch (error) {
@@ -1788,8 +1850,8 @@ export class AeDriver {
           : settled.status === "timeout"
             ? "timeout"
             : "error",
-    });
-    this.#record(op, settled.status, Date.now() - began, {
+    }, options.operationStart !== undefined);
+    this.#record(op, settled.status, Math.round(performance.now() - began), {
       ...settled.detail,
       // First-class correlation (#507, FR-07): the request id and the
       // UNKNOWN continuation verdict sit next to `args`, not buried in
@@ -1803,6 +1865,9 @@ export class AeDriver {
           }
         : {}),
     });
+    if (settled.status !== "timeout" || options.operationStart === undefined) {
+      await this.#trace.writes?.drainUntil(Math.min(began + timeoutMs, performance.now() + 25));
+    }
     if (settled.status === "ok") {
       return settled.value;
     }
@@ -1821,13 +1886,13 @@ export class AeDriver {
     params: Record<string, unknown>,
     request: RequestEnvelope,
     timeoutMs: number,
+    began: number,
+    bounded: boolean,
     abortOnHostGone = false,
   ): Promise<SettledCall> {
-    // Wall-clock origin for the timeout report: the budget covers the
-    // invoke and the result wait, and the post-timeout checks below can add
-    // real time on top — the error must say what the call actually took
-    // (#324).
-    const began = Date.now();
+    const deadline = bounded ? waitCutoff(began, timeoutMs) : began + timeoutMs;
+    let phase: "invoke" | "response" = "invoke";
+    assertDispatchBudget({ deadline });
     // When #awaitResult produced an error outcome, its detail is kept for
     // the trace record: it carries the method, request id and timeout the
     // generic failure path cannot rebuild.
@@ -1862,7 +1927,7 @@ export class AeDriver {
       // deadline started afterwards never fired for a slow or hung script
       // (observed: a 2 s call answered after 9.9 s on a real AE). Aborting
       // makes the transport stop waiting; the script itself runs on in AE.
-      const deadline = Date.now() + timeoutMs;
+      assertDispatchBudget({ deadline });
       const abort = new AbortController();
       // One timer drives both the abort signal and the race's deadline leg:
       // a transport that honours the signal rejects `invoke`; one that
@@ -1871,10 +1936,10 @@ export class AeDriver {
       const deadlineReached = new Promise<"deadline">((resolve) => {
         fireDeadline = () => resolve("deadline");
       });
-      const timer = setTimeout(() => {
+      const disarm = armInvocation(deadline, () => {
         abort.abort();
         fireDeadline();
-      }, timeoutMs);
+      });
       // Supervision during the invoke wait (#296): transports differ in
       // when invoke returns — the script lane only returns once AE finished
       // the script, the dispatcher returns at enqueue. A proven blocking
@@ -1886,7 +1951,7 @@ export class AeDriver {
       let invokeError: unknown = null;
       let invokeRejected = false;
       const invokeSettled = this.#transport
-        .invoke(entry, { signal: abort.signal })
+        .invoke(entry, { signal: abort.signal, deadline })
         .then(
           () => undefined,
           (error: unknown) => {
@@ -1963,17 +2028,19 @@ export class AeDriver {
         }
         throw error;
       } finally {
-        clearTimeout(timer);
+        disarm();
         watch.cancel();
         goneWatch?.cancel();
       }
 
+      phase = "response";
       const outcome = await this.#awaitResult(
         id,
         method,
         params,
-        Math.max(0, deadline - Date.now()),
+        deadline,
         timeoutMs,
+        !bounded,
       );
       if (outcome.status === "ok") {
         return { status: "ok", value: outcome.value, detail: outcome.detail };
@@ -1985,7 +2052,7 @@ export class AeDriver {
       let anomaly: AnomalyKind | undefined;
       if (error instanceof TimeoutError) {
         let sawWindow = false;
-        if (this.#recovery !== undefined) {
+        if (!bounded && this.#recovery !== undefined) {
           let waited: RecoveryWait;
           try {
             waited = await this.#recoverAndWait(id, method, params, timeoutMs);
@@ -2022,15 +2089,19 @@ export class AeDriver {
         // host looked like: a dead process, a live-but-blocked one, a modal
         // window the recovery saw, or honestly unknown. When the block is a
         // classified window the class travels with the error (#523).
-        const hostCondition = this.#timeoutHostCondition(sawWindow);
+        // A synchronous census can itself block for 30s (#324). An expired
+        // public call cannot start diagnostics or spend a second grace period.
+        const hostCondition = bounded ? "unknown" : this.#timeoutHostCondition(sawWindow);
         const blockingDialogClass =
           hostCondition === "modal" ? this.#blockingDialogClass() : undefined;
         failure = new TimeoutError(
           error.method,
           error.timeoutMs,
           hostCondition,
-          Date.now() - began,
+          Math.round(performance.now() - began),
           blockingDialogClass,
+          phase,
+          id,
         );
       }
       const status: TraceStatus = failure instanceof TimeoutError ? "timeout" : "error";
@@ -2052,6 +2123,11 @@ export class AeDriver {
             ...(failure instanceof TimeoutError && failure.hostCondition !== undefined
               ? {
                   hostCondition: failure.hostCondition,
+                  phase: failure.phase,
+                  elapsedMs: failure.elapsedMs,
+                  timeoutMs: failure.timeoutMs,
+                  delivery: failure.delivery,
+                  closure: failure.closure,
                   // The taxonomy class behind a modal block (#523), when
                   // supervision classified the window.
                   ...(failure.blockingDialogClass === undefined
@@ -2319,7 +2395,7 @@ export class AeDriver {
         ...(attempt.anomaly === undefined ? {} : { anomaly: attempt.anomaly }),
       };
     }
-    const result = await this.#awaitResult(id, method, params, this.#recoveryGraceMs, timeoutMs, false);
+    const result = await this.#awaitResult(id, method, params, performance.now() + this.#recoveryGraceMs, timeoutMs, false);
     if (result.status === "ok") {
       return { kind: "resolved", value: result.value };
     }
@@ -2433,7 +2509,7 @@ export class AeDriver {
     id: string,
     method: string,
     params: Record<string, unknown>,
-    remainingMs: number,
+    deadline: number,
     timeoutMs: number,
     allowEarlyRecovery = true,
   ): Promise<
@@ -2448,7 +2524,6 @@ export class AeDriver {
         detail: { args: Record<string, unknown>; error: { name: string; message: string } };
       }
   > {
-    const deadline = Date.now() + remainingMs;
     let interval = REQUEST_POLL_INTERVAL_MS;
     // Kept so a deadline reached with an unparseable file reports the real
     // cause instead of a bare timeout.
@@ -2467,7 +2542,7 @@ export class AeDriver {
       // observation, #571), and a result that lands after the deadline
       // must not be silently adopted as a plain `ok` — the timeout has
       // to surface so recovery/grace can reconcile it explicitly.
-      if (Date.now() >= deadline) {
+      if (performance.now() >= deadline) {
         // A file that never became readable is a publication problem, not a
         // slow host. Saying "timed out" here would send the reader looking in
         // the wrong place entirely.
@@ -2491,6 +2566,7 @@ export class AeDriver {
         };
       }
       const probe = probeResult(this.#paths, id);
+      if (performance.now() >= deadline) continue;
 
       if (probe.state === "unreadable") {
         // The result exists but is not yet a whole envelope. The host publishes
@@ -2547,7 +2623,7 @@ export class AeDriver {
           // remains the fallback if it does not.
         }
       }
-      await sleep(interval);
+      await sleep(Math.min(interval, Math.max(0, deadline - performance.now())));
       interval = Math.min(interval * 1.5, REQUEST_POLL_MAX_INTERVAL_MS);
     }
   }

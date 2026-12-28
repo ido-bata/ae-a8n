@@ -7,6 +7,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -42,6 +43,22 @@ function sent(id: string, method = "app.info") {
 }
 
 describe("ExecutionRequestStore", () => {
+  it("cannot publish a deferred timeout over the next owner", async () => {
+    const dir = makeDir();
+    const old = new ExecutionRequestStore(dir, { epoch: "old" });
+    old.recordRequestSent(sent("pending"));
+    old.recordRequestSettled("pending", { state: "timed-out", outcome: "timeout" }, true);
+    expect(readExecutionState(dir)).toMatchObject({ doc: { requests: [{ state: "in-flight" }] } });
+    const replacement = new ExecutionRequestStore(dir, { epoch: "replacement" });
+    replacement.recordRequestSent(sent("new"));
+    const expected = readExecutionState(dir);
+    expect(expected).toMatchObject({ doc: { epoch: "replacement", requests: [
+      { id: "pending", state: "unknown" }, { id: "new", state: "in-flight" },
+    ] } });
+    await nextTurn();
+    expect(readExecutionState(dir)).toEqual(expected);
+  });
+
   it("records sent → settled lifecycle durably", () => {
     const dir = makeDir();
     const store = new ExecutionRequestStore(dir, { epoch: "epoch-1", now: () => NOW });

@@ -2035,6 +2035,7 @@ export class AfterEffects {
       // released only once the session is actually closed.
       this.#session.supervision?.stop();
       this.#teardownVerdict(result);
+      await this.#session.trace.writes?.drainUntil(performance.now() + 100);
       return result;
     } catch (error) {
       if (!(error instanceof HostError && error.name === "UnsavedChangesError")) {

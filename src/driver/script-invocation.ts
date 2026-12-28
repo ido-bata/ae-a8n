@@ -56,6 +56,7 @@ import type {
 } from "./transport.js";
 import {
   AttachTargetError,
+  assertDispatchBudget,
   ScriptNotSentError,
   ScriptingPermissionError,
 } from "./transport.js";
@@ -1898,7 +1899,9 @@ export class ScriptInvocationTransport implements HostTransport {
       // and when AE is already running it hands the script over and exits with
       // a status that says nothing about the script. The result file is the
       // authority, and the driver's deadline covers it.
-      const launcherPid = await this.#startWindows(["-r", this.#windowsArgumentPath(entryScriptPath)]);
+      const path = this.#windowsArgumentPath(entryScriptPath);
+      assertDispatchBudget(options);
+      const launcherPid = await this.#startWindows(["-r", path]);
       if (launcherPid !== undefined && launcherPid !== this.#spawnedPid) {
         this.#launcherPids.add(launcherPid);
       }
@@ -1964,6 +1967,7 @@ export class ScriptInvocationTransport implements HostTransport {
       // the call stops *waiting*, but osascript is left to finish: killing it
       // mid-script left AE refusing every later script ("1") and refusing to
       // quit (observed on 26.5x89), which only a forced exit cleared.
+      assertDispatchBudget(options);
       const done = this.#runInSession("osascript", [
         ...MAC_DO_SCRIPT_FILE.flatMap((line) => ["-e", line]),
         bundle,

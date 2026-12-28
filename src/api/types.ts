@@ -316,7 +316,9 @@ export type RenderedFrame = {
 
 /**
  * A budget for one operation, overriding the session's `timeoutMs` for that
- * call only. As with the session budget, it ends the wait, not the work: a
+ * call only. Each bridge call shares one monotonic budget across preparation,
+ * queueing, invocation and response. Expiry starts no diagnostic census or
+ * recovery wait. It ends the wait, not the work: a
  * script that is still running in After Effects at the deadline runs to
  * completion, and the next call waits for it.
  */
@@ -454,15 +456,9 @@ export type LaunchOptions = {
    */
   readonly expectedModals?: readonly ExpectedModalSpec[];
   /**
-   * How long a recovered call may then wait for the answer to the request it
-   * already sent, in milliseconds. Default 60 000; 0 stops waiting at once.
-   *
-   * Only meaningful with recovery enabled (the default; `session.recover:
-   * false` disables it). It is *additional* time, on top of
-   * `timeoutMs`: `timeoutMs` ends the first wait, then the GUI fallback runs
-   * (which can take a while — it observes windows, takes a screenshot and
-   * presses the dialog), and only then does this grace start. Set it when the
-   * caller needs a total budget rather than a first-wait budget.
+   * Lifecycle recovery grace, e.g. waiting for exit after resolving a quit
+   * blocker. Default 60 000 ms; 0 stops waiting at once. This does not
+   * extend a public bridge operation's `timeoutMs`.
    */
   readonly recoveryGraceMs?: number;
 };
