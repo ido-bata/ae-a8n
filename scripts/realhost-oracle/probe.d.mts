@@ -12,4 +12,5 @@ export declare function runProbe(options: {
   appPath: string;
   workDir: string;
   timeoutMs?: number;
+  env?: NodeJS.ProcessEnv;
 }): Promise<ProbeSnapshot>;

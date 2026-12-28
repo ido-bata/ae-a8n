@@ -33,6 +33,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { assertOracleAdmission } from "./admission.mjs";
 import { runProbe } from "./probe.mjs";
 import { judgeExpectedAddition } from "./judge.mjs";
 
@@ -75,6 +76,17 @@ if (APP_PATH === undefined) {
   APP_PATH = candidates[0];
 }
 
+// Admission before anything that can reach a real host: package import,
+// AfterEffects.launch, or a probe Apple Event. Unqualified, mismatched,
+// or unauthorized runs stop here (#682 O-b).
+let admission;
+try {
+  admission = assertOracleAdmission({ appPath: APP_PATH });
+} catch (error) {
+  console.error(`u4-comp: ${error.message}`);
+  process.exit(2);
+}
+
 const { AfterEffects } = await import(pathToFileURL(join(PKG, "dist/index.js")).href);
 
 const runId = `u4${Date.now().toString(36)}`;
@@ -92,8 +104,16 @@ const report = {
   installDir: INSTALL_DIR,
   hostScript: HOST_SCRIPT ?? null,
   oracleChannel: "osascript DoScriptFile → app.project dump (outside bridge protocol)",
+  admission,
   residualCaveat:
     "probe shares the Apple Event family with the script-invocation transport; it does not share request ids, result files, queueing or the in-AE dispatcher",
+  observationLimits: [
+    "probe and bridge share the Apple Event family and the same AE process on the script-invocation transport; on the in-AE-dispatcher transport the send path is fully independent",
+    "AE serializes script evaluation: a probe queues behind any in-AE work still running, so a snapshot can lag the mutation it is meant to observe",
+    "the oracle cannot observe intra-AE dispatch ordering or prove which request produced a mutation; exactly-once rests on run-unique names, pinned attributes, prior-snapshot absence, project-file identity, monotonic snapshot times and outbox dispatch counts",
+    "an item deleted and re-created with identical type, name and attributes inside one observation window is indistinguishable from no mutation",
+    "every wait is finite: osascript timeout, probe timeoutMs, bounded leg poll loops",
+  ],
   legs: {},
 };
 
@@ -124,9 +144,13 @@ const pendingFor = (root) => {
     .map((f) => {
       try {
         const parsed = JSON.parse(readFileSync(join(outbox, f), "utf8"));
-        return { file: f, method: parsed.method ?? parsed.request?.method ?? null };
+        return {
+          file: f,
+          method: parsed.method ?? parsed.request?.method ?? null,
+          requestId: parsed.requestId ?? parsed.request?.id ?? parsed.id ?? null,
+        };
       } catch {
-        return { file: f, method: null };
+        return { file: f, method: null, requestId: null };
       }
     });
 };
@@ -178,6 +202,10 @@ try {
   } else {
     const slowMs = 20_000;
     const budgetMs = 3_000;
+    // Dispatch-count evidence: result files already in the outbox before
+    // the call are not this operation's; only files appearing inside the
+    // leg window count toward exactly-once.
+    const outboxBefore = new Set(pendingFor(rootA).map((p) => p.file));
     const bStart = Date.now();
     let bError = null;
     let bResult = null;
@@ -224,15 +252,27 @@ try {
       priorSnapshots: priorsOf(s1),
       expected: { name: nameB, kind: "comp", ...COMP },
     });
-    const lateResults = pendingFor(rootA);
+    const allResults = pendingFor(rootA);
+    const lateResults = allResults.filter((p) => !outboxBefore.has(p.file));
     leg("B.oracle.exactlyOnce", {
       judge: judgeB.verdict,
       reasons: judgeB.reasons,
       nameCount: countName(s2, nameB),
-      lateResults,
+      priorOutboxCount: outboxBefore.size,
+      newResultCount: lateResults.length,
+      newResults: lateResults,
+      pending: pend,
       sessionStillUsable: await aeA.version().then(() => true).catch(() => false),
     });
-    if (judgeB.verdict !== "ok") throw new Error(`B oracle refused: ${judgeB.reasons.join("; ")}`);
+    // Exactly-once needs BOTH halves: the oracle diff proves the mutation
+    // landed once, and the outbox delta proves the request produced
+    // exactly one late result — a final +1 diff alone cannot assert the
+    // execution count.
+    if (judgeB.verdict !== "ok" || lateResults.length !== 1) {
+      throw new Error(
+        `B oracle refused: judge=${judgeB.verdict} (${judgeB.reasons.join("; ")}), newResultCount=${lateResults.length}`,
+      );
+    }
   }
 
   // ---------- C ----------

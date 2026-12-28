@@ -59,10 +59,37 @@ export function nameAmbiguity(snapshot, name) {
  *    attributes match every attribute the expectation pins down
  *  - zero removed items and zero other additions (no collateral mutation
  *    the oracle did not ask for and cannot explain)
+ *  - both snapshots describe the same project file and `after` is
+ *    strictly newer than `before` (no cross-project or stale diff)
+ *
+ * Known limit, stated for the evidence record: an item deleted and
+ * re-created with identical type, name and attributes inside the
+ * observation window is indistinguishable from no mutation. The
+ * scenario binds identity through run-unique names, pinned attributes,
+ * prior-snapshot absence and dispatch-count evidence recorded by the
+ * caller — the judge alone cannot prove execution count.
  */
 export function judgeExpectedAddition({ before, after, priorSnapshots = [], expected }) {
   const reasons = [];
   const { added, removed } = diffSnapshots(before, after);
+
+  // Target identity and observation order: a diff across two different
+  // projects, or against a snapshot that is not newer, cannot attribute
+  // the change to this operation's generation.
+  if (before.file !== after.file) {
+    reasons.push(`project file identity changed: "${before.file}" -> "${after.file}"`);
+  }
+  // Only positive host timestamps carry ordering information; 0/absent
+  // means "unknown" and is not a contradiction.
+  if (
+    typeof before.capturedAtMs === "number" &&
+    typeof after.capturedAtMs === "number" &&
+    before.capturedAtMs > 0 &&
+    after.capturedAtMs > 0 &&
+    after.capturedAtMs <= before.capturedAtMs
+  ) {
+    reasons.push("after snapshot is not newer than before (stale observation)");
+  }
 
   if (nameAmbiguity(after, expected.name) > 0) {
     reasons.push(`name "${expected.name}" is ambiguous in after-state`);

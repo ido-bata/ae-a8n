@@ -20,6 +20,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { assertOracleAdmission } from "./admission.mjs";
 
 /**
  * The AppleScript wrapper, mirroring `MAC_DO_SCRIPT_FILE` in
@@ -104,11 +105,17 @@ export function renderProbeJsx(outPath) {
  * `probe-<nonce>.json` the script writes. Throws on osascript failure
  * (including -1743 automation denial) or when no observation lands
  * within `timeoutMs`.
+ *
+ * Admission (#682 O-b): the probe refuses BEFORE writing the script or
+ * spawning osascript unless `appPath` is listed in
+ * `AE_A8N_ORACLE_ADMIT`. `env` is injectable for tests; production
+ * callers leave it unset.
  */
-export async function runProbe({ appPath, workDir, timeoutMs = 60_000 }) {
+export async function runProbe({ appPath, workDir, timeoutMs = 60_000, env }) {
   if (typeof appPath !== "string" || appPath.length === 0) {
     throw new Error("runProbe: appPath is required");
   }
+  assertOracleAdmission({ appPath, env: env ?? process.env });
   const nonce = randomUUID();
   const jsxPath = join(workDir, `probe-${nonce}.jsx`);
   const outPath = join(workDir, `probe-${nonce}.json`);

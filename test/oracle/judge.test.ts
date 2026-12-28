@@ -128,6 +128,22 @@ describe("judgeExpectedAddition", () => {
     expect(verdict.reasons.join(" ")).toContain("fps=undefined");
   });
 
+  it("refuses a diff across different project files (別project)", () => {
+    const before = { ...snap([]), file: "/p/a.aep" };
+    const after = { ...snap([comp("u4x-a")]), file: "/p/b.aep" };
+    const verdict = judgeExpectedAddition({ before, after, expected: EXPECTED });
+    expect(verdict.verdict).toBe("refused");
+    expect(verdict.reasons.join(" ")).toContain("project file identity changed");
+  });
+
+  it("refuses a non-monotonic after snapshot (旧世代観測)", () => {
+    const before = { ...snap([]), capturedAtMs: 2000 };
+    const after = { ...snap([comp("u4x-a")]), capturedAtMs: 1000 };
+    const verdict = judgeExpectedAddition({ before, after, expected: EXPECTED });
+    expect(verdict.verdict).toBe("refused");
+    expect(verdict.reasons.join(" ")).toContain("not newer");
+  });
+
   it("refuses unexpected additions and removals", () => {
     const verdict = judgeExpectedAddition({
       before: snap([comp("keep")]),
