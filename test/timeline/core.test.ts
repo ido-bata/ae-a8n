@@ -30,6 +30,7 @@ import type {
 import type { GuiAppState, GuiFrame, GuiWindowInfo } from "../../src/driver/recover/gui-recovery.js";
 import type { WindowServerWindow } from "../../src/platform/darwin/observe/window-census.js";
 import { TimelineController } from "../../src/timeline/controller.js";
+import { timelineMutationGate } from "../../src/timeline/gate.js";
 import type {
   TimelineMouseOps,
   TimelineReadback,
@@ -296,26 +297,32 @@ function fakeMouse(over: Partial<TimelineMouseOps> = {}) {
   return { mouse, clicks, drags };
 }
 
-/**
- * A fake host whose ruler honours delta semantics (the #509 PoC
- * measurement): a drag moves comp.time by `dx * fpp`. The default
- * slope matches the RULER mapping below (300 frames / 1200px =
- * 0.25 fpx); pass a different slope to simulate zoom/scroll drift.
- */
+const OWNED = () => ({ pid: PID });
+
+function liveAxis(currentFrame = 0) {
+  return {
+    pid: PID, paneAxPath: "0.1", windowId: 1, compItemIndex: 1,
+    frame: { ...RULER.frame }, originX: 200, framesPerPx: 0.25, currentFrame,
+  };
+}
+
 function slopeMouse(
   state: { frame: number },
   fpp = 0.25,
-  onDrag?: (index: number, to: { x: number; y: number }) => void,
+  mode: "absolute" | "delta" = "delta",
 ) {
   const drags: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
+  const clicks: { x: number; y: number }[] = [];
   const mouse: TimelineMouseOps = {
+    click: (x, y) => { clicks.push({ x, y }); },
     drag: (from, to) => {
       drags.push({ from, to });
-      onDrag?.(drags.length, to);
-      state.frame += (to.x - from.x) * fpp;
+      state.frame = mode === "absolute"
+        ? (to.x - 200) * fpp
+        : state.frame + (to.x - from.x) * fpp;
     },
   };
-  return { mouse, drags };
+  return { mouse, drags, clicks };
 }
 
 /** Build a controller directly — tests inject every seam. */
@@ -326,6 +333,7 @@ function build(over: {
   authorizeMutation?: ConstructorParameters<typeof TimelineController>[0]["authorizeMutation"];
   postcondition?: ConstructorParameters<typeof TimelineController>[0]["postcondition"];
   topmostAt?: ConstructorParameters<typeof TimelineController>[0]["topmostAt"];
+  observeScrubAxis?: ConstructorParameters<typeof TimelineController>[0]["observeScrubAxis"];
   calibration?: ConstructorParameters<typeof TimelineController>[0]["calibration"];
   omitActiveComp?: boolean;
 } = {}) {
@@ -347,6 +355,7 @@ function build(over: {
     authorizeMutation: over.authorizeMutation ?? (() => ({ allowed: true })),
     postcondition: { timeoutMs: 50, intervalMs: 1, ...over.postcondition },
     ...(over.topmostAt === undefined ? {} : { topmostAt: over.topmostAt }),
+    ...(over.observeScrubAxis === undefined ? {} : { observeScrubAxis: over.observeScrubAxis }),
     ...(over.calibration === undefined ? {} : { calibration: over.calibration }),
     sleep,
     newOperationId: () => "op-1",
@@ -355,10 +364,11 @@ function build(over: {
 }
 
 describe("timelineCapabilities", () => {
-  it("reports scrub implemented and the other mutate-gui ops unavailable on macOS, unsupported elsewhere", () => {
+  it("reports all mutations unavailable on macOS and unsupported elsewhere", () => {
     const mac = timelineCapabilities("darwin");
     expect(mac.rows.support).toBe("implemented");
-    expect(mac.scrub.support).toBe("implemented");
+    expect(mac.scrub.support).toBe("unavailable");
+    expect(mac.scrub.reason).toContain("origin and slope");
     expect(mac.calibrateRuler.support).toBe("unavailable");
     expect(mac.selectRow.support).toBe("unavailable");
     expect(mac.navigateKeyframe.support).toBe("unavailable");
@@ -369,10 +379,68 @@ describe("timelineCapabilities", () => {
 });
 
 describe("scrub", () => {
-  it("verifies the live slope with two probes, then drags by the measured dx", async () => {
+  describe.each(["absolute", "delta"] as const)("%s indicator coordinates", (mode) => {
+    it.each([
+      [150, 125, 800, 700],
+      [125, 150, 700, 800],
+      [299, 0, 1396, 200],
+      [0, 299, 200, 1396],
+    ])("moves from frame %i to %i in one drag", async (start, frame, from, to) => {
+      const { readback, state } = fakeReadback();
+      state.frame = start;
+      const { mouse, drags, clicks } = slopeMouse(state, 0.25, mode);
+      const { controller } = build({
+        mouse, readback, authorizeMutation: timelineMutationGate(), topmostAt: OWNED,
+        observeScrubAxis: () => liveAxis(state.frame),
+      });
+      const result = await controller.scrub({ comp: COMP.name, frame, ruler: freshRuler() });
+      expect(drags).toEqual([{ from: { x: from, y: 620 }, to: { x: to, y: 620 } }]);
+      expect(clicks).toEqual([]);
+      expect(state.frame).toBe(frame);
+      expect(result).toMatchObject({ verdict: "performed", observedFrame: frame, delivery: "posted" });
+    });
+
+    it.each([-1, 300, 150])("does not drag to an invisible or current frame %i", async (frame) => {
+      const { readback, state } = fakeReadback();
+      state.frame = 150;
+      const { mouse, drags, clicks } = slopeMouse(state, 0.25, mode);
+      const { controller } = build({
+        mouse, readback, authorizeMutation: timelineMutationGate(), topmostAt: OWNED,
+        observeScrubAxis: () => liveAxis(state.frame),
+      });
+      const result = await controller.scrub({ comp: COMP.name, frame, ruler: freshRuler() });
+      expect(result.verdict).toBe(frame === 150 ? "performed" : "refused");
+      expect(drags).toEqual([]);
+      expect(clicks).toEqual([]);
+      expect(state.frame).toBe(150);
+    });
+  });
+
+  it.each([0.25, 0.5])("never probes under the production scrub permit (live slope %s)", async (slope) => {
     const { readback, state } = fakeReadback();
-    const { mouse, drags } = slopeMouse(state);
-    const { controller } = build({ mouse, readback });
+    const { mouse, drags, clicks } = slopeMouse(state, slope);
+    const { controller } = build({
+      mouse,
+      readback,
+      authorizeMutation: timelineMutationGate(),
+      topmostAt: OWNED,
+    });
+    const outcome = await controller.scrub({
+      comp: "Comp 1", frame: 150, ruler: freshRuler(),
+    }).catch((error: unknown) => error);
+    expect(drags).toHaveLength(0);
+    expect(clicks).toHaveLength(0);
+    expect(outcome).toMatchObject({ code: "unavailable" });
+  });
+
+  it.each(["absolute", "delta"] as const)("aims exactly once from the indicator with %s input", async (mode) => {
+    const { readback, state } = fakeReadback();
+    state.frame = 200;
+    const { mouse, drags, clicks } = slopeMouse(state, 0.25, mode);
+    const { controller } = build({
+      mouse, readback, authorizeMutation: timelineMutationGate(), topmostAt: OWNED,
+      observeScrubAxis: () => liveAxis(state.frame),
+    });
     const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: freshRuler() });
     expect(result.verdict).toBe("performed");
     expect(result.operationClass).toBe("mutate-gui");
@@ -380,80 +448,128 @@ describe("scrub", () => {
     expect(result.withinTolerance).toBe(true);
     expect(result.observedFrame).toBeCloseTo(150);
     expect(result.toleranceFrames).toBe(1);
-    // Three drags: slope probe P→Q (dx=+480 → +120f), Q→P (−480 →
-    // −120f, playhead back to 0), then the scrub drag.
-    expect(drags).toHaveLength(3);
-    expect(drags[0]?.to.x).toBeCloseTo(1040);
-    expect(drags[1]?.to.x).toBeCloseTo(560);
-    // frameDelta 150 / measuredFpp 0.25 = 600px from the left edge.
-    expect(drags[2]?.from.x).toBeCloseTo(200.5);
-    expect(drags[2]?.to.x).toBeCloseTo(800.5);
-    expect(drags[2]?.to.y).toBeCloseTo(620);
-    expect(result.axis?.framesPerPx).toBeCloseTo(0.25);
-    expect(result.axis?.frameBeforeScrub).toBeCloseTo(0);
-    expect(result.axis?.probes[0]).toMatchObject({
-      fromX: 560, toX: 1040, deltaFrames: 120,
+    expect(drags).toEqual([{ from: { x: 1000, y: 620 }, to: { x: 800, y: 620 } }]);
+    expect(clicks).toEqual([]);
+    expect(result.delivery).toBe("posted");
+    expect(result.axis).toMatchObject({
+      originX: 200, framesPerPx: 0.25, frameBeforeScrub: 200, probes: [],
     });
   });
 
   it("posts no scrub act when the frame is already within tolerance", async () => {
     const { readback, state } = fakeReadback();
     state.frame = 0;
-    const { mouse, drags } = slopeMouse(state);
-    const { controller } = build({ mouse, readback });
+    const { mouse, drags, clicks } = slopeMouse(state);
+    const { controller } = build({ mouse, readback, authorizeMutation: timelineMutationGate() });
     const result = await controller.scrub({ comp: "Comp 1", frame: 0, ruler: freshRuler() });
     expect(result.verdict).toBe("performed");
-    expect(drags).toHaveLength(2); // probes only — already in place
+    expect(result.delivery).toBeNull();
+    expect(result.aimedAt.points).toEqual([]);
+    expect(drags).toEqual([]);
+    expect(clicks).toEqual([]);
   });
 
   it("reports indeterminate when the verified drag misses and never resends", async () => {
-    const { readback, state } = fakeReadback();
-    // Probes honour the slope; the third (scrub) drag lands short.
-    const { mouse, drags } = slopeMouse(state, 0.25, (index) => {
-      if (index === 3) {
-        state.frame = 140;
-      }
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({
+      mouse, topmostAt: OWNED, observeScrubAxis: liveAxis, postcondition: { timeoutMs: 0 },
     });
-    const { controller } = build({ mouse, readback });
     const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: freshRuler() });
     expect(result.verdict).toBe("indeterminate");
     expect(result.withinTolerance).toBe(false);
-    expect(drags).toHaveLength(3); // two probes + exactly one scrub act
+    expect(drags).toHaveLength(1);
+    expect(result.delivery).toBe("posted");
     expect(result.refusal?.code).toBe("indeterminate");
   });
 
-  it("refuses stale-locator before the scrub drag when zoom/scroll drifted the slope", async () => {
-    const { readback, state } = fakeReadback();
-    // Live slope doubled (zoom-in): probe deltas disagree with claimed.
-    const { mouse, drags } = slopeMouse(state, 0.5);
-    const { controller } = build({ mouse, readback });
-    const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: freshRuler() });
-    expect(result.verdict).toBe("refused");
-    expect(result.refusal?.code).toBe("stale-locator");
-    // Only the two verification probes posted — the scrub drag never did.
-    expect(drags).toHaveLength(2);
-    expect(result.axis?.framesPerPx).toBeCloseTo(0.5);
+  it.each([
+    { originX: 180 }, { framesPerPx: 0.5 }, { frame: { ...RULER.frame, y: 605 } },
+    { compItemIndex: 2 }, { windowId: 2 }, { paneAxPath: "0.2" }, { currentFrame: 10 },
+  ])("rejects live drift %j after the last awaited read without probing", async (drift) => {
+    const { mouse, drags, clicks } = fakeMouse();
+    let live = liveAxis();
+    const { controller } = build({
+      mouse, authorizeMutation: timelineMutationGate(), topmostAt: OWNED,
+      observeScrubAxis: () => live,
+      readback: {
+        activeComp: async () => {
+          await Promise.resolve();
+          live = { ...live, ...drift };
+          return { name: COMP.name, comp: true, itemIndex: 1 };
+        },
+      },
+    });
+    await expect(controller.scrub({ comp: COMP.name, frame: 150, ruler: freshRuler() }))
+      .rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toEqual([]);
+    expect(clicks).toEqual([]);
   });
 
-  it("refuses unavailable when the probes produce no frame delta", async () => {
+  it("refuses stale-locator when provenance records no window identity", async () => {
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({
+      mouse, authorizeMutation: timelineMutationGate(), topmostAt: OWNED,
+      observeScrubAxis: () => liveAxis(),
+    });
+    const ruler = freshRuler();
+    await expect(controller.scrub({
+      comp: COMP.name,
+      frame: 150,
+      ruler: { ...ruler, provenance: { ...ruler.provenance!, windowId: null } },
+    })).rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toHaveLength(0);
+  });
+
+  it("retains the posted drag when the axis moves during delivery", async () => {
     const { readback, state } = fakeReadback();
-    state.frame = 0;
-    const { mouse, drags } = fakeMouse(); // drag does not move comp.time
-    const { controller } = build({ mouse, readback });
+    const { mouse, drags } = slopeMouse(state);
+    const { controller } = build({
+      mouse, readback, topmostAt: OWNED, authorizeMutation: timelineMutationGate(),
+      observeScrubAxis: () => ({ ...liveAxis(state.frame), originX: drags.length ? 180 : 200 }),
+    });
     const result = await controller.scrub({ comp: "Comp 1", frame: 150, ruler: freshRuler() });
-    expect(result.verdict).toBe("refused");
-    expect(result.refusal?.code).toBe("unavailable");
-    expect(drags).toHaveLength(2); // probes only — no scrub act
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.delivery).toBe("posted");
+    expect(result.aimedAt.points).toEqual([drags[0]?.from, drags[0]?.to]);
+    expect(drags).toHaveLength(1);
+  });
+
+  it("does not let a changed request rebind the target during a read", async () => {
+    const { mouse, drags } = fakeMouse();
+    const ruler = freshRuler();
+    const { controller } = build({
+      mouse, topmostAt: OWNED, observeScrubAxis: () => ({ ...liveAxis(), compItemIndex: 2 }),
+      readback: {
+        compTime: () => {
+          Object.assign(ruler.provenance!, { compItemIndex: 2 });
+          return { comp: COMP.name, time: 0, frame: 0 };
+        },
+        activeComp: () => ({ name: COMP.name, comp: true, itemIndex: 2 }),
+      },
+    });
+    await expect(controller.scrub({ comp: COMP.name, frame: 150, ruler }))
+      .rejects.toMatchObject({ code: "stale-locator" });
+    expect(drags).toEqual([]);
+  });
+
+  it("does not dispatch when only the start point belongs to the target", async () => {
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({
+      mouse, observeScrubAxis: liveAxis, authorizeMutation: timelineMutationGate(),
+      topmostAt: ({ x }) => x === 200 ? OWNED() : null,
+    });
+    await expect(controller.scrub({ comp: COMP.name, frame: 150, ruler: freshRuler() }))
+      .rejects.toMatchObject({ code: "unproven" });
+    expect(drags).toEqual([]);
   });
 
   it("refuses not-found before the scrub drag when the frame is out of reach", async () => {
-    const { readback, state } = fakeReadback();
-    const { mouse, drags } = slopeMouse(state);
-    const { controller } = build({ mouse, readback });
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({ mouse, observeScrubAxis: liveAxis, topmostAt: OWNED });
     const result = await controller.scrub({ comp: "Comp 1", frame: 5000, ruler: freshRuler() });
     expect(result.verdict).toBe("refused");
     expect(result.refusal?.code).toBe("not-found");
-    expect(drags).toHaveLength(2);
+    expect(drags).toHaveLength(0);
   });
 
   it("refuses before posting when the mutation gate denies", async () => {
@@ -734,7 +850,6 @@ describe("calibrateRuler", () => {
    */
   const ORIGIN_X = 200;
   const FPS = 0.5;
-  const OWNED = () => ({ pid: PID });
 
   function rulerHost() {
     const { readback, state } = fakeReadback();
@@ -793,10 +908,7 @@ describe("calibrateRuler", () => {
         compTime: (name) => host.readback.compTime(name),
       },
       topmostAt: OWNED,
-      authorizeMutation: (op) =>
-        op === "scrub"
-          ? { allowed: true }
-          : { allowed: false, reason: "gate closed" },
+      authorizeMutation: timelineMutationGate(),
     });
     await expect(
       controller.calibrateRuler({ comp: "Comp 1" }),
@@ -839,7 +951,7 @@ describe("calibrateRuler", () => {
     expect(host.clicks).toHaveLength(0);
   });
 
-  it("scrub without ruler runs calibration first, then the aimed drag", async () => {
+  it("scrub without a ruler never invokes implicit calibration even with a permissive gate", async () => {
     const host = rulerHost();
     const { controller } = build({
       mouse: host.mouse,
@@ -849,11 +961,10 @@ describe("calibrateRuler", () => {
       },
       topmostAt: OWNED,
     });
-    const result = await controller.scrub({ comp: "Comp 1", frame: 150 });
-    // Calibration probes ran (many drags) before the single aimed scrub.
-    expect(host.drags.length).toBeGreaterThan(3);
-    expect(result.operation).toBe("timeline.scrub");
-    expect(result.requestedFrame).toBe(150);
+    await expect(controller.scrub({ comp: "Comp 1", frame: 150 }))
+      .rejects.toMatchObject({ code: "unavailable" });
+    expect(host.drags).toEqual([]);
+    expect(host.clicks).toEqual([]);
   });
 
   it("scrub without ruler refuses when the gate permits scrub only", async () => {
@@ -865,15 +976,13 @@ describe("calibrateRuler", () => {
         compTime: (name) => host.readback.compTime(name),
       },
       topmostAt: OWNED,
-      authorizeMutation: (op) =>
-        op === "scrub"
-          ? { allowed: true }
-          : { allowed: false, reason: "calibration not permitted" },
+      authorizeMutation: timelineMutationGate(),
     });
     await expect(
       controller.scrub({ comp: "Comp 1", frame: 150 }),
-    ).rejects.toMatchObject({ code: "refused" });
+    ).rejects.toMatchObject({ code: "unavailable" });
     expect(host.drags).toHaveLength(0);
+    expect(host.clicks).toHaveLength(0);
   });
 
   // --- #660 safety/correctness contract -------------------------------
@@ -1016,7 +1125,7 @@ describe("calibrateRuler", () => {
     expect(host.clicks).toHaveLength(0);
     const acts = result.calibration?.acts ?? [];
     expect(acts).toHaveLength(1);
-    expect(acts[0]?.outcome).toBe("failed");
+    expect(acts[0]?.outcome).toBe("unknown");
   });
 
   it("stops when the post-act comp.time read is lost", async () => {
@@ -1040,7 +1149,7 @@ describe("calibrateRuler", () => {
     expect(result.ruler).toBeNull();
     expect(host.drags).toHaveLength(1);
     const acts = result.calibration?.acts ?? [];
-    expect(acts[acts.length - 1]?.outcome).toBe("failed");
+    expect(acts[acts.length - 1]).toMatchObject({ outcome: "posted", deltaFrames: null });
   });
 
   it("enforces the declared act budget instead of sweeping unboundedly", async () => {
@@ -1203,31 +1312,6 @@ describe("calibrateRuler", () => {
     expect(drags).toHaveLength(0);
   });
 
-  it("scrub accepts a ruler whose provenance still matches the live target", async () => {
-    const hostState = { frame: 0 };
-    const { mouse, drags } = slopeMouse(hostState);
-    const { controller } = build({
-      mouse,
-      topmostAt: OWNED,
-      readback: {
-        compTime: () => ({
-          comp: "Comp 1",
-          time: hostState.frame / COMP.frameRate,
-          frame: hostState.frame,
-        }),
-      },
-    });
-    const fresh = freshRuler();
-    const result = await controller.scrub({
-      comp: "Comp 1",
-      frame: 100,
-      ruler: fresh,
-    });
-    expect(result.operation).toBe("timeline.scrub");
-    // Two slope probes + the scrub drag.
-    expect(drags).toHaveLength(3);
-  });
-
   it("scrub refuses a caller ruler that carries no freshness provenance", async () => {
     const { mouse, drags } = fakeMouse();
     const { controller } = build({ mouse, topmostAt: OWNED });
@@ -1265,41 +1349,76 @@ describe("calibrateRuler", () => {
     expect(drags).toHaveLength(0);
   });
 
-  it("scrub maps a proven non-post drag to refused and posts nothing else", async () => {
-    const clicks: { x: number; y: number }[] = [];
-    const drags: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
-    const mouse: TimelineMouseOps = {
-      click: (x, y) => {
-        clicks.push({ x, y });
+  it.each(["partial", "unknown"] as const)("stops calibration on first-leg %s", async (delivery) => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: {
+        ...host.mouse,
+        drag: (from, to) => {
+          host.drags.push({ from, to });
+          return delivery;
+        },
       },
-      drag: (from, to) => {
-        drags.push({ from, to });
-        return false; // vehicle contract: false = proven non-post
-      },
-    };
-    const { controller } = build({ mouse, topmostAt: OWNED });
-    await expect(
-      controller.scrub({ comp: "Comp 1", frame: 100, ruler: freshRuler() }),
-    ).rejects.toMatchObject({ code: "refused" });
-    expect(drags).toHaveLength(1); // the attempt happened; no resend
+      topmostAt: OWNED,
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.calibration?.acts).toMatchObject([{ outcome: delivery }]);
+    expect(host.drags).toHaveLength(1);
+    expect(host.clicks).toEqual([]);
   });
 
-  it("scrub reports indeterminate when the drag outcome is unknown", async () => {
-    const clicks: { x: number; y: number }[] = [];
-    const drags: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
-    const mouse: TimelineMouseOps = {
-      click: (x, y) => {
-        clicks.push({ x, y });
+  it("preserves the first posted probe when authorization lapses before the next act", async () => {
+    const host = rulerHost();
+    const { controller } = build({
+      mouse: host.mouse, readback: host.readback, topmostAt: OWNED,
+      authorizeMutation: (op) => op === "calibrate-ruler" && !host.drags.length
+        ? { allowed: true }
+        : { allowed: false, reason: "expired" },
+    });
+    const result = await controller.calibrateRuler({ comp: "Comp 1" });
+    expect(result.verdict).toBe("indeterminate");
+    expect(result.calibration?.acts).toMatchObject([{ outcome: "posted" }, { outcome: "skipped-target" }]);
+    expect(host.drags).toHaveLength(1);
+    expect(host.clicks).toEqual([]);
+  });
+
+  it.each([false, "not-sent", "partial", "unknown", "throw"] as const)(
+    "scrub retains the only attempted drag for %s and never resends",
+    async (delivery) => {
+      const { mouse, drags, clicks } = fakeMouse({
+        drag: (from, to) => {
+          drags.push({ from, to });
+          if (delivery === "throw") throw new Error("channel lost mid-gesture");
+          return delivery;
+        },
+      });
+      const { controller } = build({
+        mouse, topmostAt: OWNED, observeScrubAxis: liveAxis, authorizeMutation: timelineMutationGate(),
+      });
+      const result = await controller.scrub({ comp: COMP.name, frame: 100, ruler: freshRuler() });
+      const notSent = delivery === false || delivery === "not-sent";
+      expect(result.verdict).toBe(notSent ? "refused" : "indeterminate");
+      expect(result.delivery).toBe(notSent ? "not-sent" : delivery === "throw" ? "unknown" : delivery);
+      expect(result.aimedAt.points).toEqual([{ x: 200, y: 620 }, { x: 600, y: 620 }]);
+      expect(drags).toHaveLength(1);
+      expect(clicks).toEqual([]);
+    },
+  );
+
+  it("retains a posted scrub when the postcondition oracle is lost", async () => {
+    const { mouse, drags } = fakeMouse();
+    const { controller } = build({
+      mouse, topmostAt: OWNED, observeScrubAxis: liveAxis, postcondition: { timeoutMs: 0 },
+      readback: {
+        compTime: () => {
+          if (drags.length) throw new Error("lost readback");
+          return { comp: COMP.name, time: 0, frame: 0 };
+        },
       },
-      drag: (from, to) => {
-        drags.push({ from, to });
-        throw new Error("channel lost mid-gesture");
-      },
-    };
-    const { controller } = build({ mouse, topmostAt: OWNED });
-    await expect(
-      controller.scrub({ comp: "Comp 1", frame: 100, ruler: freshRuler() }),
-    ).rejects.toMatchObject({ code: "indeterminate" });
+    });
+    const result = await controller.scrub({ comp: COMP.name, frame: 100, ruler: freshRuler() });
+    expect(result).toMatchObject({ verdict: "indeterminate", delivery: "posted", observedFrame: null });
     expect(drags).toHaveLength(1);
   });
 });

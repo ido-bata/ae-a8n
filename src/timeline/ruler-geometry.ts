@@ -17,10 +17,8 @@
  *     the ruler strip y measured inside it) into the geometry the
  *     controller re-verifies against the pane frame on every op.
  *
- * The axis is view-state, not layout: horizontal scroll or zoom moves
- * `originX`/`framesPerPx`, so a stale axis produces geometry that fails
- * the controller's `frameContains` check or misses its postcondition —
- * the recalibration rule is "re-run the calibration op", never reuse.
+ * Horizontal scroll or zoom can change `originX` or `framesPerPx`
+ * without changing the pane frame. Containment does not prove freshness.
  *
  * Verification level: `automated test` — pure math, no AE required.
  */
