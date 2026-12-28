@@ -165,8 +165,7 @@ function normalizeSupport(raw: string): GuaranteeSupport {
       return "supported";
     case "partial":
       return "partial";
-    // "unavailable" = implemented but gated off pending a safety
-    // decision — the code path exists, so "partial" is the honest level.
+    // The path exists but a gate or required observation blocks it.
     case "unavailable":
       return "partial";
     default:
@@ -615,6 +614,9 @@ export function buildGuaranteeBoundaryMatrix(): GuaranteeBoundaryMatrix {
           }
           if (leaf.support === "unsupported") {
             refuseConditions.add(`unsupported:${PLATFORM_MAP[platform] ?? platform}`);
+          }
+          if (surface.capability === "timeline" && key === "scrub" && leaf.support === "unavailable") {
+            refuseConditions.add("live-ruler-axis-unavailable");
           }
           if (leaf.gate === "closed") {
             refuseConditions.add("safety-gate-closed");

@@ -1738,9 +1738,7 @@ export class AfterEffects {
    * What this build can do with the Timeline pane on this platform
    * (#364, `specs/workspace-editing.md` §3 W2): per-op support,
    * verification level and gate status. `rows` is observe-class;
-   * `scrub`/`selectRow`/`navigateKeyframe` are mutate-gui and report
-   * `unavailable` while the A-SAFETY gate keeps them refused — see
-   * `timelineCapabilities()`.
+   * `scrub` lacks a live axis observer. Other mutations remain gated.
    */
   timelineCapabilities(): TimelineCapabilities {
     return timelineCapabilities(process.platform);

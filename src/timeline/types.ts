@@ -123,13 +123,9 @@ export type TimelineRulerGeometry = {
    * refusing `stale-locator` on any drift — pane-containment alone
    * cannot see same-frame zoom/scroll/comp drift. Caller-supplied
    * geometry without provenance is refused: omission is not a
-   * permission path. Zoom/scroll has no DOM readback either, so
-   * provenance alone cannot prove the axis: `scrub` re-measures the
-   * live frames-per-px slope with two bounded opposite ruler probes
-   * immediately before dispatch and refuses `stale-locator` when the
-   * measured slope disagrees with this geometry (#603 residual). The
-   * residual window is the probe→drag interval — a zoom landing inside
-   * it is caught by the postcondition, never silently.
+   * permission path. Provenance alone cannot prove live zoom or scroll:
+   * without an independent nonmutating observation of both axes of the
+   * mapping (origin and slope), no scrub drag is allowed.
    */
   readonly provenance?: {
     readonly pid: number;
@@ -147,6 +143,7 @@ export type TimelineRulerGeometry = {
     /**
      * Parent-window identity at calibration (`windowIndex`, falling
      * back to `windowNumber`; null when the surface reports neither).
+     * Null records missing identity; it cannot authorize a scrub.
      */
     readonly windowId: number | null;
     /**
@@ -196,7 +193,8 @@ export type TimelineReadback = {
    * `project.state.activeItem` — proves which comp the GUI timeline is
    * actually bound to (#660 T01). `calibrateRuler` requires this seam:
    * without it the op cannot prove the probes measure the requested
-   * comp's ruler and refuses `unsupported`. Other ops ignore it.
+   * comp's ruler and refuses `unsupported`. Scrub also requires a
+   * matching active item before dispatch.
    */
   activeComp?():
     | Promise<{
@@ -260,12 +258,8 @@ export type ScrubRequest = {
   /** Target current-time position, in comp frames (fractional allowed). */
   readonly frame: number;
   /**
-   * Re-verified ruler geometry the drag coordinates are computed from.
-   * Optional: absent means "resolve it now" — the controller runs the
-   * gated `calibrate-ruler` op first and uses the geometry it returns.
-   * A supplied rect that no longer sits inside the resolved pane frame
-   * is `stale-locator`; the recalibration rule is to re-run
-   * `calibrateRuler` (never to reuse or nudge a stale rect).
+   * Measured geometry to check against a live nonmutating observation.
+   * Omission reports `unavailable`; scrub never runs calibration.
    */
   readonly ruler?: TimelineRulerGeometry;
 };
@@ -290,7 +284,7 @@ export type CalibrateRulerRequest = {
  * (foreign/unattributed topmost — nothing posted), `skipped-unreadable`
  * (no measurable pre/post oracle — nothing posted), `skipped-target`
  * (active-comp proof failed after the awaited read — the op stops),
- * `failed` (unknown outcome — the op stops) or `refused-budget`
+ * `unknown` (delivery uncertain), `failed` (preflight failed) or `refused-budget`
  * (contract cap reached).
  */
 export type RulerCalibrationAct = {
@@ -298,9 +292,7 @@ export type RulerCalibrationAct = {
   readonly from: TimelinePoint | null;
   readonly to: TimelinePoint | null;
   readonly outcome:
-    | "posted"
-    | "not-sent"
-    | "partial"
+    | TimelineDeliveryOutcome
     | "skipped-yield"
     | "skipped-unreadable"
     | "skipped-target"
@@ -436,17 +428,12 @@ export type ScrubResult = TimelineOpRecord & {
   readonly toleranceFrames: number;
   /** True only when a postcondition read proved |observed - requested| <= tolerance. */
   readonly withinTolerance: boolean | null;
-  /**
-   * The slope `scrub` measured immediately before dispatch (#603
-   * residual): two bounded opposite ruler probes re-measured the live
-   * frames-per-px because provenance cannot see zoom/scroll. `probes`
-   * are the measured legs (dx → comp.time delta → slope);
-   * `framesPerPx` is the dispatch slope and `claimedFramesPerPx` the
-   * supplied geometry's. `frameBeforeScrub` is the comp.time frame the
-   * scrub drag started from. Absent only when the op refused before
-   * the probe phase ran.
-   */
+  /** Outcome of the single aimed drag; null when none was attempted. */
+  readonly delivery: TimelineDeliveryOutcome | null;
+  /** Independent observation at dispatch, not a calibration result. */
   readonly axis?: {
+    readonly originX: number;
+    /** Always empty: the scrub permit never covers exploratory input. */
     readonly probes: readonly {
       readonly fromX: number;
       readonly toX: number;

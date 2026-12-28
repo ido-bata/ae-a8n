@@ -203,6 +203,14 @@ describe("guarantee-boundary matrix: agreement with documented levels", () => {
     );
     expect(scrub.gate).toBe("timelineMutationGate");
     expect(scrub.gateProbe?.allowed).toBe(true);
+    expect(scrub.support).toBe("partial");
+    expect(scrub.supportRaw).toBe("unavailable");
+    expect(scrub.refuseConditions).toEqual(["live-ruler-axis-unavailable"]);
+    const calibration = find(
+      (r) => r.capability === "timeline" && r.op === "calibrateRuler" && r.platforms.includes("macos"),
+    );
+    expect(calibration.gateProbe?.allowed).toBe(false);
+    expect(calibration.refuseConditions).toContain("mutation-gate-refused");
   });
 
   it("supervision and next-action contracts are present with honest levels", () => {

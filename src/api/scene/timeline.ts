@@ -15,7 +15,8 @@
  *   - `scrub` is a permitted `mutate-gui` class under the scoped
  *     2026-12-03 A-SAFETY disposition
  *     (`docs/gui-supervision-safety-gates.md`, timeline mutation
- *     section); `selectRow`/`navigateKeyframe` stay gated until their
+ *     section), but no live axis observer qualifies for dispatch.
+ *     `selectRow`/`navigateKeyframe` stay gated until their
  *     DOM oracles have real-host verification — see
  *     `timelineCapabilities()`.
  *   - `scrub`'s drag vehicle is the compiled `input-drag` helper
@@ -144,11 +145,7 @@ const VERIFICATION: TimelineCapability["verification"] = "automated test";
 /**
  * What this build supports for timeline ops on `platform`. Windows is
  * deliberately all-unsupported; on macOS the observe surface is
- * implemented, `scrub` is permitted under the scoped A-SAFETY
- * disposition (real-host channel proof exists at PoC level; the
- * production-path e2e is still outstanding), and `selectRow` /
- * `navigateKeyframe` report `unavailable` behind the still-closed
- * gate.
+ * implemented. Mutations lack either a live axis observer or clearance.
  */
 export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabilities {
   if (platform !== "darwin") {
@@ -178,19 +175,12 @@ export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabil
         "real-host AX fidelity of timeline rows is unverified (spec §11)",
     },
     scrub: {
-      support: "implemented",
+      support: "unavailable",
       verification: VERIFICATION,
       reason:
-        "mutate-gui class permitted for scrub only by the scoped " +
-        "2026-12-03 A-SAFETY disposition " +
-        "(docs/gui-supervision-safety-gates.md §timeline mutation): " +
-        "session/hid-tap CGEvent drag moved comp.time on real AE 2027 " +
-        "in both the manual channel matrix and the automated " +
-        "calibrate run (outcome=calibrated). The production-path " +
-        "real-host e2e is still outstanding, so verification stays " +
-        "automated test; the drag vehicle is the compiled input-drag " +
-        "helper's segmented CGEvent path with per-segment topmost " +
-        "census abort",
+        "A-SAFETY permits one aimed drag, not exploratory input. No production " +
+        "observer verifies the live ruler origin and slope without input, " +
+        "so even a supplied ruler cannot enable a drag (#603/#671).",
     },
     calibrateRuler: {
       support: "unavailable",
@@ -204,8 +194,7 @@ export function timelineCapabilities(platform: NodeJS.Platform): TimelineCapabil
         "hardened contract (bounded ruler-only region, per-act positive " +
         "ownership, typed delivery outcomes, monotonic budgets, " +
         "dual-slope + confirming-click validation, provenance-bound " +
-        "freshness); supplying ScrubRequest.ruler remains the permitted " +
-        "path",
+        "freshness). Calibration does not establish subsequent axis freshness.",
     },
     selectRow: {
       support: "unavailable",
@@ -422,7 +411,8 @@ export class Timeline {
   /**
    * Scrub the timeline to `frame` (comp frames) by dragging on the
    * ruler. Mutate-gui + gated; the oracle is `comp.time` within ±1
-   * frame. Bounded wait — deadline reports `indeterminate`, never resend.
+   * frame. No drag is available without independent observation of the
+   * live ruler origin and slope. Never probes or resends.
    */
   scrub(request: ScrubRequest): Promise<ScrubResult> {
     return observeOp(this.#telemetry, "timeline.scrub", { request }, () =>
@@ -435,8 +425,7 @@ export class Timeline {
    * for `ScrubRequest.ruler` (#603). Mutate-gui + gated as
    * `calibrate-ruler`: exploratory probe drags await the A-SAFETY
    * disposition that currently permits `scrub` only, so this reports
-   * `refused` until then. On `stale-locator` from a supplied ruler,
-   * re-run this op — never reuse the stale rect.
+   * `refused` until then. Never reuse a stale rect.
    */
   calibrateRuler(request: CalibrateRulerRequest): Promise<CalibrateRulerResult> {
     return observeOp(this.#telemetry, "timeline.calibrateRuler", { request }, () =>
