@@ -60,7 +60,12 @@ export function nameAmbiguity(snapshot, name) {
  *  - zero removed items and zero other additions (no collateral mutation
  *    the oracle did not ask for and cannot explain)
  *  - both snapshots describe the same project file and `after` is
- *    strictly newer than `before` (no cross-project or stale diff)
+ *    strictly newer than `before` (no cross-project or stale diff).
+ *    Note the check is only as strong as the recorded `file`: an
+ *    unsaved project reports `""` on both sides, so equality is
+ *    vacuous there — callers must treat empty-file runs as having no
+ *    project-file identity evidence (the U4 scenario discloses this in
+ *    `observationLimits`).
  *
  * Known limit, stated for the evidence record: an item deleted and
  * re-created with identical type, name and attributes inside the

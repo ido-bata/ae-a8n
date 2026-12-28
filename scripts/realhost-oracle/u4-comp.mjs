@@ -113,7 +113,9 @@ const report = {
   observationLimits: [
     "probe and bridge share the Apple Event family and the same AE process on the script-invocation transport; on the in-AE-dispatcher transport the send path is fully independent",
     "AE serializes script evaluation: a probe queues behind any in-AE work still running, so a snapshot can lag the mutation it is meant to observe",
-    "the oracle cannot observe intra-AE dispatch ordering or prove which request produced a mutation; exactly-once rests on run-unique names, pinned attributes, prior-snapshot absence, project-file identity, monotonic snapshot times and outbox dispatch counts",
+    "the oracle cannot observe intra-AE dispatch ordering or prove which request produced a mutation; exactly-once rests on run-unique names, pinned attributes, prior-snapshot absence, project-file identity when the project is saved, monotonic snapshot times and outbox dispatch counts joined by requestId",
+    "the U4 project is never saved, so `file` is empty on every snapshot and the project-file identity check is vacuous for this run — cross-project confusion is instead bounded by run-unique names, the full item-set diff and the single-instance launch discipline",
+    "if a second instance of the same .app were already running, DoScriptFile could reach either; the scenario launches exactly one instance per leg and the user's other-version AE is a different bundle path, but same-app multi-instance is not excluded by the probe itself",
     "an item deleted and re-created with identical type, name and attributes inside one observation window is indistinguishable from no mutation",
     "every wait is finite: osascript timeout, probe timeoutMs, bounded leg poll loops",
   ],
@@ -237,6 +239,13 @@ try {
       status: p.status ?? p.state ?? null,
     }));
     leg("B.pending", { pending: pend });
+    // The timed-out request's own id: TimeoutError carries it, so the
+    // late-result join is requestId → `${requestId}.result.json`, not
+    // "any new file in the outbox" — unrelated bridge results (version
+    // probes, pendingRequests polls) legitimately land in the same
+    // window and must not count as duplicates of THIS operation.
+    const timedOutRequestId =
+      bError?.cause?.requestId ?? bError?.requestId ?? null;
 
     // Give the in-AE work its full duration plus margin, then observe.
     const waitUntil = Date.now() + slowMs + 15_000;
@@ -257,23 +266,39 @@ try {
     });
     const allResults = pendingFor(rootA);
     const lateResults = allResults.filter((p) => !outboxBefore.has(p.file));
+    const matchedResults =
+      timedOutRequestId === null
+        ? []
+        : lateResults.filter(
+            (p) =>
+              p.requestId === timedOutRequestId ||
+              p.file === `${timedOutRequestId}.result.json`,
+          );
     leg("B.oracle.exactlyOnce", {
       judge: judgeB.verdict,
       reasons: judgeB.reasons,
       nameCount: countName(s2, nameB),
       priorOutboxCount: outboxBefore.size,
       newResultCount: lateResults.length,
-      newResults: lateResults,
+      timedOutRequestId,
+      matchedResultFiles: matchedResults.map((p) => p.file),
+      unrelatedNewResults: lateResults.length - matchedResults.length,
       pending: pend,
       sessionStillUsable: await aeA.version().then(() => true).catch(() => false),
     });
     // Exactly-once needs BOTH halves: the oracle diff proves the mutation
-    // landed once, and the outbox delta proves the request produced
+    // landed once, and the outbox proves the timed-out request produced
     // exactly one late result — a final +1 diff alone cannot assert the
-    // execution count.
-    if (judgeB.verdict !== "ok" || lateResults.length !== 1) {
+    // execution count, and unrelated results cannot masquerade as its
+    // duplicate.
+    if (
+      judgeB.verdict !== "ok" ||
+      timedOutRequestId === null ||
+      matchedResults.length !== 1
+    ) {
       throw new Error(
-        `B oracle refused: judge=${judgeB.verdict} (${judgeB.reasons.join("; ")}), newResultCount=${lateResults.length}`,
+        `B oracle refused: judge=${judgeB.verdict} (${judgeB.reasons.join("; ")}), ` +
+          `timedOutRequestId=${timedOutRequestId}, matchedResults=${matchedResults.length}`,
       );
     }
   }

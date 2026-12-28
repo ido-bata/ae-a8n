@@ -144,6 +144,28 @@ describe("judgeExpectedAddition", () => {
     expect(verdict.reasons.join(" ")).toContain("not newer");
   });
 
+  it("treats empty project file on both sides as vacuous, not as identity", () => {
+    // An unsaved project reports file:"" — equality carries no
+    // cross-project evidence. The judge must not refuse on that alone
+    // (the U4 scenario runs unsaved), and the disclosure lives in the
+    // report's observationLimits; a real path on either side still
+    // binds.
+    const verdict = judgeExpectedAddition({
+      before: snap([]),
+      after: snap([comp("u4x-a")]),
+      expected: EXPECTED,
+    });
+    expect(verdict.verdict).toBe("ok");
+    // But an empty -> saved transition IS an identity change.
+    const saved = judgeExpectedAddition({
+      before: snap([]),
+      after: { ...snap([comp("u4x-a")]), file: "/p/a.aep" },
+      expected: EXPECTED,
+    });
+    expect(saved.verdict).toBe("refused");
+    expect(saved.reasons.join(" ")).toContain("project file identity changed");
+  });
+
   it("refuses unexpected additions and removals", () => {
     const verdict = judgeExpectedAddition({
       before: snap([comp("keep")]),
