@@ -26,8 +26,11 @@ it("preserves captured bytes and resolves the archived quit-step session", () =>
   expect(session).toContain(`${root}/sessions/quit-steps/trace.jsonl`);
   // Only files still tracked in the current tree are hashed here; the
   // history-only originals are verified through .config/media-originals.json.
+  // Hash the committed blob, not the working-tree bytes: attestation records
+  // repository content and a CRLF checkout must not change it.
   for (const path of [...captures.filter(path => !originalPaths.has(path)), ...session]) {
-    expect(createHash("sha256").update(readFileSync(path)).digest("hex"), path).toBe(files[path]);
+    const blob = execFileSync("git", ["show", `:${path}`], { maxBuffer: 64 * 1024 * 1024 });
+    expect(createHash("sha256").update(blob).digest("hex"), path).toBe(files[path]);
   }
   const metrics = readFileSync(`${root}/acceptance-metrics.json`, "utf8");
   expect(metrics).toContain(`${root}/sessions/quit-steps/trace.jsonl`);
