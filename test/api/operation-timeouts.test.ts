@@ -292,9 +292,14 @@ describe("ae.project()", () => {
 
   it("returns the project a timed-out openProject went on to open, without opening it again", async () => {
     const ae = await launch();
-    transport.delays.set("project.open", 300);
+    // The budget must clear pre-dispatch scheduling jitter — a loaded
+    // runner can stall the request/bootstrap writes past a few hundred ms,
+    // which would refuse the send (ScriptNotSentError) instead of timing
+    // out a delivered script (#680) — while staying well under the host's
+    // 2s delay so the timeout still fires first.
+    transport.delays.set("project.open", 2_000);
 
-    await timesOut(ae.openProject(path, { timeoutMs: 50 }));
+    await timesOut(ae.openProject(path, { timeoutMs: 500 }));
 
     const project = await ae.project();
     expect((await project.info()).file).toBe(path);

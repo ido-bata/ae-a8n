@@ -12,7 +12,7 @@ import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AfterEffects, AttachTargetError } from "../../../src/api/index.js";
 import { AfterEffectsError } from "../../../src/api/errors.js";
@@ -24,6 +24,7 @@ import type {
   InvokeOptions,
 } from "../../../src/driver/transport.js";
 import { FakeAfterEffectsTransport } from "../../../src/testing/index.js";
+import { TraceRecorder, TraceWrites } from "../../../src/trace.js";
 import { ALLOWED_SCRIPTING_PERMISSION } from "../../fixtures/scripting-permission.js";
 
 const EXE =
@@ -406,6 +407,35 @@ describe("AfterEffects.attach", () => {
     );
     expect(error).toBeInstanceOf(AttachTargetError);
     expect((error as AttachTargetError).reason).toBe("not-found");
+  });
+
+  it("flushes queued trace writes before a failed attach returns (#680)", async () => {
+    // Trace writes are asynchronous; a caller that removes the session
+    // root on failure must not race an in-flight append. The failed start
+    // drains its queue before the typed error is thrown — asserted by
+    // ordering: a drain must run after the last trace record.
+    const record = vi.spyOn(TraceRecorder.prototype, "record");
+    const drain = vi.spyOn(TraceWrites.prototype, "drainUntil");
+    try {
+      const transport = new ScriptInvocationTransport({
+        platform: "darwin",
+        macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
+        install: INSTALL,
+        sessionUid: typeof process.getuid === "function" ? process.getuid() : 501,
+        attach: {},
+        processes: () => [],
+      });
+      await expect(AfterEffects.attach({ sessionRoot: root, transport })).rejects.toBeInstanceOf(
+        AttachTargetError,
+      );
+      expect(record.mock.invocationCallOrder.length).toBeGreaterThan(0);
+      expect(Math.max(...drain.mock.invocationCallOrder)).toBeGreaterThan(
+        Math.max(...record.mock.invocationCallOrder),
+      );
+    } finally {
+      record.mockRestore();
+      drain.mockRestore();
+    }
   });
 
   it("rejects a public target.pid the supplied transport cannot enforce", async () => {

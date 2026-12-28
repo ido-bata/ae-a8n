@@ -17,7 +17,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openRebuiltSession, type RebuildDeps } from "../../src/api/lifecycle/rebuild.js";
 import { AfterEffectsError } from "../../src/api/errors.js";
@@ -33,6 +33,7 @@ import { applySupervisionEvent, initialSupervisionDoc } from "../../src/supervis
 import { readSupervisionState, writeSupervisionState } from "../../src/supervision/state.js";
 import type { SupervisionStateDoc } from "../../src/supervision/types.js";
 import type { Session } from "../../src/api/lifecycle/session.js";
+import { TraceRecorder, TraceWrites } from "../../src/trace.js";
 import type { DispatcherActivation } from "../../src/api/types.js";
 
 const T0 = Date.parse("2026-10-15T00:00:00Z");
@@ -261,6 +262,30 @@ describe("openRebuiltSession transport re-staging", () => {
     // A failed surface degrades the aggregate verdict — the session
     // resumed but its dispatcher transport is not proven (#340).
     expect(rebuilt.rebuild.transportReady).toBe("degraded");
+  });
+
+  it("flushes queued trace writes before returning the rebuilt session (#680)", async () => {
+    // The rebuild's own trace record is queued asynchronously; the call
+    // must drain it before returning so a caller that removes the session
+    // root cannot race an in-flight append. The inner launch already
+    // drains once, so the assertion is ordering: a drain must run after
+    // the `session.rebuild` record itself.
+    seedCrashedSession();
+    seedChannelProvenance(channelDir, OLD_PID);
+    const transport = fakeTransport();
+    const { deps: d } = deps();
+    const record = vi.spyOn(TraceRecorder.prototype, "record");
+    const drain = vi.spyOn(TraceWrites.prototype, "drainUntil");
+    try {
+      await openRebuiltSession({ sessionRoot, transport }, d);
+      const rebuildAt = record.mock.calls.findIndex((call) => call[0] === "session.rebuild");
+      expect(rebuildAt).toBeGreaterThanOrEqual(0);
+      const rebuildOrder = record.mock.invocationCallOrder[rebuildAt]!;
+      expect(Math.max(...drain.mock.invocationCallOrder)).toBeGreaterThan(rebuildOrder);
+    } finally {
+      record.mockRestore();
+      drain.mockRestore();
+    }
   });
 
   it("reports unproven when the channel provenance cannot be read", async () => {

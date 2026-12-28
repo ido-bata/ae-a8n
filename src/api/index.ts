@@ -2056,6 +2056,10 @@ export class AfterEffects {
           await this.#recordQuitBlockerObservation(error);
         }
       }
+      // The failed close already queued its trace rows; flush them before
+      // the error returns so a caller that cleans the session root cannot
+      // race an in-flight append (#680).
+      await this.#session.trace.writes?.drainUntil(performance.now() + 1_000);
       contextualise("session.close", error);
     }
   }
