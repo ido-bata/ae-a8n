@@ -69,6 +69,7 @@ import {
   resultFileIsTrusted,
   sessionFromOffstageStatus,
   shellCommandLine,
+  SHARED_SESSION_ROOT,
 } from "./rules.mjs";
 import { admitRouteOrBlock } from "../admission.mjs";
 
@@ -88,7 +89,7 @@ function parseArgs(argv) {
   const options = {
     user: undefined,
     substrate: "terminal",
-    root: "/Users/Shared/ae-a8n",
+    root: SHARED_SESSION_ROOT,
     timeoutMs: 20 * 60_000,
     report: undefined,
     command: [],
@@ -436,7 +437,7 @@ function readReport(path, targetUid) {
 function parseInspectArgs(argv) {
   const options = {
     user: undefined,
-    root: "/Users/Shared/ae-a8n",
+    root: SHARED_SESSION_ROOT,
     json: false,
     dryRun: false,
   };

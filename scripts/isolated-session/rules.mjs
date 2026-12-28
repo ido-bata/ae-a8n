@@ -20,6 +20,9 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+// System-wide macOS exchange directory, never the console user's home.
+export const SHARED_SESSION_ROOT = join("/Users/Shared", "ae-a8n");
+
 /**
  * The target session must exist, belong to the target user, be graphical,
  * and must not be the console session.

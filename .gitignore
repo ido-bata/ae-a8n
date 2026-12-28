@@ -1,4 +1,5 @@
 dist/
+.env
 coverage/
 *.tsbuildinfo
 
@@ -31,6 +32,16 @@ vendor/*
 # PoC dialog-recovery screenshot scratch (regenerated per run)
 docs/evidence/**/recovery/
 .tmp/
+
+# History-only media originals (#674): the bytes live in Git history and are
+# indexed by .config/media-originals.json; attestation.json keeps their hashes.
+# AG-MEDIA-001 denies these formats by default — a new capture needs a
+# .config/media-exceptions.json entry and an explicit `git add -f`.
+docs/evidence/**/*.png
+docs/evidence/**/*.bmp
+docs/evidence/**/*.tif
+docs/evidence/**/*.tiff
+docs/evidence/**/*.gif
 
 # Agent skill copies for tools not used on this repo (regenerable via skills CLI)
 /.kiro/

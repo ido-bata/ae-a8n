@@ -1,6 +1,6 @@
 # In-AE dispatcher transport（opt-in）
 
-Tracking: [#127](https://github.com/ido-bata/ae-a8n/issues/127)。前提となる proof: [#98](https://github.com/ido-bata/ae-a8n/issues/98) / `docs/inprocess-proof.md`。実行モデル: [ADR-0003](adr/0003-ae-execution-modes.md)、`specs/execution-model.md`。
+Tracking: [#127](https://github.com/ido-bata/ae-a8n/issues/127)。前提となる proof: [#98](https://github.com/ido-bata/ae-a8n/issues/98) / `docs/inprocess-proof.md`。実行モデル: [ADR-0003](adr/ADR-0003.md)、`specs/execution-model.md`。
 
 **検証レベル: dispatcher scenario（handshake・編集・render・extension call・認可/instance pin 拒否・pinned reconnect・安全終了）と `Scripts/Startup` 自動 activation は macOS AE 26.5.3（`26.5.3x9`）で `verified on real host`（2026-11-17、packed-consumer real lane）。Windows real-host は未検証であり、この記録は全 platform の保証を意味しない。`ae.capabilities()` が報告する検証レベルの丸めは従来どおり。**
 

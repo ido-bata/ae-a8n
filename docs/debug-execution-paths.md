@@ -72,7 +72,7 @@
 
 ## D03 admission 機構（実装済み・`src/admission/`）
 
-棚卸し結果を機械可読な route record（`debug-routes.json`）に落とし、launch 前の fail-closed 判定を `src/admission/` に実装した。3 層構成:
+棚卸し結果を機械可読な route record（`.config/debug-routes.json`）に落とし、launch 前の fail-closed 判定を `src/admission/` に実装した。3 層構成:
 
 | Module | 責務 |
 | --- | --- |
@@ -84,7 +84,7 @@
 | `scripts/prelaunch-gate.mjs` | cgroup-v2 route 用の pre-exec gate — `NODE_OPTIONS=--import` preload として target の第 1 命令を block し、armed marker + cgroup membership 確認後にのみ実行を許す。spawn-file mode と組み合わせて「T/D arm 前に target code が走る」窓を閉じる |
 | `gate.ts` | `RouteGate` — record + containment + quarantine を束ねる admission 入口。residual `present`/`unknown` で quarantine、`reconcile()` まで再 admission 拒否 |
 
-`debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` / `isolated-session-ae-check` / `isolated-session-grant-check` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
+`.config/debug-routes.json` の現行 qualification は正直に記録している: `runner-fake-host` のみ `qualified`（OS process を生まない）。`ae-bridge-real-host` / `cua-driver-semantic` / `native-raw-poc` / `isolated-session-orchestrator` / `inprocess-proof` / `isolated-session-ae-check` / `isolated-session-grant-check` は全て `unqualified` で `blockedReason` 付き — このため `RouteGate.bundled()` は darwin 上の全 real-host route を launch 前に拒否する（`test/admission/routes.test.ts` が検証）。
 
 fault fixtures は `test/admission/enforcer.test.ts`（無限 loop・hang した terminate・detached helper・controller death・remote disconnect・stalled evidence・deadline miss・setup 失敗・反復実行）、`test/admission/watchdog.test.ts`（実 process を使った独立 enforcer 検証: settle→completed、T で timeout-terminated、**controller death 後も T/D が発火**、detached-helper escape が group kill を生き残ることの実証、SIGTERM 無視への SIGKILL fallback、suspicious pgid 拒否、spawn-file の `at` 起点計測と nonce echo、spawn 記録欠落時の spawn-timeout verdict）、`test/admission/routes.test.ts`（未知 route・owner/platform/version 不一致・nested raw route・quarantine）で deterministic にカバー。
 
@@ -112,7 +112,7 @@ containment の**実測**には `scripts/isolated-session/diagnostics/containmen
 
 ## D02 残作業
 
-1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。`scripts/poc/**` 41 本 + `scripts/probe/startup.mjs` への wrapper 適用も実施済み（2026-12-14 追記）— 残りは各 route の個別資格化。
+1. ~~各 `unverified` 入口に route record を発行する admission 機構（D03）を実装し、未記録の native 呼出を fail-closed で拒否する。~~ → `src/admission/` + `.config/debug-routes.json` で実装済み。orchestrator 3 本の gate 配線は D04 節の通り実施済み。`scripts/poc/**` 41 本 + `scripts/probe/startup.mjs` への wrapper 適用も実施済み（2026-12-14 追記）— 残りは各 route の個別資格化。
 2. ~~`watcher`/`orchestrator` 系の現存稼働を実測し、owned のみ停止。~~ → 2026-12-13 実測: `isolated-session/*`, `runner-agent.mjs`, `dispatch.mjs`, `ops/supervision-*`, `focus-watch` に一致する process は 0 件（`ps aux` 全件走査）。停止対象なし。
 3. `.command` 直実行経路と `scripts/poc/**` の扱いを決める: 証跡保存のため残すなら admission wrapper 必須、不要なら撤去または `docs/` への退避を検討。
 4. `inprocess/proof.mjs` / `probe/*.mjs` の実機依存を確認: `probe/startup.mjs` は AE launch を行うため admission 配線済み。`inprocess/proof.mjs` は file channel のみで process を生まず、fake AE test が利用者のため配線対象外と判断（route record は `unqualified` のまま — AE 側到達性が証明されるまで）。`probe/script-trust.mjs` は plist 読取のみで実機非依存。

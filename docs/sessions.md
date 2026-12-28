@@ -351,7 +351,7 @@ an ExtendScript cannot be interrupted from outside. So a timeout ends the
   blocking window, expectation name, before/after screenshots (or the
   recorded reason none exists in `uncapturable`), and pointers to
   `ae.diagnostics()` for host logs and crash reports. See
-  [ADR-0006](adr/0006-standard-path-anomaly-recovery.md).
+  [ADR-0006](adr/ADR-0006.md).
 - **`ae.diagnostics()`** collects host-side evidence into
   `<artifactsDir>/diagnostics/`: OS crash reports for the After Effects
   binaries modified during the session, After Effects host logs touched in

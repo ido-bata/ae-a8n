@@ -1,6 +1,6 @@
 # Cross-device execution placement (current Practice)
 
-- Layer: **Practice**; refines [execution functions](execution-functions.md), [release-driven-solo](profiles/release-driven-solo.md), [parallel-orchestration](../skills/parallel-orchestration/SKILL.md), [quality-gate](../skills/quality-gate/SKILL.md), [herdr-runtime](../skills/herdr-runtime/SKILL.md).
+- Layer: **Practice**; refines [execution functions](execution-functions.md), [release-driven-solo](profiles/release-driven-solo.md), [parallel-orchestration](../.agents/skills/parallel-orchestration/SKILL.md), [quality-gate](../.agents/skills/quality-gate/SKILL.md), [herdr-runtime](../.agents/skills/herdr-runtime/SKILL.md).
 - Scope: choosing **where** to execute Work, Verify, Review, Benchmark, Render, Serve, or a durable agent attempt. Does **not** define who is authorized, how agents are routed, or how SSH/Herdr sessions are synchronized.
 - Status: policy candidate; cross-device operational acceptance is **not complete**. See [project-init #147](https://github.com/rebuildup/project-init/issues/147) and [dotfiles #78](https://github.com/rebuildup/dotfiles/issues/78).
 

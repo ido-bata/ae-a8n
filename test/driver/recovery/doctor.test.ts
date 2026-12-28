@@ -74,7 +74,7 @@ function darwinFacts(overrides: Partial<DarwinFacts> = {}): DarwinFacts {
     aeProcessesFailure: null,
     aeScripting: {
       state: "allowed",
-      prefsDir: "/Users/ae-test/Library/Preferences/Adobe/After Effects/26.5",
+      prefsDir: "/fixtures/ae-test/Library/Preferences/Adobe/After Effects/26.5",
       prefValue: "1",
     },
     aeScriptingComponent: {
@@ -90,7 +90,7 @@ function darwinFacts(overrides: Partial<DarwinFacts> = {}): DarwinFacts {
     },
     aeStartupFolder: {
       state: "present",
-      path: "/Users/ae-test/Library/Preferences/Adobe/After Effects/26.5/Scripts/Startup",
+      path: "/fixtures/ae-test/Library/Preferences/Adobe/After Effects/26.5/Scripts/Startup",
     },
     tccPermissions: {
       screenRecording: { state: "granted", detail: null },
@@ -252,7 +252,7 @@ describe("the macOS probe is honest about what it read", () => {
       darwinFacts({
         aeScripting: {
           state: "blocked",
-          prefsDir: "/Users/ae-test/Library/Preferences/Adobe/After Effects/26.5",
+          prefsDir: "/fixtures/ae-test/Library/Preferences/Adobe/After Effects/26.5",
           prefValue: "0",
         },
       }),
@@ -267,12 +267,12 @@ describe("the macOS probe is honest about what it read", () => {
     for (const aeScripting of [
       {
         state: "allowed" as const,
-        prefsDir: "/Users/ae-test/Library/Preferences/Adobe/After Effects/26.5",
+        prefsDir: "/fixtures/ae-test/Library/Preferences/Adobe/After Effects/26.5",
         prefValue: "1",
       },
       {
         state: "unreadable" as const,
-        prefsDir: "/Users/ae-test/Library/Preferences/Adobe/After Effects/26.5",
+        prefsDir: "/fixtures/ae-test/Library/Preferences/Adobe/After Effects/26.5",
         prefValue: null,
       },
       null,
@@ -286,7 +286,7 @@ describe("the macOS probe is honest about what it read", () => {
       null,
       {
         state: "unreadable" as const,
-        prefsDir: "/Users/ae-test/Library/Preferences/Adobe/After Effects/26.5",
+        prefsDir: "/fixtures/ae-test/Library/Preferences/Adobe/After Effects/26.5",
         prefValue: null,
       },
     ]) {
@@ -845,7 +845,7 @@ describe("the Darwin adapter's non-probe methods do not lie", () => {
           darwinFacts({
             aeScripting: {
               state: "allowed",
-              prefsDir: "/Users/rebui/Library/Preferences/Adobe/After Effects/26.5",
+              prefsDir: "/fixtures/operator/Library/Preferences/Adobe/After Effects/26.5",
               prefValue: "1",
             },
           }),
@@ -861,7 +861,7 @@ describe("the Darwin adapter's non-probe methods do not lie", () => {
           darwinFacts({
             aeScripting: {
               state: "blocked",
-              prefsDir: "/Users/rebui/Library/Preferences/Adobe/After Effects/26.5",
+              prefsDir: "/fixtures/operator/Library/Preferences/Adobe/After Effects/26.5",
               prefValue: "0",
             },
           }),

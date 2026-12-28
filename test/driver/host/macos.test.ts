@@ -169,13 +169,13 @@ describe("addressing the application", () => {
 
 describe("launcher diagnostics", () => {
   it("bounds the output it keeps", () => {
-    const text = summariseProcessOutput("x".repeat(MAX_DIAGNOSTIC_CHARS + 50), "/Users/someone");
+    const text = summariseProcessOutput("x".repeat(MAX_DIAGNOSTIC_CHARS + 50), "/fixtures/someone");
     expect(text.startsWith("x".repeat(MAX_DIAGNOSTIC_CHARS))).toBe(true);
     expect(text).toContain("[50 more characters]");
   });
 
   it("does not carry the home directory", () => {
-    expect(summariseProcessOutput("cannot open /Users/someone/x.jsx\n", "/Users/someone")).toBe(
+    expect(summariseProcessOutput("cannot open /fixtures/someone/x.jsx\n", "/fixtures/someone")).toBe(
       "cannot open ~/x.jsx",
     );
   });
@@ -247,7 +247,7 @@ describe("scripting file/network permission (issue #188)", () => {
   const T0 = Date.parse("2026-10-15T00:00:00Z");
   const blocked = {
     state: "blocked" as const,
-    prefsDir: "/Users/someone/Library/Preferences/Adobe/After Effects/26.5",
+    prefsDir: "/fixtures/someone/Library/Preferences/Adobe/After Effects/26.5",
     prefValue: "0",
   };
 

@@ -35,7 +35,7 @@ const PATHS: [string, string][] = [
   ["line and paragraph separators", "C:\\a\u2028b\u2029c"],
   ["newline", "C:\\a\nb"],
   ["non-BMP", "C:\\a\u{1F600}b"],
-  ["posix", "/Users/me/My Projects/日本語"],
+  ["posix", "/fixtures/me/My Projects/日本語"],
 ];
 
 describe("the generated entry script", () => {

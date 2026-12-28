@@ -23,7 +23,7 @@
  *
  * Requires `npm run build` first. Usage:
  *   node scripts/poc/ops/supervision-322.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-<date>/supervision-322.json
  */
 import { mkdirSync, writeFileSync } from "node:fs";

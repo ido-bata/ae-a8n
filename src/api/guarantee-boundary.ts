@@ -529,7 +529,7 @@ function supervisionRows(): GuaranteeRow[] {
       verificationRaw: "automated-fake",
       gate: "monitor lease + durable supervision state TTL",
       refuseConditions: refuse,
-      evidenceRef: "specs/gui-supervision.md; docs/adr/0005-session-supervision.md",
+      evidenceRef: "specs/gui-supervision.md; docs/adr/ADR-0005.md",
       note:
         "observation-only on every platform; no probe presses anything and " +
         "no Windows dialog class is registered as pressable",

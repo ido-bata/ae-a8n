@@ -32,7 +32,7 @@
  *
  * Requires `npm run build` first. Usage:
  *   node scripts/poc/menu/channel.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --project /path/to/fixture.aep \
  *     --out docs/evidence/realhost-<date>/menu-channel-509.json
  */

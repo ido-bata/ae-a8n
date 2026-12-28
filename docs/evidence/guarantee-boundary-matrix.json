@@ -3585,7 +3585,7 @@
         "monitor-lost",
         "session-policy"
       ],
-      "evidenceRef": "specs/gui-supervision.md; docs/adr/0005-session-supervision.md",
+      "evidenceRef": "specs/gui-supervision.md; docs/adr/ADR-0005.md",
       "note": "observation-only on every platform; no probe presses anything and no Windows dialog class is registered as pressable"
     },
     {

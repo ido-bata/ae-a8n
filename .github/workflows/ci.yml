@@ -16,7 +16,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Full history: test/release/evidence.test.ts verifies the history-only
+      # media originals against their pinned commit's blob identities.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Install toolchain
         uses: jdx/mise-action@v2
@@ -142,7 +146,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Full history: test/release/evidence.test.ts verifies the history-only
+      # media originals against their pinned commit's blob identities.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:

@@ -6,7 +6,7 @@
  * `unreadable` answers. Read-only: no press, no mutation, no lease.
  *
  *   node scripts/poc/dialog/readings.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-2026-12-01/dialog-readings.json
  *
  * `--crash-relaunch` additionally SIGKILLs the launched pid and relaunches

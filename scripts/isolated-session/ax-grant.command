@@ -10,7 +10,7 @@
 #
 # Run it as the test user, in that user's Terminal:
 #
-#   /Users/Shared/ae-a8n/run/ax-grant.command
+#   "$shared/run/ax-grant.command"
 #
 # Two dialogs appear on the test session's screen. Click "OK" on both:
 #
@@ -37,7 +37,7 @@
 # The helper is always compiled into a private temporary directory; an
 # already-present $SHARED/ax-prompt binary is never executed. Install both
 # ax-prompt.swift and ax-prompt.swift.sha256 as root (or as the account that
-# will run this) when copying them into /Users/Shared/ae-a8n/run.
+# will run this) when copying them into the shared run directory.
 set -u
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || {

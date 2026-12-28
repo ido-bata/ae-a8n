@@ -36,6 +36,7 @@
     }
   },
   "files": [
+    ".config/debug-routes.json",
     "dist",
     "host",
     "skills",

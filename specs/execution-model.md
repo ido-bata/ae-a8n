@@ -1,6 +1,6 @@
 # Execution-mode product contract
 
-- Decision: [ADR-0003](../../docs/adr/0003-ae-execution-modes.md)
+- Decision: [ADR-0003](../docs/adr/ADR-0003.md)
 - Tracking: [#97](https://github.com/ido-bata/ae-a8n/issues/97), [#98](https://github.com/ido-bata/ae-a8n/issues/98), [#99](https://github.com/ido-bata/ae-a8n/issues/99)
 - Status: **proposed**. None of the target-mode commands below is implied to exist in alpha.2.
 
@@ -54,4 +54,4 @@ changes, automatic installs, or fake green.
 4. **Consumer #99**: ae-test #19 and Aulymo #332/#333 use the same published bytes and exercise an actual static extension operation; both success and failure are observed.
 5. **Release gate**: No `latest` promotion without the managed evidence gate (#63/#75) bound to the exact candidate. Unsupported or experimental paths remain documented and disabled by default; declared-unverified platform scope stays inside the owner-approved guarantee boundary.
 
-Existing [isolated AE spec](../isolated-ae/spec.md) remains the record of the original same-machine test-user requirement. ADR-0003 supersedes its *default execution assumption*, **not** the requirement for proven non-interference or the need to investigate optional same-machine isolation.
+Existing [isolated AE spec](isolated-ae/spec.md) remains the record of the original same-machine test-user requirement. ADR-0003 supersedes its *default execution assumption*, **not** the requirement for proven non-interference or the need to investigate optional same-machine isolation.

@@ -177,7 +177,7 @@ describe("assessContainment", () => {
 });
 
 describe("shipped debug-routes.json", () => {
-  const record = loadRouteRecord(join(ROOT, "debug-routes.json"));
+  const record = loadRouteRecord(join(ROOT, ".config", "debug-routes.json"));
 
   it("parses and contains the ledger routes", () => {
     const ids = record.routes.map((route) => route.id);

@@ -47,7 +47,7 @@ const PREFS = [
   '"Pref_SCRIPTING_FILE_NETWORK_SECURITY" = "0"',
   '"Pref_SOMETHING_ELSE" = "keep me out"',
   '["Other Section"]',
-  '"Pref_SCRIPTING_TRUSTED_FOLDERS" = "/Users/x/staging"',
+  '"Pref_SCRIPTING_TRUSTED_FOLDERS" = "/fixtures/x/staging"',
   '"Pref_SCRIPTING_TRUSTED_SCRIPTS" = "/a/one.jsx;/b/two.jsx"',
   '"Unrelated Key" = "value"',
   "",
@@ -57,7 +57,7 @@ describe("extractPrefsEntries", () => {
   it("keeps only keys matching the script/security pattern, with section prefixes", () => {
     const entries = probe.extractPrefsEntries(PREFS);
     expect(entries["Main Pref Section v2 :: Pref_SCRIPTING_FILE_NETWORK_SECURITY"]).toBe("0");
-    expect(entries["Other Section :: Pref_SCRIPTING_TRUSTED_FOLDERS"]).toBe("/Users/x/staging");
+    expect(entries["Other Section :: Pref_SCRIPTING_TRUSTED_FOLDERS"]).toBe("/fixtures/x/staging");
     expect(entries["Other Section :: Pref_SCRIPTING_TRUSTED_SCRIPTS"]).toBe("/a/one.jsx;/b/two.jsx");
     expect(Object.keys(entries)).toHaveLength(3);
     expect(Object.values(entries)).not.toContain("keep me out");
@@ -78,11 +78,11 @@ describe("extractPrefsEntries", () => {
 
 describe("defaultRoots", () => {
   it("scans the AE preferences tree and matching top-level files on macOS", () => {
-    const roots = probe.defaultRoots("darwin", {}, "/Users/someone");
+    const roots = probe.defaultRoots("darwin", {}, "/fixtures/someone");
     expect(roots).toHaveLength(2);
-    expect(String(roots[0]!.path)).toBe("/Users/someone/Library/Preferences/Adobe/After Effects");
+    expect(String(roots[0]!.path)).toBe("/fixtures/someone/Library/Preferences/Adobe/After Effects");
     expect(roots[0]!.kind).toBe("ae-prefs-tree");
-    expect(String(roots[1]!.path)).toBe("/Users/someone/Library/Preferences");
+    expect(String(roots[1]!.path)).toBe("/fixtures/someone/Library/Preferences");
     expect((roots[1]!.match as RegExp).test("com.adobe.AfterEffects.plist")).toBe(true);
     expect((roots[1]!.match as RegExp).test("com.apple.finder.plist")).toBe(false);
   });
@@ -110,7 +110,7 @@ describe("takeSnapshot + diffSnapshots", () => {
     // Simulate AE recording one approved folder after a consumer run.
     writeFileSync(
       prefsPath,
-      PREFS.replace('"/Users/x/staging"', '"/Users/x/staging;/Users/x/other-session/staging"'),
+      PREFS.replace('"/fixtures/x/staging"', '"/fixtures/x/staging;/fixtures/x/other-session/staging"'),
     );
     const after = await probe.takeSnapshot(options);
 
@@ -124,7 +124,7 @@ describe("takeSnapshot + diffSnapshots", () => {
     expect(prefs).toHaveLength(1);
     expect(prefs[0]!.key).toBe("Other Section :: Pref_SCRIPTING_TRUSTED_FOLDERS");
     expect(prefs[0]!.change).toBe("changed");
-    expect(prefs[0]!.after).toContain("/Users/x/other-session/staging");
+    expect(prefs[0]!.after).toContain("/fixtures/x/other-session/staging");
   });
 
   it("reports added and removed files, and mtime-only touches without a prefs diff", async () => {

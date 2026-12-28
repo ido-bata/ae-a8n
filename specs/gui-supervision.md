@@ -1,9 +1,9 @@
 # GUI supervision product contract
 
-- Decision: [ADR-0005](../../docs/adr/0005-session-supervision.md)
+- Decision: [ADR-0005](../docs/adr/ADR-0005.md)
 - Epic: [#278](https://github.com/ido-bata/ae-a8n/issues/278)
-- Status: **partially implemented** (0.6.0). The observation/state/recovery contracts below are the target; per-issue implementation and verification status is tracked in the safety-gate audit [`docs/gui-supervision-safety-gates.md`](../../docs/gui-supervision-safety-gates.md) (#338).
-- Builds on: [execution-model spec](../execution-model.md) (US3 safety/recovery), [isolated-ae spec](../isolated-ae/spec.md), ADR-0003.
+- Status: **partially implemented** (0.6.0). The observation/state/recovery contracts below are the target; per-issue implementation and verification status is tracked in the safety-gate audit [`docs/gui-supervision-safety-gates.md`](../docs/gui-supervision-safety-gates.md) (#338).
+- Builds on: [execution-model spec](execution-model.md) (US3 safety/recovery), [isolated-ae spec](isolated-ae/spec.md), ADR-0003.
 
 ## Problem
 

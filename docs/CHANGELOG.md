@@ -54,7 +54,7 @@ than claimed.
   whose `nextActions` name the authorized path. Key-injection
   auto-dismiss is not part of the contract.
 - **AX-invisible dialog press — bounded pixel press** (#552,
-  [ADR-0010](https://github.com/ido-bata/ae-a8n/blob/main/docs/adr/0010-console-session-pixel-press.md)):
+  [ADR-0010](https://github.com/ido-bata/ae-a8n/blob/main/docs/adr/ADR-0010.md)):
   OCR word boxes are mapped through the census frame to display
   points and pressed via `CGEventPostToPid` — no focus steal, no
   cursor move, no session tap. The gate requires a measured

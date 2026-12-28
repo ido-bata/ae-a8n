@@ -7,7 +7,7 @@
  * just within one process lifetime.
  *
  *   node scripts/poc/ops/ledger-durable.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-2026-12-01/ledger-durable.json
  */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";

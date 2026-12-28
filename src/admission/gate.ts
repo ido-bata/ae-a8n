@@ -59,12 +59,13 @@ export class RouteGate {
     this.#platform = platform;
   }
 
-  /** The gate over the shipped `debug-routes.json` record. */
+  /** The gate over the shipped `.config/debug-routes.json` record. */
   static bundled(): RouteGate {
     const recordPath = join(
       dirname(fileURLToPath(import.meta.url)),
       "..",
       "..",
+      ".config",
       "debug-routes.json",
     );
     return new RouteGate(loadRouteRecord(recordPath));

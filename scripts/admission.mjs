@@ -32,7 +32,7 @@ const GATE_MODULE = join(REPO_ROOT, "dist", "admission", "gate.js");
  * so the script exits non-zero before any real-host work starts.
  *
  * @param {object} options
- * @param {string} options.routeId route record id from debug-routes.json
+ * @param {string} options.routeId route record id from .config/debug-routes.json
  * @param {string} [options.owner]
  * @param {string} [options.backendVersion] installed backend version, when bound
  */
