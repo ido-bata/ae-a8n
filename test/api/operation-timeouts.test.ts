@@ -332,12 +332,14 @@ describe("ae.project()", () => {
 describe("a budget per operation", () => {
   it("applies to that call only; the session budget still holds for the next", async () => {
     const ae = await launch(5_000);
-    transport.delays.set("project.open", 300);
+    // The budget must clear pre-dispatch jitter (Windows CI has exceeded
+    // 50 ms) yet stay below the host delay so the call still times out.
+    transport.delays.set("project.open", 2_000);
     transport.delays.set("project.info", 200);
 
-    const error = await timesOut(ae.openProject(path, { timeoutMs: 50 }));
-    expect(error.message).toContain("50ms");
-    // 200 ms (plus waiting for the open) is over the 50 ms above but well
+    const error = await timesOut(ae.openProject(path, { timeoutMs: 800 }));
+    expect(error.message).toContain("800ms");
+    // The host delay plus queueing is over the 800 ms above but well
     // inside the 5 s session budget.
     await expect(ae.project()).resolves.toBeDefined();
 
