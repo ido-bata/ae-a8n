@@ -33,8 +33,8 @@ import {
   boundedObservationRunSession,
   MacGuiRecovery,
 } from "../recover/gui-recovery.js";
-import { MacGuiProbe } from "../../platform/darwin/desktop/gui-probe.js";
 import { ensureDarwinWindowOpsHelpersDir } from "../../platform/darwin/vendor/windowops-assets.js";
+import { WorkerObserveProbe } from "../../supervision/observe/worker-probe.js";
 import { createTesseractOcr } from "../../platform/darwin/observe/ocr.js";
 import { readDialogSurfaces } from "../../platform/darwin/observe/dialog-perception.js";
 import { join } from "node:path";
@@ -372,9 +372,21 @@ export class SessionSupervision {
       // a hang).
       const ocr = createTesseractOcr();
       const evidenceDir = join(options.sessionRoot, "artifacts");
-      return new MacGuiProbe(options.pid, {
-        listWindows: () => recovery.listWindows(),
-        pidAlive: () => verifyPid(options.pid),
+      // Observation runs on a worker thread (#687): the probe's session
+      // commands are synchronous `execFileSync`-shaped calls whose worst
+      // case is tens of seconds on a busy host, and on the driver's event
+      // loop that block delays every deadline the loop owes — the U4
+      // measurement recorded a 3000 ms budget returning at 20455 ms. The
+      // worker builds the same MacGuiRecovery/MacGuiProbe pair from
+      // serializable data; `recovery` above stays for the pull-based
+      // readings path, which is on-demand and never inside a tick.
+      const observeProbe = new WorkerObserveProbe({
+        pid: options.pid,
+        session: target.session,
+        windowOpsHelpersDir,
+      });
+      return {
+        observe: () => observeProbe.observe(),
         readings: async () => {
           const state = recovery.listWindows();
           const report = await readDialogSurfaces(state, {
@@ -385,7 +397,8 @@ export class SessionSupervision {
           });
           return report.readings;
         },
-      });
+        close: () => observeProbe.close(),
+      };
     }
 
     // win32 (#316): `WindowsGuiProbe` is already the platform-neutral
@@ -488,5 +501,6 @@ export class SessionSupervision {
   /** Stop monitoring and release the lease. Idempotent. */
   stop(): void {
     this.#monitor.stop();
+    this.#probe.close?.();
   }
 }
