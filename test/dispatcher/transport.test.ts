@@ -427,6 +427,20 @@ describe(
     expect(probe.state).toBe("read");
   });
 
+  it("does not publish when the budget expires during channel preparation", async () => {
+    const dir = channelDir();
+    const transport = makeTransport(dir);
+    await transport.prepare();
+    const { entry } = stagedCall(sessionRoot());
+    const controller = new AbortController();
+    const pending = transport.invoke(entry, { signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toBeInstanceOf(ScriptNotSentError);
+    await expect(transport.invoke(entry, { deadline: performance.now() })).rejects.toBeInstanceOf(ScriptNotSentError);
+    expect(readdirSync(join(dir, "inbox"))).toEqual([]);
+    await transport.close();
+  });
+
   it("refuses a second invoke while one is in flight", async () => {
     const dir = channelDir();
     const session = sessionRoot();

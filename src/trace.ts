@@ -8,6 +8,39 @@
  */
 
 import { appendFileSync } from "node:fs";
+import { appendFile, mkdir, stat } from "node:fs/promises";
+import { dirname } from "node:path";
+
+/** Serialize JSONL writes without blocking the thread enforcing the caller's deadline. */
+export class TraceWrites {
+  #tail = Promise.resolve();
+
+  append(file: string, line: string, onError: (error: unknown) => void, envelope = false): void {
+    this.#tail = this.#tail.then(async () => {
+      if (envelope) {
+        await mkdir(dirname(file), { recursive: true });
+        if ((await stat(file).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+          return undefined;
+        }))?.size) return;
+      }
+      await appendFile(file, line, "utf8");
+    }).catch(onError);
+  }
+
+  async drainUntil(deadline: number): Promise<void> {
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([this.#tail, new Promise<void>(resolve => {
+        timer = setTimeout(resolve, Math.ceil(remaining));
+      })]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
 
 export type TraceStatus = "ok" | "error" | "timeout" | "cancelled";
 
@@ -146,7 +179,10 @@ export class TraceRecorder {
   readonly #listeners = new Set<TraceSink>();
   #errorListener: ((error: unknown) => void) | undefined;
 
-  constructor(options: { file?: string; onError?: (error: unknown) => void } = {}) {
+  readonly writes: TraceWrites | undefined;
+
+  constructor(options: { file?: string; onError?: (error: unknown) => void; writes?: TraceWrites } = {}) {
+    this.writes = options.writes;
     if (options.file !== undefined) {
       this.#file = options.file;
     }
@@ -226,7 +262,9 @@ export class TraceRecorder {
 
     if (this.#file !== undefined) {
       try {
-        appendFileSync(this.#file, `${JSON.stringify(event)}\n`, "utf-8");
+        const line = `${JSON.stringify(event)}\n`;
+        if (this.writes) this.writes.append(this.#file, line, error => this.#errorListener?.(error));
+        else appendFileSync(this.#file, line, "utf-8");
       } catch (error) {
         this.#errorListener?.(error);
       }

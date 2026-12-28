@@ -98,6 +98,8 @@ export class AttachTargetError extends Error {
 }
 
 export type InvokeOptions = {
+  /** Absolute performance.now() deadline, including time spent in the queue. */
+  readonly deadline?: number;
   /**
    * Aborted when the call's deadline passes. A transport that waits for the
    * script to finish (macOS `DoScriptFile` is synchronous) must stop waiting
@@ -106,6 +108,12 @@ export type InvokeOptions = {
    */
   readonly signal?: AbortSignal;
 };
+
+export function assertDispatchBudget(options: InvokeOptions): void {
+  if (options.signal?.aborted || (options.deadline !== undefined && !(performance.now() < options.deadline))) {
+    throw new ScriptNotSentError("the dispatch budget expired; no script was sent");
+  }
+}
 
 /**
  * Whether this session started the host process.

@@ -21,6 +21,7 @@ import { dirname } from "node:path";
 
 import type {
   TraceEvent,
+  TraceWrites,
   TraceOutcome,
   TraceStepTiming,
 } from "../trace.js";
@@ -166,6 +167,7 @@ export function attemptFromEvent(
 }
 
 export type AttemptLedgerOptions = {
+  readonly writes?: TraceWrites | undefined;
   /** Ledger file path; defaults to `<sessionRoot>/attempt-ledger.jsonl`. */
   readonly file?: string;
   readonly sessionId: string;
@@ -182,6 +184,7 @@ export type AttemptLedgerOptions = {
  * or alter the operation it records (same contract as `TraceRecorder`).
  */
 export class AttemptLedger {
+  readonly #writes: TraceWrites | undefined;
   readonly #file: string;
   readonly #envelope: AttemptLedgerEnvelope;
   readonly #onError: ((error: unknown) => void) | undefined;
@@ -189,6 +192,7 @@ export class AttemptLedger {
   #writeErrors = 0;
 
   constructor(options: AttemptLedgerOptions) {
+    this.#writes = options.writes;
     this.#file = options.file ?? `${options.sessionRoot}/${ATTEMPT_LEDGER_FILE}`;
     this.#onError = options.onError;
     const now = options.now ?? (() => new Date());
@@ -218,6 +222,13 @@ export class AttemptLedger {
   }
 
   #ensureEnvelope(): void {
+    if (this.#writes) {
+      this.#writes.append(this.#file, `${JSON.stringify(this.#envelope)}\n`, error => {
+        this.#writeErrors++;
+        this.#onError?.(error);
+      }, true);
+      return;
+    }
     try {
       mkdirSync(dirname(this.#file), { recursive: true });
       if (!existsSync(this.#file) || statSync(this.#file).size === 0) {
@@ -233,7 +244,12 @@ export class AttemptLedger {
   append(event: TraceEvent): AttemptRecord {
     const record = attemptFromEvent(event, this.#envelope);
     try {
-      appendFileSync(this.#file, `${JSON.stringify(record)}\n`, "utf-8");
+      const line = `${JSON.stringify(record)}\n`;
+      if (this.#writes) this.#writes.append(this.#file, line, error => {
+        this.#writeErrors++;
+        this.#onError?.(error);
+      });
+      else appendFileSync(this.#file, line, "utf-8");
       this.#appended += 1;
     } catch (error) {
       this.#writeErrors += 1;

@@ -137,6 +137,51 @@ consumer 受入（G4）の前に、次の 3 点を「ある」と言えるかを
 
 `scripts/check/dispatcher-acceptance.js` は lane ごとに別々に記録する: fake lane の `RESULT: fake pass` は **`fake/mock only`**、real lane の `RESULT: real-host pass` のみが `verified on real host` の候補になる。判定は出力末尾の `A8N_RESULT {"fake":…,"real":…}` JSON で行い、real lane が `blocked`（人間 activation 無し・AE 未起動）・`skipped`・`prepared` の場合、dispatcher scenario の real-host 受入は**未実施**として扱う。exit code だけで PASS と読み替えない。
 
+### #675 候補での期限試験（fake/mock only）
+
+Windows 10.0.26300.10253 x64、Node 26.15.1。release 基点
+`9b640b0edc25a710f794a408daf3999a534e4762`、実装 tree
+`57dd4dc74e43705adc98d1b6de33207310d72422`。`npm pack` の SHA-256 は
+`f2365b88684ba3bbf6bee9e19a76c7aa48e12d414a300a824c01fd04cd731765`。
+同じ 0.7.0 表記でも公開済み依存ではなく、統合 SHA でもない。
+
+`ae-test` の `954666b3f25ff2fcf4d6b6a144225f5204fce285` を新規作業領域で
+`npm ci`、`npm run build` し、候補 tarball を `npm install --no-save` する。
+インストール後の `dist/driver/core.js` をビルド出力とバイト比較した。
+`RouteGate.bundled()` を共有し、各 ID で別の `TestFixture` と
+`FakeAfterEffectsTransport`、別の出力先を使う。`fixture.session()` から
+`version()`、`project()`、`createComp`（名前は ID、400×300、1 秒、30 fps）、
+`ae.comps()` による同名件数の確認、`finally` で `fixture.teardown()` の順。
+
+| ID（共通接頭辞 `f370f19b-444f-4c7d-9029-7f61514d06d8-`） | 結果 | trace.jsonl SHA-256 |
+| --- | --- | --- |
+| A | fake 26.0.0、同名 1 件、teardown ok | `eead84edc079aa3691fc086460c76b0849eca4d19d503c8916e98b950391c4dd` |
+| B | 8,000 ms 指定、外部 `hrtime` 8,020.5235 ms、invoke 1 回、同名 1 件、teardown ok | `97eca10e038b9dd248b81d3a83416d4d10bb28a259b44162fa1f8e78e4714550` |
+| C | 新規 fixture、同名 1 件、teardown ok | `031ff42121391b68ab6f6928f2ef0ae21b95131a0914f8990bd812f041a72168` |
+
+B だけ `createComp` の直前に fake の `invoke` を包み、元の処理を一度
+完了させてから返却 Promise を未解決に保った。操作期限の許容差は事前に
++500 ms とした。`eb52b084-bb28-401f-86a0-c94b30b43527` は `TimeoutError`、
+`phase=invoke`、`delivery=unknown`、`closure=unverified`。元の `invoke` に
+戻してから読む。これは応答待ちの故障で、AE 本体のハングではない。
+同じ bridge の readback は独立した実機 oracle ではない。
+
+短い操作の試験はこの許容差を使わない。`test/api/operation-timeouts.test.ts`
+は 500ms の呼出しに対して外部時計で 490ms 以上、500ms 以下を要求する。
+公開呼出しでは準備・待機・送信・応答を同じ起点で計算し、返却に予算の
+2%（最大 10ms）を残す。送信前に永続化した `in-flight` は、timeout の
+追記前に世代が変わっても `unknown` に復元する。返却後に旧世代からの書込みで
+新しい所有者の状態を上書きしない。任意ログの完了は timeout 返却の条件ではない。
+JS スレッドそのものが停止する場合には独立した呼出元が必要で、上位の待機打切りを
+worker 自身の応答や所有資源の解放として数えない。
+
+実機では起動前に対象・許可操作・候補・転送先・helper を固定し、操作期限、
+外部強制停止 T、回収期限 D を順に設定する。全所有資源の残存ゼロと
+保護対象への非干渉が独立に確認できるまで C を開始しない。
+`ae-devtools` #471 では既存接続や dispatcher の停止を自動再送で補わない。
+`ae-farm` #10 は公開済み固定 runner、正常・意図的失敗、原本照合が別途必要。
+この試験はどちらの実機受入も代替しない。
+
 ## 5. release candidate 単位の受入契約への参照
 
 §4 は **1 回の受入 run / Issue 記録**のテンプレートであり、その役割は変わらない。release candidate 全体を対象にした受入 — 固定 candidate identity（commit SHA + tarball sha256 + platform + AE version）、公開実行経路のみ、全試行を含む attempt ledger、事前宣言の性能 budget、再現性条件、teardown verdict、保証境界 matrix、fail-closed の判定ルール — の正本は [`specs/release-acceptance.md`](../specs/release-acceptance.md)（決定記録: [`docs/adr/ADR-0008.md`](adr/ADR-0008.md)）。

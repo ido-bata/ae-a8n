@@ -47,7 +47,7 @@ import {
   type HostTransport,
 } from "../../driver/transport.js";
 import { readExtensionHeader } from "../../extension-manifest.js";
-import { TraceRecorder } from "../../trace.js";
+import { TraceRecorder, TraceWrites } from "../../trace.js";
 import type { PendingRequest } from "../../supervision/types.js";
 import type { SupervisionTraceSink } from "../../supervision/observe/session-trace.js";
 import { AfterEffectsError, contextualise } from "../errors.js";
@@ -404,7 +404,7 @@ export async function openAfterEffects(
   // Absolute, because AE resolves paths in the scripts it is given against
   // its own working directory rather than the caller's.
   const sessionRoot = resolve(options.sessionRoot ?? mkdtempSync(join(tmpdir(), "ae-a8n-")));
-  const trace = new TraceRecorder({ file: join(sessionRoot, "trace.jsonl") });
+  const trace = new TraceRecorder({ file: join(sessionRoot, "trace.jsonl"), writes: new TraceWrites() });
   const transport = resolveTransport(options.transport, adopt, opts, op, attach);
 
   // A public `target.pid` is honoured only where the transport can enforce
@@ -827,6 +827,10 @@ export async function openAfterEffects(
     });
   }
   session.modalExpectations = expectedModalsActive ? expectedModals : null;
+  // Trace rows are queued writes; flush them before launch resolves so a
+  // synchronous reader (diagnostics, a test) never sees a half-written
+  // session. Bounded: a stalled disk delays the flush, never the launch.
+  await trace.writes?.drainUntil(performance.now() + 1_000);
   return { session, probe, extensionMethods };
 }
 

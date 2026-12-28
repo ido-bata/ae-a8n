@@ -86,7 +86,7 @@ import type {
   HostTransport,
   InvokeOptions,
 } from "../transport.js";
-import { DISPATCHER_TRANSPORT_KIND, ScriptNotSentError } from "../transport.js";
+import { assertDispatchBudget, DISPATCHER_TRANSPORT_KIND, ScriptNotSentError } from "../transport.js";
 
 export { DISPATCHER_TRANSPORT_KIND };
 
@@ -1125,7 +1125,8 @@ export class DispatcherTransport implements HostTransport {
     };
   }
 
-  async invoke(entryScriptPath: string, _options?: InvokeOptions): Promise<void> {
+  async invoke(entryScriptPath: string, options: InvokeOptions = {}): Promise<void> {
+    assertDispatchBudget(options);
     if (this.#closed) {
       throw new Error("dispatcher transport is closed");
     }
@@ -1168,6 +1169,17 @@ export class DispatcherTransport implements HostTransport {
     }
     const part = `${target}.part`;
     await writeFile(part, JSON.stringify(channelRequest), { mode: 0o600 });
+    try {
+      assertDispatchBudget(options);
+      if (this.#closed || this.#inFlight !== null) {
+        throw new ScriptNotSentError("dispatcher no longer available before publication");
+      }
+      this.#assertTargetCurrent();
+      assertDispatchBudget(options);
+    } catch (error) {
+      rmSync(part, { force: true });
+      throw error;
+    }
     renameSync(part, target);
 
     this.#inFlight = paths.id;

@@ -111,15 +111,28 @@ export class Session {
     params: Record<string, unknown> = {},
     options: OperationOptions = {},
   ): Promise<T> {
+    const operationStart = performance.now();
     const timeoutMs = optionalTimeout(options.timeoutMs);
     try {
       return await this.driver.call<T>(method, params, {
         opName: op,
+        operationStart,
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
       });
     } catch (error) {
       contextualise(op, error);
     }
+  }
+
+  /**
+   * Bounded flush of queued trace writes. API-layer rows recorded after a
+   * `call` returns (e.g. `menu.execute.scene`) have no driver deadline behind
+   * them; awaiting this keeps a synchronous trace reader from observing a
+   * missing row. A stalled disk delays the flush, never the caller beyond
+   * the bound.
+   */
+  async settleTrace(): Promise<void> {
+    await this.trace.writes?.drainUntil(performance.now() + 100);
   }
 }
 

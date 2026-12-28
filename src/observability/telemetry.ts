@@ -146,6 +146,7 @@ export class OpTelemetry {
     this.#options = options;
     this.trace = options.trace;
     this.ledger = new AttemptLedger({
+      writes: options.trace.writes,
       sessionId: options.sessionId,
       sessionRoot: options.sessionRoot,
       ...(options.ledgerFile === undefined ? {} : { file: options.ledgerFile }),
