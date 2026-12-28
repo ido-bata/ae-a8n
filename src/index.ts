@@ -756,7 +756,7 @@ export type { TraceEvent, TraceStatus } from "./trace.js";
 export type { DiagnosticCode } from "./doctor/diagnostics.js";
 
 export { AeDriver } from "./driver/core.js";
-export type { DriverOptions, HostCondition, StopOptions, StopResult } from "./driver/core.js";
+export type { DriverOptions, HostCondition, QuitLoss, StopOptions, StopResult } from "./driver/core.js";
 export type {
   HostAttestation,
   HostOwnership,
