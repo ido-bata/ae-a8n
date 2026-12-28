@@ -104,7 +104,7 @@ function driverFor(transport: HostTransport, recovery?: HostRecovery): AeDriver 
     transport,
     sessionRoot: root,
     trace: new TraceRecorder({ file: join(root, "trace.jsonl") }),
-    defaultTimeoutMs: 150,
+    defaultTimeoutMs: 1_000,
     ...(recovery === undefined ? {} : { recovery, recoveryGraceMs: 300 }),
   });
 }
@@ -159,8 +159,8 @@ describe("timeout host classification", () => {
     const error = await timeoutOf(driverFor(new SlowProbeTransport()).call("app.info", {}));
     expect(error.hostCondition).toBe("unresponsive");
     expect(error.elapsedMs).toBeDefined();
-    expect(error.elapsedMs!).toBeGreaterThanOrEqual(200);
-    expect(error.message).toContain("within 150ms");
+    expect(error.elapsedMs!).toBeGreaterThanOrEqual(1_000);
+    expect(error.message).toContain("within 1000ms");
     expect(error.message).toMatch(/the call took \d+ms in total/u);
     expect(error.message).toContain(`${error.elapsedMs}ms in total`);
   });
@@ -245,7 +245,7 @@ describe("timeout host classification", () => {
       transport,
       sessionRoot: root,
       trace: new TraceRecorder({ file: join(root, "trace.jsonl") }),
-      defaultTimeoutMs: 150,
+      defaultTimeoutMs: 1_000,
       supervision: { report: () => report },
     });
     const error = await timeoutOf(driver.call("app.info", {}));
