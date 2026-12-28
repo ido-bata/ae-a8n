@@ -63,6 +63,43 @@ describe("oracle entry points refuse before any real-host contact", () => {
     });
   });
 
+  it("u4-comp refuses an env-authorized target while the route is unqualified", async () => {
+    const work = mkdtempSync(join(tmpdir(), "u4-entry-"));
+    const env = { ...process.env, [ORACLE_ADMIT_ENV]: APP };
+    await expect(
+      execFileAsync(
+        process.execPath,
+        [
+          U4_COMP,
+          "--package", "/nonexistent-package",
+          "--install-dir", "/nonexistent-install",
+          "--work-dir", work,
+          "--app-path", APP,
+        ],
+        { env, timeout: 15_000 },
+      ),
+    ).rejects.toMatchObject({
+      code: 2,
+      stderr: expect.stringContaining("oracle qualification refused"),
+    });
+    // Zero launches and zero session dirs: refusal precedes package
+    // import even though the env admission passed.
+    expect(readdirSync(work)).toEqual(["oracle"]);
+  });
+
+  it("runProbe refuses an env-authorized target while the route is unqualified", async () => {
+    const work = mkdtempSync(join(tmpdir(), "u4-probe-"));
+    await expect(
+      runProbe({
+        appPath: APP,
+        workDir: work,
+        timeoutMs: 1_000,
+        env: { [ORACLE_ADMIT_ENV]: APP },
+      }),
+    ).rejects.toMatchObject({ name: "OracleAdmissionError" });
+    expect(readdirSync(work)).toEqual([]);
+  });
+
   it("runProbe refuses before writing the script or spawning osascript", async () => {
     const work = mkdtempSync(join(tmpdir(), "u4-probe-"));
     await expect(

@@ -151,3 +151,134 @@ export function judgeExpectedAddition({ before, after, priorSnapshots = [], expe
     added: matches,
   };
 }
+
+/**
+ * Receipt-deadline slack for the B leg (#687): the caller-visible return
+ * must land at the budget deadline plus only scheduling slack — the
+ * post-timeout recovery grace and diagnostics are driver-internal and
+ * must never be billed to the caller. 500ms covers timer granularity and
+ * host jitter; anything beyond it is an overrun, not a pass.
+ */
+export const U4_RECEIPT_SLACK_MS = 500;
+
+/**
+ * Whole-run verdict over the recorded `legs` object (#682 re-audit).
+ * Pure: replayable against a saved `u4-report.json` — the same function
+ * decides a live run and re-judges stored evidence, so a verdict can
+ * never be asserted by prose.
+ *
+ * A pass requires ALL of:
+ *  - A: owned launch, oracle readback `ok` with exactly one expected comp
+ *  - B: caller-visible receipt within `budgetMs + U4_RECEIPT_SLACK_MS`
+ *    measured on the monotonic clock from call start; the failure is a
+ *    TimeoutError somewhere in the cause chain (type mismatch fails);
+ *    the timed-out request id is non-null and present in `pending` with
+ *    an unresolved state (`timed-out`/`unknown` — never settled);
+ *    exactly one requestId-joined late result landed strictly after the
+ *    budget deadline; the oracle diff is `ok`; the session still
+ *    answers afterwards
+ *  - C: only issued after a verified `closed` outcome for session A —
+ *    an `unverified` close means zero C issuance and therefore fail;
+ *    the fresh launch is owned, its oracle readback is `ok`, and the
+ *    final close is `closed` (an unknown final close is never a pass)
+ *
+ * Returns `{ verdict: "pass" | "fail", failures: string[] }`.
+ */
+export function evaluateU4Legs(legs) {
+  const failures = [];
+  const at = (id) => legs[id];
+
+  const launchA = at("A.launch");
+  if (launchA?.ownership !== "owned") {
+    failures.push(`A.launch ownership is ${JSON.stringify(launchA?.ownership ?? null)}, not "owned"`);
+  }
+  const readbackA = at("A.oracle.readback");
+  if (readbackA?.judge !== "ok" || readbackA?.nameCount !== 1) {
+    failures.push(`A.oracle.readback did not prove exactly one comp (judge=${readbackA?.judge})`);
+  }
+
+  const ret = at("B.timeout.return");
+  if (ret === undefined) {
+    failures.push("B.timeout.return missing — the bounded-call leg never recorded");
+  } else {
+    if (typeof ret.returnedMs !== "number" || typeof ret.budgetMs !== "number") {
+      failures.push("B.timeout.return lacks numeric returnedMs/budgetMs");
+    } else if (ret.returnedMs > ret.budgetMs + U4_RECEIPT_SLACK_MS) {
+      failures.push(
+        `B receipt deadline exceeded: returnedMs=${ret.returnedMs} > budgetMs=${ret.budgetMs}+${U4_RECEIPT_SLACK_MS}`,
+      );
+    }
+    const isTimeout =
+      ret.errorName === "TimeoutError" || ret.causeName === "TimeoutError";
+    if (!isTimeout) {
+      failures.push(
+        `B failure is not a TimeoutError (errorName=${ret.errorName}, causeName=${ret.causeName})`,
+      );
+    }
+    if (ret.result !== null && ret.result !== undefined) {
+      failures.push("B call returned a result instead of timing out");
+    }
+  }
+
+  const once = at("B.oracle.exactlyOnce");
+  const timedOutRequestId = once?.timedOutRequestId ?? null;
+  if (once === undefined) {
+    failures.push("B.oracle.exactlyOnce missing");
+  } else {
+    if (once.judge !== "ok") {
+      failures.push(`B oracle judge refused: ${(once.reasons ?? []).join("; ")}`);
+    }
+    if (timedOutRequestId === null) {
+      failures.push("B timed-out request id is unknown — the late result cannot be joined");
+    }
+    if (!Array.isArray(once.matchedResultFiles) || once.matchedResultFiles.length !== 1) {
+      failures.push(
+        `B matched ${Array.isArray(once.matchedResultFiles) ? once.matchedResultFiles.length : "no"} late result file(s), expected exactly 1`,
+      );
+    }
+    const landedAfter = once.matchedResultLandedAfterDeadlineMs;
+    if (
+      !Array.isArray(landedAfter) ||
+      landedAfter.length !== 1 ||
+      typeof landedAfter[0] !== "number" ||
+      landedAfter[0] <= 0
+    ) {
+      failures.push("B late result did not land strictly after the budget deadline (or timing is undetermined)");
+    }
+    if (once.sessionStillUsable !== true) {
+      failures.push("B session did not remain usable after the timeout");
+    }
+    // The timed-out request must still be unresolved in the pending
+    // projection — a settled or absent record means the hold was lost.
+    const pending = Array.isArray(once.pending) ? once.pending : [];
+    const held = pending.find((p) => p.requestId === timedOutRequestId);
+    if (timedOutRequestId === null || held === undefined) {
+      failures.push("B timed-out request is absent from pendingRequests()");
+    } else if (held.status !== "timed-out" && held.status !== "unknown") {
+      failures.push(`B timed-out request pending status is ${JSON.stringify(held.status)}, not unresolved`);
+    }
+  }
+
+  const closeA = at("C.close-a");
+  if (closeA?.closeOutcome !== "closed") {
+    failures.push(
+      `C.close-a outcome is ${JSON.stringify(closeA?.closeOutcome ?? null)} — unverified close means zero C issuance`,
+    );
+  }
+  const launchC = at("C.launch");
+  if (launchC?.ownership !== "owned") {
+    failures.push(`C.launch ownership is ${JSON.stringify(launchC?.ownership ?? null)}, not "owned"`);
+  }
+  const readbackC = at("C.oracle.readback");
+  if (readbackC?.judge !== "ok" || readbackC?.nameCount !== 1) {
+    failures.push(`C.oracle.readback did not prove exactly one comp (judge=${readbackC?.judge})`);
+  }
+  const closeC = at("C.close-c");
+  if (closeC?.closeOutcome !== "closed") {
+    failures.push(
+      `C.close-c outcome is ${JSON.stringify(closeC?.closeOutcome ?? null)} — an unknown final close is never a pass`,
+    );
+  }
+
+  return { verdict: failures.length === 0 ? "pass" : "fail", failures };
+}

@@ -34,10 +34,11 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { assertOracleAdmission } from "./admission.mjs";
+import { assertOracleAdmission, assertOracleQualification } from "./admission.mjs";
 import { runProbe } from "./probe.mjs";
-import { judgeExpectedAddition } from "./judge.mjs";
+import { judgeExpectedAddition, evaluateU4Legs, U4_RECEIPT_SLACK_MS } from "./judge.mjs";
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -75,10 +76,13 @@ if (APP_PATH === undefined) {
 
 // Admission before anything that can reach a real host: package import,
 // AfterEffects.launch, or a probe Apple Event. Unqualified, mismatched,
-// or unauthorized runs stop here (#682 O-b).
+// or unauthorized runs stop here (#682 O-b). The env listing selects the
+// target; the route gate decides qualification — an unqualified run
+// performs zero launches and zero Apple Events even with a correct path.
 let admission;
 try {
   admission = assertOracleAdmission({ appPath: APP_PATH });
+  await assertOracleQualification();
 } catch (error) {
   console.error(`u4-comp: ${error.message}`);
   process.exit(2);
@@ -225,23 +229,28 @@ const hostGone = () =>
 
 // close() can fail AFTER app.quit was already delivered: the host exits
 // before the quit ack lands and supervision quarantines the session
-// (observed on real host — see #682 evidence). The outcome is then
-// honestly "unverified", so the leg verifies host-gone at OS level and
-// proceeds only on that external evidence; a still-running unidentified
-// host still fails the run.
+// (#686, observed on real host in run6/run7). The driver now marks that
+// shape with `quitLoss` — still an error, never a success. This lane
+// syncs with that contract: an unverified close is recorded with its
+// evidence (quitLoss + OS census) and returns false — the caller must
+// not issue the next leg, and the run cannot pass. A still-running
+// unidentified host additionally fails outright.
 const closeSession = async (ae, legId) => {
   try {
     await ae.close({ unsavedChanges: "discard" });
     leg(legId, { closeOutcome: "closed" });
-    return;
+    return true;
   } catch (error) {
-    const gone = await hostGone();
+    const quitLoss = error?.quitLoss ?? error?.cause?.quitLoss ?? null;
+    const gone = quitLoss?.target === "gone" ? true : await hostGone();
     leg(legId, {
       closeOutcome: "unverified",
       closeError: { name: error?.name, message: String(error?.message ?? error).slice(0, 300) },
+      quitLoss,
       hostGoneAfterClose: gone,
     });
     if (!gone) throw error;
+    return false;
   }
 };
 
@@ -287,7 +296,13 @@ try {
     // the call are not this operation's; only files appearing inside the
     // leg window count toward exactly-once.
     const outboxBefore = new Set(pendingFor(rootA).map((p) => p.file));
-    const bStart = Date.now();
+    // Two clocks, both anchored at the call start (#682 re-audit): the
+    // wall-clock epoch places outbox mtimes on the deadline axis, and the
+    // monotonic clock measures the caller-visible receipt — reconstructing
+    // the epoch after the return (`Date.now() - returnedMs`) let clock
+    // adjustments and measurement order shift the origin.
+    const bStartEpochMs = Date.now();
+    const bStartMonoMs = performance.now();
     let bError = null;
     let bResult = null;
     try {
@@ -299,7 +314,7 @@ try {
     } catch (error) {
       bError = error;
     }
-    const returnedMs = Date.now() - bStart;
+    const returnedMs = Math.round(performance.now() - bStartMonoMs);
     leg("B.timeout.return", {
       returnedMs,
       budgetMs,
@@ -351,12 +366,12 @@ try {
               p.file === `${timedOutRequestId}.result.json`,
           );
     // B timeline: dispatch → budget deadline → host-side late result
-    // landing → caller-visible return. The deadline anchor is the call
-    // start; `landedAtMs - bStartEpoch` places the result on the same
-    // axis. Note the result may land BEFORE the caller-visible return:
-    // the driver waits out its recovery grace for a pending result, so
+    // landing → caller-visible return. `bStartEpochMs` was captured at
+    // the call start, so `landedAtMs - bStartEpochMs - budgetMs` places
+    // the result strictly after the deadline on the same wall clock.
+    // Note the result may land BEFORE the caller-visible return: the
+    // driver waits out its recovery grace for a pending result, so
     // "late" means after the budget deadline, not after the return.
-    const bStartEpoch = Date.now() - returnedMs;
     leg("B.oracle.exactlyOnce", {
       judge: judgeB.verdict,
       reasons: judgeB.reasons,
@@ -367,7 +382,7 @@ try {
       matchedResultFiles: matchedResults.map((p) => p.file),
       matchedResultLandedAtMs: matchedResults.map((p) => p.landedAtMs),
       matchedResultLandedAfterDeadlineMs: matchedResults.map((p) =>
-        p.landedAtMs === null ? null : p.landedAtMs - bStartEpoch - budgetMs,
+        p.landedAtMs === null ? null : p.landedAtMs - bStartEpochMs - budgetMs,
       ),
       unrelatedNewResults: lateResults.length - matchedResults.length,
       pending: pend,
@@ -382,18 +397,33 @@ try {
     const lateConfirmed =
       matchedResults.length === 1 &&
       matchedResults[0].landedAtMs !== null &&
-      matchedResults[0].landedAtMs > bStartEpoch + budgetMs;
-    if (judgeB.verdict !== "ok" || timedOutRequestId === null || !lateConfirmed) {
+      matchedResults[0].landedAtMs > bStartEpochMs + budgetMs;
+    // The caller-visible receipt is part of the verdict (#687): the
+    // budget plus scheduling slack only — recovery grace and diagnostics
+    // are never billed to the caller.
+    const receiptOk = returnedMs <= budgetMs + U4_RECEIPT_SLACK_MS;
+    if (
+      judgeB.verdict !== "ok" ||
+      timedOutRequestId === null ||
+      !lateConfirmed ||
+      !receiptOk
+    ) {
       throw new Error(
         `B oracle refused: judge=${judgeB.verdict} (${judgeB.reasons.join("; ")}), ` +
-          `timedOutRequestId=${timedOutRequestId}, matchedResults=${matchedResults.length}, lateConfirmed=${lateConfirmed}`,
+          `timedOutRequestId=${timedOutRequestId}, matchedResults=${matchedResults.length}, ` +
+          `lateConfirmed=${lateConfirmed}, returnedMs=${returnedMs} (budget ${budgetMs}+${U4_RECEIPT_SLACK_MS})`,
       );
     }
   }
 
   // ---------- C ----------
-  await closeSession(aeA, "C.close-a");
+  // #686 contract sync: an unverified close means zero C issuance — the
+  // next job is never launched against a host whose exit was not proven.
+  const closedA = await closeSession(aeA, "C.close-a");
   openSessions.splice(openSessions.indexOf(aeA), 1);
+  if (!closedA) {
+    throw new Error("C.close-a unverified: refusing to issue the C leg");
+  }
 
   const rootC = join(WORK, "session-c");
   const aeC = await AfterEffects.launch({
@@ -422,10 +452,11 @@ try {
   leg("C.oracle.readback", { judge: judgeC.verdict, reasons: judgeC.reasons, nameCount: countName(s4, nameC) });
   if (judgeC.verdict !== "ok") throw new Error(`C oracle refused: ${judgeC.reasons.join("; ")}`);
 
-  await closeSession(aeC, "C.close-c");
+  const closedC = await closeSession(aeC, "C.close-c");
   openSessions.splice(openSessions.indexOf(aeC), 1);
-
-  report.verdict = "pass";
+  if (!closedC) {
+    throw new Error("C.close-c unverified: the final close is unknown, no pass");
+  }
 } catch (error) {
   report.verdict = "fail";
   report.error = { name: error?.name, message: String(error?.message ?? error).slice(0, 500) };
@@ -439,6 +470,14 @@ try {
   // process or claiming a clean exit.
   if (!(await hostGone())) {
     report.residualHostProcess = true;
+  }
+  // The verdict is computed from the recorded legs by the same pure
+  // evaluator the unit tests replay — never asserted inline, so a saved
+  // report re-judges identically (#682 re-audit).
+  const evaluation = evaluateU4Legs(report.legs);
+  report.verdict = evaluation.verdict;
+  if (evaluation.failures.length > 0) {
+    report.verdictFailures = evaluation.failures;
   }
   report.endedAt = new Date().toISOString();
   report.snapshots = snapshots.map((s) => ({

@@ -1,0 +1,89 @@
+{
+  "A.launch": {
+    "at": "2026-12-28T12:43:31.244Z",
+    "ownership": "owned"
+  },
+  "A.project.info": {
+    "at": "2026-12-28T12:43:31.510Z",
+    "file": null,
+    "name": null,
+    "itemCount": 0
+  },
+  "A.oracle.baseline": {
+    "at": "2026-12-28T12:43:31.586Z",
+    "numItems": 0
+  },
+  "A.oracle.readback": {
+    "at": "2026-12-28T12:43:31.802Z",
+    "judge": "ok",
+    "reasons": [],
+    "nameCount": 1
+  },
+  "B.timeout.return": {
+    "at": "2026-12-28T12:43:52.286Z",
+    "returnedMs": 20483,
+    "budgetMs": 3000,
+    "slowMs": 20000,
+    "errorName": "AfterEffectsError",
+    "causeName": "TimeoutError",
+    "elapsedMs": 20455,
+    "result": null
+  },
+  "B.pending": {
+    "at": "2026-12-28T12:43:52.286Z",
+    "pending": [
+      {
+        "requestId": "fbd5903c-9146-4fc3-930a-7198c5267173",
+        "status": "timed-out"
+      }
+    ]
+  },
+  "B.oracle.exactlyOnce": {
+    "at": "2026-12-28T12:43:53.572Z",
+    "judge": "ok",
+    "reasons": [],
+    "nameCount": 1,
+    "priorOutboxCount": 4,
+    "newResultCount": 1,
+    "timedOutRequestId": "fbd5903c-9146-4fc3-930a-7198c5267173",
+    "matchedResultFiles": [
+      "fbd5903c-9146-4fc3-930a-7198c5267173.result.json"
+    ],
+    "matchedResultLandedAtMs": [
+      1798461831939
+    ],
+    "matchedResultLandedAfterDeadlineMs": [
+      15962
+    ],
+    "unrelatedNewResults": 0,
+    "pending": [
+      {
+        "requestId": "fbd5903c-9146-4fc3-930a-7198c5267173",
+        "status": "timed-out"
+      }
+    ],
+    "sessionStillUsable": true
+  },
+  "C.close-a": {
+    "at": "2026-12-28T12:43:54.663Z",
+    "closeOutcome": "closed"
+  },
+  "C.launch": {
+    "at": "2026-12-28T12:44:00.922Z",
+    "ownership": "owned"
+  },
+  "C.oracle.baseline": {
+    "at": "2026-12-28T12:44:01.119Z",
+    "numItems": 0
+  },
+  "C.oracle.readback": {
+    "at": "2026-12-28T12:44:01.343Z",
+    "judge": "ok",
+    "reasons": [],
+    "nameCount": 1
+  },
+  "C.close-c": {
+    "at": "2026-12-28T12:44:02.207Z",
+    "closeOutcome": "closed"
+  }
+}

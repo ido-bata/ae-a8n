@@ -4,19 +4,30 @@
  * Every real-host entry point — `AfterEffects.launch` inside the
  * scenario and every `runProbe` Apple Event — must refuse BEFORE any
  * launch or Apple Event send when the run is unqualified, the target
- * mismatches, or no explicit authorization exists. Authorization is
- * the `AE_A8N_ORACLE_ADMIT` environment variable: a newline- or
- * comma-separated list of authorized `.app` bundle paths. Binding the
- * grant to the exact app path means an authorization issued for one
- * target cannot be replayed against another (対象不一致 → refuse).
+ * mismatches, or no explicit authorization exists. Two independent
+ * checks, both required:
  *
- * This gate records intent, not qualification: it does not certify
- * the dedicated execution unit (#636). It exists so that an
- * uncertified, mismatched, or unauthorized run stops before touching
- * a real After Effects.
+ *   - `assertOracleAdmission` — target selection. Authorization is the
+ *     `AE_A8N_ORACLE_ADMIT` environment variable: a newline- or
+ *     comma-separated list of authorized `.app` bundle paths. Binding
+ *     the grant to the exact app path means an authorization issued
+ *     for one target cannot be replayed against another.
+ *   - `assertOracleQualification` — qualification. The shared route
+ *     gate over `.config/debug-routes.json`; the env var is
+ *     self-asserted and can never substitute for it.
  */
 
+import { admitRouteOrBlock } from "../admission.mjs";
+
 export const ORACLE_ADMIT_ENV = "AE_A8N_ORACLE_ADMIT";
+
+/**
+ * The debug-route record this lane is measured under. The route stays
+ * `unqualified` until the #636 execution boundary (dedicated unit,
+ * independent enforcer, closure proof) exists — see
+ * `.config/debug-routes.json`.
+ */
+export const ORACLE_ROUTE_ID = "realhost-oracle-u4";
 
 export class OracleAdmissionError extends Error {
   constructor(message) {
@@ -59,4 +70,27 @@ export function assertOracleAdmission({ appPath, env = process.env }) {
     );
   }
   return { channel: "env", env: ORACLE_ADMIT_ENV, appPath };
+}
+
+/**
+ * The qualification half of admission (#682 O-b re-audit): the env
+ * listing only *selects* a target — it is self-asserted and cannot
+ * qualify a run. Qualification is the shared route gate
+ * (`scripts/admission.mjs` → `dist/admission/gate.js` → the shipped
+ * `.config/debug-routes.json` record): while `realhost-oracle-u4` is
+ * `unqualified` — or the gate/dist is unavailable — this throws
+ * `OracleAdmissionError` and the caller must stop before any launch or
+ * Apple Event. Fail-closed by construction: neither the job nor an
+ * environment variable can supply a qualification.
+ */
+export async function assertOracleQualification() {
+  try {
+    await admitRouteOrBlock({ routeId: ORACLE_ROUTE_ID });
+  } catch (error) {
+    throw new OracleAdmissionError(
+      `oracle qualification refused: route "${ORACLE_ROUTE_ID}" is not admitted ` +
+        `(${error instanceof Error ? error.message : String(error)}); ` +
+        `${ORACLE_ADMIT_ENV} selects a target but cannot qualify a run`,
+    );
+  }
 }
