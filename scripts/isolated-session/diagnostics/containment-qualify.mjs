@@ -20,7 +20,7 @@
  *            UID inside the target session (the containment domain),
  *            not escaped to the console user.
  *
- *   node containment-qualify.mjs --user test [--root /Users/Shared/ae-a8n]
+ *   node containment-qualify.mjs --user test [--root "$shared"]
  *     [--out docs/evidence/<file>.json] [--escape-timeout-ms 8000]
  *
  * Requires the target user's GUI session (fast-user-switch login) —
@@ -41,10 +41,10 @@ import {
   readGuiSession,
   readOffstageStatus,
   targetSessionFrom,
+  SHARED_SESSION_ROOT,
 } from "../rules.mjs";
 
 const HERE = resolve(fileURLToPath(import.meta.url), "..");
-const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 const FACTS_TIMEOUT_MS = 30_000;
 const DEFAULT_ESCAPE_TIMEOUT_MS = 8_000;
 const MARKER_PREFIX = "a8n-cq-";
@@ -52,7 +52,7 @@ const MARKER_PREFIX = "a8n-cq-";
 export function parseArgs(argv) {
   const options = {
     user: undefined,
-    root: DEFAULT_ROOT,
+    root: SHARED_SESSION_ROOT,
     out: undefined,
     escapeTimeoutMs: DEFAULT_ESCAPE_TIMEOUT_MS,
   };

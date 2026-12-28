@@ -47,8 +47,8 @@ env:
   NPM_CLI_VERSION: "11.19.1"
 
 concurrency:
-  group: publish-${{ github.ref }}
-  cancel-in-progress: false
+  group: publish-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -180,6 +180,10 @@ jobs:
           node scripts/check/public-api.js
 
   stage:
+    # Never interrupt a registry transaction for a newer run.
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
     needs: [verify, verify-windows]
     if: needs.verify.outputs.publish == 'true'
     runs-on: ubuntu-latest

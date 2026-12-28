@@ -3,7 +3,7 @@
 - Parent program: [#337](https://github.com/ido-bata/ae-a8n/issues/337) (US-B2/B3, Plan B)
 - Ticket: [#344](https://github.com/ido-bata/ae-a8n/issues/344) — T001/T002/T003 (this document is the T001/T002 research + contract deliverable)
 - Related: [#343](https://github.com/ido-bata/ae-a8n/issues/343) (B-PANEL — supplies `PanelTarget` identity and the operation-class/gate model this spec reuses; Draft PR #349, **not merged** — only its contract concepts are depended on, no code), [#338](https://github.com/ido-bata/ae-a8n/issues/338) (A-SAFETY input/mutation gates), [#342](https://github.com/ido-bata/ae-a8n/issues/342) (A-RUNTIME shares the OS boundary), consumers: B-CONSUMER (ido-bata/ae-devtools#426), B-TEST (ido-bata/ae-test#145)
-- Builds on: [panel-interaction spec](../panel-interaction.md) (operation classes `observe`/`mutate-gui`/`mutate-session`, `PanelTarget`, mutation lease + audit + fail-closed attribution), [gui-supervision spec](../gui-supervision.md) (observation honesty, UNKNOWN non-resend), [ADR-0004](../../docs/adr/0004-native-mutation-authorization.md), [docs/gui-supervision-safety-gates.md](../../docs/gui-supervision-safety-gates.md)
+- Builds on: [panel-interaction spec](panel-interaction.md) (operation classes `observe`/`mutate-gui`/`mutate-session`, `PanelTarget`, mutation lease + audit + fail-closed attribution), [gui-supervision spec](gui-supervision.md) (observation honesty, UNKNOWN non-resend), [ADR-0004](../docs/adr/ADR-0004.md), [docs/gui-supervision-safety-gates.md](../docs/gui-supervision-safety-gates.md)
 - Status: **draft for review**. Nothing named below is implied to exist yet. Every claim carries an explicit verification level.
 
 ## 1. Problem

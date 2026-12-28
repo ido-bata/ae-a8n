@@ -36,6 +36,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { admitRouteOrBlock } from "../admission.mjs";
+import { SHARED_SESSION_ROOT } from "./rules.mjs";
 import {
   classifyAutomation,
   probeAutomation,
@@ -162,7 +163,7 @@ export function requestScreenRecording(exec = run) {
  * The verified `ax-grant.command` helper, resolved next to this script or in
  * the shared run directory — the same two places the .command itself looks.
  */
-export function findAxGrant(here = HERE, shared = "/Users/Shared/ae-a8n/run") {
+export function findAxGrant(here = HERE, shared = join(SHARED_SESSION_ROOT, "run")) {
   for (const dir of [here, shared]) {
     const candidate = join(dir, "ax-grant.command");
     if (existsSync(candidate)) {

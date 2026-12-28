@@ -1,9 +1,9 @@
 # Release-candidate acceptance contract
 
 - Issue: [#431](https://github.com/ido-bata/ae-a8n/issues/431) (parent program [#337](https://github.com/ido-bata/ae-a8n/issues/337); acceptance criteria live in #337 US-A1..A5 / US-B1..B4)
-- Decision: [ADR-0008](../../docs/adr/0008-release-candidate-acceptance.md)
+- Decision: [ADR-0008](../docs/adr/ADR-0008.md)
 - Status: **draft**. This document is contract text only. It specifies what a release-candidate (RC) acceptance run must do and what its evidence must contain; it implements nothing and claims no real-host result.
-- Builds on: [gui-supervision spec](../gui-supervision.md) (detection/recovery/state contract), [gui-evidence spec](../gui-evidence.md) §11 (recording overhead budget), [execution-model spec](../execution-model.md) (UNKNOWN non-resend), [`docs/consumer-acceptance.md`](../../docs/consumer-acceptance.md) §4 (per-run record template), [`docs/releasing.md`](../../docs/releasing.md) + [`scripts/verify/evidence-gate.js`](../../scripts/verify/evidence-gate.js) (`platforms/*.json` evidence contract), [`docs/gui-supervision-safety-gates.md`](../../docs/gui-supervision-safety-gates.md) (#338 safety-gate audit).
+- Builds on: [gui-supervision spec](gui-supervision.md) (detection/recovery/state contract), [gui-evidence spec](gui-evidence.md) §11 (recording overhead budget), [execution-model spec](execution-model.md) (UNKNOWN non-resend), [`docs/consumer-acceptance.md`](../docs/consumer-acceptance.md) §4 (per-run record template), [`docs/releasing.md`](../docs/releasing.md) + [`scripts/verify/evidence-gate.js`](../scripts/verify/evidence-gate.js) (`platforms/*.json` evidence contract), [`docs/gui-supervision-safety-gates.md`](../docs/gui-supervision-safety-gates.md) (#338 safety-gate audit).
 
 ## 1. Problem
 

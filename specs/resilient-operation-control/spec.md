@@ -31,7 +31,7 @@ AEをエージェントが開発・検証で実用的な速度で操作し、突
 | FR-08 | 共有環境でも許可された操作を継続できること。隔離を要する復元・破壊的操作には明示された権限と証明が必要。 | US-A3/A5 |
 | FR-09 | 性能、再現性、目的達成、安全性、異常後の継続を別々に評価し、固定候補で包括受入を実施する。 | 全US |
 
-既存 [ADR-0003](../../docs/adr/0003-ae-execution-modes.md)、[ADR-0005](../../docs/adr/0005-session-supervision.md)、[安全性ゲート](../../docs/gui-supervision-safety-gates.md) の契約を暗黙に緩和しない。terminateとrebuildは別の操作であり、rebuildは消失を証明した後のみ許可する。monitor leaseは観測の単一writerを保証するもので、mutation権限を付与しない。
+既存 [ADR-0003](../../docs/adr/ADR-0003.md)、[ADR-0005](../../docs/adr/ADR-0005.md)、[安全性ゲート](../../docs/gui-supervision-safety-gates.md) の契約を暗黙に緩和しない。terminateとrebuildは別の操作であり、rebuildは消失を証明した後のみ許可する。monitor leaseは観測の単一writerを保証するもので、mutation権限を付与しない。
 
 ## 3. 提案アーキテクチャ
 

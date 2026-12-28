@@ -31,11 +31,11 @@ import {
   readGuiSession,
   readOffstageStatus,
   targetSessionFrom,
+  SHARED_SESSION_ROOT,
 } from "./rules.mjs";
 import { randomUUID } from "node:crypto";
 import { admitRouteOrBlock } from "../admission.mjs";
 
-const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 /**
  * How much of the controller's `--timeout` the job does not get.
  *
@@ -47,7 +47,7 @@ const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 const AGENT_STOP_MARGIN_MS = 15_000;
 
 export function parseArgs(argv) {
-  let root = DEFAULT_ROOT;
+  let root = SHARED_SESSION_ROOT;
   let uid;
   let cwd;
   let timeoutMs = 15 * 60_000;

@@ -295,7 +295,7 @@ under "What stops an accidental or double publish".
 What a candidate must survive before it is treated as release-ready is
 defined by the RC acceptance contract —
 [`specs/release-acceptance.md`](../specs/release-acceptance.md)
-(decision record: [ADR-0008](adr/0008-release-candidate-acceptance.md)). It
+(decision record: [ADR-0008](adr/ADR-0008.md)). It
 fixes the candidate identity every evidence artifact binds to
 (commit + tarball sha256 + platform + AE version), the public-execution-path
 rule, the all-attempts ledger, the pre-declared performance budgets, and the

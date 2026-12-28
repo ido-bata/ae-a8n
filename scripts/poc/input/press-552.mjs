@@ -24,7 +24,7 @@
  *
  * Requires `npm run build` first. Usage:
  *   node scripts/poc/input/press-552.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-<date>/pixel-press-552.json
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -101,7 +101,7 @@ async function main() {
   const evidence = {
     schema: "a8n.poc-pixel-press-552/v1",
     issue: 552,
-    adr: "docs/adr/0010-console-session-pixel-press.md",
+    adr: "docs/adr/ADR-0010.md",
     recordedAt: new Date().toISOString(),
     install: options.install,
     checks: {},

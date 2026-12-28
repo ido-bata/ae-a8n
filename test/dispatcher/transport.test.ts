@@ -667,8 +667,8 @@ describe("public API selection and capabilities honesty", () => {
 describe("startup placement helpers", () => {
   it("computes the per-user Scripts/Startup directory per platform", () => {
     expect(
-      dispatcherStartupDir({ aeVersion: "26.5.0", platform: "darwin", homeDir: "/home/u" }),
-    ).toBe("/home/u/Library/Preferences/Adobe/After Effects/26.5/Scripts/Startup");
+      dispatcherStartupDir({ aeVersion: "26.5.0", platform: "darwin", homeDir: "/fixtures/u" }),
+    ).toBe("/fixtures/u/Library/Preferences/Adobe/After Effects/26.5/Scripts/Startup");
     // `join` is platform-correct on the host it runs on; compare segment-wise.
     expect(
       dispatcherStartupDir({
@@ -732,8 +732,8 @@ describe("startup placement helpers", () => {
     await transport.prepare();
     expect(transport.resolveAeVersion({ installDir: app })).toBe("26.5");
     // A real host path: host separators, so compare with host join.
-    expect(defaultDispatcherChannelDir("/home/u")).toBe(
-      join("/home/u", ".ae-a8n", "dispatcher"),
+    expect(defaultDispatcherChannelDir("/fixtures/u")).toBe(
+      join("/fixtures/u", ".ae-a8n", "dispatcher"),
     );
   });
 });

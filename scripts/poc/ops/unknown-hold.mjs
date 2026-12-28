@@ -6,7 +6,7 @@
  * `ae.acknowledgeUnknown` releases the hold.
  *
  *   node scripts/poc/ops/unknown-hold.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-2026-12-01/unknown-hold.json
  */
 import { mkdtempSync, writeFileSync } from "node:fs";

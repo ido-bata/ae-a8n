@@ -1,6 +1,6 @@
 # RC attempt-9 — full scenario-matrix re-run on the post-#530..#537 freeze
 
-Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance/spec.md)
+Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance.md)
 Issue: [#436](https://github.com/ido-bata/ae-a8n/issues/436) / parent program [#337](https://github.com/ido-bata/ae-a8n/issues/337)
 
 ## Candidate identity（spec §3 — fixed before the run）

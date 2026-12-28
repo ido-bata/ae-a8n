@@ -21,12 +21,12 @@ import { FakeAfterEffectsTransport } from "../../src/testing/index.js";
 
 describe("isAbsoluteProjectPath", () => {
   it.each([
-    "/Users/me/work/copy.aep",
+    "/fixtures/me/work/copy.aep",
     "/tmp/dir with spaces/copy.aep",
-    "/Users/me/作業/日本語 プロジェクト.aep",
+    "/fixtures/me/作業/日本語 プロジェクト.aep",
     "//server/share/copy.aep",
     "C:\\Users\\me\\copy.aep",
-    "c:/Users/me/copy.aep",
+    "c:/fixtures/me/copy.aep",
     "D:\\作業\\日本語 プロジェクト.aep",
     "\\\\server\\share\\dir with spaces\\copy.aep",
     "\\\\?\\C:\\very\\long\\copy.aep",

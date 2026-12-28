@@ -15,7 +15,7 @@
  *
  * Usage:
  *   node scripts/poc/ops/windowops.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-<date>/windowops-e2e-563.json
  *
  * Outcome is one JSON document on stdout (and `--out` when given).

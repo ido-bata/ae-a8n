@@ -139,6 +139,6 @@ consumer 受入（G4）の前に、次の 3 点を「ある」と言えるかを
 
 ## 5. release candidate 単位の受入契約への参照
 
-§4 は **1 回の受入 run / Issue 記録**のテンプレートであり、その役割は変わらない。release candidate 全体を対象にした受入 — 固定 candidate identity（commit SHA + tarball sha256 + platform + AE version）、公開実行経路のみ、全試行を含む attempt ledger、事前宣言の性能 budget、再現性条件、teardown verdict、保証境界 matrix、fail-closed の判定ルール — の正本は [`specs/release-acceptance.md`](../specs/release-acceptance.md)（決定記録: [`docs/adr/0008-release-candidate-acceptance.md`](adr/0008-release-candidate-acceptance.md)）。
+§4 は **1 回の受入 run / Issue 記録**のテンプレートであり、その役割は変わらない。release candidate 全体を対象にした受入 — 固定 candidate identity（commit SHA + tarball sha256 + platform + AE version）、公開実行経路のみ、全試行を含む attempt ledger、事前宣言の性能 budget、再現性条件、teardown verdict、保証境界 matrix、fail-closed の判定ルール — の正本は [`specs/release-acceptance.md`](../specs/release-acceptance.md)（決定記録: [`docs/adr/ADR-0008.md`](adr/ADR-0008.md)）。
 
 RC run の attempt ledger は §4 テンプレートを run 集合レベルで内包する上位の記録であり、内容を二重管理しない。§4 の表は引き続き各 run・Issue・PR の記録に使い、ledger の attempt record（release-acceptance spec §5.2）がそれを機械可読に束ねる。`blocked` / `skipped` / `environment` を pass に数えない原則は両者で同一。

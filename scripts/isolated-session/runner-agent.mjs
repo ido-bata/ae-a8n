@@ -13,7 +13,7 @@
  * `launchctl asuser`, no TCC database editing: the agent is an ordinary
  * program in an ordinary logged-in session.
  *
- *   node runner-agent.mjs --root /Users/Shared/ae-a8n
+ *   node runner-agent.mjs --root "$shared"
  *
  * Job file:   <root>/jobs/<id>.job.json   { "id": "...", "command": ["node", "..."] }
  * Result:     <root>/results/<id>.result.json
@@ -36,6 +36,7 @@ import {
   sessionPersistenceSnapshot,
   sharedDirStillUsable,
   jobFileIsTrusted,
+  SHARED_SESSION_ROOT,
 } from "./rules.mjs";
 import {
   admitRouteOrBlock,
@@ -43,7 +44,6 @@ import {
   spawnIndependentWatchdog,
 } from "../admission.mjs";
 
-const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 const POLL_MS = 500;
 const SELF = fileURLToPath(import.meta.url);
 /** The exit status `timeout(1)` uses, so a killed job is not read as exit 1. */
@@ -63,7 +63,7 @@ const KILL_GRACE_MS = 5_000;
 const WATCHDOG_VERDICT_WAIT_MS = 15_000;
 
 function parseArgs(argv) {
-  let root = DEFAULT_ROOT;
+  let root = SHARED_SESSION_ROOT;
   let allowUid;
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === "--root") {

@@ -11,7 +11,7 @@
  * (PoC-E docs/evidence/poc-dirty-quit-499-2026-11-30/).
  *
  *   node scripts/poc/ops/isolation-profile.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-2026-12-01/isolation-profile.json
  */
 import { createHash } from "node:crypto";

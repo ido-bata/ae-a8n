@@ -6,7 +6,7 @@
  * has to run in another user's session, on a machine where the agent cannot
  * install anything, and its result has to be a file a controller can read.
  *
- *   node ae-e2e.mjs --pkg /Users/Shared/ae-a8n/pkg --report /Users/Shared/ae-a8n/run/e2e-report.json
+ *   node ae-check.mjs --pkg "$shared/pkg" --report "$shared/run/e2e-report.json"
  *
  * What it does:
  *   A. launches After Effects in this session, reads its version and who
@@ -22,13 +22,13 @@ import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { admitRouteOrBlock } from "../admission.mjs";
-import { sessionIsolation } from "./rules.mjs";
+import { sessionIsolation, SHARED_SESSION_ROOT } from "./rules.mjs";
 
 function parseArgs(argv) {
   const options = {
-    pkg: "/Users/Shared/ae-a8n/pkg",
-    report: "/Users/Shared/ae-a8n/run/e2e-report.json",
-    sessionRoot: "/Users/Shared/ae-a8n/sessions",
+    pkg: join(SHARED_SESSION_ROOT, "pkg"),
+    report: join(SHARED_SESSION_ROOT, "run", "e2e-report.json"),
+    sessionRoot: join(SHARED_SESSION_ROOT, "sessions"),
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];

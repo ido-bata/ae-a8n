@@ -20,7 +20,7 @@
  *
  * Requires `npm run build` first. Usage:
  *   node scripts/poc/session/gui-attach.mjs \
- *     --install "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027" \
+ *     --install "$HOME/.ae-a8n-verify/Adobe After Effects 2027" \
  *     --out docs/evidence/realhost-<date>/attach-gui-state-598.json
  */
 import { execFileSync } from "node:child_process";

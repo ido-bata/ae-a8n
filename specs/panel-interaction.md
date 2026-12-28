@@ -3,7 +3,7 @@
 - Parent program: [#337](https://github.com/ido-bata/ae-a8n/issues/337) (US-B1/B3/B4, Plan B)
 - Ticket: [#343](https://github.com/ido-bata/ae-a8n/issues/343) — T001 (this document) + T002 read-only PoC scoping
 - Related: [#342](https://github.com/ido-bata/ae-a8n/issues/342) (A-RUNTIME shares the minimal-capture and OS-boundary contract), [A-SAFETY #338](https://github.com/ido-bata/ae-a8n/issues/338) (mutation gates)
-- Builds on: [gui-supervision spec](../gui-supervision.md) (observation contract, GuiProbe, blocking taxonomy), [isolated-ae spec](../isolated-ae/spec.md), [ADR-0003](../../docs/adr/0003-ae-execution-modes.md), [ADR-0004](../../docs/adr/0004-native-mutation-authorization.md)
+- Builds on: [gui-supervision spec](gui-supervision.md) (observation contract, GuiProbe, blocking taxonomy), [isolated-ae spec](isolated-ae/spec.md), [ADR-0003](../docs/adr/ADR-0003.md), [ADR-0004](../docs/adr/ADR-0004.md)
 - Status: **draft for review**. Nothing named below is implied to exist yet. Verification level of every claim is stated explicitly.
 
 ## 1. Problem
