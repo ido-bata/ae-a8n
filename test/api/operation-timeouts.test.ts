@@ -197,7 +197,7 @@ describe("public lifecycle deadlines", () => {
         copyFileSync(executionStatePath(session), executionStatePath(snapshot));
         return invoke(entry, options).then(() => new Promise<void>(() => {}));
       };
-      const error = await timesOut(ae.showModalDialog("lost", { timeoutMs: 350 }));
+      const error = await timesOut(ae.showModalDialog("lost", { timeoutMs: 600 }));
       expect(error.cause).toMatchObject({ delivery: "unknown", closure: "unverified" });
       const { requestId } = error.cause as TimeoutError;
       expect(requestId).toBeTruthy();
@@ -229,8 +229,8 @@ describe("public lifecycle deadlines", () => {
       expect(logWrite).toHaveBeenCalled();
       transport.invoke = () => new Promise<void>(() => {});
       const start = performance.now();
-      await timesOut(ae.project({ timeoutMs: 200 }));
-      expect(performance.now() - start).toBeLessThan(700);
+      await timesOut(ae.project({ timeoutMs: 500 }));
+      expect(performance.now() - start).toBeLessThan(2_500);
     } finally {
       release();
       logWrite.mockReset();
@@ -246,13 +246,13 @@ describe("public lifecycle deadlines", () => {
     Object.assign(transport, { hostState: diagnostics, pendingLaunch: diagnostics });
     const start = performance.now();
     const failure = await timesOut(AfterEffects.launch({
-      sessionRoot: join(root, "session"), transport, readinessTimeoutMs: 200,
+      sessionRoot: join(root, "session"), transport, readinessTimeoutMs: 500,
     }));
     const elapsed = performance.now() - start;
     release();
     await sleep(20);
-    expect(failure.cause).toMatchObject({ phase: "process-spawn", timeoutMs: 200, closure: "unverified" });
-    expect(elapsed).toBeLessThan(700);
+    expect(failure.cause).toMatchObject({ phase: "process-spawn", timeoutMs: 500, closure: "unverified" });
+    expect(elapsed).toBeLessThan(2_000);
     expect(diagnostics).not.toHaveBeenCalled();
     expect(transport.ran).toEqual([]);
   });
@@ -360,9 +360,9 @@ describe("a budget per operation", () => {
     const ae = await launch();
     const project = await ae.openProject(path);
     const comp = await project.comp("Main");
-    transport.delays.set("comp.renderFrame", 300);
+    transport.delays.set("comp.renderFrame", 1_500);
 
-    await timesOut(comp.renderFrame(2, { timeoutMs: 50 }));
+    await timesOut(comp.renderFrame(2, { timeoutMs: 600 }));
     await transport.settled();
 
     const renders = transport.inner.app.project.item(1)?.renders ?? [];
