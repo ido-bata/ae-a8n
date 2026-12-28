@@ -283,6 +283,25 @@ export class HostUnavailableError extends Error {
 }
 
 /**
+ * Structured quit-loss evidence (#686): an `app.quit` request was
+ * dispatched, its acknowledgement never arrived, and the process this
+ * session owned is verified gone (pid *and* start time — the same proof
+ * `hostState() === "gone"` gives). The quit's delivery stays `unknown`:
+ * the host may have exited because of it or coincidentally, and nothing
+ * here claims otherwise. Callers and the trace read this to separate
+ * "quit probably landed" from a generic quarantine — it never converts
+ * the failure into a success.
+ */
+export type QuitLoss = {
+  /** The `app.quit` request whose result never arrived. */
+  readonly requestId: string;
+  /** Dispatch happened; whether the quit itself landed is unproven. */
+  readonly delivery: "unknown";
+  /** The owned target process is verified absent. */
+  readonly target: "gone";
+};
+
+/**
  * The host was left in a state the recovery quarantined: a blocking window it
  * could not classify, which it did not touch.
  *
@@ -293,10 +312,20 @@ export class HostUnavailableError extends Error {
  */
 export class HostQuarantinedError extends Error {
   readonly code = "A8N-SEC-001" as const;
+  /**
+   * Present only when the quarantined request was `app.quit` and the
+   * owned target verified gone (#686); absent for every other quarantine,
+   * including ambiguous disappearance (census unreadable, pid reuse
+   * ambiguity) where "gone" cannot be proven.
+   */
+  readonly quitLoss?: QuitLoss;
 
-  constructor(evidence: string) {
+  constructor(evidence: string, options?: { quitLoss?: QuitLoss }) {
     super(evidence);
     this.name = "HostQuarantinedError";
+    if (options?.quitLoss !== undefined) {
+      this.quitLoss = options.quitLoss;
+    }
   }
 }
 
@@ -384,6 +413,13 @@ export type DriverOptions = {
   readonly hostScriptPath?: string;
   readonly trace: TraceRecorder;
   readonly defaultTimeoutMs?: number;
+  /**
+   * Budget for the `app.quit` request inside `stop()` (#686). The quit is
+   * dispatched once and never resent; a host that exits before acking
+   * surfaces as a timeout whose recovery then decides. Defaults to 10s;
+   * tests shorten it.
+   */
+  readonly quitTimeoutMs?: number;
   /** Budget for the post-launch readiness probe; a cold AE start is slow. */
   readonly readinessTimeoutMs?: number;
   /**
@@ -574,6 +610,7 @@ export class AeDriver {
   readonly #stagedHostScriptPath: string;
   readonly #trace: TraceRecorder;
   readonly #defaultTimeoutMs: number;
+  readonly #quitTimeoutMs: number;
   readonly #readinessTimeoutMs: number;
   readonly #probeRetryPollMs: number;
   readonly #recovery: HostRecovery | undefined;
@@ -619,6 +656,7 @@ export class AeDriver {
     this.#hostScriptPath = options.hostScriptPath ?? DEFAULT_HOST_SCRIPT;
     this.#trace = options.trace;
     this.#defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.#quitTimeoutMs = options.quitTimeoutMs ?? 10_000;
     // A cold After Effects start is slow. Sharing the per-operation budget with
     // the probe would report a healthy-but-slow host as a broken install.
     this.#readinessTimeoutMs = options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS;
@@ -1397,7 +1435,7 @@ export class AeDriver {
           "app.quit",
           { discardUnsavedChanges: options.unsavedChanges === "discard" },
           {
-            timeoutMs: 10_000,
+            timeoutMs: this.#quitTimeoutMs,
             opName: "session.quit",
             ...(this.#transport.verifiesDestination === true ? { marker: "require" as const } : {}),
           },
@@ -1457,7 +1495,7 @@ export class AeDriver {
       // The trace row lands first so the diagnostics bundle collected below
       // contains the close failure that triggered it.
       this.#record("session.close", "error", Date.now() - began, {
-        error: { name: nameOf(error), message: errorMessage(error) },
+        error: errorRecord(error),
       });
       if (!refused) {
         this.#closed = true;
@@ -2068,7 +2106,7 @@ export class AeDriver {
               error: recoveryError,
               detail: {
                 ...(outcomeDetail ?? { args: { ...params } }),
-                error: { name: nameOf(recoveryError), message: errorMessage(recoveryError) },
+                error: errorRecord(recoveryError),
               },
             };
           }
@@ -2110,7 +2148,7 @@ export class AeDriver {
         error: failure,
         detail: {
           ...(outcomeDetail ?? { args: { ...params } }),
-          error: { name: nameOf(failure), message: errorMessage(failure) },
+          error: errorRecord(failure),
           result: {
             // The operation's side-effect class is fixed before the outcome
             // is read (#342): read-only / verified-retry / unknown-side-effect
@@ -2248,6 +2286,18 @@ export class AeDriver {
       return { kind: "unresolved", sawWindow: false };
     }
     const sawWindow = outcome.window !== undefined;
+    // Quit-loss evidence (#686): the timed-out request was `app.quit`, the
+    // recovery quarantined, and the owned target verifies gone (pid + start
+    // time — `hostState()` answers "gone" only on that proof; a census that
+    // cannot be read answers "unknown" and nothing is claimed). The quit's
+    // delivery stays unknown: the error still fails closed, it just stops
+    // looking like an unexplained quarantine.
+    const quitLoss: QuitLoss | undefined =
+      method === "app.quit" &&
+      outcome.code !== undefined &&
+      this.#transport.hostState?.() === "gone"
+        ? { requestId: id, delivery: "unknown", target: "gone" }
+        : undefined;
     // Supervision context on the recovery row (#287): which durable phase
     // and observation health the attempt ran under, so the trace links the
     // GUI mutation/audit record to the state that motivated it.
@@ -2279,6 +2329,7 @@ export class AeDriver {
         ...(supervision === null ? {} : { supervision }),
         ...(outcome.outcome === undefined ? {} : { outcome: outcome.outcome }),
         ...(outcome.code === undefined ? {} : { code: outcome.code }),
+        ...(quitLoss === undefined ? {} : { quitLoss }),
         ...(outcome.window === undefined ? {} : { window: outcome.window }),
         ...(outcome.expectedModal === undefined ? {} : { expectedModal: outcome.expectedModal }),
         ...(outcome.screenshotPath === undefined ? {} : { screenshot: outcome.screenshotPath }),
@@ -2336,7 +2387,13 @@ export class AeDriver {
         }
       }
       if (outcome.code !== undefined) {
-        return { kind: "quarantined", error: new HostQuarantinedError(outcome.evidence) };
+        return {
+          kind: "quarantined",
+          error: new HostQuarantinedError(
+            outcome.evidence,
+            quitLoss === undefined ? undefined : { quitLoss },
+          ),
+        };
       }
       return {
         kind: "unresolved",
@@ -2614,7 +2671,7 @@ export class AeDriver {
               error: attempt.error,
               detail: {
                 args: { method, ...params, requestId: id },
-                error: { name: attempt.error.name, message: attempt.error.message },
+                error: errorRecord(attempt.error),
               },
             };
           }
@@ -2631,6 +2688,26 @@ export class AeDriver {
 
 function nameOf(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
+}
+
+/**
+ * The `{name, message}` error shape every trace row carries, extended with
+ * the structured quit-loss evidence when the failure is a quarantine that
+ * verified the quit's target gone (#686). Other errors record exactly what
+ * they always did.
+ */
+function errorRecord(error: unknown): {
+  name: string;
+  message: string;
+  quitLoss?: QuitLoss;
+} {
+  return {
+    name: nameOf(error),
+    message: errorMessage(error),
+    ...(error instanceof HostQuarantinedError && error.quitLoss !== undefined
+      ? { quitLoss: error.quitLoss }
+      : {}),
+  };
 }
 
 function summariseResult(value: unknown): Record<string, unknown> {

@@ -15,7 +15,7 @@ import {
   UnknownScopeHoldError,
 } from "../driver/core.js";
 import { errorMessage } from "../errors.js";
-import type { HostCondition } from "../driver/core.js";
+import type { HostCondition, QuitLoss } from "../driver/core.js";
 import {
   AttachTargetError,
   ScriptNotSentError,
@@ -69,6 +69,14 @@ export class AfterEffectsError extends Error {
    * produces; absent on errors thrown directly by validation code.
    */
   readonly nextActions?: readonly NextAction[];
+  /**
+   * Structured quit-loss evidence (#686), present only when a quarantined
+   * `app.quit` verified its owned target gone: the request id whose ack was
+   * lost, `delivery: "unknown"`, `target: "gone"`. Never a success signal —
+   * the close still failed; this separates "quit probably landed" from an
+   * unexplained quarantine.
+   */
+  readonly quitLoss?: QuitLoss;
 
   constructor(
     message: string,
@@ -79,6 +87,7 @@ export class AfterEffectsError extends Error {
       hostCondition?: HostCondition;
       blockingDialogClass?: string;
       nextActions?: readonly NextAction[];
+      quitLoss?: QuitLoss;
     },
   ) {
     super(message, options);
@@ -95,6 +104,9 @@ export class AfterEffectsError extends Error {
     }
     if (options?.nextActions !== undefined) {
       this.nextActions = options.nextActions;
+    }
+    if (options?.quitLoss !== undefined) {
+      this.quitLoss = options.quitLoss;
     }
   }
 }
@@ -596,6 +608,7 @@ export function contextualise(op: string, error: unknown): never {
     throw new AfterEffectsError(error.message, op, {
       cause: error,
       code: error.code,
+      ...(error.quitLoss === undefined ? {} : { quitLoss: error.quitLoss }),
       nextActions: [
         inspectAction(
           error.code,
