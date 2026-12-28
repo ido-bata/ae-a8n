@@ -8,7 +8,9 @@
       "version": "any",
       "entrypoint": "src/testing/",
       "owner": "ae-a8n",
-      "scope": ["in-process fake AE host"],
+      "scope": [
+        "in-process fake AE host"
+      ],
       "allowlist": [],
       "containment": "none",
       "deadline": "not-applicable: no OS process",
@@ -24,7 +26,9 @@
       "version": "any",
       "entrypoint": "src/api AfterEffects.launch; scripts/probe/startup.mjs",
       "owner": "ae-a8n",
-      "scope": ["product API transport to real After Effects"],
+      "scope": [
+        "product API transport to real After Effects"
+      ],
       "allowlist": [],
       "containment": "none",
       "deadline": "T/D unset — no independent enforcer wired",
@@ -41,7 +45,9 @@
       "version": "any",
       "entrypoint": "node scripts/admission.mjs --win32-synthetic",
       "owner": "ae-a8n",
-      "scope": ["fixed headless Windows PowerShell Thread.Sleep(30000) only; no caller-selected workload, AE, attach or GUI"],
+      "scope": [
+        "fixed headless Windows PowerShell Thread.Sleep(30000) only; no caller-selected workload, AE, attach or GUI"
+      ],
       "allowlist": [],
       "containment": "job-object",
       "deadline": "T=2000ms terminate Job; D=5000ms exclusive for active=0; monotonic clock starts before suspended creation",
@@ -58,7 +64,20 @@
       "version": "0.73.7",
       "entrypoint": "src/cua/ CuaGuiBackend",
       "owner": "ae-a8n",
-      "scope": ["window-enumeration", "window-observation-ax", "window-observation-pixels", "semantic-pointer", "semantic-text", "semantic-set-value", "semantic-keys", "semantic-scroll", "menu-invoke", "window-frame", "state-verify", "session-lifecycle"],
+      "scope": [
+        "window-enumeration",
+        "window-observation-ax",
+        "window-observation-pixels",
+        "semantic-pointer",
+        "semantic-text",
+        "semantic-set-value",
+        "semantic-keys",
+        "semantic-scroll",
+        "menu-invoke",
+        "window-frame",
+        "state-verify",
+        "session-lifecycle"
+      ],
       "allowlist": [],
       "containment": "none",
       "deadline": "T/D unset — provider has no enforcer; caller must supply DeadlineEnforcer",
@@ -92,7 +111,9 @@
       "version": "any",
       "entrypoint": "scripts/isolated-session/run.mjs, runner-agent.mjs, dispatch.mjs",
       "owner": "ae-a8n",
-      "scope": ["isolated-session dispatch, agent polling and terminal jobs"],
+      "scope": [
+        "isolated-session dispatch, agent polling and terminal jobs"
+      ],
       "allowlist": [],
       "containment": "process-group",
       "deadline": "Agent and terminal payloads only: T=timeoutMs, D=T+20000ms from spawn record; not an outer session deadline",
@@ -109,7 +130,9 @@
       "version": "any",
       "entrypoint": "scripts/inprocess/proof.mjs",
       "owner": "ae-a8n",
-      "scope": ["in-process dispatcher proof"],
+      "scope": [
+        "in-process dispatcher proof"
+      ],
       "allowlist": [],
       "containment": "none",
       "deadline": "none",
@@ -126,7 +149,9 @@
       "version": "any",
       "entrypoint": "scripts/isolated-session/ae-check.mjs",
       "owner": "ae-a8n",
-      "scope": ["isolated-session real-host end-to-end payload (launches After Effects via the product API)"],
+      "scope": [
+        "isolated-session real-host end-to-end payload (launches After Effects via the product API)"
+      ],
       "allowlist": [],
       "containment": "none",
       "deadline": "none",
@@ -143,7 +168,9 @@
       "version": "any",
       "entrypoint": "scripts/isolated-session/grant-check.mjs",
       "owner": "ae-a8n",
-      "scope": ["TCC permission requests (screen recording, accessibility, automation) raised on the session it runs in"],
+      "scope": [
+        "TCC permission requests (screen recording, accessibility, automation) raised on the session it runs in"
+      ],
       "allowlist": [],
       "containment": "none",
       "deadline": "none",
@@ -152,6 +179,27 @@
       "evidence": "docs/debug-execution-paths.md — isolated-session payload entry",
       "qualification": "unqualified",
       "blockedReason": "payload raises real OS permission dialogs; reachable through the gated orchestrator but also directly invocable — requires its own qualified route record before any run that can raise a request"
+    },
+    {
+      "id": "realhost-oracle-u4",
+      "platform": "darwin",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "scripts/realhost-oracle/u4-comp.mjs, scripts/realhost-oracle/probe.mjs runProbe",
+      "owner": "ae-a8n",
+      "scope": [
+        "U4 disposable-comp acceptance measurement against an explicitly authorized .app bundle"
+      ],
+      "allowlist": [
+        "AE_A8N_ORACLE_ADMIT newline/comma list of authorized .app paths; asserted before package import, AfterEffects.launch and every osascript DoScriptFile"
+      ],
+      "containment": "none",
+      "deadline": "per-call timeoutMs, osascript timeout, bounded probe/poll waits; no independent T/D enforcer",
+      "tmpRoot": "caller --work-dir",
+      "postcondition": "u4-report.json verdict pass with oracle snapshots, requestId-joined late result and artifact hashes",
+      "evidence": "verified on real host (verify-clone AE 2027 27.0x78): u4-run5 pass, u4-run6 B-leg pass/C-leg host-loss finding, reports under /tmp/680-measure/ — unqualified lane",
+      "qualification": "unqualified",
+      "blockedReason": "AE_A8N_ORACLE_ADMIT is per-run env authorization, not RouteGate qualification; probe shares the Apple Event family with script-invocation transport (disclosed residual); same-.app multi-instance not excluded by the probe itself"
     }
   ]
 }

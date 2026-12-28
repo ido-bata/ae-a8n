@@ -30,9 +30,11 @@
  * without it leg B reports `skipped` and the run is not a U4 pass.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertOracleAdmission } from "./admission.mjs";
 import { runProbe } from "./probe.mjs";
 import { judgeExpectedAddition } from "./judge.mjs";
@@ -98,11 +100,48 @@ const nameB = `${runId}-b`;
 const nameC = `${runId}-c`;
 const COMP = { width: 64, height: 64, duration: 1, frameRate: 30 };
 
+const sha256File = (path) =>
+  createHash("sha256").update(readFileSync(path)).digest("hex");
+
+// Deterministic identity of a directory tree: sha256 over sorted
+// "<relative-path>\0<sha256>\n" lines. node_modules is excluded — it is
+// the consumer's dependency closure, not the artifact under test.
+const hashTree = (dir) => {
+  const lines = [];
+  const walk = (current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      if (entry.name === "node_modules") continue;
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) lines.push(`${relative(dir, full)}\0${sha256File(full)}\n`);
+    }
+  };
+  walk(dir);
+  return { sha256: createHash("sha256").update(lines.join("")).digest("hex"), fileCount: lines.length };
+};
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const pkgJson = JSON.parse(readFileSync(join(PKG, "package.json"), "utf8"));
+const packageTree = hashTree(PKG);
+
 const report = {
   schema: "ae-a8n.u4-oracle-report/v1",
   runId,
   startedAt: new Date().toISOString(),
   package: PKG,
+  packageVersion: pkgJson.version ?? null,
+  artifacts: {
+    packageTreeSha256: packageTree.sha256,
+    packageFileCount: packageTree.fileCount,
+    hostScriptSha256: HOST_SCRIPT !== undefined && existsSync(HOST_SCRIPT) ? sha256File(HOST_SCRIPT) : null,
+    oracleScripts: Object.fromEntries(
+      ["admission.mjs", "probe.mjs", "judge.mjs", "u4-comp.mjs", "u4-extension.mjs"]
+        .filter((name) => existsSync(join(HERE, name)))
+        .map((name) => [name, sha256File(join(HERE, name))]),
+    ),
+  },
   appPath: APP_PATH,
   installDir: INSTALL_DIR,
   hostScript: HOST_SCRIPT ?? null,
@@ -153,9 +192,12 @@ const pendingFor = (root) => {
           file: f,
           method: parsed.method ?? parsed.request?.method ?? null,
           requestId: parsed.requestId ?? parsed.request?.id ?? parsed.id ?? null,
+          // Outbox publish is atomic; mtime is when the host-side result
+          // landed — the B/C timeline join between dispatch and mutation.
+          landedAtMs: Math.round(statSync(join(outbox, f)).mtimeMs),
         };
       } catch {
-        return { file: f, method: null, requestId: null };
+        return { file: f, method: null, requestId: null, landedAtMs: null };
       }
     });
 };
@@ -167,6 +209,40 @@ const closeQuietly = async (ae) => {
   try {
     await ae.close({ unsavedChanges: "discard" });
   } catch { /* already gone or never owned */ }
+};
+
+// OS-level census for the .app's main executable — independent of the
+// bridge and of the probe (a DoScriptFile against a non-running app
+// would LAUNCH it, so absence can never be probed that way). Used to
+// verify host-gone when close() cannot prove it itself.
+const hostExecutable = join(APP_PATH, "Contents", "MacOS", "After Effects");
+const hostGone = () =>
+  new Promise((resolve) => {
+    const child = spawn("pgrep", ["-f", hostExecutable], { stdio: "ignore" });
+    child.on("close", (code) => resolve(code === 1));
+    child.on("error", () => resolve(false));
+  });
+
+// close() can fail AFTER app.quit was already delivered: the host exits
+// before the quit ack lands and supervision quarantines the session
+// (observed on real host — see #682 evidence). The outcome is then
+// honestly "unverified", so the leg verifies host-gone at OS level and
+// proceeds only on that external evidence; a still-running unidentified
+// host still fails the run.
+const closeSession = async (ae, legId) => {
+  try {
+    await ae.close({ unsavedChanges: "discard" });
+    leg(legId, { closeOutcome: "closed" });
+    return;
+  } catch (error) {
+    const gone = await hostGone();
+    leg(legId, {
+      closeOutcome: "unverified",
+      closeError: { name: error?.name, message: String(error?.message ?? error).slice(0, 300) },
+      hostGoneAfterClose: gone,
+    });
+    if (!gone) throw error;
+  }
 };
 
 try {
@@ -274,6 +350,13 @@ try {
               p.requestId === timedOutRequestId ||
               p.file === `${timedOutRequestId}.result.json`,
           );
+    // B timeline: dispatch → budget deadline → host-side late result
+    // landing → caller-visible return. The deadline anchor is the call
+    // start; `landedAtMs - bStartEpoch` places the result on the same
+    // axis. Note the result may land BEFORE the caller-visible return:
+    // the driver waits out its recovery grace for a pending result, so
+    // "late" means after the budget deadline, not after the return.
+    const bStartEpoch = Date.now() - returnedMs;
     leg("B.oracle.exactlyOnce", {
       judge: judgeB.verdict,
       reasons: judgeB.reasons,
@@ -282,6 +365,10 @@ try {
       newResultCount: lateResults.length,
       timedOutRequestId,
       matchedResultFiles: matchedResults.map((p) => p.file),
+      matchedResultLandedAtMs: matchedResults.map((p) => p.landedAtMs),
+      matchedResultLandedAfterDeadlineMs: matchedResults.map((p) =>
+        p.landedAtMs === null ? null : p.landedAtMs - bStartEpoch - budgetMs,
+      ),
       unrelatedNewResults: lateResults.length - matchedResults.length,
       pending: pend,
       sessionStillUsable: await aeA.version().then(() => true).catch(() => false),
@@ -290,22 +377,23 @@ try {
     // landed once, and the outbox proves the timed-out request produced
     // exactly one late result — a final +1 diff alone cannot assert the
     // execution count, and unrelated results cannot masquerade as its
-    // duplicate.
-    if (
-      judgeB.verdict !== "ok" ||
-      timedOutRequestId === null ||
-      matchedResults.length !== 1
-    ) {
+    // duplicate. The matched result must land strictly AFTER the budget
+    // deadline, or it was not a late result at all.
+    const lateConfirmed =
+      matchedResults.length === 1 &&
+      matchedResults[0].landedAtMs !== null &&
+      matchedResults[0].landedAtMs > bStartEpoch + budgetMs;
+    if (judgeB.verdict !== "ok" || timedOutRequestId === null || !lateConfirmed) {
       throw new Error(
         `B oracle refused: judge=${judgeB.verdict} (${judgeB.reasons.join("; ")}), ` +
-          `timedOutRequestId=${timedOutRequestId}, matchedResults=${matchedResults.length}`,
+          `timedOutRequestId=${timedOutRequestId}, matchedResults=${matchedResults.length}, lateConfirmed=${lateConfirmed}`,
       );
     }
   }
 
   // ---------- C ----------
-  await aeA.close({ unsavedChanges: "discard" });
-  leg("C.close-a", {});
+  await closeSession(aeA, "C.close-a");
+  openSessions.splice(openSessions.indexOf(aeA), 1);
 
   const rootC = join(WORK, "session-c");
   const aeC = await AfterEffects.launch({
@@ -334,9 +422,8 @@ try {
   leg("C.oracle.readback", { judge: judgeC.verdict, reasons: judgeC.reasons, nameCount: countName(s4, nameC) });
   if (judgeC.verdict !== "ok") throw new Error(`C oracle refused: ${judgeC.reasons.join("; ")}`);
 
-  await aeC.close({ unsavedChanges: "discard" });
+  await closeSession(aeC, "C.close-c");
   openSessions.splice(openSessions.indexOf(aeC), 1);
-  leg("C.close-c", {});
 
   report.verdict = "pass";
 } catch (error) {
@@ -346,6 +433,12 @@ try {
 } finally {
   for (const ae of openSessions.splice(0)) {
     await closeQuietly(ae);
+  }
+  // Honest residual disclosure: if any session could not prove its host
+  // gone, say so in the report rather than killing an unidentified
+  // process or claiming a clean exit.
+  if (!(await hostGone())) {
+    report.residualHostProcess = true;
   }
   report.endedAt = new Date().toISOString();
   report.snapshots = snapshots.map((s) => ({
