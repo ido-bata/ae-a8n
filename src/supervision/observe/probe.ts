@@ -117,6 +117,12 @@ export interface GuiProbe {
    * block supervision.
    */
   readings?(): Promise<readonly DialogReading[]>;
+  /**
+   * Optional resource cleanup (#687): probes holding a worker or another
+   * OS resource release it here. The session calls this on supervision
+   * stop, after the monitor loop has already ended.
+   */
+  close?(): void;
 }
 
 /**
