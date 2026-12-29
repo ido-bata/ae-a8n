@@ -37,23 +37,24 @@ Privacy: root, `inbox/`, `outbox/` and every file are owner-only. On POSIX `mode
 ## Binding and refusal rules
 
 - `launch()` never starts AE. It prepares the channel and waits ≤15 s for a heartbeat whose `channel` matches and whose `instance`/`aeVersion` satisfy the optional pins (`transport.instance`, `transport.aeVersion`). No heartbeat → `HostUnavailableError` naming the plug-in install path. There is **no fallback** to another transport.
+- Artifact attestation (#729): `build.sh` emits `A8NReceiver.artifact.json` binding `os`/`arch`/`protocol`/`pluginVersion` to the executable's SHA-256. The plug-in recomputes that digest of its own executable at runtime and publishes `pluginVersion`, `arch`, and `buildSha256` in every heartbeat. When the caller passes `transport.pluginArtifact` (or `InAeReceiverTransportOptions.pluginArtifact`), `launch()` refuses — `HostUnavailableError`, provably before any job — unless the manifest targets this os/arch and the heartbeat matches version, arch, and digest exactly. A pre-#729 plug-in reports none of these fields and is refused. The attested identity is reported through `attestation().receiverPlugin`.
 - `invoke()` refuses (`ScriptNotSentError`, provably unsent) when: a second request is published while one is in flight; `channel.json` was re-prepared or revoked mid-session; the heartbeat now names a different receiver instance; the request file does not match its entry script; or a stale job file for the same id already exists.
 - The in-flight guard clears on a terminal state record **or** on the result file existing — the driver resolves the moment the result lands, which can precede the plug-in's `done` write by a pump interval.
 - `hostState()` reports `alive`/`unknown` from heartbeat freshness (5 s default); it never reports `gone` — an unloaded plug-in and a crashed AE look identical from the channel, and the driver treats both as unproven.
 - `ownership()` is always `attached`: the transport cannot quit, signal, or prove anything about the AE process. `app.quit` on this lane is the host script's own quit path, gated by the driver's normal ownership rules — the transport itself never terminates anything.
 - `verifiesDestination = true`: every post-probe call carries the session marker (`session.require`), and the host script enforces it — a receiver that never answered this session's probe refuses mutations. This is the same mechanism as the dispatcher lane.
 
-## Distribution contract (what #729 still owes)
+## Distribution contract (#729 progress)
 
-This ticket ships the plug-in **source and build script**, not an installer. `build.sh` requires `AE_SDK_ROOT` (operator-supplied, never vendored), produces `A8NReceiver.plugin`, PiPL resource, `Info.plist`, ad-hoc signature, and a SHA-256 record. Per-OS status:
+This ticket ships the plug-in **source, build script, and artifact manifest**, not an installer. `build.sh` requires `AE_SDK_ROOT` (operator-supplied, never vendored), produces `A8NReceiver.plugin`, PiPL resource, `Info.plist`, ad-hoc signature, `A8NReceiver.sha256`, and `A8NReceiver.artifact.json` (the attestation manifest above). Per-OS status:
 
 | Artifact | Status |
 |---|---|
-| macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed; load/execution **unverified** |
-| macOS x86_64 | not built in this ticket |
+| macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/execution **unverified** |
+| macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
 | Windows | not implemented — the job path is `#if !defined(_WIN32)`; `available()` is false off-darwin |
 
-Loading the plug-in into a user's AE (where it lives, how it is signed for real, target-scoped activation, mutual attestation between driver and plug-in) is #729's scope and is **not** claimed here. Until then the transport is opt-in and useless without a manually installed build — which is the intended honest state, not a gap to paper over.
+Still owed by #729: the target-scoped **load path** — where the built `.plugin` may be placed so exactly one intended AE instance loads it, with staged install/restore that never overwrites an existing file, and the minimal user-facing placement diff (the per-user `~/Library/Application Support/Adobe/After Effects/<ver>/Plug-ins/` route is a real placement change and is presented for approval, not performed). Until a load path exists the transport remains opt-in and inert without a manually installed build.
 
 ## Stop / recovery boundary (what #730 still owes)
 
@@ -66,6 +67,7 @@ A claimed job runs to completion inside AE; there is no in-band cancel. `expires
 | Plug-in compiles + links + PiPL resource against real SDK headers | implemented (build log + sha256 in `receiver/build/`) |
 | Channel prepare/privacy/job publish/heartbeat parse | automated test (`test/receiver/transport.test.ts`) |
 | Duplicate delivery, stale generation, revoked channel, broken request, in-flight guard, instance/aeVersion pins | automated test, same receive path |
+| Artifact manifest parse; launch attestation (digest/version/arch match, pre-#729 refusal, wrong-arch manifest, malformed manifest) | automated test (`test/receiver/`) |
 | Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
 | Session marker adopt/require enforced end-to-end | automated test (same path) |
 | Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, modal/permission behaviour | **unverified — #675 real-host acceptance** |

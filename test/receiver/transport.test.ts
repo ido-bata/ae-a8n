@@ -109,10 +109,37 @@ type FakeReceiver = {
   readonly instance: string;
   readonly app: FakeApplication;
   /** One heartbeat, exactly as receiver_state.cpp emits it. */
-  beat(aeVersion?: string): void;
+  beat(
+    aeVersion?: string,
+    plugin?: {
+      pluginVersion?: string | undefined;
+      arch?: string | undefined;
+      /** null simulates a pre-#729 plug-in that reports no digest. */
+      buildSha256?: string | null;
+    },
+  ): void;
   /** Claim + execute every pending job once (one idle dispatch). */
   pump(): number;
 };
+
+/** The artifact identity the fake plug-in reports and tests pin. */
+const TEST_PLUGIN_VERSION = "0.8.0";
+const TEST_BUILD_SHA = "ab".repeat(32);
+
+function testArtifactManifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    v: 1,
+    name: "A8NReceiver",
+    os: "darwin",
+    arch: process.arch,
+    pluginVersion: TEST_PLUGIN_VERSION,
+    buildId: "deadbeef",
+    protocol: 1,
+    executableSha256: TEST_BUILD_SHA,
+    builtAt: Date.now(),
+    ...overrides,
+  };
+}
 
 /**
  * The Node stand-in for the A8NReceiver plug-in. It reads channel.json
@@ -145,9 +172,15 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
   const receiver: FakeReceiver = {
     instance,
     app,
-    beat(aeVersion = "26.5") {
+    beat(aeVersion = "26.5", plugin) {
       const m = meta();
       if (m === null || m.revoked === true) return;
+      const identity = {
+        pluginVersion: TEST_PLUGIN_VERSION,
+        arch: process.arch,
+        buildSha256: TEST_BUILD_SHA,
+        ...plugin,
+      };
       writeJson(join(root, "state.json"), {
         v: 1,
         kind: "in-ae-receiver",
@@ -156,6 +189,11 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
         channel: m.channel,
         pluginId: 7,
         aeVersion,
+        pluginVersion: identity.pluginVersion,
+        arch: identity.arch,
+        ...(identity.buildSha256 === null || identity.buildSha256 === undefined
+          ? {}
+          : { buildSha256: identity.buildSha256 }),
         activatedAt: Date.now(),
         lastTick: Date.now(),
         pollMs: 100,
@@ -337,6 +375,97 @@ describe("InAeReceiverTransport", () => {
       expectedAeVersion: "27.0",
     });
     await expect(transport.launch()).rejects.toThrow(/refusing to operate a different install/);
+  });
+
+  it("attests the artifact manifest and reports the plug-in identity", async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest());
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).resolves.toBeUndefined();
+    expect(transport.attestation().receiverPlugin).toEqual({
+      pluginVersion: TEST_PLUGIN_VERSION,
+      buildSha256: TEST_BUILD_SHA,
+    });
+  });
+
+  it("refuses when the heartbeat build digest differs from the manifest", async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest());
+    const receiver = startFakeReceiver(dir);
+    // A same-version plug-in built from different bytes must not pass.
+    const timer = setInterval(
+      () => receiver.beat("26.5", { buildSha256: "cd".repeat(32) }),
+      5,
+    );
+    timer.unref?.();
+    timers.push(timer);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).rejects.toThrow(/does not attest/);
+  });
+
+  it("refuses a pre-#729 plug-in that reports no build identity", async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest());
+    const receiver = startFakeReceiver(dir);
+    const timer = setInterval(
+      () =>
+        receiver.beat("26.5", {
+          pluginVersion: undefined,
+          arch: undefined,
+          buildSha256: null,
+        }),
+      5,
+    );
+    timer.unref?.();
+    timers.push(timer);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).rejects.toThrow(/does not attest/);
+  });
+
+  it("refuses an artifact manifest for a different arch", async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    const other = process.arch === "arm64" ? "x86_64" : "arm64";
+    writeJson(manifestPath, testArtifactManifest({ arch: other }));
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).rejects.toThrow(/targets .*\//);
+  });
+
+  it("refuses a malformed artifact manifest", async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, { v: 1, name: "A8NReceiver" });
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).rejects.toThrow(/invalid receiver artifact manifest/);
   });
 
   it("publishes a job the plug-in contract can verify", async () => {

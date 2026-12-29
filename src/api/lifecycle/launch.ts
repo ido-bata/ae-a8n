@@ -254,6 +254,10 @@ function resolveTransport(
     if (aeVersion !== undefined && typeof aeVersion !== "string") {
       throw new AfterEffectsError("transport.aeVersion must be a string", op);
     }
+    const pluginArtifact = (sel as { pluginArtifact?: unknown }).pluginArtifact;
+    if (pluginArtifact !== undefined && typeof pluginArtifact !== "string") {
+      throw new AfterEffectsError("transport.pluginArtifact must be a string", op);
+    }
     let expectedAeVersion: string | undefined;
     try {
       if (aeVersion !== undefined) {
@@ -281,6 +285,7 @@ function resolveTransport(
       ...(channelDir === undefined ? {} : { channelDir }),
       ...(instance === undefined ? {} : { expectedInstance: instance }),
       ...(expectedAeVersion === undefined ? {} : { expectedAeVersion }),
+      ...(pluginArtifact === undefined ? {} : { pluginArtifact }),
     });
   }
   if (kind !== DISPATCHER_TRANSPORT_KIND) {

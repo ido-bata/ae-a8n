@@ -11,6 +11,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <limits.h>
+#include <mach-o/dyld.h>
+
+#include "build_identity.h"
+#include "channel/receiver_sha256.h"
+
 #define RX_SEEN_IDS 64
 #define RX_SEEN_ID_LEN (RX_REQ_ID_MAX + 1)
 #define RX_STATE_EVERY_MS 500
@@ -31,6 +37,39 @@ static char s_seen[RX_SEEN_IDS][RX_SEEN_ID_LEN];
 static int s_seen_count = 0;
 static int s_priv_logged = 0;
 static int s_misc_logged = 0;
+static char s_build_sha[65];
+static int s_build_sha_tried = 0;
+
+/* SHA-256 of this executable, computed once. The Node side compares
+   it against the artifact manifest build.sh emitted — mutual
+   attestation that the answering plug-in is the artifact the driver
+   expects (#729). All-zero output means the hash failed (the helper
+   zero-fills on I/O error) and the field is omitted. */
+static const char* SelfBuildSha256(void)
+{
+    char exe[PATH_MAX];
+    char resolved[PATH_MAX];
+    uint32_t size = (uint32_t)sizeof(exe);
+    size_t i;
+    int nonzero = 0;
+
+    if (s_build_sha_tried) return s_build_sha[0] ? s_build_sha : NULL;
+    s_build_sha_tried = 1;
+    s_build_sha[0] = '\0';
+    if (_NSGetExecutablePath(exe, &size) != 0) return NULL;
+    if (!realpath(exe, resolved)) return NULL;
+    ReceiverSha256FileHex(resolved, s_build_sha);
+    for (i = 0; i < 64; i++)
+    {
+        if (s_build_sha[i] != '0') { nonzero = 1; break; }
+    }
+    if (!nonzero)
+    {
+        s_build_sha[0] = '\0';
+        return NULL;
+    }
+    return s_build_sha;
+}
 
 static void LogOnce(int* flagP, struct AEGP_UtilitySuite6* utilP, const char* msgZ)
 {
@@ -197,16 +236,22 @@ static int PollChannelJson(struct AEGP_UtilitySuite6* utilP)
 static void WriteHeartbeat(struct AEGP_UtilitySuite6* utilP, long plugin_id)
 {
     char path[RX_PATH_MAX];
-    char doc[1024];
+    char doc[2048];
     size_t o = 0;
     long long now = RxNowMs();
     char escInstance[160];
     char escChannel[96];
     char escVersion[64];
+    char escPlugin[64];
+    char escArch[32];
+    const char* build_sha;
 
     RxJsonEscape(escInstance, sizeof(escInstance), s_instance);
     RxJsonEscape(escChannel, sizeof(escChannel), s_channel);
     RxJsonEscape(escVersion, sizeof(escVersion), s_ae_version);
+    RxJsonEscape(escPlugin, sizeof(escPlugin), RX_PLUGIN_VERSION);
+    RxJsonEscape(escArch, sizeof(escArch), RX_BUILD_ARCH);
+    build_sha = SelfBuildSha256();
 
     o = 0;
     o += (size_t)snprintf(doc + o, sizeof(doc) - o,
@@ -220,6 +265,12 @@ static void WriteHeartbeat(struct AEGP_UtilitySuite6* utilP, long plugin_id)
         o += (size_t)snprintf(doc + o, sizeof(doc) - o, ",\"aeVersion\":\"");
     if (s_ae_version[0])
         o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s\"", escVersion);
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+        ",\"pluginVersion\":\"%s\",\"arch\":\"%s\"",
+        escPlugin, escArch);
+    if (build_sha)
+        o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+            ",\"buildSha256\":\"%s\"", build_sha);
     o += (size_t)snprintf(doc + o, sizeof(doc) - o,
         ",\"activatedAt\":%lld,\"lastTick\":%lld,\"pollMs\":%d}",
         s_activated_ms, now, 100);

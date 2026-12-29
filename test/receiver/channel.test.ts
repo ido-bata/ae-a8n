@@ -23,6 +23,7 @@ import {
   heartbeatMatches,
   prepareReceiverChannel,
   publishReceiverJob,
+  readReceiverArtifactManifest,
   readReceiverChannelMeta,
   readReceiverHeartbeat,
   readReceiverJobStatus,
@@ -176,5 +177,45 @@ describe("job publish and status", () => {
       v: 1, id: "other", state: "done", at: 124,
     });
     expect(readReceiverJobStatus(prepared, "req-9")).toBeNull();
+  });
+});
+
+describe("readReceiverArtifactManifest (#729)", () => {
+  const valid = {
+    v: 1,
+    name: "A8NReceiver",
+    os: "darwin",
+    arch: process.arch,
+    pluginVersion: "0.8.0",
+    buildId: "deadbeef",
+    protocol: 1,
+    executableSha256: "ab".repeat(32),
+    builtAt: 1_700_000_000_000,
+  };
+
+  it("reads a well-formed manifest", () => {
+    const dir = tmpDir("a8n-rx-artifact-");
+    const path = join(dir, "A8NReceiver.artifact.json");
+    writeJson(path, valid);
+    expect(readReceiverArtifactManifest(path)).toMatchObject({
+      pluginVersion: "0.8.0",
+      executableSha256: "ab".repeat(32),
+    });
+  });
+
+  it("throws on a missing file and on malformed content", () => {
+    const dir = tmpDir("a8n-rx-artifact-");
+    expect(() => readReceiverArtifactManifest(join(dir, "none.json"))).toThrow(
+      HostUnavailableError,
+    );
+    const bad = join(dir, "bad.json");
+    writeJson(bad, { ...valid, executableSha256: "not-hex" });
+    expect(() => readReceiverArtifactManifest(bad)).toThrow(/invalid receiver artifact manifest/);
+    const wrongName = join(dir, "wrong.json");
+    writeJson(wrongName, { ...valid, name: "Other" });
+    expect(() => readReceiverArtifactManifest(wrongName)).toThrow(/invalid/);
+    const wrongProtocol = join(dir, "proto.json");
+    writeJson(wrongProtocol, { ...valid, protocol: 2 });
+    expect(() => readReceiverArtifactManifest(wrongProtocol)).toThrow(/invalid/);
   });
 });

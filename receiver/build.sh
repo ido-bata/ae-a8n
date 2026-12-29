@@ -36,7 +36,30 @@ RES="$SDK_ROOT/Examples/Resources"
 rm -rf "$PLUGIN" "$WORK"
 mkdir -p "$PLUGIN/Contents/MacOS" "$PLUGIN/Contents/Resources" "$WORK"
 
-echo "=== compiling $NAME (C++, arm64 host) ==="
+# Build identity (#729): the artifact manifest binds the plug-in
+# version, protocol and architecture to the binary's SHA-256 so the
+# Node side can attest what it is talking to. The generated header
+# shadows src/build_identity.h's dev fallback on the include path.
+PKG_VERSION=$(node -p "require('$HERE/../package.json').version" 2>/dev/null || echo "0.0.0-dev")
+BUILD_ID=$(git -C "$HERE" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+case "$(uname -m)" in
+  arm64)  BUILD_ARCH="arm64" ;;
+  x86_64) BUILD_ARCH="x86_64" ;;
+  *)      BUILD_ARCH="unknown" ;;
+esac
+# The generated header has its own guard and defines every RX_* macro
+# itself, so src/build_identity.h's dev fallback never conflicts.
+cat > "$WORK/build_identity.h" <<EOF
+#ifndef RX_BUILD_IDENTITY_GENERATED_H
+#define RX_BUILD_IDENTITY_GENERATED_H
+#define RX_PLUGIN_VERSION "$PKG_VERSION"
+#define RX_PROTOCOL_VERSION 1
+#define RX_BUILD_ARCH "arm64"
+#define RX_BUILD_ID "$BUILD_ID"
+#endif
+EOF
+
+echo "=== compiling $NAME (C++, $BUILD_ARCH host) ==="
 : > "$OUT/$NAME.compile.log"
 SOURCES="src/receiver.cpp
 src/channel/receiver_state.cpp
@@ -49,6 +72,7 @@ for src in $SOURCES; do
   obj="$WORK/$(basename "$src" .cpp).o"
   clang++ -std=c++17 -O2 -Wall -Wextra -Werror \
     -D__MACH__=1 \
+    -I"$WORK" \
     -I"$HERE/src" \
     -I"$HEADERS" -I"$HEADERS/SP" \
     -c "$HERE/$src" -o "$obj" \
@@ -81,4 +105,13 @@ codesign --force --sign - "$PLUGIN" > "$OUT/$NAME.codesign.log" 2>&1 \
 rm -rf "$WORK"
 echo "=== $NAME.plugin built: $PLUGIN ==="
 file "$PLUGIN/Contents/MacOS/$NAME"
-shasum -a 256 "$PLUGIN/Contents/MacOS/$NAME" | tee "$OUT/$NAME.sha256"
+EXE_SHA=$(shasum -a 256 "$PLUGIN/Contents/MacOS/$NAME" | awk '{print $1}')
+printf '%s  %s\n' "$EXE_SHA" "$PLUGIN/Contents/MacOS/$NAME" | tee "$OUT/$NAME.sha256"
+
+# Artifact manifest (#729): the Node side reads this to attest the
+# plug-in it expects — os/arch/protocol/version bound to the binary
+# digest the heartbeat re-computes at runtime.
+cat > "$OUT/$NAME.artifact.json" <<EOF
+{"v":1,"name":"$NAME","os":"darwin","arch":"arm64","pluginVersion":"$PKG_VERSION","buildId":"$BUILD_ID","protocol":1,"executableSha256":"$EXE_SHA","builtAt":$(date +%s)000}
+EOF
+echo "=== artifact manifest: $OUT/$NAME.artifact.json ==="

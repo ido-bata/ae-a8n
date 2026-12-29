@@ -43,11 +43,13 @@ import {
   heartbeatMatches,
   prepareReceiverChannel,
   publishReceiverJob,
+  readReceiverArtifactManifest,
   readReceiverChannelMeta,
   readReceiverHeartbeat,
   readReceiverJobStatus,
   revokeReceiverChannel,
   type PreparedReceiverChannel,
+  type ReceiverArtifactManifest,
   type ReceiverHeartbeat,
 } from "./channel.js";
 
@@ -71,6 +73,14 @@ export type InAeReceiverTransportOptions = {
   readonly expectedInstance?: string;
   /** Pin the session to one AE version ("26.5" / "26.5.3"). */
   readonly expectedAeVersion?: string;
+  /**
+   * Path to the `A8NReceiver.artifact.json` manifest build.sh emits
+   * (#729). When set, launch() refuses unless the answering plug-in's
+   * heartbeat proves it is exactly that artifact: same os/arch/
+   * protocol, same pluginVersion, and the same executable SHA-256 the
+   * plug-in recomputes at runtime.
+   */
+  readonly pluginArtifact?: string;
   /** Injected for tests. */
   readonly platform?: NodeJS.Platform;
   readonly now?: () => number;
@@ -114,6 +124,9 @@ export class InAeReceiverTransport implements HostTransport {
   readonly #channelDir: string | undefined;
   readonly #expectedInstance: string | undefined;
   readonly #expectedAeVersionParts: readonly number[] | undefined;
+  readonly #pluginArtifact: string | undefined;
+  #artifact: ReceiverArtifactManifest | null = null;
+  #attestedPlugin: { pluginVersion: string | null; buildSha256: string | null } | null = null;
 
   #prepared: PreparedReceiverChannel | null = null;
   #boundInstance: string | null = null;
@@ -129,6 +142,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#revokeGraceMs = options.revokeGraceMs ?? REVOKE_GRACE_MS;
     this.#channelDir = options.channelDir;
     this.#expectedInstance = options.expectedInstance;
+    this.#pluginArtifact = options.pluginArtifact;
     this.#expectedAeVersionParts =
       options.expectedAeVersion === undefined
         ? undefined
@@ -243,7 +257,47 @@ export class InAeReceiverTransport implements HostTransport {
           `${this.#expectedAeVersionParts.join(".")}: refusing to operate a different install`,
       );
     }
+    this.#attestedPlugin = {
+      pluginVersion: beat.pluginVersion ?? null,
+      buildSha256: beat.buildSha256 ?? null,
+    };
+    if (this.#pluginArtifact !== undefined) {
+      this.#assertArtifact(beat);
+    }
     this.#boundInstance = beat.instance;
+  }
+
+  /**
+   * Artifact attestation (#729): the manifest build.sh emitted must
+   * name this os/arch/protocol, and the heartbeat must prove the
+   * answering plug-in IS that artifact — same pluginVersion, same
+   * arch, and the executable digest the plug-in recomputes at runtime.
+   * A pre-#729 plug-in reports none of these and is refused.
+   */
+  #assertArtifact(beat: ReceiverHeartbeat): void {
+    if (this.#artifact === null) {
+      if (this.#pluginArtifact === undefined) return;
+      this.#artifact = readReceiverArtifactManifest(this.#pluginArtifact);
+    }
+    const manifest = this.#artifact;
+    if (manifest.os !== "darwin" || manifest.arch !== process.arch) {
+      throw new HostUnavailableError(
+        `the receiver artifact targets ${manifest.os}/${manifest.arch}, ` +
+          `not ${process.platform}/${process.arch}: refusing to operate it`,
+      );
+    }
+    if (
+      beat.pluginVersion !== manifest.pluginVersion ||
+      beat.arch !== manifest.arch ||
+      beat.buildSha256 !== manifest.executableSha256
+    ) {
+      throw new HostUnavailableError(
+        "the answering receiver does not attest the expected A8NReceiver " +
+          `artifact (plugin ${beat.pluginVersion ?? "unknown"} vs ` +
+          `${manifest.pluginVersion}, build ${beat.buildSha256 ?? "unreported"} vs ` +
+          `${manifest.executableSha256}): refusing to operate an unattested plug-in`,
+      );
+    }
   }
 
   async awaitScriptable(timeoutMs: number): Promise<boolean> {
@@ -469,6 +523,7 @@ export class InAeReceiverTransport implements HostTransport {
       targetInstance: this.#boundInstance,
       requiresGuiDelivery: false,
       refusesConsoleTarget: null,
+      receiverPlugin: this.#attestedPlugin,
     };
   }
 
