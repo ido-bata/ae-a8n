@@ -84,10 +84,61 @@ export type ReceiverHeartbeat = {
   readonly channel: string;
   readonly pluginId?: number;
   readonly aeVersion?: string;
+  /** Plug-in build identity (#729); absent on pre-#729 binaries. */
+  readonly pluginVersion?: string;
+  readonly arch?: string;
+  /** SHA-256 of the loaded executable, self-computed by the plug-in. */
+  readonly buildSha256?: string;
   readonly activatedAt?: number;
   readonly lastTick: number;
   readonly pollMs?: number;
 };
+
+/**
+ * The artifact manifest `receiver/build.sh` emits next to the built
+ * plug-in (#729). It binds os/arch/protocol/version to the executable
+ * digest the plug-in re-computes into its heartbeat — the Node side
+ * refuses to operate a receiver that cannot prove it is this artifact.
+ */
+export type ReceiverArtifactManifest = {
+  readonly v: number;
+  readonly name: string;
+  readonly os: string;
+  readonly arch: string;
+  readonly pluginVersion: string;
+  readonly buildId?: string;
+  readonly protocol: number;
+  readonly executableSha256: string;
+  readonly builtAt?: number;
+};
+
+const SHA256_RE = /^[0-9a-f]{64}$/;
+
+/** Read and validate an artifact manifest; throws on missing/malformed. */
+export function readReceiverArtifactManifest(path: string): ReceiverArtifactManifest {
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+  } catch (error) {
+    throw new HostUnavailableError(
+      `cannot read the receiver artifact manifest at ${path}: ${errorMessage(error)}`,
+    );
+  }
+  if (
+    raw.v !== 1 ||
+    raw.name !== "A8NReceiver" ||
+    typeof raw.os !== "string" ||
+    typeof raw.arch !== "string" ||
+    typeof raw.pluginVersion !== "string" ||
+    raw.pluginVersion.length === 0 ||
+    raw.protocol !== 1 ||
+    typeof raw.executableSha256 !== "string" ||
+    !SHA256_RE.test(raw.executableSha256)
+  ) {
+    throw new HostUnavailableError(`invalid receiver artifact manifest at ${path}`);
+  }
+  return raw as unknown as ReceiverArtifactManifest;
+}
 
 export type ReceiverJobState =
   | "claimed"
@@ -284,7 +335,11 @@ export function readReceiverHeartbeat(root: string): ReceiverHeartbeat | null {
     typeof raw.instance !== "string" ||
     raw.instance.length === 0 ||
     typeof raw.channel !== "string" ||
-    typeof raw.lastTick !== "number"
+    typeof raw.lastTick !== "number" ||
+    (raw.buildSha256 !== undefined &&
+      (typeof raw.buildSha256 !== "string" || !SHA256_RE.test(raw.buildSha256))) ||
+    (raw.pluginVersion !== undefined && typeof raw.pluginVersion !== "string") ||
+    (raw.arch !== undefined && typeof raw.arch !== "string")
   ) {
     return null;
   }

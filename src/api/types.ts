@@ -76,6 +76,13 @@ export type InAeReceiverTransportSelection = {
    * "26.5.3"), compared at the precision the heartbeat reports.
    */
   readonly aeVersion?: string;
+  /**
+   * Path to the `A8NReceiver.artifact.json` manifest `receiver/build.sh`
+   * emits (#729). When set, launch refuses unless the answering plug-in
+   * attests exactly that artifact (os/arch/protocol/version and the
+   * executable SHA-256 it recomputes at runtime).
+   */
+  readonly pluginArtifact?: string;
 };
 
 /** What `LaunchOptions.transport` accepts: a transport instance, or the named opt-in selection. */

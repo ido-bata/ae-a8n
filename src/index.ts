@@ -799,9 +799,11 @@ export {
 } from "./driver/receiver/transport.js";
 export {
   defaultReceiverChannelDir,
+  readReceiverArtifactManifest,
   readReceiverHeartbeat,
   readReceiverJobStatus,
   type PreparedReceiverChannel,
+  type ReceiverArtifactManifest,
   type ReceiverHeartbeat,
   type ReceiverJobStatus,
 } from "./driver/receiver/channel.js";

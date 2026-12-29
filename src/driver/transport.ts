@@ -273,6 +273,16 @@ export type HostAttestation = {
    * human is looking at. `null`/absent = unproven.
    */
   readonly refusesConsoleTarget?: boolean | null;
+  /**
+   * The in-AE receiver plug-in identity the session attested at launch
+   * (#729): the plug-in version and the executable digest it reported
+   * in its heartbeat. `null` fields = the plug-in did not report them
+   * (a pre-#729 binary); absent = not a receiver transport.
+   */
+  readonly receiverPlugin?: {
+    readonly pluginVersion: string | null;
+    readonly buildSha256: string | null;
+  } | null;
 };
 
 /**
