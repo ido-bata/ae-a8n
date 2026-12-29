@@ -26,7 +26,7 @@
  *     before anything is spawned.
  */
 
-import { parseResultEnvelope } from "../../protocol/envelope.js";
+import { parseRequestResult } from "../../protocol/envelope.js";
 import { createSessionPaths, probeResult } from "../../protocol/workspace.js";
 import type { LaunchProvenance } from "../hosts/launch-provenance.js";
 import {
@@ -187,7 +187,7 @@ export type PendingReconciliation = {
  * Reconcile the pending requests the crashed session left behind (#286).
  *
  * The result file is the only authoritative outcome record: a request
- * whose `<id>.result.json` parses as a result envelope completed — its
+ * whose `<id>.result.json` contains a valid, matching envelope completed — its
  * outcome is known and it leaves the pending list. Everything else stays
  * pending as `unknown`: the process died mid-flight, so whether the work
  * ran is unprovable, and the rebuild must never resend it.
@@ -207,10 +207,10 @@ export function reconcilePendingRequests(
     let outcomeKnown = false;
     if (probe.state === "read") {
       try {
-        parseResultEnvelope(probe.envelope);
+        parseRequestResult(probe.envelope, request.id);
         outcomeKnown = true;
       } catch {
-        // A file that does not parse as a result envelope proves nothing.
+        // An invalid or mismatched envelope proves nothing.
         outcomeKnown = false;
       }
     }
@@ -241,4 +241,3 @@ export function reconcilePendingRequests(
     evidence,
   };
 }
-

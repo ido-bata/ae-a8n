@@ -130,12 +130,12 @@ function pendingRequest(id: string, state: PendingRequest["state"] = "in-flight"
   return { id, method: "project.open", since: "2026-11-01T00:00:00Z", state };
 }
 
-function writeResult(id: string): void {
+function writeResult(id: string, resultId = id): void {
   const outbox = join(sessionRoot, "outbox");
   mkdirSync(outbox, { recursive: true });
   writeFileSync(
     join(outbox, `${id}.result.json`),
-    JSON.stringify({ v: 1, id, ok: true, durationMs: 3, result: null }),
+    JSON.stringify({ v: 1, id: resultId, ok: true, durationMs: 3, result: null }),
     "utf-8",
   );
 }
@@ -203,21 +203,26 @@ describe("openRebuiltSession", () => {
 
   it("reconciles pending requests: recorded result resolves, the rest stay UNKNOWN and are never resent", async () => {
     seedCrashedSession({
-      pending: [pendingRequest("req-done"), pendingRequest("req-lost", "timed-out")],
+      pending: [
+        pendingRequest("req-done"),
+        pendingRequest("req-lost", "timed-out"),
+        pendingRequest("req-mismatch", "timed-out"),
+      ],
     });
     writeResult("req-done");
+    writeResult("req-mismatch", "foreign");
     const transport = fakeTransport();
 
     const rebuilt = await openRebuiltSession({ sessionRoot, transport }, deps());
 
     expect(rebuilt.rebuild.pendingResolved).toBe(1);
-    expect(rebuilt.rebuild.pendingUnknown).toBe(1);
+    expect(rebuilt.rebuild.pendingUnknown).toBe(2);
 
     const doc = readDoc();
-    // The resolved request left the pending list; the unresolved one is
-    // marked unknown — evidence for a human, never a resend.
-    expect(doc.pendingRequests.map((request) => request.id)).toEqual(["req-lost"]);
-    expect(doc.pendingRequests[0]?.state).toBe("unknown");
+    expect(doc.pendingRequests).toMatchObject([
+      { id: "req-lost", state: "unknown" },
+      { id: "req-mismatch", state: "unknown" },
+    ]);
     expect(doc.evidence.join("\n")).toContain("req-done");
     expect(doc.evidence.join("\n")).toContain("never resent");
   });
