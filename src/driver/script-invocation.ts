@@ -806,7 +806,8 @@ export class ScriptInvocationTransport implements HostTransport {
    * What this transport can attest for the capability handshake (#102).
    *
    * The host runs on this machine — that is what script invocation means —
-   * so the controller's platform *is* the host's. The execution mode is
+   * so the host's platform is the transport's, which defaults to the
+   * controller's but is a seam tests may set. The execution mode is
    * "isolated-user" only when the target session provably belongs to a
    * different uid; anything else is "local".
    */
@@ -816,7 +817,7 @@ export class ScriptInvocationTransport implements HostTransport {
     return {
       pid: this.hostPid(),
       ownedProcess: this.ownedProcess(),
-      platform: { os: process.platform, arch: process.arch },
+      platform: { os: this.#platform, arch: process.arch },
       executionMode: isolatedUser ? "isolated-user" : "local",
       sessionUid: this.#targetSession?.uid ?? null,
       sessionAsid: this.#targetSession?.asid ?? null,
