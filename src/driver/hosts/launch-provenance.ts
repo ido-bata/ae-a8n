@@ -12,6 +12,7 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { writeOrStorageError } from "../../platform/storage-diagnostic.js";
 import { A8N_VERSION } from "../../version.js";
 import { errorMessage } from "../../errors.js";
 
@@ -113,8 +114,13 @@ export function recordLaunchProvenance(
   };
   const path = launchProvenancePath(sessionRoot);
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(provenance, null, 2)}\n`, "utf-8");
-  renameSync(tmp, path);
+  // A full volume must surface as a diagnosed storage shortfall — path,
+  // measured free bytes, and "retrying cannot succeed" — not a bare
+  // ENOSPC the caller may retry into (#696).
+  writeOrStorageError(path, () => {
+    writeFileSync(tmp, `${JSON.stringify(provenance, null, 2)}\n`, "utf-8");
+    renameSync(tmp, path);
+  });
 }
 
 /**
