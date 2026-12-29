@@ -56,9 +56,16 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 
 Still owed by #729: the target-scoped **load path** — where the built `.plugin` may be placed so exactly one intended AE instance loads it, with staged install/restore that never overwrites an existing file, and the minimal user-facing placement diff (the per-user `~/Library/Application Support/Adobe/After Effects/<ver>/Plug-ins/` route is a real placement change and is presented for approval, not performed). Until a load path exists the transport remains opt-in and inert without a manually installed build.
 
-## Stop / recovery boundary (what #730 still owes)
+## Stop / recovery boundary (#730 progress)
 
-A claimed job runs to completion inside AE; there is no in-band cancel. `expiresAt` bounds *unclaimed* pickup only. Timeout → the driver's existing UNKNOWN-hold/timed-out gates apply unchanged (never resend, reconcile by late result or rebuild). Quarantine of a wedged receiver, monotonic deadlines across the file channel, and requalification are #730.
+A claimed job runs to completion inside AE; there is no in-band cancel. `expiresAt` bounds *unclaimed* pickup only. Timeout → the driver's existing UNKNOWN-hold/timed-out gates apply unchanged (never resend, reconcile by late result or rebuild).
+
+Transport-level quarantine (#730): an in-flight job that reaches `expiresAt + inFlightDropGraceMs` (default 60 s) with **no result file and no terminal state record** is UNRECOVERED — the script may still be running inside AE. The transport then quarantines: every `invoke` refuses with `ScriptNotSentError` until `requalify()` proves recovery. The pump keeps watching while quarantined, so a late result or terminal record clears the quarantine automatically (same-generation late completion). `requalify(timeoutMs)` returns true only on:
+
+- late recovery — the quarantined job's result/terminal record arrived; or
+- generation loss — the heartbeat names a different receiver `instance` (AE or plug-in restarted; the wedged generation cannot complete). The channel is then re-prepared (fresh channel id + token, so nothing stamped with the old credentials can be claimed) and the session rebinds under the same instance/aeVersion pins and artifact attestation as `launch()`.
+
+Otherwise it returns false and the quarantine stands — re-entry is refused, matching the driver's rule that an unconfirmed recovery is terminal for the candidate. `quarantine()` exposes the record for diagnostics. Still owed by #730: driver/session wiring that calls `requalify()` on the driver's timeout path, monotonic-deadline documentation across the file channel, and the real-host B1/B2 acceptance (#675 U4/U5).
 
 ## Verification state
 
@@ -68,6 +75,7 @@ A claimed job runs to completion inside AE; there is no in-band cancel. `expires
 | Channel prepare/privacy/job publish/heartbeat parse | automated test (`test/receiver/transport.test.ts`) |
 | Duplicate delivery, stale generation, revoked channel, broken request, in-flight guard, instance/aeVersion pins | automated test, same receive path |
 | Artifact manifest parse; launch attestation (digest/version/arch match, pre-#729 refusal, wrong-arch manifest, malformed manifest) | automated test (`test/receiver/`) |
+| Quarantine on unrecovered job; invoke refusal; late-result recovery; requalify timeout; generation-change rebind + next-job success through the real `host/a8n.js` | automated test (`test/receiver/transport.test.ts`) |
 | Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
 | Session marker adopt/require enforced end-to-end | automated test (same path) |
 | Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, modal/permission behaviour | **unverified — #675 real-host acceptance** |
