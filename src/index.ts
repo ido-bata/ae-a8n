@@ -723,6 +723,7 @@ export type {
   GuiStateReport,
   GuiWindowClassification,
   GuiWindowReport,
+  InAeReceiverTransportSelection,
   LaunchOptions,
   LayerInfo,
   LayerTransform,
@@ -791,6 +792,19 @@ export {
   NATIVE_REQUIRES_CONSENT_OPERATIONS,
   nativeOperationRequiresConsent,
 } from "./driver/native-consent.js";
+export { IN_AE_RECEIVER_KIND } from "./driver/transport.js";
+export {
+  InAeReceiverTransport,
+  type InAeReceiverTransportOptions,
+} from "./driver/receiver/transport.js";
+export {
+  defaultReceiverChannelDir,
+  readReceiverHeartbeat,
+  readReceiverJobStatus,
+  type PreparedReceiverChannel,
+  type ReceiverHeartbeat,
+  type ReceiverJobStatus,
+} from "./driver/receiver/channel.js";
 export {
   NATIVE_CHANNEL_META,
   NATIVE_CHANNEL_STATE,

@@ -1,0 +1,180 @@
+/**
+ * Unit tests for the in-AE receiver file channel (#728): prepare,
+ * privacy verdicts, heartbeat parsing, job publish/status. The
+ * transport-level contract lives in transport.test.ts.
+ */
+
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { HostUnavailableError } from "../../src/driver/core.js";
+import {
+  defaultReceiverChannelDir,
+  heartbeatMatches,
+  prepareReceiverChannel,
+  publishReceiverJob,
+  readReceiverChannelMeta,
+  readReceiverHeartbeat,
+  readReceiverJobStatus,
+  receiverJobPath,
+  receiverJobStatePath,
+  revokeReceiverChannel,
+} from "../../src/driver/receiver/channel.js";
+
+const dirs: string[] = [];
+
+function tmpDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function writeJson(path: string, value: unknown): void {
+  writeFileSync(path, JSON.stringify(value), { mode: 0o600 });
+}
+
+describe("prepareReceiverChannel", () => {
+  it("creates the private layout and a valid channel.json", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    expect(prepared.root).toBe(root);
+    expect(prepared.channel).toMatch(/^rc[0-9a-f]{16}$/);
+    expect(prepared.token).toMatch(/^[0-9a-f]{64}$/);
+
+    if (process.platform !== "win32") {
+      // POSIX mode bits; Windows privacy is the icacls verdict instead.
+      for (const dir of [root, prepared.inbox, prepared.outbox]) {
+        expect(statSync(dir).mode & 0o777).toBe(0o700);
+      }
+    }
+    const meta = readReceiverChannelMeta(root);
+    expect(meta?.channel).toBe(prepared.channel);
+    expect(meta?.token).toBe(prepared.token);
+    expect(meta?.revoked).toBeUndefined();
+  });
+
+  it("rotates channel and token on every prepare", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const first = prepareReceiverChannel(root);
+    const second = prepareReceiverChannel(root);
+    expect(second.channel).not.toBe(first.channel);
+    expect(second.token).not.toBe(first.token);
+  });
+
+  it("defaults to ~/.ae-a8n/receiver", () => {
+    expect(defaultReceiverChannelDir("/home/u")).toBe(
+      join("/home/u", ".ae-a8n", "receiver"),
+    );
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a channel root that is group/other accessible",
+    () => {
+    const root = tmpDir("a8n-rx-chan-");
+    mkdirSync(join(root, "inbox"), { recursive: true });
+    chmodSync(root, 0o755);
+    expect(() => prepareReceiverChannel(root)).toThrow(HostUnavailableError);
+    expect(() => prepareReceiverChannel(root)).toThrow(/private/);
+  });
+});
+
+describe("revokeReceiverChannel", () => {
+  it("marks channel.json revoked without rotating credentials", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    revokeReceiverChannel(prepared);
+    const meta = readReceiverChannelMeta(root);
+    expect(meta?.revoked).toBe(true);
+    expect(meta?.channel).toBe(prepared.channel);
+    expect(meta?.token).toBe(prepared.token);
+  });
+});
+
+describe("heartbeat", () => {
+  const beat = {
+    v: 1,
+    kind: "in-ae-receiver",
+    protocol: 1,
+    instance: "rinstance-1",
+    channel: "rc0123456789abcdef",
+    pluginId: 7,
+    aeVersion: "26.5",
+    lastTick: 1_700_000_000_000,
+    pollMs: 100,
+  };
+
+  it("parses a well-formed heartbeat and matches its channel", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    prepareReceiverChannel(root);
+    writeJson(join(root, "state.json"), { ...beat, channel: readReceiverChannelMeta(root)!.channel });
+    const parsed = readReceiverHeartbeat(root);
+    expect(parsed?.instance).toBe("rinstance-1");
+    expect(parsed?.aeVersion).toBe("26.5");
+    expect(heartbeatMatches(parsed, { channel: parsed!.channel, token: "x".repeat(64) })).toBe(true);
+    expect(heartbeatMatches(parsed, { channel: "rcother", token: "x".repeat(64) })).toBe(false);
+    expect(readReceiverHeartbeat(root)).not.toBeNull();
+  });
+
+  it("returns null for absent, malformed, or wrong-kind state.json", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    prepareReceiverChannel(root);
+    expect(readReceiverHeartbeat(root)).toBeNull();
+    writeJson(join(root, "state.json"), { v: 1, kind: "in-ae-dispatcher" });
+    expect(readReceiverHeartbeat(root)).toBeNull();
+    writeJson(join(root, "state.json"), "not json at all");
+    expect(readReceiverHeartbeat(root)).toBeNull();
+  });
+});
+
+describe("job publish and status", () => {
+  it("publishes a job file privately and refuses a second publish", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    const jobPath = receiverJobPath(prepared, "req-1");
+    publishReceiverJob(prepared, "req-1", { v: 1, id: "req-1" });
+    if (process.platform !== "win32") {
+      expect(statSync(jobPath).mode & 0o777).toBe(0o600);
+    }
+    expect(JSON.parse(readFileSync(jobPath, "utf-8"))).toMatchObject({ id: "req-1" });
+    expect(() => publishReceiverJob(prepared, "req-1", { v: 1 })).toThrow(/already exists/);
+  });
+
+  it("rejects request ids outside the contract", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    expect(() => receiverJobPath(prepared, "../escape")).toThrow(HostUnavailableError);
+    expect(() => receiverJobPath(prepared, "")).toThrow(HostUnavailableError);
+    expect(() => receiverJobStatePath(prepared, "a/b")).toThrow(HostUnavailableError);
+  });
+
+  it("reads the plug-in's state record and ignores mismatched ones", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    expect(readReceiverJobStatus(prepared, "req-9")).toBeNull();
+
+    writeJson(join(prepared.outbox, "req-9.state.json"), {
+      v: 1, id: "req-9", state: "claimed", at: 123,
+    });
+    expect(readReceiverJobStatus(prepared, "req-9")).toMatchObject({ state: "claimed" });
+
+    // A state record naming a different id is not this job's verdict.
+    writeJson(join(prepared.outbox, "req-9.state.json"), {
+      v: 1, id: "other", state: "done", at: 124,
+    });
+    expect(readReceiverJobStatus(prepared, "req-9")).toBeNull();
+  });
+});

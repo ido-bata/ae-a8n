@@ -43,9 +43,11 @@ import {
   DispatcherTransport,
   isFakeDispatcher,
 } from "../../driver/dispatch/dispatcher-transport.js";
+import { InAeReceiverTransport } from "../../driver/receiver/transport.js";
 import {
   AttachTargetError,
   DISPATCHER_TRANSPORT_KIND,
+  IN_AE_RECEIVER_KIND,
   type HostTransport,
 } from "../../driver/transport.js";
 import { readExtensionHeader } from "../../extension-manifest.js";
@@ -180,6 +182,9 @@ export function assertHostSelection(selection: TransportSelection | undefined): 
   if (selection === undefined || selection instanceof ScriptInvocationTransport ||
       (selection instanceof DispatcherTransport && !isFakeDispatcher(selection)) || selection === DISPATCHER_TRANSPORT_KIND ||
       (typeof selection === "object" && selection !== null && selection.kind === DISPATCHER_TRANSPORT_KIND &&
+       typeof (selection as Partial<HostTransport>).invoke !== "function") ||
+      selection === IN_AE_RECEIVER_KIND ||
+      (typeof selection === "object" && selection !== null && selection.kind === IN_AE_RECEIVER_KIND &&
        typeof (selection as Partial<HostTransport>).invoke !== "function")) {
     assertBuiltinHostAdmission();
   }
@@ -232,10 +237,57 @@ function resolveTransport(
     return selection as HostTransport;
   }
   const kind = typeof selection === "string" ? selection : (selection as { kind?: unknown }).kind;
+  if (kind === IN_AE_RECEIVER_KIND) {
+    // The in-AE receiver (#728): opt-in only, never a fallback. It binds
+    // to a running After Effects that already has the A8NReceiver plug-in
+    // loaded — this path never launches a host process.
+    const sel = typeof selection === "object" && selection !== null ? selection : {};
+    const channelDir = (sel as { channelDir?: unknown }).channelDir;
+    if (channelDir !== undefined && typeof channelDir !== "string") {
+      throw new AfterEffectsError("transport.channelDir must be a string", op);
+    }
+    const instance = (sel as { instance?: unknown }).instance;
+    if (instance !== undefined && typeof instance !== "string") {
+      throw new AfterEffectsError("transport.instance must be a string", op);
+    }
+    const aeVersion = (sel as { aeVersion?: unknown }).aeVersion;
+    if (aeVersion !== undefined && typeof aeVersion !== "string") {
+      throw new AfterEffectsError("transport.aeVersion must be a string", op);
+    }
+    let expectedAeVersion: string | undefined;
+    try {
+      if (aeVersion !== undefined) {
+        expectedAeVersion = aeVersionParts(aeVersion).join(".");
+      }
+    } catch (error) {
+      throw new AfterEffectsError(
+        `transport target pin is not a usable AE version: ${errorMessage(error)}`,
+        op,
+      );
+    }
+    if (options.session !== undefined) {
+      // The receiver channel is per-OS-user, exactly like the
+      // dispatcher: it can only reach an After Effects running as this
+      // user, so a session target is refused rather than silently
+      // ignored.
+      throw new AfterEffectsError(
+        "transport \"in-ae-receiver\" cannot address another login session: " +
+          "the file channel is private to this OS user, so the receiver can only " +
+          "reach an After Effects running as the same user",
+        op,
+      );
+    }
+    return new InAeReceiverTransport({
+      ...(channelDir === undefined ? {} : { channelDir }),
+      ...(instance === undefined ? {} : { expectedInstance: instance }),
+      ...(expectedAeVersion === undefined ? {} : { expectedAeVersion }),
+    });
+  }
   if (kind !== DISPATCHER_TRANSPORT_KIND) {
     throw new AfterEffectsError(
       `unknown transport selection ${JSON.stringify(kind)}; ` +
-        `supported selections are a HostTransport instance or "${DISPATCHER_TRANSPORT_KIND}"`,
+        `supported selections are a HostTransport instance, "${DISPATCHER_TRANSPORT_KIND}", ` +
+        `or "${IN_AE_RECEIVER_KIND}"`,
       op,
     );
   }

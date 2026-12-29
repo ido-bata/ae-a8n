@@ -283,6 +283,13 @@ export type HostAttestation = {
 export const DISPATCHER_TRANSPORT_KIND = "in-ae-dispatcher" as const;
 
 /**
+ * `HostTransport.kind` of the opt-in in-AE receiver transport (#728).
+ * Same reason as the dispatcher kind: capability reporting names it
+ * without importing the transport's filesystem machinery.
+ */
+export const IN_AE_RECEIVER_KIND = "in-ae-receiver" as const;
+
+/**
  * One timed sub-phase of `launch()`, kept by transports that can see inside
  * it (script invocation: process census, spawn, first pid observation).
  * Readiness instrumentation (#444) folds these into the `session.launch`
