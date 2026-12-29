@@ -1243,7 +1243,8 @@ export class AeDriver {
       phase, reason: "timeout", code: "timeout",
       detail: "readiness deadline exhausted; live host state and closure unverified",
     };
-    if (performance.now() >= deadline) return exhausted;
+    if ((cause instanceof TimeoutError && cause.method === "session.launch") ||
+        performance.now() >= deadline) return exhausted;
     try {
       const report =
         this.#bootSupervision?.report?.() ?? this.#supervision?.report() ?? null;

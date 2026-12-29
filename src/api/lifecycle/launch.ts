@@ -41,6 +41,7 @@ import {
   aeVersionFromInstallDir,
   aeVersionParts,
   DispatcherTransport,
+  isFakeDispatcher,
 } from "../../driver/dispatch/dispatcher-transport.js";
 import {
   AttachTargetError,
@@ -177,7 +178,7 @@ function requireEnv(value: unknown): Record<string, string> {
 
 export function assertHostSelection(selection: TransportSelection | undefined): void {
   if (selection === undefined || selection instanceof ScriptInvocationTransport ||
-      selection instanceof DispatcherTransport || selection === DISPATCHER_TRANSPORT_KIND ||
+      (selection instanceof DispatcherTransport && !isFakeDispatcher(selection)) || selection === DISPATCHER_TRANSPORT_KIND ||
       (typeof selection === "object" && selection !== null && selection.kind === DISPATCHER_TRANSPORT_KIND &&
        typeof (selection as Partial<HostTransport>).invoke !== "function")) {
     assertBuiltinHostAdmission();
@@ -805,7 +806,7 @@ export async function openAfterEffects(
           trace,
         });
       }
-    } else if (process.platform === "darwin" && transport instanceof DispatcherTransport) {
+    } else if (process.platform === "darwin" && transport instanceof DispatcherTransport && !isFakeDispatcher(transport)) {
       // Recorded activation provenance (#294) is the stronger evidence:
       // an owned `activateDispatcher()` delivery named the exact process
       // the dispatcher activated in — including when several AE instances

@@ -38,8 +38,10 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -52,7 +54,7 @@ import {
   writeOrStorageError,
   writeOrStorageErrorAsync,
 } from "../../platform/storage-diagnostic.js";
-import { homedir, userInfo } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -371,6 +373,70 @@ type PendingDelivery = {
   readonly dropAt: number;
 };
 
+const fakeDispatcherChannels = new WeakMap<DispatcherTransport, () => void>();
+
+export function isFakeDispatcher(transport: DispatcherTransport): boolean {
+  return fakeDispatcherChannels.has(transport);
+}
+
+/** Creates a new channel for the in-process fake host; never adopts an existing channel. */
+export function createFakeDispatcherChannel(): {
+  readonly channelDir: string;
+  connect(this: void, options: {
+    readonly hostScriptPath: string;
+    readonly heartbeatStaleMs: number;
+    readonly expectedInstance?: string;
+  }): DispatcherTransport;
+  dispose(this: void): Promise<void>;
+} {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "a8n-fake-dispatcher-"));
+  const channelDir = join(root, "channel");
+  const inbox = join(channelDir, "inbox");
+  const outbox = join(channelDir, "outbox");
+  for (const path of [channelDir, inbox, outbox]) mkdirSync(path, { mode: 0o700 });
+  const directories = [root, channelDir, inbox, outbox].map((path) => ({
+    path,
+    identity: lstatSync(path, { bigint: true }),
+  }));
+  const disconnects: Array<() => Promise<void>> = [];
+  let disposed = false;
+  const assertChannel = () => {
+    for (const { path, identity } of directories) {
+      const actual = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+      if (actual === undefined || !actual.isDirectory() || actual.isSymbolicLink() ||
+          actual.dev !== identity.dev || actual.ino !== identity.ino) {
+        throw new HostUnavailableError(`the private fake dispatcher directory was replaced: ${path}`);
+      }
+    }
+  };
+
+  return {
+    channelDir,
+    connect({ hostScriptPath, heartbeatStaleMs, expectedInstance }) {
+      if (disposed) throw new HostUnavailableError("the private fake dispatcher channel was disposed");
+      assertChannel();
+      const transport = new DispatcherTransport({
+        channelDir,
+        hostScriptPath,
+        heartbeatStaleMs,
+        ...(expectedInstance === undefined ? {} : { expectedInstance }),
+        processes: () => [],
+        appInstances: () => [],
+      });
+      fakeDispatcherChannels.set(transport, assertChannel);
+      disconnects.push(transport.disconnect.bind(transport));
+      return transport;
+    },
+    async dispose() {
+      if (disposed) return;
+      disposed = true;
+      await Promise.all(disconnects.map(disconnect => disconnect()));
+      assertChannel();
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
 export class DispatcherTransport implements HostTransport {
   readonly kind = DISPATCHER_TRANSPORT_KIND;
   /**
@@ -440,11 +506,11 @@ export class DispatcherTransport implements HostTransport {
   }
 
   get inboxDir(): string {
-    return join(this.#channelDir, "inbox");
+    return this.#inbox();
   }
 
   get outboxDir(): string {
-    return join(this.#channelDir, "outbox");
+    return this.#outbox();
   }
 
   get activateScriptPath(): string {
@@ -454,11 +520,34 @@ export class DispatcherTransport implements HostTransport {
   /* ------------------------------------------------------------ channel */
 
   #inbox(): string {
-    return this.inboxDir;
+    return join(this.#channelDir, "inbox");
   }
 
   #outbox(): string {
-    return this.outboxDir;
+    return join(this.#channelDir, "outbox");
+  }
+
+  #assertChannelAdmission(): void {
+    const fakeChannel = fakeDispatcherChannels.get(this);
+    if (fakeChannel === undefined) assertBuiltinHostAdmission();
+    else fakeChannel();
+  }
+
+  #checkFakeChannelFile(path: string): void {
+    const fakeChannel = fakeDispatcherChannels.get(this);
+    if (fakeChannel === undefined) return;
+    fakeChannel();
+    const info = lstatSync(path, { throwIfNoEntry: false });
+    if (info !== undefined && (!info.isFile() || info.nlink !== 1)) {
+      throw new HostUnavailableError(`the fake dispatcher channel refuses a linked or nonregular file: ${path}`);
+    }
+  }
+
+  #assertStartupAdmission(): void {
+    assertBuiltinHostAdmission();
+    if (isFakeDispatcher(this)) {
+      throw new HostUnavailableError("a fake dispatcher cannot activate or install a native Startup script");
+    }
   }
 
   /**
@@ -546,7 +635,7 @@ export class DispatcherTransport implements HostTransport {
    * dispatcher activated earlier keeps working across sessions.
    */
   async prepare(): Promise<void> {
-    assertBuiltinHostAdmission();
+    this.#assertChannelAdmission();
     if (this.#prepared) {
       return;
     }
@@ -571,9 +660,12 @@ export class DispatcherTransport implements HostTransport {
     // Staging is not adoption: what After Effects actually registered is
     // reported by the heartbeat and checked at launch().
     this.#stageHostScript(channel);
-    copyFileSync(join(HOST_DIR, "a8n-json.js"), join(channel, "a8n-json.js"));
+    const codec = join(channel, "a8n-json.js");
+    this.#checkFakeChannelFile(codec);
+    copyFileSync(join(HOST_DIR, "a8n-json.js"), codec);
 
     const metaPath = join(channel, CHANNEL_META);
+    this.#checkFakeChannelFile(metaPath);
     let meta: { v?: unknown; token?: unknown; createdAt?: unknown; hostScript?: unknown };
     if (!existsSync(metaPath)) {
       const token = randomBytes(32).toString("hex");
@@ -591,6 +683,7 @@ export class DispatcherTransport implements HostTransport {
     } else {
       meta = JSON.parse(await readFile(metaPath, "utf-8")) as typeof meta;
     }
+    this.#checkFakeChannelFile(metaPath);
     this.#checkPrivate(metaPath, "the channel metadata", "file");
     if (typeof meta.token !== "string" || !TOKEN_RE.test(meta.token)) {
       throw new HostUnavailableError(`invalid channel metadata at ${metaPath}`);
@@ -624,6 +717,7 @@ export class DispatcherTransport implements HostTransport {
    */
   #stageHostScript(channel: string): void {
     const target = join(channel, "a8n.js");
+    this.#checkFakeChannelFile(target);
     // Read the effective bytes once: the staged file, the recorded sha256
     // and the parsed manifest all describe the same buffer.
     let source: Buffer;
@@ -657,13 +751,16 @@ export class DispatcherTransport implements HostTransport {
       throw new Error("channel is not prepared");
     }
     const token = this.#token;
-    const contents = dispatcherActivationScript({
+    const script = dispatcherActivationScript({
       channelDir: this.#channelDir,
       token,
     });
+    const contents = isFakeDispatcher(this) ? `if ($.__a8nFakeRuntime === true) {\n${script}}\n` : script;
+    const target = join(this.#channelDir, ACTIVATE_SCRIPT);
+    this.#checkFakeChannelFile(target);
     await writeOrStorageErrorAsync(
-      this.activateScriptPath,
-      () => writeFile(this.activateScriptPath, contents, { mode: 0o600 }),
+      target,
+      () => writeFile(target, contents, { mode: 0o600 }),
       Buffer.byteLength(contents, "utf-8"),
     );
   }
@@ -685,6 +782,7 @@ export class DispatcherTransport implements HostTransport {
    * dialog may read it later, so a timed-out file is intentionally left).
    */
   async prepareActivationScript(): Promise<{ readonly path: string; readonly nonce: string }> {
+    this.#assertStartupAdmission();
     await this.prepare();
     if (this.#token === null) {
       throw new Error("channel is not prepared");
@@ -714,6 +812,7 @@ export class DispatcherTransport implements HostTransport {
    * stays — an UNKNOWN request is never deleted by the side that sent it.
    */
   #sweepChannel(): void {
+    fakeDispatcherChannels.get(this)?.();
     const now = this.#now();
     for (const dir of [this.#inbox(), this.#outbox()]) {
       if (!existsSync(dir)) {
@@ -722,6 +821,7 @@ export class DispatcherTransport implements HostTransport {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         try {
+          this.#checkFakeChannelFile(path);
           const age = now - statSync(path).mtimeMs;
           if (name.endsWith(REQUEST_SUFFIX)) {
             // A request is safe to drop only when its own deadline has passed.
@@ -755,7 +855,9 @@ export class DispatcherTransport implements HostTransport {
 
   #readHeartbeat(): DispatcherHeartbeat | null {
     try {
-      const raw = JSON.parse(readFileSync(join(this.#channelDir, STATE_FILE), "utf-8")) as Partial<DispatcherHeartbeat>;
+      const path = join(this.#channelDir, STATE_FILE);
+      this.#checkFakeChannelFile(path);
+      const raw = JSON.parse(readFileSync(path, "utf-8")) as Partial<DispatcherHeartbeat>;
       if (
         raw.v !== 1 ||
         typeof raw.token !== "string" ||
@@ -805,7 +907,9 @@ export class DispatcherTransport implements HostTransport {
   /** The token `channel.json` already holds, or null when absent/unreadable. */
   #storedToken(): string | null {
     try {
-      const meta = JSON.parse(readFileSync(join(this.#channelDir, CHANNEL_META), "utf-8")) as {
+      const path = join(this.#channelDir, CHANNEL_META);
+      this.#checkFakeChannelFile(path);
+      const meta = JSON.parse(readFileSync(path, "utf-8")) as {
         token?: unknown;
       };
       return typeof meta.token === "string" && TOKEN_RE.test(meta.token) ? meta.token : null;
@@ -1147,7 +1251,7 @@ export class DispatcherTransport implements HostTransport {
   }
 
   async invoke(entryScriptPath: string, options: InvokeOptions = {}): Promise<void> {
-    assertBuiltinHostAdmission();
+    this.#assertChannelAdmission();
     assertDispatchBudget(options);
     if (this.#closed) {
       throw new Error("dispatcher transport is closed");
@@ -1186,17 +1290,20 @@ export class DispatcherTransport implements HostTransport {
       ...(this.#boundInstance === null ? {} : { target: this.#boundInstance }),
     };
     const target = join(this.#inbox(), `${paths.id}${REQUEST_SUFFIX}`);
+    this.#checkFakeChannelFile(target);
     if (existsSync(target)) {
       throw new ScriptNotSentError(`a channel request for ${paths.id} already exists`);
     }
     const part = `${target}.part`;
+    this.#checkFakeChannelFile(part);
     const body = JSON.stringify(channelRequest);
     await writeOrStorageErrorAsync(
       part,
-      () => writeFile(part, body, { mode: 0o600 }),
+      () => writeFile(part, body, { mode: 0o600, ...(isFakeDispatcher(this) ? { flag: "wx" } : {}) }),
       Buffer.byteLength(body, "utf-8"),
     );
     try {
+      this.#checkFakeChannelFile(part);
       assertDispatchBudget(options);
       if (this.#closed || this.#inFlight !== null) {
         throw new ScriptNotSentError("dispatcher no longer available before publication");
@@ -1204,6 +1311,7 @@ export class DispatcherTransport implements HostTransport {
       this.#assertTargetCurrent();
       assertDispatchBudget(options);
     } catch (error) {
+      this.#checkFakeChannelFile(part);
       rmSync(part, { force: true });
       throw error;
     }
@@ -1234,6 +1342,12 @@ export class DispatcherTransport implements HostTransport {
       this.#stopPump();
       return;
     }
+    try {
+      fakeDispatcherChannels.get(this)?.();
+    } catch {
+      this.#stopPump();
+      return;
+    }
     const now = this.#now();
     for (const [id, pending] of this.#pending) {
       if (now > pending.dropAt) {
@@ -1252,6 +1366,7 @@ export class DispatcherTransport implements HostTransport {
       // keeps waiting (then reports UNKNOWN) rather than reading a guess.
       let envelope: { v?: unknown; id?: unknown };
       try {
+        this.#checkFakeChannelFile(channelResult);
         envelope = JSON.parse(readFileSync(channelResult, "utf-8")) as { v?: unknown; id?: unknown };
       } catch {
         continue;
@@ -1360,6 +1475,7 @@ export class DispatcherTransport implements HostTransport {
     readonly sessionAsid: number | null;
     readonly sessionUser: string | null;
   } | null {
+    if (isFakeDispatcher(this)) return null;
     // Same lazy token load `status()` does: attestation must work for a
     // transport that never ran prepare() itself.
     this.#token ??= this.#storedToken();
@@ -1520,7 +1636,7 @@ export class DispatcherTransport implements HostTransport {
    * not recognisably ours. Returns the installed path.
    */
   async installStartupScript(options: { readonly aeVersion?: string; readonly installDir?: string }): Promise<string> {
-    assertBuiltinHostAdmission();
+    this.#assertStartupAdmission();
     await this.prepare();
     const version = this.resolveAeVersion(options);
     const dir = this.startupDirFor(version);
@@ -1548,7 +1664,7 @@ export class DispatcherTransport implements HostTransport {
    * anything else at that path is left alone and reported.
    */
   uninstallStartupScript(options: { readonly aeVersion?: string; readonly installDir?: string }): string | null {
-    assertBuiltinHostAdmission();
+    this.#assertStartupAdmission();
     const version = this.resolveAeVersion(options);
     const target = join(this.startupDirFor(version), STARTUP_SCRIPT_NAME);
     if (!existsSync(target)) {

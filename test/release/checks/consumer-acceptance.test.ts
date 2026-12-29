@@ -8,8 +8,8 @@
  * `scripts/check/consumer-smoke.js` itself, which CI executes.
  */
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -133,24 +133,19 @@ describe("scripts/check/dispatcher-acceptance.js (#148)", () => {
     }
   });
 
-  it("gives the fake lane's in-process heartbeat a starvation-proof freshness budget (#472)", () => {
-    // The fake dispatcher's state.json is rewritten by a timer inside the
-    // probe process itself, so consumer-side synchronous work — the
-    // census-attributed GUI supervision monitor's Accessibility queries
-    // against whatever single real AE happens to be running — can hold
-    // the event loop past the production 10s default and read as "no
-    // fresh state.json" at the next launch. A real AE-hosted dispatcher
-    // cannot be starved this way, so the budget is a fake-lane-only
-    // override: every transport the fake lane launches must carry it,
-    // including the isolation-check launches inside runIsolationChecks.
-    expect(dispatcherScript).toContain("IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
-    expect(dispatcherScript).toContain("heartbeatStaleMs");
-    // The fake lane's own transport and the shared isolation checks both
-    // pass the budget; the real lane's call site must not.
-    const fakeCall = dispatcherScript.indexOf("heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
-    expect(fakeCall).toBeGreaterThan(-1);
-    const realCall = dispatcherScript.lastIndexOf("runIsolationChecks({");
-    expect(dispatcherScript.slice(realCall)).not.toContain("IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
+  it("uses the in-process heartbeat budget for every fake connection, not the real lane (#472)", () => {
+    const fake = dispatcherScript.slice(
+      dispatcherScript.indexOf("async function fakeLane()"),
+      dispatcherScript.indexOf("function emitResult("),
+    );
+    expect(fake).toContain("const dispatcher = (expectedInstance) => connect({");
+    expect(fake).toContain("heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
+    expect(fake).toContain("const transport = dispatcher()");
+    expect(fake).toContain("runFakeScenarios({ channelDir, app, transport, dispatcher, setPeerRunning })");
+    expect(fake).toContain("runIsolationChecks({ dispatcher, instance: boundInstance, sessionDir })");
+    const real = dispatcherScript.slice(dispatcherScript.indexOf("async function realLaneRun()"));
+    expect(real).not.toContain("IN_PROCESS_PEER_HEARTBEAT_STALE_MS");
+    expect(real).not.toContain("createFakeDispatcherChannel()");
   });
 
   it("reports a machine-readable result where blocked can never read as pass", () => {
@@ -219,27 +214,44 @@ describe("the documented real-lane procedure matches the harness (#155)", () => 
     expect(rcDoc).not.toContain("dispatcher prepare");
   });
 
-  it("--prepare-only stages activate.jsx and the host script into the given channel", () => {
-    // Behavioural contract, not just string matching: run the real lane's
-    // prepare step against a durable channel and verify the artifacts a
-    // human would activate actually land there.
+  it("--prepare-only preserves packed fake acceptance and respects native admission", () => {
     const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
     const channelDir = mkdtempSync(join(tmpdir(), "a8n-rc-channel-"));
-    const output = execFileSync(
-      process.execPath,
-      [
-        "scripts/check/dispatcher-acceptance.js",
-        "--channel-dir",
-        channelDir,
-        "--prepare-only",
-      ],
-      { cwd: repoRoot, encoding: "utf-8", timeout: 300_000 },
-    );
-    expect(output).toContain(channelDir);
-    expect(output).toContain("activate.jsx");
-    expect(output).toContain('"status":"prepared"');
-    expect(existsSync(join(channelDir, "activate.jsx"))).toBe(true);
-    expect(existsSync(join(channelDir, "a8n.js"))).toBe(true);
+    try {
+      const result = spawnSync(process.execPath, [
+        "scripts/check/dispatcher-acceptance.js", "--channel-dir", channelDir, "--prepare-only",
+      ], { cwd: repoRoot, encoding: "utf-8", timeout: 300_000 });
+      if (result.error !== undefined) throw result.error;
+      const output = result.stdout + result.stderr;
+      expect(output).toContain('"lane":"fake","status":"pass"');
+      for (const scenario of [
+        "handshake, edit, render, extension call, undeclared refusal",
+        "wrong instance pin refused",
+        "timeout is UNKNOWN and not resent",
+        "close does not quit an attached host",
+      ]) {
+        expect(output).toContain(`ok   ${scenario}`);
+      }
+
+      const refusal = process.platform === "darwin" ? "ADR-0012" : process.platform === "win32" ? "#721" : null;
+      if (refusal !== null) {
+        expect(result.status).toBe(3);
+        expect(output).toContain('"lane":"real","status":"blocked"');
+        expect(output).toContain(refusal);
+        expect(output).toContain('A8N_RESULT {"fake":"pass","real":"blocked"}');
+        expect(output).not.toContain("real lane: activate the dispatcher");
+      } else {
+        expect(result.status).toBe(0);
+        expect(output).toContain(channelDir);
+        expect(output).toContain("activate.jsx");
+        expect(output).toContain('"lane":"real","status":"prepared"');
+      }
+      for (const file of ["activate.jsx", "a8n.js", "channel.json"]) {
+        expect(existsSync(join(channelDir, file))).toBe(refusal === null);
+      }
+    } finally {
+      rmSync(channelDir, { recursive: true, force: true });
+    }
   }, 300_000);
 });
 

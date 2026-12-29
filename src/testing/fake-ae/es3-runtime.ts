@@ -403,6 +403,7 @@ export function runHostScript(
   // sibling include sees its own directory, not the caller's. Both behaviours
   // are load-bearing for the host script.
   const dollar: {
+    readonly __a8nFakeRuntime: true;
     evalFile: (target: string | FakeFile) => unknown;
     fileName: string;
     sleep: (ms: number) => void;
@@ -410,6 +411,7 @@ export function runHostScript(
     getenv: (name: string) => string | null;
     setenv: (name: string, value: string) => void;
   } = {
+    __a8nFakeRuntime: true,
     global: options.engineGlobal ?? {},
     evalFile: (target: string | FakeFile): unknown => {
       const path = typeof target === "string" ? target : target.fsName;
