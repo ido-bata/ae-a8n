@@ -47,10 +47,15 @@ export declare function judgeExpectedAddition(options: {
   expected: OracleExpectation;
 }): OracleVerdict;
 
-export declare const U4_RECEIPT_SLACK_MS: number;
+export declare const U4_REQUESTED_BUDGET_MS: number;
 
 export interface U4LegRecord {
   [key: string]: unknown;
+}
+
+export interface U4RunContext {
+  error?: { name?: string; message?: string } | null;
+  residualHostProcess?: boolean;
 }
 
 export interface U4Evaluation {
@@ -60,4 +65,5 @@ export interface U4Evaluation {
 
 export declare function evaluateU4Legs(
   legs: Record<string, U4LegRecord | undefined>,
+  run?: U4RunContext,
 ): U4Evaluation;

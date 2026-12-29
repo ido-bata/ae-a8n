@@ -7,6 +7,10 @@
  * The run8 fixture is the real measurement that exposed #687: a 3000 ms
  * budget returning at 20483 ms. Under the receipt-deadline rule it must
  * judge `fail` — the pre-fix evidence is the counterexample, not a pass.
+ * The receipt rule is strict (#682 re-audit 2): the requested budget is
+ * fixed at `U4_REQUESTED_BUDGET_MS` with no slack — 3000 ms passes, any
+ * overage fails, and missing/non-finite/negative times or a tampered
+ * `budgetMs` are refused.
  */
 
 import { readFileSync } from "node:fs";
@@ -16,7 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   evaluateU4Legs,
-  U4_RECEIPT_SLACK_MS,
+  U4_REQUESTED_BUDGET_MS,
 } from "../../scripts/realhost-oracle/judge.mjs";
 
 const RUN8_LEGS = JSON.parse(
@@ -32,8 +36,8 @@ function passingLegs(): Record<string, Record<string, unknown>> {
     "A.launch": { ownership: "owned" },
     "A.oracle.readback": { judge: "ok", reasons: [], nameCount: 1 },
     "B.timeout.return": {
-      returnedMs: 3050,
-      budgetMs: 3000,
+      returnedMs: U4_REQUESTED_BUDGET_MS,
+      budgetMs: U4_REQUESTED_BUDGET_MS,
       slowMs: 20000,
       errorName: "AfterEffectsError",
       causeName: "TimeoutError",
@@ -71,13 +75,38 @@ describe("evaluateU4Legs", () => {
     expect(result.failures.join("\n")).toContain("returnedMs=20483");
   });
 
-  it("fails when the receipt lands beyond budget plus slack", () => {
+  it("accepts a receipt exactly at the budget boundary and refuses 1ms over", () => {
+    const atBoundary = evaluateU4Legs(passingLegs());
+    expect(atBoundary.verdict).toBe("pass");
+
     const legs = passingLegs();
-    legs["B.timeout.return"]!["returnedMs"] =
-      (legs["B.timeout.return"]!["budgetMs"] as number) + U4_RECEIPT_SLACK_MS + 1;
+    legs["B.timeout.return"]!["returnedMs"] = U4_REQUESTED_BUDGET_MS + 1;
     const result = evaluateU4Legs(legs);
     expect(result.verdict).toBe("fail");
     expect(result.failures.join("\n")).toContain("receipt deadline exceeded");
+    expect(result.failures.join("\n")).toContain(
+      `returnedMs=${U4_REQUESTED_BUDGET_MS + 1}`,
+    );
+  });
+
+  it("refuses a tampered, missing, non-finite or negative budget/time", () => {
+    for (const [field, value] of [
+      ["budgetMs", U4_REQUESTED_BUDGET_MS + 1],
+      ["budgetMs", Number.NaN],
+      ["budgetMs", -1],
+      ["returnedMs", Number.POSITIVE_INFINITY],
+      ["returnedMs", -5],
+      ["returnedMs", undefined],
+    ] as const) {
+      const legs = passingLegs();
+      if (value === undefined) {
+        delete legs["B.timeout.return"]![field];
+      } else {
+        legs["B.timeout.return"]![field] = value;
+      }
+      const result = evaluateU4Legs(legs);
+      expect(result.verdict, `${field}=${String(value)}`).toBe("fail");
+    }
   });
 
   it("fails on a non-timeout error type", () => {
@@ -140,5 +169,19 @@ describe("evaluateU4Legs", () => {
     const result = evaluateU4Legs(legs);
     expect(result.verdict).toBe("fail");
     expect(result.failures.join("\n")).toContain("unknown final close");
+  });
+
+  it("fails a legs-only pass when a residual host process remains", () => {
+    const result = evaluateU4Legs(passingLegs(), { residualHostProcess: true });
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("residual");
+  });
+
+  it("fails a legs-only pass when the run recorded an error", () => {
+    const result = evaluateU4Legs(passingLegs(), {
+      error: { name: "Error", message: "census could not run" },
+    });
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("run recorded an error");
   });
 });
