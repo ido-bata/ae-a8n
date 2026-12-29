@@ -8,37 +8,36 @@ owned window through the driver's AX/snapshot machinery instead of raw
 pixels — and so that every refusal the driver reports arrives as a
 typed verdict rather than a silent workaround.
 
-**This is a provider, not a route.** Nothing in ae-a8n calls it by
-default; constructing `CuaGuiBackend` with a `CuaClient` is the opt-in.
-Whether a given operation may use it remains the admission boundary's
-(#636) and the per-class safety gates' decision, unchanged.
+**The public API discovers the CLI; it does not open an execution route.**
+The adapter stays internal. An operation still needs its own admission
+and safety checks ([ADR-0011](adr/ADR-0011.md), [ADR-0012](adr/ADR-0012.md)).
 
 ## Using it
 
 ```ts
-import { CuaGuiBackend } from "../src/cua/backend.js";
-import { CuaCliClient } from "../src/cua/client.js";
+import { diagnoseCua } from "@ido-bata/ae-a8n";
 
-const backend = new CuaGuiBackend({ client: new CuaCliClient() });
-
-const discovery = await backend.discover();   // availability + capability table
-const windows = await backend.listWindows({ pid: aePid });
-const target = await backend.resolveWindow({ pid: aePid, title: "My Comp" });
-// target.attribution is "unproven" — upgrade to "owned" only through
-// the census/attribution owner, never by assertion here.
-
-const state = await backend.windowState({ ...target.value, attribution: "owned" });
-const acted = await backend.act(target.value, {
-  kind: "click",
-  elementToken: "<snapshot_id>:N",   // must come from state.snapshotId
-});
+const result = await diagnoseCua({ timeoutMs: 3_000 });
+console.log(result.verdict, result.code, result.advertisedTools, result.nextAction);
 ```
 
-`CuaClient` is an injected port (`call(tool, args) → CuaRawResult`), so
-tests and alternative transports (the driver's MCP endpoint, a remote
-daemon) plug in without touching the contract.
+`diagnoseCua` uses the `cua-driver` command on `PATH` on macOS. It checks
+the exact evaluated CLI version, plain `status`, and the inputs
+advertised by `describe list_windows`, `describe get_window_state`, and
+`describe end_session`. No tool is called. The API takes no PID, window,
+session, ownership assertion, or binary override. It never queries or
+changes permissions or starts the daemon. `discovered / target-unverified`
+means the local CLI advertised the expected schemas and reported a
+running service; it says nothing about daemon version, permissions, or
+whether a specific window is safe to observe.
 
-## The contract, in one table
+The 1–30,000 ms budget (default 3,000 ms) covers the entire discovery.
+On timeout the API stops waiting for its CLI child, not for cleanup of
+any shared daemon or application. An expired request starts no further
+commands. A stopped service or unsupported schema is returned with a
+typed code and a next action, without falling back to a GUI operation.
+
+## Internal adapter verdicts
 
 | Situation | Verdict | Code |
 | --- | --- | --- |
@@ -67,8 +66,7 @@ surface; the table claims nothing beyond what was measured.
 
 ## Capability honesty
 
-`CUA_CAPABILITIES` (`src/cua/capabilities.ts`) is the B01 table:
-20 rows covering enumeration, AX/pixel observation, semantic
+`CUA_CAPABILITIES` (`src/cua/capabilities.ts`) covers enumeration, AX/pixel observation, semantic
 pointer/text/value/keys/hotkey/scroll/menu/frame/verify, session lifecycle,
 background launch, foreground delivery, desktop-global input, and IME
 composition. Classification:
@@ -83,8 +81,9 @@ composition. Classification:
 - `permission-required` — needs authorization this contract cannot
   grant (foreground delivery's real HID transitions, desktop-global
   input). Refuses `denied` at this layer.
-- `unsupported` / `needs-human` — no mechanism (IME composition is
-  ae-a8n's own `src/input` contract) or blocked on a human fact.
+- `unsupported` / `needs-human` — no adapter mechanism or blocked on a
+  human fact. The CLI advertises `launch_app`, but the adapter does not
+  implement it. A new-instance request does not prove ownership.
 
 `delivery_mode` is deliberately absent from `CuaAction`: foreground
 delivery cannot be requested even with `allowRestricted`, because it
@@ -97,12 +96,14 @@ is `permission-required`, not `restricted`.
   containment). Until that lane exists every row stays at
   `automated test`/`implemented` — the fake-client tests in
   `test/cua/backend.test.ts` prove the contract, not the driver.
-- **Public package export.** `src/cua/` is not yet in `package.json`
-  `exports`; it is reachable for in-repo consumers and opt-in source
-  imports. Widening the public surface is a release decision.
-- **Session-label fan-out.** The label reaches lifecycle tools only;
-  element tokens are snapshot-scoped so observe→act→verify needs no
-  named session. Cursor/recording/config session semantics are a later
-  refinement if a consumer needs them.
+- **Public window observation and action.** No target-bound public
+  execution is exposed. The 0.73.7 CLI advertises PID-scoped enumeration
+  (including modal layers) and PID/window-scoped AX and pixel reads;
+  that is not evidence that it can identify every AE dialog or isolate
+  a user window. See upstream's [observation and delivery model](https://cua.ai/docs/cua-driver/concepts/how-cua-driver-works)
+  for context, not as proof of installed-version behavior.
+- **Session isolation.** The adapter forwards an explicit label to
+  window reads and `end_session`. The latter ends just the Cua session.
+  It cannot terminate AE or establish that no processes remain.
 - **`run_steps`/`run_script` batching.** Single-tool calls only; batch
   execution is a future ticket if call latency matters.

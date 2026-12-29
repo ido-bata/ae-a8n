@@ -1019,6 +1019,7 @@ export type {
 } from "./supervision/types.js";
 
 export { A8N_VERSION } from "./version.js";
+export { diagnoseCua, type CuaDiagnosis } from "./cua/diagnosis.js";
 
 export {
   READINESS_STAGES,

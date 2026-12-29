@@ -93,7 +93,7 @@ export const CUA_CAPABILITY_IDS = [
   "state-verify",
   /** Session lifecycle labels (start/end/get/list). */
   "session-lifecycle",
-  /** Background app launch that never fronts the target. */
+  /** CLI background app launch; not implemented by the adapter. */
   "launch-background",
   /** Foreground delivery — real HID transitions, window raising. */
   "foreground-delivery",
@@ -110,7 +110,7 @@ export type CuaCapability = {
   readonly id: CuaCapabilityId;
   readonly support: CuaSupport;
   readonly verification: CuaVerification;
-  /** The cua-driver tools backing the row; empty when unsupported. */
+  /** CLI tools relevant to the row; support indicates what the adapter maps. */
   readonly tools: readonly string[];
   /** TCC permission the mechanism needs, when any. */
   readonly permission: "accessibility" | "screen-recording" | "automation" | "none";

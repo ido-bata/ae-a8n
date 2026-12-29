@@ -53,7 +53,7 @@ describe("probeCuaDriver", () => {
     const { exec, seen } = fakeExec((argv) => {
       if (argv[0] === "--version") return { stdout: "cua-driver 0.73.7\n", stderr: "" };
       if (argv[0] === "status") {
-        return { stdout: JSON.stringify({ daemon_running: true }), stderr: "" };
+        return { stdout: "Cua Driver daemon is running\n  socket: /tmp/cua-driver.sock\n  pid: 123\n", stderr: "" };
       }
       if (argv[0] === "permissions") {
         return {
@@ -63,7 +63,7 @@ describe("probeCuaDriver", () => {
       }
       return { stdout: "", stderr: "" };
     });
-    const discovery = await probeCuaDriver({ bin: "cua-driver", exec });
+    const discovery = await probeCuaDriver({ bin: "cua-driver", exec, permissions: true });
     expect(discovery).toMatchObject({
       available: true,
       version: "cua-driver 0.73.7",
@@ -72,13 +72,13 @@ describe("probeCuaDriver", () => {
       screenRecording: false,
       detail: null,
     });
-    expect(seen.map((call) => call.args[0])).toEqual(["--version", "status", "permissions"]);
+    expect(seen.map((call) => call.args)).toEqual([["--version"], ["status"], ["permissions", "status", "--json"]]);
   });
 
   it("leaves unanswerable fields null instead of guessing", async () => {
     const { exec } = fakeExec((argv) => {
       if (argv[0] === "--version") return { stdout: "cua-driver 0.73.7\n", stderr: "" };
-      if (argv[0] === "status") return { stdout: "not json", stderr: "" };
+      if (argv[0] === "status") return { stdout: "Cua Driver daemon is running\n", stderr: "" };
       return Object.assign(new Error("no perms"), { code: 1 });
     });
     const discovery = await probeCuaDriver({ bin: "cua-driver", exec });
@@ -86,6 +86,17 @@ describe("probeCuaDriver", () => {
     expect(discovery.daemonRunning).toBeNull();
     expect(discovery.accessibility).toBeNull();
     expect(discovery.screenRecording).toBeNull();
+  });
+
+  it("does not query permissions for a stopped daemon even when requested", async () => {
+    const { exec, seen } = fakeExec((argv) => ({
+      stdout: argv[0] === "--version" ? "cua-driver 0.73.7\n" : "Cua Driver daemon is not running\n",
+      stderr: "",
+    }));
+    await expect(probeCuaDriver({ exec, permissions: true })).resolves.toMatchObject({
+      daemonRunning: false, accessibility: null, screenRecording: null,
+    });
+    expect(seen.map((call) => call.args)).toEqual([["--version"], ["status"]]);
   });
 });
 
