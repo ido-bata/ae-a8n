@@ -625,15 +625,13 @@ function watchInvoke<T extends "blocked" | "gone">(
 // Leave time for the mandatory settlement write and caller notification.
 // Never spend the entire budget on the host, even when it ignores abort.
 export function waitCutoff(start: number, budget: number): number {
-  // A loaded Windows runner can lose two scheduler ticks before settlement.
-  const reserve = process.platform === "win32" ? 50 : 10;
-  return start + budget - Math.min(reserve, budget / 50);
+  return start + budget - Math.min(10, budget / 50);
 }
 
 export function armInvocation(cutoff: number, expire: () => void): () => void {
-  // Windows timers can wake a full scheduler tick late. Yield to I/O in the
-  // last tick rather than rounding another timeout up or blocking the loop.
-  const lead = process.platform === "win32" ? 16 : 1;
+  // Wake before a loaded Windows timer can lose multiple scheduler ticks.
+  // The monotonic recheck keeps the full dispatch window available.
+  const lead = process.platform === "win32" ? 50 : 1;
   let pending: NodeJS.Immediate | undefined;
   const check = () => {
     if (performance.now() >= cutoff) expire();
