@@ -108,7 +108,8 @@ function writeResult(id: string, result: ResultEnvelope): void {
 }
 
 function launchFake(): Promise<AfterEffects> {
-  return AfterEffects.launch({ transport, sessionRoot, timeoutMs: 250, quitTimeoutMs: 250 });
+  // These tests assert dispatch ordering, not latency. Allow for filesystem staging.
+  return AfterEffects.launch({ transport, sessionRoot, timeoutMs: 1_000, quitTimeoutMs: 250 });
 }
 
 async function expectFollowupsHeld(ae: AfterEffects, project: Project, id: string): Promise<void> {
@@ -148,12 +149,14 @@ async function timedOutCall(driver: AeDriver): Promise<{ id: string; error: Time
 }
 
 describe("same-generation timed-out gate (#693)", () => {
-  it.each(FOREIGN_RESULTS)("times out at response with a foreign envelope (ok=$ok)", async (foreign) => {
+  it.each(FOREIGN_RESULTS)("times out at response with a foreign envelope (ok=$ok)", { timeout: 10_000 }, async (foreign) => {
     const ae = await launchFake();
     const project = await ae.project();
+    const before = transport.sends.length;
     transport.armHang(foreign);
 
     const error = await project.info().catch((caught: unknown) => caught);
+    expect(transport.sends).toHaveLength(before + 1);
     const id = transport.sends.at(-1)!;
     expect(error).toBeInstanceOf(AfterEffectsError);
     expect(error).toMatchObject({
@@ -174,11 +177,13 @@ describe("same-generation timed-out gate (#693)", () => {
     await expectFollowupsHeld(ae, project, id);
   });
 
-  it.each(FOREIGN_RESULTS)("refuses follow-ups on a late foreign envelope (ok=$ok)", async (foreign) => {
+  it.each(FOREIGN_RESULTS)("refuses follow-ups on a late foreign envelope (ok=$ok)", { timeout: 10_000 }, async (foreign) => {
     const ae = await launchFake();
     const project = await ae.project();
+    const before = transport.sends.length;
     transport.armHang();
     await expect(project.info()).rejects.toMatchObject({ cause: expect.any(TimeoutError) });
+    expect(transport.sends).toHaveLength(before + 1);
     const id = transport.sends.at(-1)!;
 
     writeResult(id, foreign);
