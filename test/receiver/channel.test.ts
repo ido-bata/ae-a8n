@@ -56,8 +56,11 @@ describe("prepareReceiverChannel", () => {
     expect(prepared.channel).toMatch(/^rc[0-9a-f]{16}$/);
     expect(prepared.token).toMatch(/^[0-9a-f]{64}$/);
 
-    for (const dir of [root, prepared.inbox, prepared.outbox]) {
-      expect(statSync(dir).mode & 0o777).toBe(0o700);
+    if (process.platform !== "win32") {
+      // POSIX mode bits; Windows privacy is the icacls verdict instead.
+      for (const dir of [root, prepared.inbox, prepared.outbox]) {
+        expect(statSync(dir).mode & 0o777).toBe(0o700);
+      }
     }
     const meta = readReceiverChannelMeta(root);
     expect(meta?.channel).toBe(prepared.channel);
@@ -79,7 +82,9 @@ describe("prepareReceiverChannel", () => {
     );
   });
 
-  it("refuses a channel root that is group/other accessible", () => {
+  it.skipIf(process.platform === "win32")(
+    "refuses a channel root that is group/other accessible",
+    () => {
     const root = tmpDir("a8n-rx-chan-");
     mkdirSync(join(root, "inbox"), { recursive: true });
     chmodSync(root, 0o755);
@@ -142,7 +147,9 @@ describe("job publish and status", () => {
     const prepared = prepareReceiverChannel(root);
     const jobPath = receiverJobPath(prepared, "req-1");
     publishReceiverJob(prepared, "req-1", { v: 1, id: "req-1" });
-    expect(statSync(jobPath).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") {
+      expect(statSync(jobPath).mode & 0o777).toBe(0o600);
+    }
     expect(JSON.parse(readFileSync(jobPath, "utf-8"))).toMatchObject({ id: "req-1" });
     expect(() => publishReceiverJob(prepared, "req-1", { v: 1 })).toThrow(/already exists/);
   });
