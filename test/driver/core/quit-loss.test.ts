@@ -95,9 +95,13 @@ function makeDriver(
     transport,
     sessionRoot,
     trace,
-    defaultTimeoutMs: 80,
-    quitTimeoutMs: 80,
-    recoveryGraceMs: 200,
+    // Budgets sit far above Windows pre-send jitter (~100s of ms under
+    // CI load, #684): the hung invoke must be dispatched before the
+    // budget expires or the test observes ScriptNotSentError instead of
+    // the quit-loss path it exists to pin.
+    defaultTimeoutMs: 800,
+    quitTimeoutMs: 800,
+    recoveryGraceMs: 1_500,
     ...(recovery === undefined ? {} : { recovery }),
   });
 }
