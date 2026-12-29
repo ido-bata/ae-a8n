@@ -38,7 +38,7 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertOracleAdmission, assertOracleQualification } from "./admission.mjs";
 import { runProbe } from "./probe.mjs";
-import { judgeExpectedAddition, evaluateU4Legs, U4_RECEIPT_SLACK_MS } from "./judge.mjs";
+import { judgeExpectedAddition, evaluateU4Legs, U4_REQUESTED_BUDGET_MS } from "./judge.mjs";
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -207,9 +207,13 @@ const pendingFor = (root) => {
 };
 
 // Sessions the run opened, closed on every exit path — a failed leg
-// must not leave a real After Effects running.
+// must not leave a real After Effects running. Sessions whose quit was
+// already attempted but never proven are in `quitUnverified`: the
+// finally cleanup must NOT re-send that quit (#682 re-audit 1).
 const openSessions = [];
+const quitUnverified = new WeakSet();
 const closeQuietly = async (ae) => {
+  if (quitUnverified.has(ae)) return;
   try {
     await ae.close({ unsavedChanges: "discard" });
   } catch { /* already gone or never owned */ }
@@ -218,40 +222,86 @@ const closeQuietly = async (ae) => {
 // OS-level census for the .app's main executable — independent of the
 // bridge and of the probe (a DoScriptFile against a non-running app
 // would LAUNCH it, so absence can never be probed that way). Used to
-// verify host-gone when close() cannot prove it itself.
+// verify host-gone when close() cannot prove it itself. The pgrep child
+// itself is bounded: a wedged census resolves "not gone" rather than
+// hanging the run (#682 re-audit 2).
 const hostExecutable = join(APP_PATH, "Contents", "MacOS", "After Effects");
+const CENSUS_TIMEOUT_MS = 10_000;
 const hostGone = () =>
   new Promise((resolve) => {
     const child = spawn("pgrep", ["-f", hostExecutable], { stdio: "ignore" });
-    child.on("close", (code) => resolve(code === 1));
-    child.on("error", () => resolve(false));
+    const killer = setTimeout(() => {
+      try {
+        child.kill("SIGKILL");
+      } catch { /* already exited */ }
+    }, CENSUS_TIMEOUT_MS);
+    killer.unref();
+    child.on("close", (code) => {
+      clearTimeout(killer);
+      resolve(code === 1);
+    });
+    child.on("error", () => {
+      clearTimeout(killer);
+      resolve(false);
+    });
   });
 
 // close() can fail AFTER app.quit was already delivered: the host exits
 // before the quit ack lands and supervision quarantines the session
 // (#686, observed on real host in run6/run7). The driver now marks that
-// shape with `quitLoss` — still an error, never a success. This lane
-// syncs with that contract: an unverified close is recorded with its
-// evidence (quitLoss + OS census) and returns false — the caller must
-// not issue the next leg, and the run cannot pass. A still-running
-// unidentified host additionally fails outright.
+// shape with `quitLoss` — still an error, never a success.
+//
+// A resolved CloseResult is not proof either (#682 re-audit 1):
+// `driver.stop` answers `quit:false` for a target mismatch, an unowned
+// host or an already-closed session, and even `quit:true` is the
+// driver's own claim. "closed" therefore requires ALL of: no throw,
+// `result.quit === true`, and the independent OS census finding no host
+// process. Anything less is `unverified` — recorded with its evidence
+// (close result or error + quitLoss + census) and returning false so
+// the caller issues zero next legs. A still-running unidentified host
+// throws outright. Once a close was attempted without proof, the
+// session joins `quitUnverified` and cleanup never re-sends the quit.
 const closeSession = async (ae, legId) => {
+  let result = null;
+  let thrown = null;
   try {
-    await ae.close({ unsavedChanges: "discard" });
-    leg(legId, { closeOutcome: "closed" });
-    return true;
+    result = await ae.close({ unsavedChanges: "discard" });
   } catch (error) {
-    const quitLoss = error?.quitLoss ?? error?.cause?.quitLoss ?? null;
-    const gone = quitLoss?.target === "gone" ? true : await hostGone();
-    leg(legId, {
-      closeOutcome: "unverified",
-      closeError: { name: error?.name, message: String(error?.message ?? error).slice(0, 300) },
-      quitLoss,
-      hostGoneAfterClose: gone,
-    });
-    if (!gone) throw error;
-    return false;
+    thrown = error;
   }
+  const quitLoss = thrown?.quitLoss ?? thrown?.cause?.quitLoss ?? null;
+  const gone = await hostGone();
+  const closed = thrown === null && result?.quit === true && gone === true;
+  leg(legId, {
+    closeOutcome: closed ? "closed" : "unverified",
+    ...(thrown === null
+      ? {
+          closeResult: {
+            quit: result?.quit ?? null,
+            ownership: result?.ownership?.kind ?? null,
+            reason: result?.reason ?? null,
+          },
+        }
+      : {
+          closeError: {
+            name: thrown?.name,
+            message: String(thrown?.message ?? thrown).slice(0, 300),
+          },
+          quitLoss,
+        }),
+    hostGoneAfterClose: gone,
+  });
+  if (closed) return true;
+  quitUnverified.add(ae);
+  if (!gone) {
+    throw (
+      thrown ??
+      new Error(
+        `close resolved but the host is still running (quit=${result?.quit ?? "?"})`,
+      )
+    );
+  }
+  return false;
 };
 
 try {
@@ -265,8 +315,15 @@ try {
     timeoutMs: 30_000,
     readinessTimeoutMs: 180_000,
   });
-  leg("A.launch", { ownership: aeA.ownership()?.kind ?? null });
   openSessions.push(aeA);
+
+  // Ownership is a precondition for every operation (#682 re-audit 1):
+  // an unowned session is never operated on — stop before the first call.
+  const ownershipA = aeA.ownership()?.kind ?? null;
+  leg("A.launch", { ownership: ownershipA });
+  if (ownershipA !== "owned") {
+    throw new Error(`A launch did not establish ownership (${ownershipA}) — refusing to operate`);
+  }
 
   const projectA = await aeA.project();
   const infoA = await projectA.info();
@@ -291,7 +348,7 @@ try {
     leg("B", { verdict: "skipped", reason: "no --host-script: u4.slowComp injection unavailable" });
   } else {
     const slowMs = 20_000;
-    const budgetMs = 3_000;
+    const budgetMs = U4_REQUESTED_BUDGET_MS;
     // Dispatch-count evidence: result files already in the outbox before
     // the call are not this operation's; only files appearing inside the
     // leg window count toward exactly-once.
@@ -398,10 +455,12 @@ try {
       matchedResults.length === 1 &&
       matchedResults[0].landedAtMs !== null &&
       matchedResults[0].landedAtMs > bStartEpochMs + budgetMs;
-    // The caller-visible receipt is part of the verdict (#687): the
-    // budget plus scheduling slack only — recovery grace and diagnostics
-    // are never billed to the caller.
-    const receiptOk = returnedMs <= budgetMs + U4_RECEIPT_SLACK_MS;
+    // The caller-visible receipt is part of the verdict (#687, #682
+    // re-audit 2): the fixed requested budget, no slack — recovery grace
+    // and diagnostics are never billed to the caller, and any overage
+    // fails. The judge re-checks the same rule on the recorded leg.
+    const receiptOk =
+      Number.isFinite(returnedMs) && returnedMs >= 0 && returnedMs <= budgetMs;
     if (
       judgeB.verdict !== "ok" ||
       timedOutRequestId === null ||
@@ -411,7 +470,7 @@ try {
       throw new Error(
         `B oracle refused: judge=${judgeB.verdict} (${judgeB.reasons.join("; ")}), ` +
           `timedOutRequestId=${timedOutRequestId}, matchedResults=${matchedResults.length}, ` +
-          `lateConfirmed=${lateConfirmed}, returnedMs=${returnedMs} (budget ${budgetMs}+${U4_RECEIPT_SLACK_MS})`,
+          `lateConfirmed=${lateConfirmed}, returnedMs=${returnedMs} (budget ${budgetMs})`,
       );
     }
   }
@@ -436,6 +495,10 @@ try {
   });
   leg("C.launch", { ownership: aeC.ownership()?.kind ?? null });
   openSessions.push(aeC);
+  const ownershipC = aeC.ownership()?.kind ?? null;
+  if (ownershipC !== "owned") {
+    throw new Error(`C launch did not establish ownership (${ownershipC}) — refusing to operate`);
+  }
 
   const projectC = await aeC.project();
   const s3 = await probe("s3-fresh-baseline");
@@ -458,7 +521,6 @@ try {
     throw new Error("C.close-c unverified: the final close is unknown, no pass");
   }
 } catch (error) {
-  report.verdict = "fail";
   report.error = { name: error?.name, message: String(error?.message ?? error).slice(0, 500) };
   console.error("FAILED:", report.error);
 } finally {
@@ -467,14 +529,19 @@ try {
   }
   // Honest residual disclosure: if any session could not prove its host
   // gone, say so in the report rather than killing an unidentified
-  // process or claiming a clean exit.
+  // process or claiming a clean exit. The bounded census resolves
+  // "not gone" on spawn failure or timeout — never hangs the run.
   if (!(await hostGone())) {
     report.residualHostProcess = true;
   }
-  // The verdict is computed from the recorded legs by the same pure
-  // evaluator the unit tests replay — never asserted inline, so a saved
-  // report re-judges identically (#682 re-audit).
-  const evaluation = evaluateU4Legs(report.legs);
+  // The verdict is computed from the recorded legs AND the run context
+  // — a recorded error or a residual host process fails the run even
+  // when every leg passed (#682 re-audit 2). The same pure evaluator
+  // re-judges a saved report identically.
+  const evaluation = evaluateU4Legs(report.legs, {
+    error: report.error,
+    residualHostProcess: report.residualHostProcess === true,
+  });
   report.verdict = evaluation.verdict;
   if (evaluation.failures.length > 0) {
     report.verdictFailures = evaluation.failures;
@@ -490,4 +557,7 @@ try {
   const out = join(WORK, "u4-report.json");
   writeFileSync(out, JSON.stringify(report, null, 2));
   console.log(`report -> ${out} (${report.verdict})`);
+  // The CLI's exit status is the report's verdict — never a silent 0 on
+  // a failed run (#682 re-audit 2).
+  process.exitCode = report.verdict === "pass" ? 0 : 1;
 }

@@ -153,13 +153,15 @@ export function judgeExpectedAddition({ before, after, priorSnapshots = [], expe
 }
 
 /**
- * Receipt-deadline slack for the B leg (#687): the caller-visible return
- * must land at the budget deadline plus only scheduling slack — the
+ * The B-leg budget the scenario requests (#687, #682 re-audit 2). The
+ * caller-visible receipt must land at or before this deadline — measured
+ * on the monotonic clock from call start — with no scheduling slack:
  * post-timeout recovery grace and diagnostics are driver-internal and
- * must never be billed to the caller. 500ms covers timer granularity and
- * host jitter; anything beyond it is an overrun, not a pass.
+ * never billed to the caller, and any overage is a failure, not a pass.
+ * A recorded `budgetMs` that differs from this constant is budget
+ * tampering and is refused outright.
  */
-export const U4_RECEIPT_SLACK_MS = 500;
+export const U4_REQUESTED_BUDGET_MS = 3000;
 
 /**
  * Whole-run verdict over the recorded `legs` object (#682 re-audit).
@@ -169,8 +171,11 @@ export const U4_RECEIPT_SLACK_MS = 500;
  *
  * A pass requires ALL of:
  *  - A: owned launch, oracle readback `ok` with exactly one expected comp
- *  - B: caller-visible receipt within `budgetMs + U4_RECEIPT_SLACK_MS`
- *    measured on the monotonic clock from call start; the failure is a
+ *  - B: caller-visible receipt within the requested budget
+ *    (`U4_REQUESTED_BUDGET_MS`, no slack) measured on the monotonic
+ *    clock from call start; missing, non-finite or negative times and a
+ *    `budgetMs` that differs from the requested budget are refused; the
+ *    failure is a
  *    TimeoutError somewhere in the cause chain (type mismatch fails);
  *    the timed-out request id is non-null and present in `pending` with
  *    an unresolved state (`timed-out`/`unknown` — never settled);
@@ -181,10 +186,17 @@ export const U4_RECEIPT_SLACK_MS = 500;
  *    an `unverified` close means zero C issuance and therefore fail;
  *    the fresh launch is owned, its oracle readback is `ok`, and the
  *    final close is `closed` (an unknown final close is never a pass)
+ *  - run context (#682 re-audit 2): no recorded run error and no
+ *    residual host process after cleanup — a legs-only pass cannot
+ *    override either
+ *
+ * `run` is the optional second argument: `{ error, residualHostProcess }`
+ * as recorded by the scenario's catch/finally. It is data, not a code
+ * path — a saved report replays the same judgment.
  *
  * Returns `{ verdict: "pass" | "fail", failures: string[] }`.
  */
-export function evaluateU4Legs(legs) {
+export function evaluateU4Legs(legs, run = {}) {
   const failures = [];
   const at = (id) => legs[id];
 
@@ -201,12 +213,29 @@ export function evaluateU4Legs(legs) {
   if (ret === undefined) {
     failures.push("B.timeout.return missing — the bounded-call leg never recorded");
   } else {
-    if (typeof ret.returnedMs !== "number" || typeof ret.budgetMs !== "number") {
-      failures.push("B.timeout.return lacks numeric returnedMs/budgetMs");
-    } else if (ret.returnedMs > ret.budgetMs + U4_RECEIPT_SLACK_MS) {
+    const returnedOk =
+      typeof ret.returnedMs === "number" &&
+      Number.isFinite(ret.returnedMs) &&
+      ret.returnedMs >= 0;
+    const budgetOk =
+      typeof ret.budgetMs === "number" &&
+      Number.isFinite(ret.budgetMs) &&
+      ret.budgetMs >= 0;
+    if (!returnedOk || !budgetOk) {
       failures.push(
-        `B receipt deadline exceeded: returnedMs=${ret.returnedMs} > budgetMs=${ret.budgetMs}+${U4_RECEIPT_SLACK_MS}`,
+        `B.timeout.return lacks finite non-negative times (returnedMs=${JSON.stringify(ret.returnedMs)}, budgetMs=${JSON.stringify(ret.budgetMs)})`,
       );
+    } else {
+      if (ret.budgetMs !== U4_REQUESTED_BUDGET_MS) {
+        failures.push(
+          `B budgetMs=${ret.budgetMs} is not the requested ${U4_REQUESTED_BUDGET_MS} — budget tampering refused`,
+        );
+      }
+      if (ret.returnedMs > ret.budgetMs) {
+        failures.push(
+          `B receipt deadline exceeded: returnedMs=${ret.returnedMs} > budgetMs=${ret.budgetMs}`,
+        );
+      }
     }
     const isTimeout =
       ret.errorName === "TimeoutError" || ret.causeName === "TimeoutError";
@@ -278,6 +307,19 @@ export function evaluateU4Legs(legs) {
     failures.push(
       `C.close-c outcome is ${JSON.stringify(closeC?.closeOutcome ?? null)} — an unknown final close is never a pass`,
     );
+  }
+
+  // Run context: a legs-only pass cannot override a recorded run error
+  // or a residual host process found by the cleanup census (#682
+  // re-audit 2 — all-legs-pass + residual, census failure and exception
+  // are each counterexamples).
+  if (run.error !== undefined && run.error !== null) {
+    failures.push(
+      `run recorded an error: ${run.error?.name ?? "Error"}: ${String(run.error?.message ?? run.error).slice(0, 200)}`,
+    );
+  }
+  if (run.residualHostProcess === true) {
+    failures.push("host process still present after cleanup census — residual resource");
   }
 
   return { verdict: failures.length === 0 ? "pass" : "fail", failures };
