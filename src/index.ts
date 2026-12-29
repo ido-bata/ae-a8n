@@ -1020,6 +1020,7 @@ export type {
 
 export { A8N_VERSION } from "./version.js";
 export { diagnoseCua, type CuaDiagnosis } from "./cua/diagnosis.js";
+export { diagnoseCuaModal, type CuaModalDiagnosis, type CuaModalTarget } from "./cua/modal.js";
 
 export {
   READINESS_STAGES,

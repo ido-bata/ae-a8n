@@ -175,6 +175,19 @@ function scriptErrorFields(window: DialogWindow): Record<string, string | number
   };
 }
 
+function isDiskCacheCapacityNotice(window: DialogWindow): boolean {
+  const body = window.texts.join(" ").replace(/\s+/gu, " ");
+  const text = `${window.title} ${body}`;
+  if (/\b(?:ENOSPC|EDQUOT|disk[ -]full)\b/iu.test(text) ||
+      /(?:(?:failed|unable) to |cannot |could not )(?:write|save)|(?:write|writing|save|saving) (?:has |had )?failed|(?:write|writing|save) (?:error|failure)/iu.test(text) ||
+      /書き込み(?:に失敗|エラー)|書き込めません|保存(?:に失敗|できませんでした)/u.test(text)) {
+    return false;
+  }
+  return /\bdisk[ -]cache usage is high\s*(?:[.!?]|$)/iu.test(body) ||
+    /\bdrive (?:that )?(?:contains|containing) (?:the )?disk[ -]cache folder (?:does not have|doesn't have|has insufficient|has no) (?:enough )?free space\b[^.!?]*(?:specified|configured|preferences)/iu.test(body) ||
+    /ディスクキャッシュフォルダーが存在するドライブには、\s*環境設定で指定されている容量をすべて保存できるだけの空き容量がありません/u.test(body);
+}
+
 /**
  * The registry. Order is match precedence: the first entry whose `matches`
  * accepts a window names it, so specific classes precede broader ones.
@@ -472,28 +485,23 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
     button: null,
     pressPolicy:
       "AE's disk-cache notice is an informational warning, not a decision: it is " +
-      "named and reported so a run can tell it apart from an unmeasured 警告 " +
-      "(which quarantines as unknown). Its body text was never captured, so the " +
-      "matcher requires explicit disk-cache wording. A cache-capacity notice " +
-      "and an actual disk-full condition are different problems — this class " +
-      "presses nothing either way, and disk-full stays a write/launch " +
+      "reported only when the body names a disk-cache capacity notice. A title " +
+      "or a cache reference alone is not enough. The class presses nothing, " +
+      "and actual disk-full stays a write/launch " +
       "diagnostic rather than a dialog answer (#693)",
     evidence: {
       level: "policy",
       platform: "macOS",
-      aeVersion: "27.0x78",
-      observedAt: "2026-12-29",
+      aeVersion: null,
+      observedAt: null,
       source:
-        "issue #682 real-host U4 runs (verify-clone AE; ad-hoc AX dismissal, body text not captured)",
+        "issue #682 U4 title record; issue #722 comment 8190303942 (manual transcription from a separate saved PNG)",
       detail:
-        "Observed once per session on the verify-clone AE 2027 as a 警告-titled " +
-        "dialog dismissed through AX during the #682 oracle runs. Only the " +
-        "title was recorded — the body was never captured — so this class " +
-        "matches only windows whose text explicitly names the disk cache. " +
-        "Registered report-only: named and reported, never pressed.",
+        "The #682 record supplies only the title 警告. The separate #722 PNG " +
+        "supplies capacity-warning wording, not a captured AX tree or a verified " +
+        "target or delivery route. That evidence supports reporting only.",
     },
-    matches: (window) =>
-      /disk[ -]?cache|ディスクキャッシュ/iu.test(windowText(window)),
+    matches: isDiskCacheCapacityNotice,
   },
   {
     name: "after-effects-startup-directory-warning",

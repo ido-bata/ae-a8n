@@ -8,7 +8,8 @@ owned window through the driver's AX/snapshot machinery instead of raw
 pixels — and so that every refusal the driver reports arrives as a
 typed verdict rather than a silent workaround.
 
-**The public API discovers the CLI; it does not open an execution route.**
+**The public API discovers the CLI and classifies saved evidence offline.
+It does not open an execution route.**
 The adapter stays internal. An operation still needs its own admission
 and safety checks ([ADR-0011](adr/ADR-0011.md), [ADR-0012](adr/ADR-0012.md)).
 
@@ -36,6 +37,41 @@ On timeout the API stops waiting for its CLI child, not for cleanup of
 any shared daemon or application. An expired request starts no further
 commands. A stopped service or unsupported schema is returned with a
 typed code and a next action, without falling back to a GUI operation.
+
+## Classify a saved modal offline
+
+```ts
+import { diagnoseCuaModal, type CuaModalTarget } from "@ido-bata/ae-a8n";
+
+function reviewSavedModal(expected: CuaModalTarget, capture: unknown) {
+  const { status, dialogClass, action, nextAction } = diagnoseCuaModal(expected, capture);
+  console.log(status, dialogClass, action, nextAction);
+}
+```
+
+Supply the expected PID, window ID, launch generation and snapshot ID
+from an independent record. The package-defined capture envelope has
+`generation`, `window: { pid, window_id, title, kind: "dialog" }` and
+`state`. The saved `state` must carry `pid`, `window_id`, `snapshot_id`,
+`elements_complete: true`, `truncated: false`, and `elements` and
+`observations` arrays. This is an offline input contract, not a claim that
+the installed driver returns this shape. Do not fill in missing identity
+or completeness fields. Any `element_token` must have the form
+`<snapshot_id>:<integer>` and name the expected snapshot.
+Mismatched identities, partial or degraded
+captures, and missing static text are not classified. Only `AXStaticText`
+values or labels contribute to the body; buttons, editable fields,
+markdown, and images do not.
+
+The [#722 PNG transcript](https://github.com/ido-bata/ae-a8n/issues/722#issuecomment-8190303942)
+supports the wording for a report-only disk-cache capacity notice. The
+separate #682 record supplies only the title. Neither establishes a Cua AX
+capture, an independently bound live target, or a delivery route.
+`cache-warning` does not indicate a failed write; actual ENOSPC or EDQUOT
+is reported by the storage diagnostic. Other classifiable bodies remain
+`unknown-dialog` (`A8N-SEC-001`). The diagnostic always returns `hold`: it
+does not contact Cua or AE, grant input, clear the #693 pending-request
+hold, release a claim, or authorize replay or recovery.
 
 ## Internal adapter verdicts
 
