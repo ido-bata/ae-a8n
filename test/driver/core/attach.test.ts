@@ -442,7 +442,12 @@ describe("AfterEffects.attach", () => {
     if (process.platform !== "win32") {
       expect(trace).toContain("interactive session could not be measured");
     }
-  });
+    // On a Windows runner the win32 seam pays one real
+    // `measureWindowsSessionId()` PowerShell spawn, whose own timeout is
+    // 5 s — the whole default test budget. Under runner load the spawn
+    // plus the attach census can exceed it, so this test gets headroom
+    // above the measurement bound rather than a faster fake.
+  }, 20_000);
 
   it("flushes queued trace writes before a failed attach returns (#680)", async () => {
     // Trace writes are asynchronous; a caller that removes the session
