@@ -20,6 +20,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { assertOracleAdmission, assertOracleQualification } from "./admission.mjs";
 
 /**
@@ -112,7 +113,8 @@ export function renderProbeJsx(outPath) {
  * — the env listing selects the target but cannot qualify the run.
  * `env` is injectable for tests; production callers leave it unset.
  */
-export async function runProbe({ appPath, workDir, timeoutMs = 60_000, env }) {
+export async function runProbe({ appPath, workDir, timeoutMs = 60_000, deadline, env }) {
+  const cutoff = Math.min(deadline ?? Infinity, performance.now() + timeoutMs);
   if (typeof appPath !== "string" || appPath.length === 0) {
     throw new Error("runProbe: appPath is required");
   }
@@ -128,6 +130,7 @@ export async function runProbe({ appPath, workDir, timeoutMs = 60_000, env }) {
     appPath,
     jsxPath,
   ];
+  if (!(performance.now() < cutoff)) throw new Error("oracle probe expired before dispatch");
   const child = spawn("osascript", args, { stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
   child.stderr.on("data", (chunk) => {
@@ -137,7 +140,7 @@ export async function runProbe({ appPath, workDir, timeoutMs = 60_000, env }) {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       resolve({ code: null, timedOut: true });
-    }, timeoutMs);
+    }, Math.max(0, cutoff - performance.now()));
     child.on("close", (code) => {
       clearTimeout(timer);
       resolve({ code, timedOut: false });
@@ -152,24 +155,23 @@ export async function runProbe({ appPath, workDir, timeoutMs = 60_000, env }) {
   }
   if (exit.timedOut === true || exit.code !== 0) {
     throw new Error(
-      `oracle probe failed: osascript ${exit.timedOut === true ? `timed out after ${timeoutMs}ms` : `exited ${exit.code}`}` +
+      `oracle probe failed: osascript ${exit.timedOut === true ? "timed out" : `exited ${exit.code}`}` +
         (stderr.length > 0 ? `: ${stderr.trim()}` : ""),
     );
   }
 
-  const deadline = Date.now() + 10_000;
-  for (;;) {
+  const readUntil = Math.min(cutoff, performance.now() + 10_000);
+  while (performance.now() < readUntil) {
     if (existsSync(outPath)) {
       try {
         const snapshot = JSON.parse(readFileSync(outPath, "utf8"));
-        return { ...snapshot, receivedAtMs: Date.now() };
+        if (performance.now() < readUntil) return { ...snapshot, receivedAtMs: Date.now() };
       } catch {
         // partial write — the host publishes directly, so retry briefly
       }
     }
-    if (Date.now() >= deadline) {
-      throw new Error(`oracle probe produced no observation at ${outPath}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const remaining = readUntil - performance.now();
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(100, remaining)));
   }
+  throw new Error(`oracle probe produced no timely observation at ${outPath}`);
 }
