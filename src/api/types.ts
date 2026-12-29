@@ -7,10 +7,13 @@
  */
 
 import type { DiagnosticCode } from "../doctor/diagnostics.js";
+import type { AeDriver } from "../driver/core.js";
 import type { ExpectedModalSpec } from "../driver/recover/expected-modals.js";
 import type { GuiAppState } from "../driver/recover/gui-recovery.js";
+import type { SessionSupervision } from "../driver/runtime/supervision-session.js";
 import type { DialogReading } from "../platform/dialog-reading.js";
 import type { HostTransport, SessionAuthorization } from "../driver/transport.js";
+import type { TraceRecorder } from "../trace.js";
 
 export type { SessionAuthorization } from "../driver/transport.js";
 
@@ -461,6 +464,33 @@ export type LaunchOptions = {
    * extend a public bridge operation's `timeoutMs`.
    */
   readonly recoveryGraceMs?: number;
+  /**
+   * Test seam: supplies the post-probe session supervision directly,
+   * replacing the attestation-gated `SessionSupervision.start` decision.
+   * The caller owns the target and probe it injects — this exists so a
+   * test can exercise the real monitor wiring (durable state, publish /
+   * subscribe, dispatch) through `launch` on a transport no attestation
+   * can reach, like the in-repo fake. When set the result is
+   * authoritative: `null` means no supervision, exactly like every other
+   * path. Production callers never set this.
+   */
+  readonly supervisionStart?: (
+    context: SupervisionStartContext,
+  ) => SessionSupervision | null;
+};
+
+/**
+ * What `LaunchOptions.supervisionStart` receives: the same inputs the
+ * attestation-gated paths use to build a `SessionSupervision`, so the seam
+ * can wire the real monitor without reaching inside `openAfterEffects`.
+ */
+export type SupervisionStartContext = {
+  /** The started driver — `sessionId` and `pendingRequests()` are live. */
+  readonly driver: AeDriver;
+  /** The session's state directory — where supervision state lives. */
+  readonly sessionRoot: string;
+  /** The session trace supervision rows are recorded into. */
+  readonly trace: TraceRecorder;
 };
 
 /**

@@ -9,15 +9,17 @@
  * its own thread, exactly where the real `execFileSync` commands run.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { AfterEffects, AfterEffectsError } from "../../src/api/index.js";
 import { AeDriver, TimeoutError } from "../../src/driver/core.js";
 import { SessionSupervision } from "../../src/driver/runtime/supervision-session.js";
+import { buildHostScript } from "../../src/extension-manifest.js";
 import { TraceRecorder } from "../../src/trace.js";
 import { FakeAfterEffectsTransport } from "../../src/testing/fake-transport.js";
 import { SupervisionMonitor } from "../../src/supervision/monitor.js";
@@ -27,6 +29,8 @@ import { WorkerObserveProbe } from "../../src/supervision/observe/worker-probe.j
 const STUB_WORKER = fileURLToPath(
   new URL("../fixtures/observe-stub-worker.mjs", import.meta.url),
 );
+const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const HOST_SCRIPT = join(PACKAGE_ROOT, "host", "a8n.js");
 
 const CLEAN_SNAPSHOT: ProbeSnapshot = { ok: true, host: "none", windows: [] };
 
@@ -243,7 +247,7 @@ describe("call deadline vs. observation blocking (#687)", () => {
     expect(error.elapsedMs).toBeGreaterThanOrEqual(900);
   });
 
-  it("the public call path honors the same 3 s budget under real supervision wiring", async () => {
+  it("driver dispatch honors the strict 3 s budget under real supervision wiring", async () => {
     // #687 audit: `ae.call` bottoms out in this same `driver.call`, so the
     // measurement goes through the driver's public dispatch with the
     // *production* supervision wiring — a real `SessionSupervision`
@@ -282,7 +286,11 @@ describe("call deadline vs. observation blocking (#687)", () => {
       wiredSupervision = supervision;
       const startedAt = performance.now();
       const error = await d
-        .call("app.info", {}, { timeoutMs: 3000 })
+        // `operationStart` marks this the way `session.call` marks every
+        // public operation: the bounded path (`waitCutoff`) reserves its
+        // settlement headroom inside the budget, so the receipt — not
+        // budget + post-timeout census — is what the strict bound measures.
+        .call("app.info", {}, { timeoutMs: 3000, operationStart: startedAt })
         .then(
           () => {
             throw new Error("expected a timeout");
@@ -291,15 +299,166 @@ describe("call deadline vs. observation blocking (#687)", () => {
         );
       const externalMs = performance.now() - startedAt;
       expect(error).toBeInstanceOf(TimeoutError);
-      // External wall clock: the 3000 ms budget plus scheduling margin —
-      // never the observation block, and not the oracle's +500 ms slack.
-      expect(externalMs).toBeLessThan(3400);
+      // Strict budget, same contract as the public `ae.call` test below:
+      // 3001 ms is a failure, not a pass — the stalled worker must add
+      // nothing to the caller-visible receipt.
+      expect(externalMs).toBeLessThanOrEqual(3000);
       expect(externalMs).toBeGreaterThanOrEqual(2900);
-      expect((error as TimeoutError).elapsedMs).toBeLessThan(3400);
+      expect((error as TimeoutError).elapsedMs).toBeLessThanOrEqual(3000);
     } finally {
       wiredSupervision?.stop();
       wiredSupervision = null;
       await d.stop().catch(() => undefined);
     }
+  }, 20_000);
+});
+
+/**
+ * The hang is armed by the test *after* launch, so the only dispatch it can
+ * catch is the `ae.call` under measurement. `sends` counts armed dispatches:
+ * the audit's "one send" is exactly one transport invoke for the timed-out
+ * request — proof it was never resent.
+ */
+class ArmedHangTransport extends FakeAfterEffectsTransport {
+  #hangArmed = false;
+  sends = 0;
+
+  armHang(): void {
+    this.#hangArmed = true;
+  }
+
+  override invoke(entryScriptPath: string): Promise<void> {
+    if (this.#hangArmed) {
+      // One-shot: the timed-out request is dispatched once and never
+      // resent; later calls (the session-continuation probe, quit) answer.
+      this.#hangArmed = false;
+      this.sends += 1;
+      return new Promise<void>(() => {});
+    }
+    return super.invoke(entryScriptPath);
+  }
+}
+
+describe("public ae.call under real supervision wiring (#687)", () => {
+  const BUDGET_MS = 3_000;
+  let dir: string;
+  let transport: ArmedHangTransport;
+  let ae: AfterEffects | null = null;
+  let workerProbe: WorkerObserveProbe | undefined;
+  let launchedSupervision: SessionSupervision | null = null;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "a8n-public-call-"));
+    transport = new ArmedHangTransport();
+    launchedSupervision = null;
+  });
+
+  afterEach(async () => {
+    if (ae !== null) {
+      // Bounded: a wedged quit must not hang the suite; the fake host
+      // answers, so this only guards against a regression.
+      await Promise.race([
+        ae.close({ unsavedChanges: "discard" }).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 5_000)),
+      ]);
+      ae = null;
+    }
+    workerProbe?.close();
+    workerProbe = undefined;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("returns within the strict 3000 ms budget with one send and UNKNOWN delivery", async () => {
+    // #687 re-audit: the earlier measurement went through `driver.call`
+    // directly because no seam let a fake transport reach supervision.
+    // `LaunchOptions.supervisionStart` now supplies the real
+    // `SessionSupervision` — monitor, durable state, publish/subscribe and
+    // dispatch, the same object `openAfterEffects` builds — while the call
+    // enters through the public `ae.call` extension entry, which bottoms
+    // out in the same `session.call` → `driver.call` dispatch every
+    // built-in operation uses. The probe is the worker-backed stack over a
+    // fixture worker that stalls synchronously longer than the budget:
+    // the same stalled monitoring worker the audit names.
+    const hostScript = join(dir, "ext-host.js");
+    const built = buildHostScript(readFileSync(HOST_SCRIPT, "utf-8"), [
+      { name: "probe.echo", source: "function (params) { return params; }" },
+    ]);
+    if (!built.ok) {
+      throw new Error("host script build failed");
+    }
+    writeFileSync(hostScript, built.source);
+
+    ae = await AfterEffects.launch({
+      sessionRoot: dir,
+      transport,
+      hostScript,
+      supervisionStart: ({ driver: d, sessionRoot, trace }) => {
+        workerProbe = new WorkerObserveProbe({
+          pid: process.pid,
+          session: { uid: -1, username: "test", asid: null, kind: "Aqua" },
+          workerEntry: STUB_WORKER,
+          workerData: { blockMs: 6_000, snapshot: CLEAN_SNAPSHOT },
+        });
+        launchedSupervision = SessionSupervision.start({
+          sessionRoot,
+          pid: process.pid,
+          epoch: d.sessionId,
+          // The win32 seam is the cross-platform test path the driver-level
+          // measurement already uses; the injected probe is wrapped by the
+          // same pid re-proof production applies on that platform.
+          target: { platform: "win32", session: { sessionId: 1 } },
+          platform: "win32",
+          probe: {
+            observe: () => workerProbe!.observe(),
+            close: () => workerProbe!.close(),
+          },
+          verifyPid: () => true,
+          intervalMs: 30,
+          pendingRequests: () => d.pendingRequests(),
+          trace,
+        });
+        return launchedSupervision;
+      },
+    });
+    // The seam must have produced a live monitor — otherwise the call below
+    // proves nothing about supervision wiring.
+    expect(launchedSupervision).not.toBeNull();
+    expect(ae.supervisionState().status).toBe("observed");
+
+    transport.armHang();
+    const startedAt = performance.now();
+    const error = await ae.call("probe.echo", {}, { timeoutMs: BUDGET_MS }).then(
+      () => {
+        throw new Error("expected a timeout");
+      },
+      (e: unknown) => e,
+    );
+    const externalMs = performance.now() - startedAt;
+
+    // The public surface wraps the driver's TimeoutError in
+    // AfterEffectsError (`contextualise`), preserving it as `cause` and
+    // copying `hostCondition`/`blockingDialogClass` onto the wrapper.
+    expect(error).toBeInstanceOf(AfterEffectsError);
+    const cause = (error as AfterEffectsError).cause;
+    expect(cause).toBeInstanceOf(TimeoutError);
+    const timeout = cause as TimeoutError;
+    // Strict budget on the monotonic clock: the #682 oracle's +500 ms
+    // receipt slack is not accepted — 3001 ms is a failure, not a pass.
+    // The bounded call path reserves its settlement headroom inside the
+    // budget (`waitCutoff`), so meeting 3000 ms here means the stalled
+    // worker added nothing to the caller-visible receipt.
+    expect(externalMs).toBeLessThanOrEqual(BUDGET_MS);
+    expect(externalMs).toBeGreaterThanOrEqual(BUDGET_MS - 100);
+    expect(timeout.elapsedMs).toBeLessThanOrEqual(BUDGET_MS);
+    // Exactly one dispatch for the timed-out request — never resent.
+    expect(transport.sends).toBe(1);
+    // UNKNOWN delivery is preserved, and the bounded path attaches no
+    // host-condition census: "unknown" is the honest classification, not
+    // a diagnostic guess (`hostState()` would have answered
+    // "unresponsive" had the census run).
+    expect(timeout.delivery).toBe("unknown");
+    expect(timeout.hostCondition).toBe("unknown");
+    // The session survives the timed-out call: a later read answers.
+    await expect(ae.version()).resolves.toBeTruthy();
   }, 20_000);
 });
