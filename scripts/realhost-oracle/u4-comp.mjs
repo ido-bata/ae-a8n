@@ -156,7 +156,8 @@ const report = {
   observationLimits: [
     "probe and bridge share the Apple Event family and the same AE process on the script-invocation transport; on the in-AE-dispatcher transport the send path is fully independent",
     "AE serializes script evaluation: a probe queues behind any in-AE work still running, so a snapshot can lag the mutation it is meant to observe",
-    "the oracle cannot observe intra-AE dispatch ordering or prove which request produced a mutation; exactly-once rests on run-unique names, pinned attributes, prior-snapshot absence, project-file identity when the project is saved, monotonic snapshot times and outbox dispatch counts joined by requestId",
+    "the oracle cannot observe intra-AE dispatch ordering or prove which request produced a mutation; exactly-once rests on run-unique names, pinned attributes, prior-snapshot absence, project-file identity when the project is saved, monotonic snapshot times, outbox results joined by requestId AND result-envelope id, the host-side execCount stamped by the scenario extension (persistence self-checked by u4.execProbe), and send-side dispatch artifacts (inbox envelope, staging entry, trace rows) correlated by requestId and session epoch",
+    "the same-generation timed-out dispatch gate (#693) bounds every post-timeout send inside this scenario — leg B's sessionStillUsable read exercises its wait-then-proceed path on a real host; the gate's own regression lives in test/ops/holds/timeout-hold.test.ts",
     "the U4 project is never saved, so `file` is empty on every snapshot and the project-file identity check is vacuous for this run — cross-project confusion is instead bounded by run-unique names, the full item-set diff and the single-instance launch discipline",
     "if a second instance of the same .app were already running, DoScriptFile could reach either; the scenario launches exactly one instance per leg and the user's other-version AE is a different bundle path, but same-app multi-instance is not excluded by the probe itself",
     "an item deleted and re-created with identical type, name and attributes inside one observation window is indistinguishable from no mutation",
@@ -192,16 +193,35 @@ const pendingFor = (root) => {
     .map((f) => {
       try {
         const parsed = JSON.parse(readFileSync(join(outbox, f), "utf8"));
+        const result =
+          typeof parsed.result === "object" && parsed.result !== null
+            ? parsed.result
+            : null;
         return {
           file: f,
           method: parsed.method ?? parsed.request?.method ?? null,
           requestId: parsed.requestId ?? parsed.request?.id ?? parsed.id ?? null,
+          // The result envelope's own `id` and the host-side execution
+          // counter the scenario extension stamps into `result` — the
+          // joins a file-name match alone cannot prove (#682 re-audit).
+          resultId: typeof parsed.id === "string" ? parsed.id : null,
+          execCount:
+            result !== null && typeof result.execCount === "number"
+              ? result.execCount
+              : null,
           // Outbox publish is atomic; mtime is when the host-side result
           // landed — the B/C timeline join between dispatch and mutation.
           landedAtMs: Math.round(statSync(join(outbox, f)).mtimeMs),
         };
       } catch {
-        return { file: f, method: null, requestId: null, landedAtMs: null };
+        return {
+          file: f,
+          method: null,
+          requestId: null,
+          resultId: null,
+          execCount: null,
+          landedAtMs: null,
+        };
       }
     });
 };
@@ -349,6 +369,24 @@ try {
   } else {
     const slowMs = 20_000;
     const budgetMs = U4_REQUESTED_BUDGET_MS;
+    // Execution-counter self-check (#682 re-audit): `u4.slowComp`'s
+    // execCount is only exactly-once evidence if `$.global` actually
+    // persists inside this AE session. Two side-effect-free probes must
+    // answer 1 then 2; anything else leaves the counter unproven and the
+    // judge refuses the leg. Their result files land before the outbox
+    // baseline below, so they never count as this operation's results.
+    const execProbeCounts = [];
+    for (let i = 0; i < 2; i += 1) {
+      try {
+        const probeResult = await aeA.call("u4.execProbe", {});
+        execProbeCounts.push(probeResult?.execCount ?? null);
+      } catch {
+        execProbeCounts.push(null);
+      }
+    }
+    const execCounterVerified =
+      execProbeCounts[0] === 1 && execProbeCounts[1] === 2;
+    leg("B.execCounter", { counts: execProbeCounts, verified: execCounterVerified });
     // Dispatch-count evidence: result files already in the outbox before
     // the call are not this operation's; only files appearing inside the
     // leg window count toward exactly-once.
@@ -422,6 +460,63 @@ try {
               p.requestId === timedOutRequestId ||
               p.file === `${timedOutRequestId}.result.json`,
           );
+    // Send-side dispatch evidence for the timed-out request (#682
+    // re-audit): a matched result file count of 1 cannot exclude a
+    // same-id redelivery, so the durable artifacts of THIS dispatch are
+    // correlated instead — the inbox request envelope (id / method /
+    // session marker / target params), the staging entry script, and the
+    // trace rows carrying this requestId. The trace `epoch` must equal
+    // the envelope's session marker: both are the driver's session id,
+    // so the join proves the dispatch belonged to this session
+    // generation, not a stale one. Anything unreadable stays null and
+    // the judge treats it as unproven.
+    const sendSide = {
+      requestFileCount: 0,
+      entryScriptCount: 0,
+      traceRowCount: 0,
+      traceEpoch: null,
+      requestEnvelopeId: null,
+      requestMethod: null,
+      requestSessionId: null,
+      requestParamName: null,
+    };
+    if (timedOutRequestId !== null) {
+      const requestFile = join(rootA, "inbox", `${timedOutRequestId}.request.json`);
+      const entryFile = join(rootA, "staging", `${timedOutRequestId}.entry.jsx`);
+      sendSide.requestFileCount = existsSync(requestFile) ? 1 : 0;
+      sendSide.entryScriptCount = existsSync(entryFile) ? 1 : 0;
+      if (sendSide.requestFileCount === 1) {
+        try {
+          const envelope = JSON.parse(readFileSync(requestFile, "utf8"));
+          sendSide.requestEnvelopeId =
+            typeof envelope.id === "string" ? envelope.id : null;
+          sendSide.requestMethod =
+            typeof envelope.method === "string" ? envelope.method : null;
+          sendSide.requestSessionId =
+            typeof envelope.session?.id === "string" ? envelope.session.id : null;
+          sendSide.requestParamName =
+            typeof envelope.params?.name === "string" ? envelope.params.name : null;
+        } catch { /* unreadable envelope — fields stay null, unproven */ }
+      }
+      const tracePath = join(rootA, "trace.jsonl");
+      if (existsSync(tracePath)) {
+        const rows = readFileSync(tracePath, "utf8")
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map((line) => {
+            try {
+              return JSON.parse(line);
+            } catch {
+              return null;
+            }
+          })
+          .filter((event) => event?.requestId === timedOutRequestId);
+        sendSide.traceRowCount = rows.length;
+        if (rows.length === 1) {
+          sendSide.traceEpoch = typeof rows[0].epoch === "string" ? rows[0].epoch : null;
+        }
+      }
+    }
     // B timeline: dispatch → budget deadline → host-side late result
     // landing → caller-visible return. `bStartEpochMs` was captured at
     // the call start, so `landedAtMs - bStartEpochMs - budgetMs` places
@@ -437,10 +532,14 @@ try {
       newResultCount: lateResults.length,
       timedOutRequestId,
       matchedResultFiles: matchedResults.map((p) => p.file),
+      matchedResultEnvelopeIds: matchedResults.map((p) => p.resultId),
+      matchedResultExecCounts: matchedResults.map((p) => p.execCount),
       matchedResultLandedAtMs: matchedResults.map((p) => p.landedAtMs),
       matchedResultLandedAfterDeadlineMs: matchedResults.map((p) =>
         p.landedAtMs === null ? null : p.landedAtMs - bStartEpochMs - budgetMs,
       ),
+      execCounterVerified,
+      sendSide,
       unrelatedNewResults: lateResults.length - matchedResults.length,
       pending: pend,
       sessionStillUsable: await aeA.version().then(() => true).catch(() => false),

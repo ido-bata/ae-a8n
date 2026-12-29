@@ -49,14 +49,35 @@ function passingLegs(): Record<string, Record<string, unknown>> {
       nameCount: 1,
       timedOutRequestId: "req-1",
       matchedResultFiles: ["req-1.result.json"],
+      matchedResultEnvelopeIds: ["req-1"],
+      matchedResultExecCounts: [1],
       matchedResultLandedAfterDeadlineMs: [15962],
+      execCounterVerified: true,
+      sendSide: {
+        requestFileCount: 1,
+        entryScriptCount: 1,
+        traceRowCount: 1,
+        traceEpoch: "sess-1",
+        requestEnvelopeId: "req-1",
+        requestMethod: "u4.slowComp",
+        requestSessionId: "sess-1",
+        requestParamName: "run-b",
+      },
       pending: [{ requestId: "req-1", status: "timed-out" }],
       sessionStillUsable: true,
     },
-    "C.close-a": { closeOutcome: "closed" },
+    "C.close-a": {
+      closeOutcome: "closed",
+      closeResult: { quit: true, ownership: "owned", reason: null },
+      hostGoneAfterClose: true,
+    },
     "C.launch": { ownership: "owned" },
     "C.oracle.readback": { judge: "ok", reasons: [], nameCount: 1 },
-    "C.close-c": { closeOutcome: "closed" },
+    "C.close-c": {
+      closeOutcome: "closed",
+      closeResult: { quit: true, ownership: "owned", reason: null },
+      hostGoneAfterClose: true,
+    },
   };
   return legs;
 }
@@ -73,6 +94,9 @@ describe("evaluateU4Legs", () => {
     expect(result.verdict).toBe("fail");
     expect(result.failures.join("\n")).toContain("receipt deadline exceeded");
     expect(result.failures.join("\n")).toContain("returnedMs=20483");
+    // run8 predates the #695 close-evidence fields: its "closed" claims
+    // are re-judged as evidence-insufficient, not silently accepted.
+    expect(result.failures.join("\n")).toContain("evidence insufficient");
   });
 
   it("accepts a receipt exactly at the budget boundary and refuses 1ms over", () => {
@@ -183,5 +207,129 @@ describe("evaluateU4Legs", () => {
     });
     expect(result.verdict).toBe("fail");
     expect(result.failures.join("\n")).toContain("run recorded an error");
+  });
+
+  // #682 re-audit: a "closed" claim is cross-checked against the close
+  // evidence recorded beside it — reading closeOutcome alone lets a
+  // forged or mutated record pass.
+  it("refuses a closed claim contradicted by closeResult.quit=false", () => {
+    const legs = passingLegs();
+    legs["C.close-a"]!["closeResult"] = { quit: false, ownership: "owned", reason: null };
+    const result = evaluateU4Legs(legs);
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("contradicts recorded close evidence");
+    expect(result.failures.join("\n")).toContain("closeResult.quit=false");
+  });
+
+  it("refuses a closed claim contradicted by hostGoneAfterClose=false", () => {
+    const legs = passingLegs();
+    legs["C.close-c"]!["hostGoneAfterClose"] = false;
+    const result = evaluateU4Legs(legs);
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("hostGoneAfterClose=false");
+  });
+
+  it("refuses a closed claim carrying closeError or quitLoss", () => {
+    for (const [field, value] of [
+      ["closeError", { name: "Error", message: "quit ack lost" }],
+      ["quitLoss", { requestId: "q", delivery: "unknown", target: "gone" }],
+    ] as const) {
+      const legs = passingLegs();
+      legs["C.close-a"]![field] = value;
+      const result = evaluateU4Legs(legs);
+      expect(result.verdict, field).toBe("fail");
+      expect(result.failures.join("\n")).toContain("contradicts recorded close evidence");
+    }
+  });
+
+  it("refuses a closed claim with no close evidence fields (pre-#695 format)", () => {
+    const legs = passingLegs();
+    legs["C.close-a"] = { closeOutcome: "closed" };
+    const result = evaluateU4Legs(legs);
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("evidence insufficient");
+  });
+
+  // #682 re-audit: matchedResultFiles === 1 cannot exclude a same-id
+  // redelivery — send-side attempt count, id joins and the host-side
+  // execution count must all be proven.
+  it("fails when the host-side execution count is not proven exactly 1", () => {
+    for (const execCounts of [[2], [null], []] as const) {
+      const legs = passingLegs();
+      legs["B.oracle.exactlyOnce"]!["matchedResultExecCounts"] = [...execCounts];
+      const result = evaluateU4Legs(legs);
+      expect(result.verdict, JSON.stringify(execCounts)).toBe("fail");
+      expect(result.failures.join("\n")).toContain("execution count is not proven exactly 1");
+    }
+  });
+
+  it("fails when the $.global counter persistence was not verified", () => {
+    const legs = passingLegs();
+    legs["B.oracle.exactlyOnce"]!["execCounterVerified"] = false;
+    const result = evaluateU4Legs(legs);
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("execution counter unverified");
+  });
+
+  it("fails when send-side dispatch evidence is missing or ambiguous", () => {
+    const legs = passingLegs();
+    delete legs["B.oracle.exactlyOnce"]!["sendSide"];
+    let result = evaluateU4Legs(legs);
+    expect(result.verdict).toBe("fail");
+    expect(result.failures.join("\n")).toContain("send-side dispatch evidence missing");
+
+    for (const [field, value] of [
+      ["requestFileCount", 0],
+      ["requestFileCount", 2],
+      ["entryScriptCount", 0],
+      ["traceRowCount", 2],
+    ] as const) {
+      const mutated = passingLegs();
+      (mutated["B.oracle.exactlyOnce"]!["sendSide"] as Record<string, unknown>)[field] = value;
+      result = evaluateU4Legs(mutated);
+      expect(result.verdict, `${field}=${value}`).toBe("fail");
+      expect(result.failures.join("\n")).toContain(`send-side ${field}=`);
+    }
+  });
+
+  it("fails when the request/result id joins or generation correlation break", () => {
+    for (const [mutate, expected] of [
+      [
+        (once: Record<string, unknown>) => {
+          (once["sendSide"] as Record<string, unknown>)["requestEnvelopeId"] = "other-id";
+        },
+        "request envelope id does not join",
+      ],
+      [
+        (once: Record<string, unknown>) => {
+          (once["sendSide"] as Record<string, unknown>)["traceEpoch"] = "other-session";
+        },
+        "trace epoch does not match",
+      ],
+      [
+        (once: Record<string, unknown>) => {
+          (once["sendSide"] as Record<string, unknown>)["requestSessionId"] = null;
+        },
+        "no session marker",
+      ],
+      [
+        (once: Record<string, unknown>) => {
+          once["matchedResultEnvelopeIds"] = ["other-id"];
+        },
+        "result envelope id missing or not joined",
+      ],
+      [
+        (once: Record<string, unknown>) => {
+          once["matchedResultFiles"] = ["other.result.json"];
+        },
+        "not the timed-out request's own result path",
+      ],
+    ] as const) {
+      const legs = passingLegs();
+      mutate(legs["B.oracle.exactlyOnce"] as Record<string, unknown>);
+      const result = evaluateU4Legs(legs);
+      expect(result.verdict, expected).toBe("fail");
+      expect(result.failures.join("\n")).toContain(expected);
+    }
   });
 });
