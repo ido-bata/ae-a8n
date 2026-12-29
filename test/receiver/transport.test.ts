@@ -364,7 +364,9 @@ describe("InAeReceiverTransport", () => {
     expect(job.resultPath).toBe(paths.resultPath);
     expect(typeof job.expiresAt).toBe("number");
     expect(job.expiresAt as number).toBeGreaterThan(Date.now());
-    expect(statSync(jobPath).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") {
+      expect(statSync(jobPath).mode & 0o777).toBe(0o600);
+    }
   });
 
   it("refuses a second invoke while one is in flight", async () => {
