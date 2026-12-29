@@ -164,6 +164,46 @@ export function judgeExpectedAddition({ before, after, priorSnapshots = [], expe
 export const U4_REQUESTED_BUDGET_MS = 3000;
 
 /**
+ * Cross-checks a recorded `closeOutcome: "closed"` against the close
+ * evidence the scenario wrote beside it (#682 re-audit). Reading only
+ * `closeOutcome` lets a forged or mutated record pass: the post-#695
+ * leg carries `closeResult`/`closeError`, `quitLoss` and
+ * `hostGoneAfterClose` next to the outcome, and "closed" is proven only
+ * when none of the error channels fired, `closeResult.quit === true`
+ * and the independent census found the host gone.
+ *
+ * A leg without those fields is a pre-#695 record — reported as
+ * evidence-insufficient, which is a different claim than a recorded
+ * contradiction but fails the verdict identically. Returns failure
+ * strings; empty means the claim is corroborated.
+ */
+function closedClaimFailures(leg, legId) {
+  if (typeof leg?.hostGoneAfterClose !== "boolean") {
+    return [
+      `${legId}: "closed" claim has no close evidence fields — evidence insufficient (pre-#695 record format)`,
+    ];
+  }
+  const problems = [];
+  if (leg.closeError !== undefined && leg.closeError !== null) {
+    problems.push(`closeError recorded (${leg.closeError?.name ?? "unknown"})`);
+  }
+  if (leg.quitLoss !== undefined && leg.quitLoss !== null) {
+    problems.push("quitLoss recorded — the quit acknowledgement was lost");
+  }
+  if (leg.closeResult === undefined || leg.closeResult === null) {
+    problems.push("no closeResult recorded");
+  } else if (leg.closeResult.quit !== true) {
+    problems.push(`closeResult.quit=${JSON.stringify(leg.closeResult.quit)}`);
+  }
+  if (leg.hostGoneAfterClose !== true) {
+    problems.push(`hostGoneAfterClose=${JSON.stringify(leg.hostGoneAfterClose)}`);
+  }
+  return problems.length === 0
+    ? []
+    : [`${legId}: "closed" claim contradicts recorded close evidence: ${problems.join("; ")}`];
+}
+
+/**
  * Whole-run verdict over the recorded `legs` object (#682 re-audit).
  * Pure: replayable against a saved `u4-report.json` — the same function
  * decides a live run and re-judges stored evidence, so a verdict can
@@ -181,11 +221,21 @@ export const U4_REQUESTED_BUDGET_MS = 3000;
  *    an unresolved state (`timed-out`/`unknown` — never settled);
  *    exactly one requestId-joined late result landed strictly after the
  *    budget deadline; the oracle diff is `ok`; the session still
- *    answers afterwards
+ *    answers afterwards; and same-id redelivery is excluded by
+ *    send-side dispatch artifacts (one inbox envelope, one staging
+ *    entry, one trace row — id/method/session-marker/param joins),
+ *    the result envelope's own id, and a host-side execution counter
+ *    whose `$.global` persistence the scenario self-checks — a count
+ *    of 1 result file alone proves none of that (#682 re-audit)
  *  - C: only issued after a verified `closed` outcome for session A —
  *    an `unverified` close means zero C issuance and therefore fail;
- *    the fresh launch is owned, its oracle readback is `ok`, and the
- *    final close is `closed` (an unknown final close is never a pass)
+ *    a `closed` claim is cross-checked against the recorded close
+ *    evidence (`closeResult.quit`, `closeError`, `quitLoss`,
+ *    `hostGoneAfterClose`) — contradictory fields refuse it and a
+ *    pre-#695 record without them is evidence-insufficient; the fresh
+ *    launch is owned, its oracle readback is `ok`, and the final close
+ *    passes the same evidence cross-check (an unknown final close is
+ *    never a pass)
  *  - run context (#682 re-audit 2): no recorded run error and no
  *    residual host process after cleanup — a legs-only pass cannot
  *    override either
@@ -286,6 +336,81 @@ export function evaluateU4Legs(legs, run = {}) {
     } else if (held.status !== "timed-out" && held.status !== "unknown") {
       failures.push(`B timed-out request pending status is ${JSON.stringify(held.status)}, not unresolved`);
     }
+    // A matched result-file count of 1 cannot exclude a same-id
+    // redelivery (#682 re-audit): the send side must prove exactly one
+    // dispatch attempt for this request id, the result envelope's own
+    // id must join it, and the host-side execution counter — whose
+    // `$.global` persistence the scenario self-checks via u4.execProbe —
+    // must report exactly one run. Anything missing is unproven.
+    if (once.execCounterVerified !== true) {
+      failures.push(
+        `B $.global execution counter unverified (execCounterVerified=${JSON.stringify(once.execCounterVerified)}) — execCount evidence unproven`,
+      );
+    }
+    const sendSide = once.sendSide;
+    if (typeof sendSide !== "object" || sendSide === null) {
+      failures.push("B send-side dispatch evidence missing — same-id redelivery unproven");
+    } else {
+      for (const field of ["requestFileCount", "entryScriptCount", "traceRowCount"]) {
+        if (sendSide[field] !== 1) {
+          failures.push(
+            `B send-side ${field}=${JSON.stringify(sendSide[field])}, expected exactly 1 dispatch artifact set`,
+          );
+        }
+      }
+      if (sendSide.requestEnvelopeId !== timedOutRequestId) {
+        failures.push("B request envelope id does not join the timed-out request id");
+      }
+      if (typeof sendSide.requestMethod !== "string" || sendSide.requestMethod.length === 0) {
+        failures.push("B request envelope method unreadable — dispatch target unproven");
+      }
+      if (
+        typeof sendSide.requestSessionId !== "string" ||
+        sendSide.requestSessionId.length === 0
+      ) {
+        failures.push("B request envelope carries no session marker — generation unproven");
+      }
+      if (sendSide.traceEpoch !== sendSide.requestSessionId) {
+        failures.push(
+          "B trace epoch does not match the request session marker — cross-generation dispatch unproven",
+        );
+      }
+      if (
+        typeof sendSide.requestParamName !== "string" ||
+        sendSide.requestParamName.length === 0
+      ) {
+        failures.push("B request envelope params.name unreadable — mutation target unproven");
+      }
+    }
+    if (timedOutRequestId !== null) {
+      const files = Array.isArray(once.matchedResultFiles) ? once.matchedResultFiles : [];
+      if (files.length === 1 && files[0] !== `${timedOutRequestId}.result.json`) {
+        failures.push(
+          `B matched result file ${JSON.stringify(files[0])} is not the timed-out request's own result path`,
+        );
+      }
+      const envelopeIds = once.matchedResultEnvelopeIds;
+      if (
+        !Array.isArray(envelopeIds) ||
+        envelopeIds.length !== 1 ||
+        envelopeIds[0] !== timedOutRequestId
+      ) {
+        failures.push(
+          "B matched result envelope id missing or not joined to the timed-out request id",
+        );
+      }
+      const execCounts = once.matchedResultExecCounts;
+      const execProven =
+        once.execCounterVerified === true &&
+        Array.isArray(execCounts) &&
+        execCounts.length === 1 &&
+        execCounts[0] === 1;
+      if (!execProven) {
+        failures.push(
+          "B host-side execution count is not proven exactly 1 — same-id redelivery cannot be excluded",
+        );
+      }
+    }
   }
 
   const closeA = at("C.close-a");
@@ -293,6 +418,8 @@ export function evaluateU4Legs(legs, run = {}) {
     failures.push(
       `C.close-a outcome is ${JSON.stringify(closeA?.closeOutcome ?? null)} — unverified close means zero C issuance`,
     );
+  } else {
+    failures.push(...closedClaimFailures(closeA, "C.close-a"));
   }
   const launchC = at("C.launch");
   if (launchC?.ownership !== "owned") {
@@ -307,6 +434,8 @@ export function evaluateU4Legs(legs, run = {}) {
     failures.push(
       `C.close-c outcome is ${JSON.stringify(closeC?.closeOutcome ?? null)} — an unknown final close is never a pass`,
     );
+  } else {
+    failures.push(...closedClaimFailures(closeC, "C.close-c"));
   }
 
   // Run context: a legs-only pass cannot override a recorded run error
