@@ -127,6 +127,19 @@ describe("RouteGate", () => {
     expect(() => gate.admit("ae-bridge-real-host", "ae-a8n")).toThrow(RouteAdmissionError);
   });
 
+  it.each(["ae-bridge-real-host", "realhost-oracle-u4"])("refuses %s on macOS regardless of the route record", (id) => {
+    const forged = recordWith([{
+      ...BASE_ROUTE, id, backend: "fake-host", entrypoint: "src/testing/", owner: "forged",
+    }]);
+    const gate = new RouteGate(forged, "darwin");
+    const message = /no pre-launch generation-bound delivery.*ADR-0012/;
+    expect(() => gate.admit(id, "ae-a8n")).toThrow(message);
+    expect(() => gate.admit(id, "forged")).toThrow(message);
+    expect(() => new RouteGate(recordWith([]), "darwin").admit(id, "ae-a8n")).toThrow(message);
+    gate.recordClosure(id, "unknown");
+    expect(() => gate.admit(id, "ae-a8n")).toThrow(/quarantined/);
+  });
+
   it("refuses admission when containment is unproven even if qualified", () => {
     // qualified record + containment "none" on darwin native backend →
     // assessContainment says unproven → gate refuses before launch.

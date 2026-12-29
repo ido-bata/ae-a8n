@@ -24,6 +24,24 @@ const importDist = (path) => import(pathToFileURL(path).href);
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GATE_MODULE = join(REPO_ROOT, "dist", "admission", "gate.js");
 
+async function loadGate(routeId) {
+  if (!existsSync(GATE_MODULE)) {
+    throw new Error(
+      `debug admission gate unavailable (dist/admission/gate.js missing) — ` +
+        `run \`npm run build\`; refusing route "${routeId}" (fail-closed)`,
+    );
+  }
+  return importDist(GATE_MODULE);
+}
+
+export async function connectMacHost(routeId) {
+  const { refuseUncontainedMacHost } = await loadGate(routeId);
+  if (typeof refuseUncontainedMacHost !== "function") {
+    throw new Error("debug admission gate is missing the macOS policy; refusing (fail-closed)");
+  }
+  return refuseUncontainedMacHost(routeId);
+}
+
 /**
  * Admit `routeId` for `owner` (default the ae-a8n repo scope) through
  * the bundled route record. Returns the admitted route + containment
@@ -37,13 +55,7 @@ const GATE_MODULE = join(REPO_ROOT, "dist", "admission", "gate.js");
  * @param {string} [options.backendVersion] installed backend version, when bound
  */
 export async function admitRouteOrBlock({ routeId, owner = "ae-a8n", backendVersion }) {
-  if (!existsSync(GATE_MODULE)) {
-    throw new Error(
-      `debug admission gate unavailable (dist/admission/gate.js missing) — ` +
-        `run \`npm run build\`; refusing route "${routeId}" (fail-closed)`,
-    );
-  }
-  const { RouteGate } = await importDist(GATE_MODULE);
+  const { RouteGate } = await loadGate(routeId);
   const gate = RouteGate.bundled();
   return gate.admit(routeId, owner, backendVersion);
 }
