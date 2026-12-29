@@ -730,13 +730,19 @@ export async function openAfterEffects(
   // monitor that could not prove a target stayed null and every path here
   // applies unchanged.
   supervision = bootSupervision;
+  // Test seam (#687): when present it is the whole post-probe decision —
+  // the attestation-gated starts below are skipped entirely, so a `null`
+  // result means no supervision exactly like an unattested transport.
+  if (supervision === null && options.supervisionStart !== undefined) {
+    supervision = options.supervisionStart({ driver, sessionRoot, trace });
+  }
   // GUI supervision begins only once the host answered its probe: before
   // that there is no proven pid/session to observe, and a monitor started
   // earlier could only report "unavailable" anyway. `recoveryTarget()` is
   // the same attestation the recovery path uses — an attached or
   // dispatcher session without one simply gets no monitor, and the durable
   // report stays honestly unavailable.
-  if (supervision === null) {
+  if (supervision === null && options.supervisionStart === undefined) {
     const supervisionTarget = driver.recoveryTarget();
     if (supervisionTarget !== null) {
       supervision = SessionSupervision.start({
