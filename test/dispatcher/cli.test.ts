@@ -19,7 +19,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
 
 import { runDispatcherCommand } from "../../src/cli/dispatcher.js";
 import { EXIT } from "../../src/cli/exit-code.js";

@@ -81,6 +81,11 @@ export class AfterEffectsError extends Error {
    * unexplained quarantine.
    */
   readonly quitLoss?: QuitLoss;
+  readonly recovery?: Readonly<{
+    delivery: "not-sent" | "unknown";
+    state: "not-required" | "unrecovered";
+    reentry: "blocked";
+  }>;
 
   constructor(
     message: string,
@@ -92,6 +97,7 @@ export class AfterEffectsError extends Error {
       blockingDialogClass?: string;
       nextActions?: readonly NextAction[];
       quitLoss?: QuitLoss;
+      recovery?: AfterEffectsError["recovery"];
     },
   ) {
     super(message, options);
@@ -111,6 +117,9 @@ export class AfterEffectsError extends Error {
     }
     if (options?.quitLoss !== undefined) {
       this.quitLoss = options.quitLoss;
+    }
+    if (options?.recovery !== undefined) {
+      this.recovery = Object.freeze({ ...options.recovery });
     }
   }
 }

@@ -29,6 +29,7 @@ import type { EventEmitter } from "node:events";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, win32 } from "node:path";
 
+import { assertBuiltinHostAdmission } from "../admission/gate.js";
 import { macAppBundle, resolveInstall, type AfterEffectsInstall } from "./hosts/install-path.js";
 import {
   MacSessionError,
@@ -680,6 +681,7 @@ export class ScriptInvocationTransport implements HostTransport {
   #appStateSweepLines: readonly string[] = [];
 
   constructor(options: ScriptInvocationOptions = {}) {
+    assertBuiltinHostAdmission();
     const platform = options.platform ?? process.platform;
     this.#platform = platform;
     this.#exitTimeoutMs = options.exitTimeoutMs ?? EXIT_TIMEOUT_MS;
@@ -723,12 +725,14 @@ export class ScriptInvocationTransport implements HostTransport {
     this.#consoleUid = options.consoleUid ?? consoleSessionUid;
     this.#sweepAppStates =
       options.sweepAppStates ??
-      (() =>
-        sweepStaleLaunchAppStates(this.#platform, {
+      (() => {
+        assertBuiltinHostAdmission();
+        return sweepStaleLaunchAppStates(this.#platform, {
           executable: this.#install.executable,
           processes: () => this.#processes(),
           sessionUid: this.#sessionUid,
-        }));
+        });
+      });
     this.#targetSession = platform === "darwin" ? this.#readTargetSession() : null;
   }
 
@@ -1146,6 +1150,7 @@ export class ScriptInvocationTransport implements HostTransport {
    * here on process exit would report success before AE could answer.
    */
   async launch(): Promise<void> {
+    assertBuiltinHostAdmission();
     if (this.#launched) {
       // One transport is one connection to one host. A second driver on it
       // must not re-decide ownership: the AE this transport started would by
@@ -2143,7 +2148,8 @@ export class ScriptInvocationTransport implements HostTransport {
    * gone. It never kills AE: that would discard unsaved state and make the
    * next launch stop at the crash-recovery dialog.
    */
-  async close(): Promise<void> {
+  async close(options: Pick<InvokeOptions, "deadline" | "signal"> = {}): Promise<void> {
+    assertDispatchBudget(options);
     if (this.#platform !== "darwin" && this.#platform !== "win32") {
       return;
     }
@@ -2159,7 +2165,16 @@ export class ScriptInvocationTransport implements HostTransport {
           this.#quitBlockerDetail(owned),
         );
       }
-      await new Promise((resolve) => setTimeout(resolve, EXIT_POLL_MS));
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          clearTimeout(timer);
+          options.signal?.removeEventListener("abort", wake);
+          resolve();
+        };
+        const timer = setTimeout(wake, EXIT_POLL_MS);
+        options.signal?.addEventListener("abort", wake, { once: true });
+      });
+      assertDispatchBudget(options);
     }
   }
 
@@ -2253,6 +2268,7 @@ export class ScriptInvocationTransport implements HostTransport {
    * no evidence about which process it would be killing.
    */
   #startWindows(args: readonly string[]): Promise<number | undefined> {
+    assertBuiltinHostAdmission();
     const executable = this.#install.executable;
     return new Promise((resolve, reject) => {
       const child = this.#spawnLauncher(executable, args, {
@@ -2352,6 +2368,7 @@ export class ScriptInvocationTransport implements HostTransport {
    * session cannot be entered the call is refused.
    */
   #runInSession(command: string, args: readonly string[]): Promise<void> {
+    assertBuiltinHostAdmission();
     const session = this.#targetSession;
     if (session === null) {
       const self = typeof process.getuid === "function" ? process.getuid() : -1;

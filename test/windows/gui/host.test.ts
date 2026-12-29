@@ -19,7 +19,11 @@ import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
 
 import { AeDriver } from "../../../src/driver/core.js";
 import { resolveInstall } from "../../../src/driver/hosts/install-path.js";

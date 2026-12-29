@@ -23,7 +23,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
 
 import { AfterEffects } from "../../src/index.js";
 import {

@@ -14,6 +14,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
+
 import { AfterEffects, AttachTargetError } from "../../../src/api/index.js";
 import { AfterEffectsError } from "../../../src/api/errors.js";
 import { HostUnavailableError } from "../../../src/driver/core.js";

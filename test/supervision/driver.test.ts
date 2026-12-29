@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AeDriver, HostQuarantinedError } from "../../src/driver/core.js";
 import type { HostRecovery, RecoveryContext } from "../../src/driver/recover/recovery.js";
@@ -142,7 +142,11 @@ afterEach(() => {
 
 function makeDriver(
   recovery?: HostRecovery,
-  options: { readonly hang?: boolean; readonly timeoutMs?: number } = {},
+  options: {
+    readonly hang?: boolean;
+    readonly timeoutMs?: number;
+    readonly subscribe?: (listener: (doc: SupervisionStateDoc) => void) => () => void;
+  } = {},
 ) {
   const trace = new TraceRecorder({ file: join(sessionRoot, "trace.jsonl") });
   const active = options.hang === true ? new HangTransport() : transport;
@@ -152,6 +156,7 @@ function makeDriver(
     trace,
     supervision: {
       report: () => report,
+      ...(options.subscribe === undefined ? {} : { subscribe: options.subscribe }),
       dispatch: (event) => {
         dispatched.push(event);
         return true;
@@ -354,6 +359,15 @@ describe("supervision-aware result waits (#285)", () => {
 });
 
 describe("invoke-internal hangs (#296)", () => {
+  it("releases the subscription synchronously without masking a completed invocation", async () => {
+    const unsubscribe = vi.fn(() => { throw new Error("observer cleanup failed"); });
+    const driver = makeDriver(undefined, { subscribe: () => unsubscribe });
+    await driver.start();
+    unsubscribe.mockClear();
+    await expect(driver.call("app.info", {})).resolves.toMatchObject({ version: expect.any(String) });
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
   it("releases an abort-ignoring transport at the deadline even with no supervision", async () => {
     const driver = makeDriver(undefined, { hang: true, timeoutMs: 300 });
     await driver.start();

@@ -67,6 +67,12 @@ export type StopOptions = {
   readonly unsavedChanges?: "refuse" | "discard";
 };
 
+export type StopDeadline = {
+  readonly deadline: number;
+  readonly signal: AbortSignal;
+  readonly check: () => void;
+};
+
 export type StopResult = {
   /** Whether After Effects was asked to quit, and exited. */
   readonly quit: boolean;
@@ -541,6 +547,8 @@ export type CallOptions = {
    * process census never fire it.
    */
   readonly abortOnHostGone?: boolean;
+  /** Internal fence immediately before handing quit to the transport. */
+  readonly beforeInvoke?: () => void;
 };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -561,16 +569,69 @@ const SUPERVISION_WAIT_PHASES: ReadonlySet<SupervisionPhase> = new Set([
 /** Minimum interval between supervision report reads inside a result wait. */
 const SUPERVISION_POLL_MS = 1_000;
 
+function watchInvoke<T extends "blocked" | "gone">(
+  abort: AbortController,
+  outcome: T,
+  check: () => boolean,
+  subscribe?: (notify: () => void) => (() => void) | undefined,
+): { readonly fired: Promise<T>; readonly cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let unsubscribe: (() => void) | undefined;
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+    clearTimeout(timer);
+    timer = undefined;
+    abort.signal.removeEventListener("abort", cancel);
+    const release = unsubscribe;
+    unsubscribe = undefined;
+    try {
+      release?.();
+    } catch {
+      // An observer's cleanup failure must not replace the operation result.
+    }
+  };
+  const fired = new Promise<T>((resolve, reject) => {
+    if (abort.signal.aborted) return;
+    abort.signal.addEventListener("abort", cancel, { once: true });
+    const notify = () => {
+      if (cancelled) return;
+      cancel();
+      resolve(outcome);
+      abort.abort();
+    };
+    const poll = () => {
+      if (cancelled) return;
+      try {
+        if (check()) notify();
+        else if (!cancelled) timer = setTimeout(poll, SUPERVISION_POLL_MS);
+      } catch (error) {
+        cancel();
+        reject(error instanceof Error ? error : new Error(errorMessage(error), { cause: error }));
+      }
+    };
+    try {
+      unsubscribe = subscribe?.(notify);
+      if (cancelled) cancel();
+      else timer = setTimeout(poll, SUPERVISION_POLL_MS);
+    } catch (error) {
+      cancel();
+      reject(error instanceof Error ? error : new Error(errorMessage(error), { cause: error }));
+    }
+  });
+  return { fired, cancel };
+}
+
 // Leave time for the mandatory settlement write and caller notification.
 // Never spend the entire budget on the host, even when it ignores abort.
-function waitCutoff(start: number, budget: number): number {
+export function waitCutoff(start: number, budget: number): number {
   return start + budget - Math.min(10, budget / 50);
 }
 
-function armInvocation(cutoff: number, expire: () => void): () => void {
-  // Windows timers can wake a full scheduler tick late. Yield to I/O in the
-  // last tick rather than rounding another timeout up or blocking the loop.
-  const lead = process.platform === "win32" ? 16 : 1;
+export function armInvocation(cutoff: number, expire: () => void): () => void {
+  // Wake before a loaded Windows timer can lose multiple scheduler ticks.
+  // The monotonic recheck keeps the full dispatch window available.
+  const lead = process.platform === "win32" ? 50 : 1;
   let pending: NodeJS.Immediate | undefined;
   const check = () => {
     if (performance.now() >= cutoff) expire();
@@ -1448,12 +1509,14 @@ export class AeDriver {
    * "discard": the host refuses with UnsavedChangesError, and the session
    * stays open so the caller can decide.
    */
-  async stop(options: StopOptions = {}): Promise<StopResult> {
+  async stop(options: StopOptions = {}, budget?: StopDeadline, onQuit?: () => void): Promise<StopResult> {
     if (this.#closed) {
       return { quit: false, ownership: this.ownership(), reason: "already closed" };
     }
+    budget?.check();
     const began = Date.now();
     const ownership = this.ownership();
+    const connection = budget === undefined ? undefined : { signal: budget.signal, deadline: budget.deadline };
     try {
       let result: StopResult;
       const left = this.#leftRunning;
@@ -1472,21 +1535,36 @@ export class AeDriver {
                   "the readiness probe, so it is not this session's to quit; it was left running",
               };
       } else if (ownership.kind !== "owned") {
+        budget?.check();
+        await this.#transport.disconnect?.(connection);
+        budget?.check();
         result = { quit: false, ownership, reason: `not quitting a host this session does not own (${ownership.evidence})` };
       } else {
+        budget?.check();
+        const quitStart = performance.now();
         await this.#call(
           "app.quit",
           { discardUnsavedChanges: options.unsavedChanges === "discard" },
           {
-            timeoutMs: this.#quitTimeoutMs,
+            ...(budget === undefined ? { timeoutMs: this.#quitTimeoutMs } : {
+              operationStart: quitStart,
+              timeoutMs: Math.min(this.#quitTimeoutMs, budget.deadline - quitStart),
+            }),
             opName: "session.quit",
+            beforeInvoke: () => {
+              budget?.check();
+              onQuit?.();
+            },
             ...(this.#transport.verifiesDestination === true ? { marker: "require" as const } : {}),
           },
         );
         try {
-          await this.#transport.close();
+          budget?.check();
+          if (connection === undefined) await this.#transport.close();
+          else await this.#transport.close(connection);
+          budget?.check();
         } catch (closeError) {
-          if (!(closeError instanceof HostQuitTimeoutError)) {
+          if (budget !== undefined || !(closeError instanceof HostQuitTimeoutError)) {
             throw closeError;
           }
           // #481: app.quit was posted but the host stayed up past the exit
@@ -1545,14 +1623,20 @@ export class AeDriver {
         // An end that is not a clean quit is exactly when host-side evidence
         // matters. Collection is best-effort: it writes only inside this
         // session's artifact directory and must never mask the real error.
-        try {
-          this.diagnostics();
-        } catch {
-          // The report is a convenience; the close error is the answer.
+        if (budget === undefined) {
+          try {
+            this.diagnostics();
+          } catch {
+            // The report is a convenience; the close error is the answer.
+          }
         }
       }
       throw error;
     }
+  }
+
+  abandonClose(): void {
+    this.#closed = true;
   }
 
   /**
@@ -1995,6 +2079,7 @@ export class AeDriver {
         began,
         options.operationStart !== undefined,
         options.abortOnHostGone === true,
+        options.beforeInvoke,
       );
     } catch (error) {
       // A settle that throws (e.g. ScriptNotSentError) still leaves an
@@ -2057,6 +2142,7 @@ export class AeDriver {
     began: number,
     bounded: boolean,
     abortOnHostGone = false,
+    beforeInvoke?: () => void,
   ): Promise<SettledCall> {
     const deadline = bounded ? waitCutoff(began, timeoutMs) : began + timeoutMs;
     let phase: "invoke" | "response" = "invoke";
@@ -2096,6 +2182,7 @@ export class AeDriver {
       // (observed: a 2 s call answered after 9.9 s on a real AE). Aborting
       // makes the transport stop waiting; the script itself runs on in AE.
       assertDispatchBudget({ deadline });
+      beforeInvoke?.();
       const abort = new AbortController();
       // One timer drives both the abort signal and the race's deadline leg:
       // a transport that honours the signal rejects `invoke`; one that
@@ -2613,56 +2700,14 @@ export class AeDriver {
     readonly fired: Promise<"blocked">;
     readonly cancel: () => void;
   } {
-    let cancelled = false;
-    const never = new Promise<"blocked">(() => {});
-    const fired = (async (): Promise<"blocked"> => {
-      const supervision = this.#supervision;
-      if (supervision === undefined) {
-        return never;
-      }
-      // Notification path (#507): a published blocking phase resolves the
-      // watch at publish time. The 1s poll below stays as the fallback for
-      // hooks without a live subscription and for publishes that raced the
-      // subscribe call.
-      let notified = false;
-      let unsubscribe: (() => void) | undefined;
-      const onPublish = new Promise<void>((resolve) => {
-        unsubscribe = supervision.subscribe?.((doc) => {
-          if (
-            !cancelled &&
-            !abort.signal.aborted &&
-            SUPERVISION_WAIT_PHASES.has(doc.phase)
-          ) {
-            notified = true;
-            abort.abort();
-            resolve();
-          }
-        });
-      });
-      try {
-        while (!cancelled && !abort.signal.aborted) {
-          await Promise.race([sleep(SUPERVISION_POLL_MS), onPublish]);
-          if (cancelled || abort.signal.aborted) {
-            return never;
-          }
-          if (notified) {
-            return "blocked";
-          }
-          const report = supervision.report();
-          if (
-            report?.status === "observed" &&
-            SUPERVISION_WAIT_PHASES.has(report.doc.phase)
-          ) {
-            abort.abort();
-            return "blocked";
-          }
-        }
-        return never;
-      } finally {
-        unsubscribe?.();
-      }
-    })();
-    return { fired, cancel: () => { cancelled = true; } };
+    const supervision = this.#supervision;
+    if (supervision === undefined) return { fired: new Promise(() => {}), cancel: () => {} };
+    return watchInvoke(abort, "blocked", () => {
+      const report = supervision.report();
+      return report?.status === "observed" && SUPERVISION_WAIT_PHASES.has(report.doc.phase);
+    }, (notify) => supervision.subscribe?.((doc) => {
+      if (SUPERVISION_WAIT_PHASES.has(doc.phase)) notify();
+    }));
   }
 
   /**
@@ -2678,22 +2723,7 @@ export class AeDriver {
     readonly fired: Promise<"gone">;
     readonly cancel: () => void;
   } {
-    let cancelled = false;
-    const never = new Promise<"gone">(() => {});
-    const fired = (async (): Promise<"gone"> => {
-      while (!cancelled && !abort.signal.aborted) {
-        await sleep(SUPERVISION_POLL_MS);
-        if (cancelled || abort.signal.aborted) {
-          return never;
-        }
-        if (this.#transport.hostState?.() === "gone") {
-          abort.abort();
-          return "gone";
-        }
-      }
-      return never;
-    })();
-    return { fired, cancel: () => { cancelled = true; } };
+    return watchInvoke(abort, "gone", () => this.#transport.hostState?.() === "gone");
   }
 
   async #awaitResult(

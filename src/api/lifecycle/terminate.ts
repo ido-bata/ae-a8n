@@ -50,6 +50,7 @@
 
 import { join, resolve } from "node:path";
 
+import { assertBuiltinHostAdmission } from "../../admission/gate.js";
 import { errorMessage } from "../../errors.js";
 import { readLaunchProvenance } from "../../driver/hosts/launch-provenance.js";
 import {
@@ -248,6 +249,7 @@ export async function terminateSessionHost(
   options: TerminateOptions,
   deps: TerminateDeps = {},
 ): Promise<TerminateReport> {
+  assertBuiltinHostAdmission();
   const sessionRoot = resolve(options.sessionRoot);
   const platform = deps.platform ?? process.platform;
   const now = deps.now ?? (() => Date.now());

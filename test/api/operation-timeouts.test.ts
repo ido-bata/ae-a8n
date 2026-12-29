@@ -18,6 +18,7 @@ import { TimeoutError } from "../../src/driver/core.js";
 import { ExecutionRequestStore, executionStatePath } from "../../src/driver/request-store.js";
 import { assertDispatchBudget } from "../../src/driver/transport.js";
 import type { HostOwnership, HostTransport, InvokeOptions } from "../../src/driver/transport.js";
+import { RecordingController } from "../../src/evidence/recording.js";
 import { AfterEffects, AfterEffectsError } from "../../src/index.js";
 import { FakeAfterEffectsTransport } from "../../src/testing/index.js";
 
@@ -113,7 +114,132 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
+});
+
+function deferred() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { resolve, promise };
+}
+
+describe("public session close", () => {
+  it("times out a stalled transport local close, never re-sends quit and fences re-entry", async () => {
+    const ae = await launch();
+    const fallback = deferred();
+    const close = vi.spyOn(transport, "close").mockReturnValue(fallback.promise);
+    const started = performance.now();
+    const safety = setTimeout(fallback.resolve, 750);
+    try {
+      const first = ae.close({ timeoutMs: 150 });
+      const second = ae.close({ timeoutMs: 150 });
+      const [a, b] = await Promise.allSettled([first, second]);
+      const failure = {
+        status: "rejected",
+        reason: {
+          name: "AfterEffectsError", op: "session.close",
+          cause: expect.any(TimeoutError),
+          recovery: { delivery: "unknown", state: "unrecovered", reentry: "blocked" },
+        },
+      };
+      expect(a).toMatchObject(failure);
+      expect(b).toMatchObject(failure);
+      expect(performance.now() - started).toBeLessThan(500);
+      await expect(ae.close()).resolves.toMatchObject({ quit: false, reason: "already closed" });
+      await expect(ae.version()).rejects.toThrow(/closed/);
+      expect(sent("app.quit")).toBe(1);
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      clearTimeout(safety);
+      fallback.resolve();
+    }
+  });
+
+  it("does not start quit or transport close after stalled recording finalization", async () => {
+    const ae = await launch();
+    void ae.record;
+    const finalize = deferred();
+    vi.spyOn(RecordingController.prototype, "finalizeAll").mockReturnValue(finalize.promise);
+    const close = vi.spyOn(transport, "close");
+    const safety = setTimeout(finalize.resolve, 750);
+    try {
+      await expect(ae.close({ timeoutMs: 80 })).rejects.toMatchObject({
+        cause: expect.any(TimeoutError),
+        recovery: { delivery: "not-sent", state: "unrecovered", reentry: "blocked" },
+      });
+      finalize.resolve();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(sent("app.quit")).toBe(0);
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      clearTimeout(safety);
+      finalize.resolve();
+    }
+  });
+
+  it("bounds a second close waiter without cancelling the first close or sending another quit", async () => {
+    const ae = await launch();
+    const closing = deferred();
+    const entered = deferred();
+    const close = vi.spyOn(transport, "close").mockImplementation(() => {
+      entered.resolve();
+      return closing.promise;
+    });
+    const first = ae.close();
+    await entered.promise;
+    const safety = setTimeout(closing.resolve, 750);
+    try {
+      await expect(ae.close({ timeoutMs: 100 })).rejects.toMatchObject({
+        cause: expect.any(TimeoutError),
+        recovery: { delivery: "unknown", state: "unrecovered", reentry: "blocked" },
+      });
+      expect(close).toHaveBeenCalledExactlyOnceWith();
+      expect(sent("app.quit")).toBe(1);
+    } finally {
+      clearTimeout(safety);
+      closing.resolve();
+      await expect(first).resolves.toMatchObject({ quit: true });
+    }
+  });
+
+  it("detaches a custom attached connection without sending quit", async () => {
+    transport.inner.ownershipKind = "attached";
+    const disconnect = vi.fn(() => Promise.resolve());
+    const ae = await AfterEffects.attach({
+      sessionRoot: join(root, "session"), transport: Object.assign(transport, { disconnect }),
+    });
+    await expect(ae.close({ timeoutMs: 150 })).resolves.toMatchObject({ quit: false });
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(sent("app.quit")).toBe(0);
+  });
+
+  it("clears all invocation poll timers and treats a script exception as settled, not an automatic quit", async () => {
+    const schedule = vi.spyOn(globalThis, "setTimeout");
+    const cancel = vi.spyOn(globalThis, "clearTimeout");
+    const fake = new FakeAfterEffectsTransport();
+    const quit = vi.spyOn(fake.app, "quit");
+    const sessionRoot = join(root, "session");
+    const ae = await AfterEffects.launch({ sessionRoot, transport: fake });
+    vi.spyOn(fake, "invoke").mockImplementationOnce((entry) => {
+      const id = requestIdOf(entry)!;
+      writeFileSync(join(sessionRoot, "outbox", `${id}.result.json`), JSON.stringify({
+        v: 1, id, ok: false, durationMs: 0,
+        error: { name: "Error", message: "script rejected", line: 17 },
+      }));
+      return Promise.resolve();
+    });
+    await expect(ae.version()).rejects.toMatchObject({
+      cause: expect.objectContaining({ message: "script rejected", line: 17 }),
+    });
+    expect(quit).not.toHaveBeenCalled();
+    await expect(ae.version()).resolves.toEqual(expect.any(String));
+    await expect(ae.close()).resolves.toMatchObject({ quit: true });
+    const polls = schedule.mock.calls.flatMap((args, i) =>
+      args[1] === 1_000 ? [schedule.mock.results[i]!.value as ReturnType<typeof setTimeout>] : []);
+    expect(polls.length).toBeGreaterThan(0);
+    expect(polls.filter((poll) => !cancel.mock.calls.some(([handle]) => handle === poll))).toHaveLength(0);
+  });
 });
 
 function launch(timeoutMs = 5_000, quitTimeoutMs?: number): Promise<AfterEffects> {
