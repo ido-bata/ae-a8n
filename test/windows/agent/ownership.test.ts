@@ -10,7 +10,11 @@
  */
 
 import { EventEmitter } from "node:events";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
 
 import {
   ScriptInvocationTransport,

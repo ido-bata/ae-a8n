@@ -152,22 +152,25 @@ import {
   HostError,
   contextualise,
 } from "./errors.js";
-import type { StopResult } from "../driver/core.js";
+import { armInvocation, TimeoutError, waitCutoff, type StopDeadline, type StopOptions, type StopResult } from "../driver/core.js";
 import type { HostOwnership } from "../driver/transport.js";
 import { HostQuitTimeoutError } from "../driver/script-invocation.js";
 import { activateDispatcherForSession } from "./lifecycle/dispatcher-activation.js";
 import { attachAfterEffects } from "./lifecycle/attach.js";
-import { openAfterEffects } from "./lifecycle/launch.js";
+import { assertHostSelection, openAfterEffects } from "./lifecycle/launch.js";
 import { openRebuiltSession } from "./lifecycle/rebuild.js";
 import { terminateSessionHost } from "./lifecycle/terminate.js";
 import {
   grantedScopes,
   requireAuthorized,
+  requirePositive,
   type Session,
 } from "./lifecycle/session.js";
 
 /** What `AfterEffects.close` did. */
 export type CloseResult = StopResult;
+export type CloseOptions = StopOptions & { readonly timeoutMs?: number };
+type CloseAttempt = { readonly result: Promise<CloseResult>; quitAttempted: boolean };
 export type { HostOwnership,};
 import type { ExpectedModalSpec } from "../driver/recover/expected-modals.js";
 import type {
@@ -974,6 +977,7 @@ export class AfterEffects {
    * provenance record is not consulted.
    */
   static async resume(options: ResumeOptions): Promise<AfterEffects> {
+    assertHostSelection(options.transport);
     const sessionRoot = resolve(options.sessionRoot);
     let provenance: LaunchProvenance | null;
     try {
@@ -2008,12 +2012,98 @@ export class AfterEffects {
    * be confirmed, is left running and the result says why. Quitting refuses
    * with UnsavedChangesError rather than discard unsaved changes, unless
    * `unsavedChanges` is "discard" — and the session stays open for the retry.
+   * `timeoutMs` bounds the caller's wait, not the host's lifetime.
    */
-  async close(options: { unsavedChanges?: "refuse" | "discard" } = {}): Promise<CloseResult> {
+  async close(options: CloseOptions = {}): Promise<CloseResult> {
+    const began = performance.now();
+    const timeoutMs = options.timeoutMs === undefined ? undefined : requirePositive(options.timeoutMs, "timeoutMs");
+    if (this.#closing !== undefined) {
+      return timeoutMs === undefined ? this.#closing.result : this.#awaitClose(this.#closing, began, timeoutMs);
+    }
     if (this.#closed) {
       return { quit: false, ownership: this.ownership(), reason: "already closed" };
     }
+    const stopOptions: StopOptions = options.unsavedChanges === undefined
+      ? {} : { unsavedChanges: options.unsavedChanges };
+    const attempt: CloseAttempt = {
+      quitAttempted: false,
+      result: Promise.resolve().then(() => timeoutMs === undefined
+        ? this.#closeSession(stopOptions, attempt)
+        : this.#closeWithin(stopOptions, attempt, began, timeoutMs)),
+    };
+    this.#closing = attempt;
     try {
+      return await attempt.result;
+    } finally {
+      this.#closing = undefined;
+    }
+  }
+
+  #closing: CloseAttempt | undefined;
+
+  async #awaitClose(attempt: CloseAttempt, began: number, timeoutMs: number): Promise<CloseResult> {
+    const deadline = waitCutoff(began, timeoutMs);
+    const timeout = new TimeoutError("session.close", timeoutMs);
+    let disarm: (() => void) | undefined;
+    try {
+      if (performance.now() >= deadline) throw timeout;
+      return await Promise.race([attempt.result, new Promise<never>((_, reject) => {
+        disarm = armInvocation(deadline, () => reject(timeout));
+      })]);
+    } catch (error) {
+      if (error !== timeout) throw error;
+      throw this.#closeTimeout(attempt, began, timeout);
+    } finally {
+      disarm?.();
+    }
+  }
+
+  async #closeWithin(options: StopOptions, attempt: CloseAttempt, began: number, timeoutMs: number): Promise<CloseResult> {
+    const abort = new AbortController();
+    const deadline = waitCutoff(began, timeoutMs);
+    const timeout = new TimeoutError("session.close", timeoutMs);
+    const check = () => {
+      if (abort.signal.aborted || performance.now() >= deadline) throw timeout;
+    };
+    const budget: StopDeadline = { deadline, signal: abort.signal, check };
+    let disarm: (() => void) | undefined;
+    try {
+      check();
+      const expired = new Promise<never>((_, reject) => {
+        disarm = armInvocation(deadline, () => {
+          reject(timeout);
+          abort.abort();
+        });
+      });
+      return await Promise.race([expired, this.#closeSession(options, attempt, budget)]);
+    } catch (error) {
+      if (!(error instanceof TimeoutError && error === timeout) && !(error instanceof AfterEffectsError &&
+          (error.cause instanceof TimeoutError || error.cause instanceof HostQuitTimeoutError))) throw error;
+      abort.abort();
+      this.#closed = true;
+      this.#session.driver.abandonClose();
+      this.#session.supervision?.stop();
+      throw this.#closeTimeout(attempt, began, error);
+    } finally {
+      disarm?.();
+    }
+  }
+
+  #closeTimeout(attempt: CloseAttempt, began: number, error: TimeoutError | AfterEffectsError): AfterEffectsError {
+    const recovery = {
+      delivery: attempt.quitAttempted ? "unknown" : "not-sent",
+      state: "unrecovered",
+      reentry: "blocked",
+    } as const;
+    this.#session.trace.record("session.close.wait", "timeout", performance.now() - began, { result: recovery });
+    return error instanceof AfterEffectsError
+      ? new AfterEffectsError(error.message, error.op, { ...error, cause: error.cause, recovery })
+      : new AfterEffectsError(error.message, "session.close", { cause: error, recovery });
+  }
+
+  async #closeSession(options: StopOptions, attempt: CloseAttempt, budget?: StopDeadline): Promise<CloseResult> {
+    try {
+      budget?.check();
       // The pid the GUI lease audit is scoped by, captured while the
       // target is still attestable — after stop() the host is gone and
       // `recoveryTarget()` answers null (#434 teardown verdict).
@@ -2027,16 +2117,19 @@ export class AfterEffects {
       } catch {
         // recorded on the index gaps by the controller itself
       }
-      const result = await this.#session.driver.stop(options);
+      budget?.check();
+      const result = await this.#session.driver.stop(options, budget, () => { attempt.quitAttempted = true; });
+      budget?.check();
       this.#closed = true;
       // The monitor outlives the quit attempt on purpose: `app.quit` can
       // raise the unsaved-changes dialog supervision exists to see. It is
       // released only once the session is actually closed.
       this.#session.supervision?.stop();
       this.#teardownVerdict(result);
-      await this.#session.trace.writes?.drainUntil(performance.now() + 100);
+      await this.#session.trace.writes?.drainUntil(Math.min(performance.now() + 100, budget?.deadline ?? Infinity));
       return result;
     } catch (error) {
+      budget?.check();
       if (!(error instanceof HostError && error.name === "UnsavedChangesError")) {
         this.#closed = true;
         this.#session.supervision?.stop();
@@ -2048,7 +2141,7 @@ export class AfterEffects {
           error: error instanceof Error ? error.message : String(error),
           quitTimedOut: error instanceof HostQuitTimeoutError,
         });
-        if (error instanceof HostQuitTimeoutError) {
+        if (budget === undefined && error instanceof HostQuitTimeoutError) {
           // The host is still running behind whatever held the quit
           // (#481): while it is, take the read-only GUI report — window
           // classifications plus bounded dialog readings — so the failure
@@ -2060,7 +2153,7 @@ export class AfterEffects {
       // The failed close already queued its trace rows; flush them before
       // the error returns so a caller that cleans the session root cannot
       // race an in-flight append (#680).
-      await this.#session.trace.writes?.drainUntil(performance.now() + 1_000);
+      await this.#session.trace.writes?.drainUntil(Math.min(performance.now() + 1_000, budget?.deadline ?? Infinity));
       contextualise("session.close", error);
     }
   }

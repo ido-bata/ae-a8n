@@ -46,6 +46,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { errorMessage } from "../../errors.js";
+import { assertBuiltinHostAdmission } from "../../admission/gate.js";
 import { readFile, writeFile } from "node:fs/promises";
 import {
   writeOrStorageError,
@@ -545,6 +546,7 @@ export class DispatcherTransport implements HostTransport {
    * dispatcher activated earlier keeps working across sessions.
    */
   async prepare(): Promise<void> {
+    assertBuiltinHostAdmission();
     if (this.#prepared) {
       return;
     }
@@ -1145,6 +1147,7 @@ export class DispatcherTransport implements HostTransport {
   }
 
   async invoke(entryScriptPath: string, options: InvokeOptions = {}): Promise<void> {
+    assertBuiltinHostAdmission();
     assertDispatchBudget(options);
     if (this.#closed) {
       throw new Error("dispatcher transport is closed");
@@ -1466,12 +1469,16 @@ export class DispatcherTransport implements HostTransport {
     };
   }
 
-  close(): Promise<void> {
+  disconnect(): Promise<void> {
     this.#closed = true;
     this.#stopPump();
     this.#pending.clear();
     this.#inFlight = null;
     return Promise.resolve();
+  }
+
+  close(): Promise<void> {
+    return this.disconnect();
   }
 
   /* --------------------------------------------------- activation (T2) */
@@ -1513,6 +1520,7 @@ export class DispatcherTransport implements HostTransport {
    * not recognisably ours. Returns the installed path.
    */
   async installStartupScript(options: { readonly aeVersion?: string; readonly installDir?: string }): Promise<string> {
+    assertBuiltinHostAdmission();
     await this.prepare();
     const version = this.resolveAeVersion(options);
     const dir = this.startupDirFor(version);
@@ -1540,6 +1548,7 @@ export class DispatcherTransport implements HostTransport {
    * anything else at that path is left alone and reported.
    */
   uninstallStartupScript(options: { readonly aeVersion?: string; readonly installDir?: string }): string | null {
+    assertBuiltinHostAdmission();
     const version = this.resolveAeVersion(options);
     const target = join(this.startupDirFor(version), STARTUP_SCRIPT_NAME);
     if (!existsSync(target)) {

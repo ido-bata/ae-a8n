@@ -10,6 +10,7 @@
  */
 
 export { executionCoverage, type ExecutionCoverage, type ExecutionScope, type QualificationRecord } from "./admission/qualification.js";
+export { RouteAdmissionError } from "./admission/gate.js";
 
 export {
   AfterEffects,
@@ -55,7 +56,7 @@ export {
   TimeoutError,
   UnsavedChangesError,
 } from "./api/errors.js";
-export type { CloseResult } from "./api/index.js";
+export type { CloseOptions, CloseResult } from "./api/index.js";
 export type { AttachFailureReason } from "./api/errors.js";
 
 /*

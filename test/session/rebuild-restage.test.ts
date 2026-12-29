@@ -19,6 +19,10 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
+
 import { openRebuiltSession, type RebuildDeps } from "../../src/api/lifecycle/rebuild.js";
 import { AfterEffectsError } from "../../src/api/errors.js";
 import { recordLaunchProvenance } from "../../src/driver/hosts/launch-provenance.js";

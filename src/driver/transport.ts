@@ -408,5 +408,8 @@ export interface HostTransport {
   activeExtensionMethods?(): readonly string[] | null;
 
   /** Wait for a host this session quit to go away. */
-  close(): Promise<void>;
+  close(options?: Pick<InvokeOptions, "deadline" | "signal">): Promise<void>;
+
+  /** Release this client's connection without asking the host to exit. */
+  disconnect?(options?: Pick<InvokeOptions, "deadline" | "signal">): Promise<void>;
 }

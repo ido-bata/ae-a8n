@@ -67,6 +67,7 @@
 
 import { resolve } from "node:path";
 
+import { assertBuiltinHostAdmission } from "../../admission/gate.js";
 import { errorMessage } from "../../errors.js";
 import { readLaunchProvenance } from "../../driver/hosts/launch-provenance.js";
 import { HostLeftRunningError } from "../../driver/core.js";
@@ -388,6 +389,7 @@ export async function openRebuiltSession(
   deps: RebuildDeps = {},
 ): Promise<RebuiltSession> {
   const op = "session.rebuild";
+  assertBuiltinHostAdmission();
   const sessionRoot = resolve(options.sessionRoot);
   const platform = deps.platform ?? process.platform;
   const now = deps.now ?? (() => new Date());

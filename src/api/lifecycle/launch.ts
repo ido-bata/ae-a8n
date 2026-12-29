@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { assertBuiltinHostAdmission } from "../../admission/gate.js";
 import {
   AeDriver,
   HostLeftRunningError,
@@ -172,6 +173,15 @@ function requireEnv(value: unknown): Record<string, string> {
     out[name] = entry;
   }
   return out;
+}
+
+export function assertHostSelection(selection: TransportSelection | undefined): void {
+  if (selection === undefined || selection instanceof ScriptInvocationTransport ||
+      selection instanceof DispatcherTransport || selection === DISPATCHER_TRANSPORT_KIND ||
+      (typeof selection === "object" && selection !== null && selection.kind === DISPATCHER_TRANSPORT_KIND &&
+       typeof (selection as Partial<HostTransport>).invoke !== "function")) {
+    assertBuiltinHostAdmission();
+  }
 }
 
 /**
@@ -399,6 +409,7 @@ export async function openAfterEffects(
   // `session` is the one option every consumer of `options` below reads, so
   // it is validated and normalised once here rather than at each use.
   const sessionOption = requireSessionOption(options.session);
+  assertHostSelection(options.transport);
   const opts: LaunchOptions =
     sessionOption === undefined ? options : { ...options, session: sessionOption };
   // Absolute, because AE resolves paths in the scripts it is given against

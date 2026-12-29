@@ -32,6 +32,7 @@ export type RouteResidual = "zero" | "present" | "unknown" | "not-applicable";
 export class RouteAdmissionError extends Error {
   readonly routeId: string;
   readonly reason: string;
+  readonly recovery = Object.freeze({ delivery: "not-sent", state: "not-required", reentry: "blocked" } as const);
 
   constructor(routeId: string, reason: string) {
     super(`debug route "${routeId}" refused before launch: ${reason}`);
@@ -46,6 +47,10 @@ export function refuseUncontainedMacHost(routeId: "ae-bridge-real-host" | "realh
     routeId,
     "macOS: no pre-launch generation-bound delivery or enforceable containment of launchd/XPC work; no independent T/D closure (ADR-0012)",
   );
+}
+
+export function assertBuiltinHostAdmission(): void {
+  if (process.platform === "darwin") refuseUncontainedMacHost("ae-bridge-real-host");
 }
 
 /** Everything an admitted attempt needs, resolved once before launch. */

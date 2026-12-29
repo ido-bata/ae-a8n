@@ -12,6 +12,8 @@ unqualified 計測 lane の観測を含む。
 
 ## launch
 
+macOS では [ADR-0012](adr/ADR-0012.md) に従い、公開 API の組み込み transport と U4 が同じ判定で実機接続を拒否する。`launch` と `attach` はセッション領域を作る前、`resume`、`rebuild`、`terminate` は組み込み経路の来歴確認や回収を始める前に止まる。`RouteAdmissionError.recovery` は `{ delivery: "not-sent", state: "not-required", reentry: "blocked" }`。台帳の変更や dispatcher の選択で解除できない。渡された fake や独自の transport での `launch` / `attach` は引き続き利用できるが、独自 transport の安全性を認定するものではない。
+
 | 側面 | 実装 | 試験 | 証拠 |
 | --- | --- | --- | --- |
 | 観測 | session 確立時に `SessionSupervision` が monitor を起動（`src/api/lifecycle/launch.ts`, `src/driver/runtime/supervision-session.ts`）。probe は worker thread 上で動き、caller の event loop を飢餓させない（#687, `src/supervision/observe/worker-probe.ts`）。readiness は `READINESS_TIMEOUT_MS = 180s`（`src/driver/script-invocation.ts:432`）で有限。 | `test/supervision/`、`test/api/operation-timeouts.test.ts`、worker-probe 回帰 test | automated test + 実機（unqualified lane、#682 run8） |
@@ -33,6 +35,12 @@ unqualified 計測 lane の観測を含む。
 | 次操作 | timeout 後の same-generation window では後続 dispatch（read・mutation・quit を含む）は timed-out gate が自身の deadline 内で late result を待ち、未証明なら `A8N-TMO-001` で not-sent 拒否（#693）。late result が着地すれば host 接触なしで gate が解けて通常応答（実機では `version()`/`compNames` が timeout 後に正常応答 — 当時は gate 前の契約。現行は result 着地が前提）。UNKNOWN は再送せず、後着 result と別要求を requestId で区別。 | timed-out-hold test、operation-timeouts、#192 の所有権 lifecycle test | automated test + 実機（unqualified、旧契約の観測） |
 
 ## quit / close / terminate
+
+`ae.close({ timeoutMs })` は、録画の確定、許可された quit、接続終了の確認、trace の待機に一つの単調時計の予算を使う。`timeoutMs` を指定しない場合は従来の期限で動く。期限内に決まった結果や未保存変更の拒否はそのまま返す。予算切れまでに quit の引き渡しを試みていなければ `delivery: "not-sent"`、試みていれば `"unknown"` として、`AfterEffectsError` の `recovery` に `state: "unrecovered"` と `reentry: "blocked"` を返す。原因は `TimeoutError`。期限切れで待機を終えた後から quit を送ったり、同じセッションで再試行したりしない。attached セッションは AE を終了せず、transport が対応していれば接続だけを解放する。
+
+同じセッションを複数の呼出元が閉じようとしても quit は一度だけ送る。後続の呼出元の期限が先に切れた場合は、その待機だけを終え、先行する終了処理は中断しない。
+
+この期限は呼出元の待ち時間に適用され、対象の強制停止や独立した回収は保証しない。Node のイベントループを占有する同期処理や、停止通知に従わない独自 transport は中断の対象外となる。期限切れを回収済みとして次のジョブを許可しない。
 
 | 側面 | 実装 | 試験 | 証拠 |
 | --- | --- | --- | --- |
@@ -65,6 +73,7 @@ unqualified 計測 lane の観測を含む。
 
 ## 未確認・gap（実機 qualified lane 認定待ちを含む）
 
+- **#717 の検証範囲は fake/mock のみ**。公開入口での実機拒否、スクリプト例外後の `version()`、監視タイマーの解放、終了待機の期限切れを確認対象とする。実際のディスク枯渇、OS 側の異常表示、観測不能時の独立回収、プロセス残存ゼロはこの試験では証明しない。実機資格と U4/U5 の実測は **BLOCKED / NOT_RUN**。
 - **disk-full/ENOSPC 診断は #696 で実装済み、#704 で session 書き込み経路へ展開済み**（実ディスク満杯の実機再現は未実施 — errno 注入の automated test のみ）。`writeOrStorageError`/`writeOrStorageErrorAsync`（`src/platform/storage-diagnostic.ts`）が trace append・request store・evidence・launch/dispatcher provenance・session activations・script 配送・native/dispatcher channel・session diagnostics bundle・recovery evidence・runner state/artifacts・supervision state/lease・attempt ledger・teardown report・workspace staging・GUI lease・darwin state registry・Windows session channel/capture/worker 書き込みをカバーし、既知の payload は `writeBytes`（実バイト数）として報告される — `freeBytes`（実測）と混同しない。async 診断は `STORAGE_DIAGNOSTIC_BUDGET_MS` で bounded、判定不能は `freeBytes: null` の有限応答。公開面では `contextualise` が `StorageShortfallError` を `AfterEffectsError`（code `ENOSPC`/`EDQUOT`、storage 向け next-actions、blind retry なし）に写像し、driver constructor の session manifest/staging 書き込み失敗も同じ契約を通る。`test/session/storage-shortfall.test.ts` が通常入口（`AfterEffects.launch`・`ae.openProject`・`openRebuiltSession`）への ENOSPC 注入で launch/dispatch/rebuild 各 1 回・送信 0・回復後成功・trace 障害時の結果保持を固定。残る gap は「必要量」閾値の実測と、cli/extension build・testing target receipt・admission fixture lease・fake-ae 内部書き込みなど session 外の経路。
 - **disk-cache dialog の本文は未捕捉**: matcher は disk-cache 文言を要求するため、実 dialog がその文言を含まなければ unknown → quarantine に留まる（fail-closed で安全側）。実機で本文を捕捉して class を実測化するには qualified lane または unqualified lane での観測記録が必要。
 - **ネイティブエラー表示・二重起動警告は未観測**: class 未登録。観測されれば taxonomy 追加の余地あり。現状は unknown → quarantine。
