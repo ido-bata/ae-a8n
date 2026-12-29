@@ -78,7 +78,7 @@ import {
   HostError,
   ProtocolError,
   parseRequestEnvelope,
-  parseResultEnvelope,
+  parseRequestResult,
   type RequestEnvelope,
 } from "../protocol/envelope.js";
 import {
@@ -168,11 +168,14 @@ export class TimeoutError extends Error {
     blockingDialogClass?: string,
     readonly phase?: "invoke" | "response" | "process-spawn" | "scriptable-wait" | "handshake",
     readonly requestId?: string,
+    protocolCause?: ProtocolError,
   ) {
     super(
       `After Effects did not answer ${method} within ${timeoutMs}ms` +
         (hostCondition === undefined ? "" : HOST_CONDITION_NOTES[hostCondition]) +
-        (elapsedMs === undefined ? "" : `; the call took ${elapsedMs}ms in total`),
+        (elapsedMs === undefined ? "" : `; the call took ${elapsedMs}ms in total`) +
+        (protocolCause === undefined ? "" : `; ${protocolCause.message}`),
+      protocolCause === undefined ? undefined : { cause: protocolCause },
     );
     this.name = "TimeoutError";
     this.method = method;
@@ -1718,11 +1721,11 @@ export class AeDriver {
           unresolved.push(request.id);
           continue;
         }
-        let parsed: ReturnType<typeof parseResultEnvelope>;
+        let parsed: ReturnType<typeof parseRequestResult>;
         try {
-          parsed = parseResultEnvelope(probe.envelope);
+          parsed = parseRequestResult(probe.envelope, request.id);
         } catch {
-          // A result file that never became a valid envelope proves
+          // An invalid or mismatched result envelope proves
           // nothing; the record stays timed-out and the gate keeps holding.
           unresolved.push(request.id);
           continue;
@@ -2216,8 +2219,9 @@ export class AeDriver {
       let failure = error;
       let anomaly: AnomalyKind | undefined;
       if (error instanceof TimeoutError) {
+        const protocolCause = error.cause instanceof ProtocolError ? error.cause : undefined;
         let sawWindow = false;
-        if (!bounded && this.#recovery !== undefined) {
+        if (!bounded && protocolCause === undefined && this.#recovery !== undefined) {
           let waited: RecoveryWait;
           try {
             waited = await this.#recoverAndWait(id, method, params, timeoutMs);
@@ -2256,7 +2260,9 @@ export class AeDriver {
         // classified window the class travels with the error (#523).
         // A synchronous census can itself block for 30s (#324). An expired
         // public call cannot start diagnostics or spend a second grace period.
-        const hostCondition = bounded ? "unknown" : this.#timeoutHostCondition(sawWindow);
+        const hostCondition = bounded || protocolCause !== undefined
+          ? "unknown"
+          : this.#timeoutHostCondition(sawWindow);
         const blockingDialogClass =
           hostCondition === "modal" ? this.#blockingDialogClass() : undefined;
         failure = new TimeoutError(
@@ -2267,6 +2273,7 @@ export class AeDriver {
           blockingDialogClass,
           phase,
           id,
+          protocolCause,
         );
       }
       const status: TraceStatus = failure instanceof TimeoutError ? "timeout" : "error";
@@ -2713,6 +2720,7 @@ export class AeDriver {
     // cause instead of a bare timeout.
     let lastUnreadable: string | undefined;
     let lastUnreadableBytes: number | undefined;
+    let rejectedEnvelope = false;
     // Supervision early trigger (#285): at most one attempt per wait, at
     // most one report read per second. The original request is never
     // resent — a recovered block simply lets its already-running script
@@ -2727,9 +2735,8 @@ export class AeDriver {
       // must not be silently adopted as a plain `ok` — the timeout has
       // to surface so recovery/grace can reconcile it explicitly.
       if (performance.now() >= deadline) {
-        // A file that never became readable is a publication problem, not a
-        // slow host. Saying "timed out" here would send the reader looking in
-        // the wrong place entirely.
+        // An undecodable file has a publication diagnostic. A decoded but
+        // rejected envelope cannot attest to completion of this request.
         const cause =
           lastUnreadable === undefined
             ? null
@@ -2739,7 +2746,9 @@ export class AeDriver {
               );
         return {
           status: "error",
-          error: cause ?? new TimeoutError(method, timeoutMs),
+          error: rejectedEnvelope && cause !== null
+            ? new TimeoutError(method, timeoutMs, undefined, undefined, undefined, "response", id, cause)
+            : cause ?? new TimeoutError(method, timeoutMs),
           detail: {
             args: { method, ...params, timeoutMs, requestId: id },
             error:
@@ -2756,29 +2765,41 @@ export class AeDriver {
         // The result exists but is not yet a whole envelope. The host publishes
         // by rename, and falls back to a direct write when the rename fails;
         // only that fallback can be observed half-written. Keep polling.
-        lastUnreadable = probe.reason;
-        lastUnreadableBytes = probe.bytes;
+        if (!rejectedEnvelope) {
+          lastUnreadable = probe.reason;
+          lastUnreadableBytes = probe.bytes;
+        }
       } else if (probe.state === "read") {
-        const parsed = parseResultEnvelope(probe.envelope);
-        if (parsed.ok) {
-          const value = parsed.result;
+        let parsed;
+        try {
+          parsed = parseRequestResult(probe.envelope, id);
+        } catch (error) {
+          lastUnreadable = (error as Error).message;
+          lastUnreadableBytes = undefined;
+          rejectedEnvelope = true;
+        }
+        if (parsed !== undefined) {
+          if (parsed.ok) {
+            const value = parsed.result;
+            return {
+              status: "ok",
+              value,
+              detail: { args: { method, ...params, requestId: id }, result: summariseResult(value) },
+            };
+          }
           return {
-            status: "ok",
-            value,
-            detail: { args: { method, ...params, requestId: id }, result: summariseResult(value) },
+            status: "error",
+            error: new HostError(parsed.error),
+            detail: {
+              args: { method, ...params, requestId: id },
+              error: { name: parsed.error.name, message: parsed.error.message },
+            },
           };
         }
-        return {
-          status: "error",
-          error: new HostError(parsed.error),
-          detail: {
-            args: { method, ...params, requestId: id },
-            error: { name: parsed.error.name, message: parsed.error.message },
-          },
-        };
       }
       if (
         allowEarlyRecovery &&
+        !rejectedEnvelope &&
         !supervisionRecoveryTried &&
         this.#recovery !== undefined &&
         this.#supervision !== undefined &&

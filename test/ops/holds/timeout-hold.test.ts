@@ -15,11 +15,13 @@ import { basename, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { AfterEffects, AfterEffectsError, type Project } from "../../../src/api/index.js";
 import {
   AeDriver,
   TimeoutError,
   TimedOutRequestHoldError,
 } from "../../../src/driver/core.js";
+import type { ResultEnvelope } from "../../../src/protocol/envelope.js";
 import { TraceRecorder } from "../../../src/trace.js";
 import { FakeAfterEffectsTransport } from "../../../src/testing/fake-transport.js";
 
@@ -55,10 +57,12 @@ class HangNextInvokeTransport extends FakeAfterEffectsTransport {
   /** Request ids the host was asked to run, in dispatch order. */
   readonly sends: string[] = [];
   #hangArmed = false;
+  #resultWhileHung: ResultEnvelope | undefined;
   #release: (() => void) | null = null;
 
-  armHang(): void {
+  armHang(resultWhileHung?: ResultEnvelope): void {
     this.#hangArmed = true;
+    this.#resultWhileHung = resultWhileHung;
   }
 
   override invoke(entryScriptPath: string): Promise<void> {
@@ -66,12 +70,18 @@ class HangNextInvokeTransport extends FakeAfterEffectsTransport {
     this.sends.push(id);
     if (this.#hangArmed) {
       this.#hangArmed = false;
-      return new Promise<void>((resolve) => {
+      const completion = new Promise<void>((resolve) => {
         this.#release = () => {
           this.#release = null;
           super.invoke(entryScriptPath).then(resolve, resolve);
         };
       });
+      if (this.#resultWhileHung !== undefined) {
+        writeResult(id, this.#resultWhileHung);
+        this.#resultWhileHung = undefined;
+        return Promise.resolve();
+      }
+      return completion;
     }
     return super.invoke(entryScriptPath);
   }
@@ -87,6 +97,36 @@ const APPLY_EFFECT = {
   layer: "Solid 1",
   effect: "ADBE Fake Gaussian Blur",
 };
+
+const FOREIGN_RESULTS = [
+  { v: 1, id: "foreign", ok: true, durationMs: 1, result: { foreign: true } },
+  { v: 1, id: "foreign", ok: false, durationMs: 1, error: { name: "Error", message: "foreign failure" } },
+] as const satisfies readonly ResultEnvelope[];
+
+function writeResult(id: string, result: ResultEnvelope): void {
+  writeFileSync(join(sessionRoot, "outbox", `${id}.result.json`), JSON.stringify(result));
+}
+
+function launchFake(): Promise<AfterEffects> {
+  return AfterEffects.launch({ transport, sessionRoot, timeoutMs: 250, quitTimeoutMs: 250 });
+}
+
+async function expectFollowupsHeld(ae: AfterEffects, project: Project, id: string): Promise<void> {
+  const sends = transport.sends.slice();
+  for (const attempt of [
+    () => project.info(),
+    () => project.createComp({ name: "Held", width: 640, height: 480, duration: 1, frameRate: 24 }),
+    () => ae.close(),
+  ]) {
+    await expect(attempt()).rejects.toMatchObject({
+      code: "A8N-TMO-001",
+      cause: expect.objectContaining({ requestIds: [id] }),
+    });
+  }
+  expect(transport.sends).toEqual(sends);
+  expect(transport.sends.filter((sent) => sent === id)).toHaveLength(1);
+  expect(ae.pendingRequests()).toMatchObject([{ id, state: "timed-out" }]);
+}
 
 /** Dispatch one call whose host side hangs past its deadline. */
 async function timedOutCall(driver: AeDriver): Promise<{ id: string; error: TimeoutError }> {
@@ -108,6 +148,43 @@ async function timedOutCall(driver: AeDriver): Promise<{ id: string; error: Time
 }
 
 describe("same-generation timed-out gate (#693)", () => {
+  it.each(FOREIGN_RESULTS)("times out at response with a foreign envelope (ok=$ok)", async (foreign) => {
+    const ae = await launchFake();
+    const project = await ae.project();
+    transport.armHang(foreign);
+
+    const error = await project.info().catch((caught: unknown) => caught);
+    const id = transport.sends.at(-1)!;
+    expect(error).toBeInstanceOf(AfterEffectsError);
+    expect(error).toMatchObject({
+      cause: expect.objectContaining({
+        name: "TimeoutError",
+        phase: "response",
+        requestId: id,
+        cause: expect.objectContaining({
+          name: "ProtocolError",
+          message: expect.stringContaining(`result id mismatch: expected ${id}, received foreign`),
+        }),
+      }),
+    });
+    expect((error as AfterEffectsError).cause).toBeInstanceOf(TimeoutError);
+    expect((error as AfterEffectsError).nextActions?.filter(
+      (action) => action.allowed && (action.reason.code === "not-sent" || action.code === "bridge.host-error"),
+    )).toEqual([]);
+    await expectFollowupsHeld(ae, project, id);
+  });
+
+  it.each(FOREIGN_RESULTS)("refuses follow-ups on a late foreign envelope (ok=$ok)", async (foreign) => {
+    const ae = await launchFake();
+    const project = await ae.project();
+    transport.armHang();
+    await expect(project.info()).rejects.toMatchObject({ cause: expect.any(TimeoutError) });
+    const id = transport.sends.at(-1)!;
+
+    writeResult(id, foreign);
+    await expectFollowupsHeld(ae, project, id);
+  });
+
   it("refuses reads, mutations and quit unsent while the timed-out script may still run", async () => {
     const driver = makeDriver();
     await driver.start();
@@ -137,6 +214,7 @@ describe("same-generation timed-out gate (#693)", () => {
     await driver.start();
 
     const { id } = await timedOutCall(driver);
+    writeResult(id, FOREIGN_RESULTS[0]);
     await expect(driver.call("app.info", {}, { timeoutMs: 200 })).rejects.toBeInstanceOf(
       TimedOutRequestHoldError,
     );
@@ -150,6 +228,7 @@ describe("same-generation timed-out gate (#693)", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     await expect(driver.call("app.info")).resolves.toBeDefined();
+    expect(driver.pendingRequests()).toEqual([]);
     // The timed-out request was dispatched exactly once — the late result
     // was adopted, never resent.
     expect(transport.sends.filter((sent) => sent === id)).toHaveLength(1);
