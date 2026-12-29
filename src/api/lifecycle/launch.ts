@@ -179,12 +179,20 @@ function requireEnv(value: unknown): Record<string, string> {
 }
 
 export function assertHostSelection(selection: TransportSelection | undefined): void {
+  // The in-AE receiver (#728) is exempt from the builtin-host admission:
+  // both its named forms resolve to a transport that never spawns a host
+  // process, and its own heartbeat/pin/artestation/quarantine checks are
+  // the admission boundary (#734). Gating it here made the documented
+  // selection unusable on macOS/Windows while the equivalent transport
+  // instance already bypassed this guard.
+  if (selection === IN_AE_RECEIVER_KIND ||
+      (typeof selection === "object" && selection !== null && selection.kind === IN_AE_RECEIVER_KIND &&
+       typeof (selection as Partial<HostTransport>).invoke !== "function")) {
+    return;
+  }
   if (selection === undefined || selection instanceof ScriptInvocationTransport ||
       (selection instanceof DispatcherTransport && !isFakeDispatcher(selection)) || selection === DISPATCHER_TRANSPORT_KIND ||
       (typeof selection === "object" && selection !== null && selection.kind === DISPATCHER_TRANSPORT_KIND &&
-       typeof (selection as Partial<HostTransport>).invoke !== "function") ||
-      selection === IN_AE_RECEIVER_KIND ||
-      (typeof selection === "object" && selection !== null && selection.kind === IN_AE_RECEIVER_KIND &&
        typeof (selection as Partial<HostTransport>).invoke !== "function")) {
     assertBuiltinHostAdmission();
   }
