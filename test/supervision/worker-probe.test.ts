@@ -169,7 +169,10 @@ describe("call deadline vs. observation blocking (#687)", () => {
     await d.start();
     startMonitor(currentProbe);
     const error = await d
-      .call("app.info", {}, { timeoutMs: 300 })
+      // 1000 ms sits far above Windows pre-send jitter (#684): at 300 ms
+      // the budget expired before dispatch under CI load and the test
+      // observed ScriptNotSentError instead of the timeout it pins.
+      .call("app.info", {}, { timeoutMs: 1000 })
       .then(
         () => {
           throw new Error("expected a timeout");
@@ -186,18 +189,22 @@ describe("call deadline vs. observation blocking (#687)", () => {
   it("control: an in-process blocking observation starves the call deadline", async () => {
     // Documents the pre-fix hazard the worker removes: the same blocking
     // work on the driver's loop delays the timeout report past the block.
-    currentProbe = blockingProbe(800);
+    // The block must exceed the 1000 ms budget or the deadline fires
+    // normally and the starvation is not exercised.
+    currentProbe = blockingProbe(2500);
     const error = await timedOutCall();
-    expect(error.elapsedMs).toBeGreaterThanOrEqual(700);
-  });
+    expect(error.elapsedMs).toBeGreaterThanOrEqual(2400);
+    // The starvation proof needs a block longer than the budget, so this
+    // test legitimately runs past the default 5 s vitest timeout.
+  }, 15_000);
 
   it("a worker-blocked observation leaves the call deadline intact", async () => {
-    workerProbe = stubProbe(800);
+    workerProbe = stubProbe(2500);
     currentProbe = workerProbe;
     const error = await timedOutCall();
-    // 300 ms budget + scheduling slack; the 800 ms worker block must not
-    // appear in the caller-visible elapsed time.
-    expect(error.elapsedMs).toBeLessThan(700);
-    expect(error.elapsedMs).toBeGreaterThanOrEqual(250);
+    // ~1000 ms budget + scheduling slack; the 2500 ms worker block must
+    // not appear in the caller-visible elapsed time.
+    expect(error.elapsedMs).toBeLessThan(1600);
+    expect(error.elapsedMs).toBeGreaterThanOrEqual(900);
   });
 });
