@@ -1062,7 +1062,18 @@ export class AeDriver {
       // (`modal-blocked:<class>`), a host that was never proven present
       // (`still-launching`), an actively refused probe (`probe-failure`),
       // or a silent-but-present host (`timeout`).
-      const pending = performance.now() >= probeDeadline ? spawned : this.#transport.pendingLaunch?.() ?? null;
+      // `TimeoutError` is itself proof the deadline is gone — `expired()`
+      // only exists past `probeDeadline` — so it must not re-roll the
+      // clock: libuv's timer and `performance.now()` are independent
+      // clocks, and a second read microseconds later can still land a
+      // hair *before* the deadline, which would query `pendingLaunch()`
+      // on a path the test contract (and the deadline semantics) say is
+      // already settled (#699).
+      const deadlineExhausted =
+        error instanceof TimeoutError || performance.now() >= probeDeadline;
+      const pending = deadlineExhausted
+        ? spawned
+        : this.#transport.pendingLaunch?.() ?? null;
       const failedStages = this.#readinessStages(readiness, readinessPhase, pending !== null);
       const detail = {
         args: { transport: this.#transport.kind },
