@@ -54,8 +54,9 @@ describe("storageShortfall", () => {
     const shortfall = storageShortfall(errnoError("ENOSPC"), "/nonexistent-a8n-root/x/y");
     // Either it walks to an existing ancestor ("/") and measures, or it
     // reports null — but never invents a number.
-    if (shortfall!.freeBytes !== null) {
-      expect(shortfall!.freeBytes!).toBeGreaterThanOrEqual(0);
+    const freeBytes = shortfall!.freeBytes;
+    if (freeBytes !== null) {
+      expect(freeBytes).toBeGreaterThanOrEqual(0);
     }
   });
 
