@@ -56,6 +56,7 @@ import {
 } from "../../platform/storage-diagnostic.js";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join, posix, resolve, win32 } from "node:path";
+import { platform as filesystemPlatform } from "node:process";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -111,7 +112,7 @@ export type DispatcherTransportOptions = {
   /**
    * Test seam: the platform the *target* AE runs on — Startup placement,
    * version probing, attestation. It does not change filesystem privacy
-   * checks, which always follow the real host (`process.platform`): mode
+   * checks, which always follow the actual platform from `node:process`: mode
    * bits mean nothing on Windows and `icacls` does not exist on POSIX.
    */
   readonly platform?: NodeJS.Platform;
@@ -564,11 +565,9 @@ export class DispatcherTransport implements HostTransport {
         `${what} must be a real ${kind === "file" ? "file" : "directory"}, not a symlink: ${path}`,
       );
     }
-    // Privacy is a property of the real filesystem, so it follows
-    // `process.platform` — never the target-platform seam: a darwin-seamed
-    // transport on a Windows host still gets the icacls ACL verdict, and a
-    // win32-seamed one on POSIX still gets mode bits.
-    if (process.platform === "win32") {
+    // Privacy follows the actual filesystem, not the simulated admission or
+    // target platform. Windows always uses ACLs; POSIX always uses mode bits.
+    if (filesystemPlatform === "win32") {
       this.#checkWindowsAcl(path, kind === "file");
       return;
     }
@@ -644,7 +643,7 @@ export class DispatcherTransport implements HostTransport {
       mkdirSync(channel, { recursive: true, mode: 0o700 });
     }
     this.#checkPrivate(channel, "the in-AE dispatcher channel");
-    if (process.platform !== "win32") {
+    if (filesystemPlatform !== "win32") {
       chmodSync(channel, 0o700);
     }
     for (const dir of [this.#inbox(), this.#outbox()]) {

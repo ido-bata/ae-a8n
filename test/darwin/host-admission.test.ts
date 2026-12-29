@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { platform as filesystemPlatform } from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,7 +138,7 @@ describe.each([
       await expect(transport.installStartupScript({ aeVersion: "26.0" })).rejects.toMatchObject(refusal);
       expect(() => transport.uninstallStartupScript({ aeVersion: "26.0" })).toThrow(reason);
       await transport.prepare();
-      if (platform === "win32") {
+      if (filesystemPlatform === "win32") {
         expect(execFileSync).toHaveBeenCalledWith("icacls", [privateChannel.channelDir], expect.anything());
       } else {
         expect(execFileSync).not.toHaveBeenCalled();
