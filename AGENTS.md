@@ -94,6 +94,7 @@ Skill の実体は `.agents/skills/<name>/SKILL.md`（agent 別 directory へ同
 | recovery | `agent-recovery` | 中断・crash からの復旧、checkpoint、外部 side effect |
 | orchestration | `parallel-orchestration` | worker への分解・委譲・immutable snapshot/result |
 | execution-isolation | `sandbox-runtime` | worker ごとの独立 runtime が必要な並行作業 |
+| execution-noninterference | `non-interference-execution` | 実行経路と子プロセスが利用者の操作環境に干渉しないことを判定するとき |
 | workspace-lifecycle | `worktree-workflow` | worktree の作成・切替・削除と cache |
 | supervisor-runtime | `herdr-runtime` | Herdr を Supervisor runtime として使う時だけ |
 | quality-gate | `quality-gate` | verification level・gate・CI の設計と実行 |

@@ -58,3 +58,50 @@ Normal ticket PR → release trunk is autonomous once its actual gate passes. Cu
 Update canonical quality profiles, GitHub Actions, rulesets, hooks and Issue acceptance wording **together**. For every removed/moved mandatory check document the old failure mode, new stage, trigger, identity and evidence. Existing check names are not automatically valid after workflow changes. See [policy migration audit](https://github.com/rebuildup/aude-skills/blob/43d6393ba5bc2fe62df3123ccea9492ce51c4b04/docs/audits/2026-11-16-verification-placement-audit.md).
 
 Measure before and after: PR landing latency, CI runner-minutes, duplicate builds, GUI/device occupancy, freeze/test reruns, escaped defects, rollback and rework. Correct the policy if late defects and repairs outweigh saved feedback cost; there is no assumed universal optimum.
+
+## Non-discretionary CI routing matrix (ADR-0038)
+
+Do not hand-write lane selection logic in each repository's `.github/workflows/ci.yml`. Delegate routing to the common CI router (Reusable Workflow or shared CLI entrypoint), which selects the lane deterministically from event type, `base_ref`, and changed files using first-match precedence:
+
+| Priority / Condition (first match wins) | Lane | Execution scope | Agent discretion |
+| --- | --- | --- | --- |
+| `workflow_dispatch` (release verification) or `base_ref == main` on a release PR (`release-*`) | `release` | Full integration, release build, post-freeze verification (including `guard` audit) | None |
+| All changed files are docs / non-executable assets (`*.md`, `docs/**`, images; excluding contracts & skill specs) | `docs` | `guard` audit + static docs/link checks only | None |
+| Changes touch `.github/workflows/**`, dependency lockfiles, contracts/schemas, `quality-profile.yaml`, or shared core boundaries | `integration` | `guard` audit + affected boundary integration & contract checks (excluding full E2E) | None |
+| Ordinary ticket PR (`base_ref != main` or standard feature branch) | `fast` | `guard` audit + static analysis, typecheck, and diff-scoped (`changed`) tests | None |
+
+### Repository declaration contract (`quality-profile.yaml`)
+
+Each repository declares **what to run per lane**, not **how to branch**. Align with the repository-root `quality-profile.yaml` schema:
+
+```yaml
+schema_version: 1
+lanes:
+  docs: "mise run validate:docs"
+  fast: "mise run validate:changed"        # diff scope from base_ref required
+  integration: "mise run validate:integration"
+  release: "mise run validate:release"
+paths:
+  docs_only:
+    - "**/*.md"
+    - "docs/**"
+  integration_triggers:
+    - ".github/workflows/**"
+    - "quality-profile.yaml"
+    - "**/Cargo.lock"
+    - "**/bun.lock"
+    - "**/package-lock.json"
+waivers: []
+# Only when an explicit, time-bounded exception is required (expired waivers fail in guard):
+# waivers:
+#   - rule_id: "AG-CI-001"
+#     reason: "Single crate with full test suite under 15s; diff splitting unnecessary"
+#     issue: "rebuildup/example#42"
+#     expires: "2027-03-31"
+```
+
+### Concurrency & runaway suppression (enforced by common router)
+
+- Enforce `concurrency` with group `ci-${{ github.workflow }}-${{ github.ref }}` and `cancel-in-progress: true` on PR workflows to immediately cancel stale runs from rapid agent pushes.
+- Emit structured lane exit classifications (`guard_violation` / `test_failure` / `infra_error`) so orchestrators can apply retry limits and circuit breakers without blind full-suite reruns.
+- Compliance with this routing and declaration contract is mechanically enforced by `rebuildup/guard` per [`guard-rules.md`](guard-rules.md).

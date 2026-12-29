@@ -1,6 +1,6 @@
 ---
 name: github-delivery
-description: current release-driven Operating ModelをGitHub Issues / Pull Requestsへmaterializeし、release sprint / dependency / review / durable delivery stateを扱う時に使用する。
+description: GitHub または TanStack Source で Issue / PR、依存、review、release を扱う。
 keywords:
   - pull request
   - merge
@@ -11,10 +11,7 @@ keywords:
 
 Layer: **Operating Model + Practice**
 
-このSkillはcurrent release-driven profileのGitHub materializationを定義する。Issue / PR / branch / PR state lifecycleそのものはConstitutionではない。
-
-重要なのは、durable implementation identity、reviewable evidence、canonical consistency、authority boundary、organizational continuityを維持すること。将来別platform/topologyがこれらを同等以上に満たす場合は置換できる。
-
+[正本選択](references/forge.md) と scripts/route.mts で forge・ref を確認する。Goal・受入条件・依存・単一の書き手・現行 SHA の独立検証とリリース時の明示承認を維持する。native 選択時は [導入・専用手順](references/native.md) へ進み、以降の GitHub 手順は適用しない。Issue / PR の形は Constitution に固定しない。
 ## Source of Truth
 
 - released source state: `main`
@@ -141,9 +138,9 @@ Issueのtitle/bodyは日本語を標準とする。
 
 Issue dependency graphはcanonical dependency SoTであり、Git branch topologyだけでdependencyを表現しない。
 
-## GitHub-only planning
+## single-forge planning
 
-release planning / health / portfolioもGitHubを唯一の正本とする。GitHub Milestonesにscopeとtarget date、release-tracking Issueまたはcommitted release recordにgoal・health・blocker・decisionを記録し、PRとimmutable evidenceへlinkする。外部control planeやmirrorを要求しない。詳細は[GitHub-only source of truth](https://github.com/rebuildup/aude-skills/blob/main/docs/specs/github-only-source-of-truth.md)に従う。
+release planning / health / portfolioも選択したforgeを唯一の正本とする。GitHub Milestonesにscopeとtarget date、release-tracking Issueまたはcommitted release recordにgoal・health・blocker・decisionを記録し、PRとimmutable evidenceへlinkする。外部control planeやmirrorを要求しない。詳細は[single-forge source of truth](https://github.com/rebuildup/aude-skills/blob/main/docs/specs/github-only-source-of-truth.md)に従う。
 
 ## Sprint / release cycle
 
@@ -260,7 +257,7 @@ ownership、scope、stack position、review requirementが変わった場合はm
 
 PR title/body/review discussionには [`writing-discipline`](https://github.com/rebuildup/writing-skills/blob/15b4c08/skills/writing-discipline/SKILL.md) を適用し、Select -> Compose -> Rereadを経てreader-oriented proseへ整える。
 
-Issue/PR title/body/review discussionは日本語を標準とする。
+Issue/PR title/body/review discussionは日本語を標準とする。自動レビューの役割分離・default branch 正本 `REVIEW.md`・Nit/ラウンド上限・再発バグ昇格は [review policy](references/review-policy.md) に従う。
 
 ## Independent ticket PR
 
@@ -387,7 +384,7 @@ release branchはrelease train開始時に作成する。GitHubは`main`と差�
 
 Draft release PRにもassignee / reviewer / labels / release goal / included Issuesを維持し、readiness達成後はReadyへ遷移する。mutable validation stateはGitHub checks等を正本にし、PR本文には判断に必要な意味だけ書く。
 
-release候補を選択しscope/current SHAをfreezeした後、release branch上でfull applicable quality gateを実行する。freeze中の新規ticket landingは禁止し、修正でSHAが変わった場合はapplicable gateを再実行する（[candidate review](./references/adaptive-release-batching.md)）。
+release候補のscope/SHAをfreeze後、release branchでfull gateと一時証跡棚卸し・メディア確認（[lifecycle](https://github.com/rebuildup/aude-skills/blob/main/skills/quality-gate/references/evidence-and-media-lifecycle.md)）を実行する。freeze中の新規landingは禁止し、SHA変化時は再実行する（[candidate review](./references/adaptive-release-batching.md)）。
 
 release PR:
 

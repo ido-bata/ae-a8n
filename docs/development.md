@@ -48,7 +48,7 @@ native-channel の consent contract は ae-devtools の共有 fixture `native-co
 
 この repository が agent 向けに導入している Skill は `.agents/skills/`（および agent 別 directory への copy）にあり、`skills-lock.json` が導入元と hash を記録します。`skills/after-effects-automation/` は npm package に同梱される利用者向け Skill で、agent 基盤の Skill とは別物です。
 
-- 導入元は [`rebuildup/aude-skills`](https://github.com/rebuildup/aude-skills)（旧名 `rebuildup/project-init` は移行済み）。採用版は lock の `ref`（現在 `v0.17.0`）が証跡です。
+- 導入元は [`rebuildup/aude-skills`](https://github.com/rebuildup/aude-skills)（旧名 `rebuildup/project-init` は移行済み）。採用版は [`skills-lock.json`](../skills-lock.json) の `ref` で確認できます。
 - 更新: `bunx skills update`（diff を確認してから commit）。tag 固定での再導入は `bunx skills add https://github.com/rebuildup/aude-skills/tree/<tag> --skill <name> --copy --agent universal claude-code devin kiro-cli minimax-code -y`（`--agent '*'` は npm 同梱の `skills/` へも copy するため使わない）。
 - 復元: `bunx skills install`（lockfile からの復元）
 - lock 整合: `npm run check:skills`（`scripts/check/skills-lock.mjs` が `skills-lock.json` の `computedHash` と vendored copy を照合。CI の check job でも実行）
