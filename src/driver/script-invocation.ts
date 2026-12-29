@@ -736,6 +736,17 @@ export class ScriptInvocationTransport implements HostTransport {
   }
 
   /**
+   * The platform whose After Effects this transport's census, delivery,
+   * and session scoping describe. It defaults to the controller's platform
+   * but is a seam: session wiring that acts on the *host's* desktop must
+   * follow this, not `process.platform`, or a seammed transport would be
+   * paired with the wrong OS's recovery machinery.
+   */
+  get platform(): NodeJS.Platform {
+    return this.#platform;
+  }
+
+  /**
    * Whether this transport was built attach-only (#269). `launch()` then
    * selects a running instance and has no path to process creation — the
    * public `AfterEffects.attach` refuses a script transport without this.

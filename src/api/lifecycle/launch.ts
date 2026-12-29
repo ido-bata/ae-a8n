@@ -461,7 +461,13 @@ export async function openAfterEffects(
     });
   };
   if (recoverOption !== false && transport instanceof ScriptInvocationTransport) {
-    if (process.platform === "win32") {
+    // The recovery acts on the desktop of the After Effects the transport
+    // talks to — the transport's platform, which is the controller's unless
+    // a seam says otherwise. Reading `process.platform` here would wire
+    // Windows GUI recovery (a synchronous PowerShell session measurement)
+    // onto a darwin-seamed transport running on Windows, stalling session
+    // setup for seconds before the census even runs.
+    if (transport.platform === "win32") {
       // Windows has no per-user login session to name: `session.uid` is a
       // macOS concept and is not consulted here. The recovery acts in the
       // interactive session this process measured — the same session
@@ -744,7 +750,7 @@ export async function openAfterEffects(
         // trace.jsonl every other session operation does (#287).
         trace,
       });
-    } else if (process.platform === "win32" && transport instanceof ScriptInvocationTransport) {
+    } else if (transport instanceof ScriptInvocationTransport && transport.platform === "win32") {
       // Windows supervision (#316) uses the same attestation the win32
       // recovery wiring above proved: `recoveryTargetPid()` re-reads the
       // process census on every call — pid plus the full creation identity,
