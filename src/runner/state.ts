@@ -99,7 +99,12 @@ export function acquireTargetLock(
     };
   }
   try {
-    writeOrStorageError(path, () => writeFileSync(descriptor, `${JSON.stringify(body)}\n`));
+    const contents = `${JSON.stringify(body)}\n`;
+    writeOrStorageError(
+      path,
+      () => writeFileSync(descriptor, contents),
+      Buffer.byteLength(contents, "utf-8"),
+    );
   } finally {
     closeSync(descriptor);
   }
@@ -208,8 +213,11 @@ export function writeQuarantine(
     quarantinedAt: record.quarantinedAt,
     detail: record.detail,
   };
-  writeOrStorageError(path, () =>
-    writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 }),
+  const contents = `${JSON.stringify(body, null, 2)}\n`;
+  writeOrStorageError(
+    path,
+    () => writeFileSync(path, contents, { mode: 0o600 }),
+    Buffer.byteLength(contents, "utf-8"),
   );
   return path;
 }

@@ -113,15 +113,24 @@ export function writeRunArtifacts(runDirectory: string, input: ArtifactInput): R
   const manifestPath = join(runDirectory, "manifest.json");
   const reportPath = join(runDirectory, "report.json");
   const tracePath = join(runDirectory, "trace.jsonl");
-  writeOrStorageError(manifestPath, () =>
-    writeFileSync(manifestPath, `${JSON.stringify(input.manifest, null, 2)}\n`, { mode: 0o600 }),
+  const manifestContents = `${JSON.stringify(input.manifest, null, 2)}\n`;
+  writeOrStorageError(
+    manifestPath,
+    () => writeFileSync(manifestPath, manifestContents, { mode: 0o600 }),
+    Buffer.byteLength(manifestContents, "utf-8"),
   );
-  writeOrStorageError(reportPath, () =>
-    writeFileSync(reportPath, `${JSON.stringify(input.report, null, 2)}\n`, { mode: 0o600 }),
+  const reportContents = `${JSON.stringify(input.report, null, 2)}\n`;
+  writeOrStorageError(
+    reportPath,
+    () => writeFileSync(reportPath, reportContents, { mode: 0o600 }),
+    Buffer.byteLength(reportContents, "utf-8"),
   );
   const traceLines = input.trace.map((event) => JSON.stringify(event)).join("\n");
-  writeOrStorageError(tracePath, () =>
-    writeFileSync(tracePath, traceLines.length === 0 ? "" : `${traceLines}\n`, { mode: 0o600 }),
+  const traceContents = traceLines.length === 0 ? "" : `${traceLines}\n`;
+  writeOrStorageError(
+    tracePath,
+    () => writeFileSync(tracePath, traceContents, { mode: 0o600 }),
+    Buffer.byteLength(traceContents, "utf-8"),
   );
   const files: string[] = [];
   for (const captured of [input.manifest.stdout, input.manifest.stderr]) {

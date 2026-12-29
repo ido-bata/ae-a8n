@@ -603,7 +603,13 @@ export async function openAfterEffects(
   let supervision: SessionSupervision | null = null;
   let bootSupervision: SessionSupervision | null = null;
   const bootTransport = asBootSupervisionTransport(transport);
-  const driver = new AeDriver({
+  // The constructor stages the host script and writes the session manifest
+  // — required session writes that run before `driver.start()`'s own error
+  // boundary. A storage shortfall there is the same typed failure a
+  // dispatch write produces (#696), so it takes the same contextualisation.
+  let driver: AeDriver;
+  try {
+    driver = new AeDriver({
     transport,
     sessionRoot,
     trace,
@@ -658,7 +664,10 @@ export async function openAfterEffects(
     ...(options.recoveryGraceMs === undefined
       ? {}
       : { recoveryGraceMs: requireGrace(options.recoveryGraceMs) }),
-  });
+    });
+  } catch (error) {
+    contextualise(op, error);
+  }
 
   // The session subscribes before the probe runs, so the live view and the
   // trace file record the same operations. Subscribing afterwards would make

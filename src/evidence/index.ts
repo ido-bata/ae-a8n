@@ -635,10 +635,15 @@ export class GuiEvidenceIndex {
     const tmp = `${path}.tmp-${process.pid}`;
     try {
       mkdirSync(artifactsDir, { recursive: true });
-      writeOrStorageError(path, () => {
-        writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, "utf-8");
-        renameSync(tmp, path);
-      });
+      const contents = `${JSON.stringify(this.#doc, null, 2)}\n`;
+      writeOrStorageError(
+        path,
+        () => {
+          writeFileSync(tmp, contents, "utf-8");
+          renameSync(tmp, path);
+        },
+        Buffer.byteLength(contents, "utf-8"),
+      );
       return { path };
     } catch (error) {
       return { path: null, error: errorMessage(error) };

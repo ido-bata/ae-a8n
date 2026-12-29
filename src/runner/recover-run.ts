@@ -165,8 +165,11 @@ function recordUnknown(
   try {
     // Exclusive create: a report that appeared since the caller's check — the
     // run finished in between — is kept, never replaced by "unknown".
-    writeOrStorageError(reportPath, () =>
-      writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 }),
+    const contents = `${JSON.stringify(report, null, 2)}\n`;
+    writeOrStorageError(
+      reportPath,
+      () => writeFileSync(reportPath, contents, { flag: "wx", mode: 0o600 }),
+      Buffer.byteLength(contents, "utf-8"),
     );
     return { state: "written" };
   } catch (error) {

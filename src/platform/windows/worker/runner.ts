@@ -1213,11 +1213,17 @@ export class WindowsAdapter implements PlatformAdapter {
     await mkdir(directory, { recursive: true });
     const stdoutPath = join(directory, "stdout.log");
     const stderrPath = join(directory, "stderr.log");
-    await writeOrStorageErrorAsync(stdoutPath, () =>
-      writeFile(stdoutPath, artifacts?.stdout ?? new Uint8Array()),
+    const stdout = artifacts?.stdout ?? new Uint8Array();
+    const stderr = artifacts?.stderr ?? new Uint8Array();
+    await writeOrStorageErrorAsync(
+      stdoutPath,
+      () => writeFile(stdoutPath, stdout),
+      stdout.byteLength,
     );
-    await writeOrStorageErrorAsync(stderrPath, () =>
-      writeFile(stderrPath, artifacts?.stderr ?? new Uint8Array()),
+    await writeOrStorageErrorAsync(
+      stderrPath,
+      () => writeFile(stderrPath, stderr),
+      stderr.byteLength,
     );
     return { stdoutPath, stderrPath };
   }

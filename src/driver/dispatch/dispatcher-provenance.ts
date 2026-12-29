@@ -128,12 +128,15 @@ export function recordDispatcherProvenance(
   // the record must not depend on call order: create it like prepare() does.
   mkdirSync(channelDir, { recursive: true });
   const tmp = `${path}.tmp`;
-  writeOrStorageError(path, () => {
-    writeFileSync(tmp, `${JSON.stringify(provenance, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    renameSync(tmp, path);
-  });
+  const contents = `${JSON.stringify(provenance, null, 2)}\n`;
+  writeOrStorageError(
+    path,
+    () => {
+      writeFileSync(tmp, contents, { mode: 0o600 });
+      renameSync(tmp, path);
+    },
+    Buffer.byteLength(contents, "utf-8"),
+  );
 }
 
 function isSession(value: unknown): value is DispatcherSessionProvenance {

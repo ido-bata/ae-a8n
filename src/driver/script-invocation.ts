@@ -2113,8 +2113,10 @@ export class ScriptInvocationTransport implements HostTransport {
       dirname(scriptPath),
       `.a8n-deliver-${randomBytes(16).toString("hex")}.jsx`,
     );
-    writeOrStorageError(deliveryPath, () =>
-      writeFileSync(deliveryPath, bytes, { mode: 0o600 }),
+    writeOrStorageError(
+      deliveryPath,
+      () => writeFileSync(deliveryPath, bytes, { mode: 0o600 }),
+      bytes.length,
     );
     try {
       const launcherPid = await this.#startWindows(["-r", this.#windowsArgumentPath(deliveryPath)]);

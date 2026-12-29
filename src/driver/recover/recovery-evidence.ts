@@ -185,10 +185,11 @@ export function writeRecoveryEvidence(
   const tmp = `${path}.tmp-${process.pid}`;
   try {
     mkdirSync(artifactsDir, { recursive: true });
+    const contents = `${JSON.stringify(record, null, 2)}\n`;
     writeOrStorageError(path, () => {
-      writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`, "utf-8");
+      writeFileSync(tmp, contents, "utf-8");
       renameSync(tmp, path);
-    });
+    }, Buffer.byteLength(contents, "utf-8"));
     return { path };
   } catch (error) {
     return { path: null, error: error instanceof Error ? error.message : String(error) };

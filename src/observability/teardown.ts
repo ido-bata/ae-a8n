@@ -547,10 +547,15 @@ export function writeTeardownVerdict(
   try {
     mkdirSync(dirname(reportPath), { recursive: true });
     const tmp = `${reportPath}.tmp-${process.pid}-${Date.now()}`;
-    writeOrStorageError(reportPath, () => {
-      writeFileSync(tmp, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
-      renameSync(tmp, reportPath);
-    });
+    const contents = `${JSON.stringify(report, null, 2)}\n`;
+    writeOrStorageError(
+      reportPath,
+      () => {
+        writeFileSync(tmp, contents, { mode: 0o600 });
+        renameSync(tmp, reportPath);
+      },
+      Buffer.byteLength(contents, "utf-8"),
+    );
     return { ...report, reportPath };
   } catch {
     return report;

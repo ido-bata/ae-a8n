@@ -638,8 +638,11 @@ export function prepareNativeChannel(
       meta.sessionAeVersion = options.sessionAeVersion;
     }
     try {
-      writeOrStorageError(metaPath, () =>
-        writeFileSync(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600, flag: "wx" }),
+      const contents = `${JSON.stringify(meta)}\n`;
+      writeOrStorageError(
+        metaPath,
+        () => writeFileSync(metaPath, contents, { mode: 0o600, flag: "wx" }),
+        Buffer.byteLength(contents, "utf-8"),
       );
       reused = false;
     } catch (error) {
@@ -665,8 +668,11 @@ export function prepareNativeChannel(
     let locked = false;
     while (!locked && Date.now() < deadline) {
       try {
-        writeOrStorageError(lockPath, () =>
-          writeFileSync(lockPath, `${process.pid}\n`, { mode: 0o600, flag: "wx" }),
+        const contents = `${process.pid}\n`;
+        writeOrStorageError(
+          lockPath,
+          () => writeFileSync(lockPath, contents, { mode: 0o600, flag: "wx" }),
+          Buffer.byteLength(contents, "utf-8"),
         );
         locked = true;
       } catch (error) {
@@ -693,10 +699,15 @@ export function prepareNativeChannel(
           next.sessionAeVersion = meta.sessionAeVersion;
         }
         const part = `${metaPath}.${process.pid}.part`;
-        writeOrStorageError(metaPath, () => {
-          writeFileSync(part, `${JSON.stringify(next)}\n`, { mode: 0o600 });
-          renameSync(part, metaPath);
-        });
+        const contents = `${JSON.stringify(next)}\n`;
+        writeOrStorageError(
+          metaPath,
+          () => {
+            writeFileSync(part, contents, { mode: 0o600 });
+            renameSync(part, metaPath);
+          },
+          Buffer.byteLength(contents, "utf-8"),
+        );
         meta = readChannelMeta(metaPath);
       }
     } finally {
@@ -983,10 +994,14 @@ export function publishNativeRequest(
     );
   }
   const part = `${target}.part`;
-  writeOrStorageError(target, () => {
-    writeFileSync(part, body, { mode: 0o600 });
-    renameSync(part, target);
-  });
+  writeOrStorageError(
+    target,
+    () => {
+      writeFileSync(part, body, { mode: 0o600 });
+      renameSync(part, target);
+    },
+    Buffer.byteLength(body, "utf-8"),
+  );
 }
 
 function readResultFile(path: string): unknown {

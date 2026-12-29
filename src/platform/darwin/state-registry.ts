@@ -243,8 +243,11 @@ async function editAppStatesDomain(input: {
     for (const id of removed) {
       delete appStates[id];
     }
-    writeOrStorageError(updatedJson, () =>
-      writeFileSync(updatedJson, `${JSON.stringify(document)}\n`, "utf-8"),
+    const contents = `${JSON.stringify(document)}\n`;
+    writeOrStorageError(
+      updatedJson,
+      () => writeFileSync(updatedJson, contents, "utf-8"),
+      Buffer.byteLength(contents, "utf-8"),
     );
     await run("plutil", ["-convert", "xml1", "-o", updatedPlist, updatedJson]);
     await run("defaults", ["import", domain, updatedPlist]);

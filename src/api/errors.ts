@@ -7,6 +7,7 @@
  */
 
 import { HostError, ProtocolError } from "../protocol/envelope.js";
+import { StorageShortfallError } from "../platform/storage-diagnostic.js";
 import {
   HostLeftRunningError,
   HostQuarantinedError,
@@ -41,6 +42,7 @@ export {
   HostUnavailableError,
   ProtocolError,
   ScriptNotSentError,
+  StorageShortfallError,
   TimeoutError,
   TimedOutRequestHoldError,
   UnknownScopeHoldError,
@@ -694,6 +696,28 @@ export function contextualise(op: string, error: unknown): never {
         ],
       },
     );
+  }
+  if (error instanceof StorageShortfallError) {
+    // The session storage write provably did not complete (#696): nothing
+    // was sent, so the failure is "not sent", not "unknown". Retrying
+    // unchanged fails identically — the remedy is space on the named
+    // volume or a different sessionRoot, and nothing is deleted to make
+    // room.
+    throw new AfterEffectsError(error.message, op, {
+      cause: error,
+      code: error.code,
+      nextActions: [
+        inspectAction(
+          error.code,
+          "The session storage write did not complete and nothing was sent to After Effects. `error.path`, `error.shortfall.freeBytes` and `error.shortfall.writeBytes` carry the measured diagnosis; the session trace records the failing write.",
+        ),
+        humanAction(
+          "runtime.storage-shortfall",
+          "requires-human",
+          "Free space on the volume holding the session root, or relaunch with `sessionRoot` on a volume that has room, then retry the operation — the failed write provably did not send anything. Retrying without more space fails the same way; ae-a8n never deletes caches or changes settings to make room.",
+        ),
+      ],
+    });
   }
   if (error instanceof AfterEffectsError) {
     throw error;

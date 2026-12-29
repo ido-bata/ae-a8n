@@ -399,7 +399,12 @@ export function acquireGuiLease(options: GuiLeaseOptions): GuiLeaseOutcome {
     };
   }
   try {
-    writeOrStorageError(path, () => writeFileSync(descriptor, `${JSON.stringify(record)}\n`));
+    const contents = `${JSON.stringify(record)}\n`;
+    writeOrStorageError(
+      path,
+      () => writeFileSync(descriptor, contents),
+      Buffer.byteLength(contents, "utf-8"),
+    );
   } finally {
     closeSync(descriptor);
   }
@@ -523,8 +528,11 @@ export function auditGuiEvent(
     ts: now().toISOString(),
     ...event,
   };
-  writeOrStorageError(auditLog, () =>
-    appendFileSync(auditLog, `${JSON.stringify(record)}\n`, { mode: 0o600 }),
+  const line = `${JSON.stringify(record)}\n`;
+  writeOrStorageError(
+    auditLog,
+    () => appendFileSync(auditLog, line, { mode: 0o600 }),
+    Buffer.byteLength(line, "utf-8"),
   );
   return auditLog;
 }
