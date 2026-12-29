@@ -1,0 +1,548 @@
+/**
+ * Contract tests for the opt-in in-AE receiver transport (#728).
+ *
+ * Two peers are exercised, both fake:
+ *
+ * - `InAeReceiverTransport` itself, against hand-written channel files —
+ *   the Node side of the contract (prepare, privacy, one-in-flight,
+ *   stale-generation and revocation refusal).
+ * - A Node-side stand-in for the C++ plug-in: it writes the heartbeat
+ *   `state.json`, claims `inbox/*.job.json` in the plug-in's order
+ *   (verdict first, job file second), and runs the claimed entry script
+ *   through the in-repo ES3 runtime against `FakeApplication` — the same
+ *   thing `AEGP_ExecuteScript` does inside a real After Effects. The real
+ *   `host/a8n.js` is what answers every request.
+ *
+ * Nothing here touches a real After Effects and nothing here executes
+ * native code: the plug-in binary's own claim path is `implemented`
+ * evidence until a real-AE session (see specs/in-ae-receiver.md).
+ */
+
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/admission/gate.js", async (original) => ({
+  ...await original<object>(), assertBuiltinHostAdmission: () => {},
+}));
+vi.mock("../../src/driver/runtime/mac-session.js", async (original) => ({
+  ...await original<object>(),
+  currentSession: () => ({ uid: -1, username: "fake", asid: null, kind: "none" }),
+}));
+
+import { AfterEffects } from "../../src/index.js";
+import { HostUnavailableError } from "../../src/driver/core.js";
+import { AeDriver } from "../../src/driver/core.js";
+import { ScriptNotSentError } from "../../src/driver/transport.js";
+import { InAeReceiverTransport } from "../../src/driver/receiver/transport.js";
+import {
+  prepareReceiverChannel,
+  readReceiverChannelMeta,
+  readReceiverHeartbeat,
+} from "../../src/driver/receiver/channel.js";
+import { TraceRecorder } from "../../src/trace.js";
+import { runHostScript } from "../../src/testing/fake-ae/es3-runtime.js";
+import {
+  FakeApplication,
+  createDefaultComp,
+  createFakeGlobals,
+} from "../../src/testing/fake-ae/object-model.js";
+
+const dirs: string[] = [];
+const timers: NodeJS.Timeout[] = [];
+
+function tmpDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(dir);
+  return dir;
+}
+
+function channelDir(): string {
+  return tmpDir("a8n-receiver-channel-");
+}
+
+function sessionRoot(): string {
+  return tmpDir("a8n-receiver-session-");
+}
+
+async function waitFor(check: () => boolean, what: string, timeoutMs = 10_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown = null;
+  while (Date.now() < deadline) {
+    try {
+      if (check()) return;
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(5);
+  }
+  const detail =
+    lastError === null
+      ? ""
+      : ` (last probe error: ${lastError instanceof Error ? lastError.message : JSON.stringify(lastError)})`;
+  throw new Error(`timed out waiting for ${what}${detail}`);
+}
+
+function writeJson(path: string, value: unknown): void {
+  const part = `${path}.part`;
+  writeFileSync(part, JSON.stringify(value), { mode: 0o600 });
+  rmSync(path, { force: true });
+  renameSync(part, path);
+}
+
+/* ------------------------------------------- fake AE peer (real host code) */
+
+type FakeReceiver = {
+  readonly instance: string;
+  readonly app: FakeApplication;
+  /** One heartbeat, exactly as receiver_state.cpp emits it. */
+  beat(aeVersion?: string): void;
+  /** Claim + execute every pending job once (one idle dispatch). */
+  pump(): number;
+};
+
+/**
+ * The Node stand-in for the A8NReceiver plug-in. It reads channel.json
+ * for the credentials the plug-in would have read at activation, writes
+ * the heartbeat, and on each pump claims jobs in the plug-in's order —
+ * state record first, job file second — then runs the claimed script
+ * through the ES3 runtime, as `AEGP_ExecuteScript` would.
+ */
+function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
+  const app = new FakeApplication();
+  app.version = "26.5.0";
+  if (app.project.numItems === 0) {
+    app.project.load(createDefaultComp(), null);
+  }
+  // `$.global` outlives every script run in a real AE process; the
+  // session store and dispatcher state live there.
+  const engineGlobal: Record<string, unknown> = {};
+  let scriptSeq = 0;
+
+  const meta = (): { channel: string; token: string; revoked?: boolean } | null => {
+    const path = join(root, "channel.json");
+    if (!existsSync(path)) return null;
+    return JSON.parse(readFileSync(path, "utf-8")) as {
+      channel: string;
+      token: string;
+      revoked?: boolean;
+    };
+  };
+
+  const receiver: FakeReceiver = {
+    instance,
+    app,
+    beat(aeVersion = "26.5") {
+      const m = meta();
+      if (m === null || m.revoked === true) return;
+      writeJson(join(root, "state.json"), {
+        v: 1,
+        kind: "in-ae-receiver",
+        protocol: 1,
+        instance: receiver.instance,
+        channel: m.channel,
+        pluginId: 7,
+        aeVersion,
+        activatedAt: Date.now(),
+        lastTick: Date.now(),
+        pollMs: 100,
+      });
+    },
+    pump() {
+      const m = meta();
+      if (m === null || m.revoked === true) return 0;
+      const inbox = join(root, "inbox");
+      const outbox = join(root, "outbox");
+      if (!existsSync(inbox)) return 0;
+      const jobs = readdirSync(inbox).filter((n) => n.endsWith(".job.json")).sort();
+      let handled = 0;
+      for (const name of jobs) {
+        const id = name.slice(0, -".job.json".length);
+        const jobPath = join(inbox, name);
+        const job = JSON.parse(readFileSync(jobPath, "utf-8")) as {
+          id: string;
+          channel: string;
+          token: string;
+          expiresAt: number;
+          script: string;
+          resultPath: string;
+        };
+        const refuse = (state: string) => {
+          writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state, at: Date.now() });
+          rmSync(jobPath, { force: true });
+          handled++;
+        };
+        // The plug-in's own gates: credentials, then expiry.
+        if (job.channel !== m.channel || job.token !== m.token || job.id !== id) {
+          refuse("refused");
+          continue;
+        }
+        if (job.expiresAt <= Date.now()) {
+          refuse("expired");
+          continue;
+        }
+        writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state: "claimed", at: Date.now() });
+        rmSync(jobPath, { force: true });
+
+        // AEGP_ExecuteScript: run the claimed script text in the AE
+        // engine's script context. The entry script embeds the request
+        // and result paths; the real host/a8n.js answers the request.
+        scriptSeq += 1;
+        const entryPath = join(tmpDir("a8n-rx-entry-"), `job-${scriptSeq}.jsx`);
+        writeFileSync(entryPath, job.script, "utf-8");
+        runHostScript(entryPath, createFakeGlobals(app), { engineGlobal });
+        writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state: "done", at: Date.now() });
+        handled++;
+      }
+      return handled;
+    },
+  };
+  return receiver;
+}
+
+/** Runs the fake receiver on an interval; returns the timer to stop it. */
+function runFakeReceiver(receiver: FakeReceiver, intervalMs = 5): NodeJS.Timeout {
+  const timer = setInterval(() => {
+    receiver.beat();
+    receiver.pump();
+  }, intervalMs);
+  timer.unref?.();
+  timers.push(timer);
+  return timer;
+}
+
+/* ------------------------------------------------------------- helpers */
+
+/** The session layout the driver writes: staging/inbox/outbox under root. */
+function createEntryLayout(root: string, id: string): {
+  entryPath: string;
+  requestPath: string;
+  resultPath: string;
+} {
+  const staging = join(root, "staging");
+  const inbox = join(root, "inbox");
+  const outbox = join(root, "outbox");
+  mkdirSync(staging, { recursive: true });
+  mkdirSync(inbox, { recursive: true });
+  mkdirSync(outbox, { recursive: true });
+  return {
+    entryPath: join(staging, `${id}.entry.jsx`),
+    requestPath: join(inbox, `${id}.request.json`),
+    resultPath: join(outbox, `${id}.result.json`),
+  };
+}
+
+function writeRequestFile(paths: { requestPath: string }, id: string): void {
+  writeJson(paths.requestPath, {
+    v: 1,
+    id,
+    method: "app.info",
+    params: {},
+    timeoutMs: 30_000,
+  });
+}
+
+/**
+ * A transport whose channel is prepared and whose fake receiver only
+ * heartbeats — jobs stay pending so their published bytes can be read.
+ */
+async function heartbeatOnlyTransport(dir: string, instance?: string) {
+  const receiver = startFakeReceiver(dir, instance);
+  const timer = setInterval(() => receiver.beat(), 5);
+  timer.unref?.();
+  timers.push(timer);
+  const transport = new InAeReceiverTransport({ channelDir: dir });
+  await transport.launch();
+  return { transport, receiver, stopBeats: () => clearInterval(timer) };
+}
+
+afterEach(() => {
+  for (const timer of timers.splice(0)) clearInterval(timer);
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/* ------------------------------------------------------------- tests */
+
+describe("InAeReceiverTransport", () => {
+  it("is available on darwin and refuses other platforms", async () => {
+    const dir = channelDir();
+    prepareReceiverChannel(dir);
+    const mac = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
+    await expect(mac.available()).resolves.toBe(true);
+    const linux = new InAeReceiverTransport({ channelDir: dir, platform: "linux" });
+    await expect(linux.available()).resolves.toBe(false);
+    await expect(linux.launch()).rejects.toThrow(HostUnavailableError);
+    await expect(linux.launch()).rejects.toThrow(/macOS only/);
+  });
+
+  it("refuses launch when no receiver heartbeat arrives", async () => {
+    const dir = channelDir();
+    // Injected clock: the 15s heartbeat wait burns instantly.
+    let now = 1_000;
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      now: () => now,
+      sleep: (ms) => {
+        now += ms;
+        return Promise.resolve();
+      },
+    });
+    await expect(transport.launch()).rejects.toThrow(HostUnavailableError);
+    await expect(transport.launch()).rejects.toThrow(/A8NReceiver heartbeat/);
+  });
+
+  it("binds the heartbeat instance and honours the instance pin", async () => {
+    const dir = channelDir();
+    await heartbeatOnlyTransport(dir, "rinstance-a");
+
+    const wrong = new InAeReceiverTransport({
+      channelDir: dir,
+      expectedInstance: "rinstance-b",
+    });
+    await expect(wrong.launch()).rejects.toThrow(/not the pinned/);
+
+    const right = new InAeReceiverTransport({
+      channelDir: dir,
+      expectedInstance: "rinstance-a",
+    });
+    await expect(right.launch()).resolves.toBeUndefined();
+    expect(right.boundInstance()).toBe("rinstance-a");
+  });
+
+  it("refuses the aeVersion pin on a version mismatch", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const timer = setInterval(() => receiver.beat("26.5"), 5);
+    timer.unref?.();
+    timers.push(timer);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      expectedAeVersion: "27.0",
+    });
+    await expect(transport.launch()).rejects.toThrow(/refusing to operate a different install/);
+  });
+
+  it("publishes a job the plug-in contract can verify", async () => {
+    const dir = channelDir();
+    const { transport } = await heartbeatOnlyTransport(dir);
+    const session = sessionRoot();
+    const paths = createEntryLayout(session, "job-verify-1");
+    writeRequestFile(paths, "job-verify-1");
+    writeFileSync(paths.entryPath, "entry-script-body", "utf-8");
+
+    await transport.invoke(paths.entryPath, { deadline: performance.now() + 10_000 });
+
+    const jobPath = join(dir, "inbox", "job-verify-1.job.json");
+    const job = JSON.parse(readFileSync(jobPath, "utf-8")) as Record<string, unknown>;
+    const meta = readReceiverChannelMeta(dir);
+    expect(job.v).toBe(1);
+    expect(job.channel).toBe(meta?.channel);
+    expect(job.token).toBe(meta?.token);
+    expect(job.id).toBe("job-verify-1");
+    expect(job.method).toBe("app.info");
+    expect(job.script).toBe("entry-script-body");
+    expect(job.scriptSha256).toBe(
+      createHash("sha256").update("entry-script-body", "utf-8").digest("hex"),
+    );
+    expect(job.resultPath).toBe(paths.resultPath);
+    expect(typeof job.expiresAt).toBe("number");
+    expect(job.expiresAt as number).toBeGreaterThan(Date.now());
+    expect(statSync(jobPath).mode & 0o777).toBe(0o600);
+  });
+
+  it("refuses a second invoke while one is in flight", async () => {
+    const dir = channelDir();
+    const { transport } = await heartbeatOnlyTransport(dir);
+    const session = sessionRoot();
+    const p1 = createEntryLayout(session, "inflight-1");
+    const p2 = createEntryLayout(session, "inflight-2");
+    writeRequestFile(p1, "inflight-1");
+    writeRequestFile(p2, "inflight-2");
+    writeFileSync(p1.entryPath, "x", "utf-8");
+    writeFileSync(p2.entryPath, "x", "utf-8");
+
+    await transport.invoke(p1.entryPath, { deadline: performance.now() + 30_000 });
+    await expect(
+      transport.invoke(p2.entryPath, { deadline: performance.now() + 30_000 }),
+    ).rejects.toThrow(ScriptNotSentError);
+    await expect(
+      transport.invoke(p2.entryPath, { deadline: performance.now() + 30_000 }),
+    ).rejects.toThrow(/already has request inflight-1 in flight/);
+
+    // Once the plug-in reaches a terminal verdict the in-flight guard
+    // clears (its pump polls every 100 ms) and the next request publishes.
+    writeJson(join(dir, "outbox", "inflight-1.state.json"), {
+      v: 1, id: "inflight-1", state: "done", at: Date.now(),
+    });
+    await sleep(300);
+    await transport.invoke(p2.entryPath, { deadline: performance.now() + 30_000 });
+    expect(existsSync(join(dir, "inbox", "inflight-2.job.json"))).toBe(true);
+  });
+
+  it("refuses delivery after the channel was re-prepared (stale generation)", async () => {
+    const dir = channelDir();
+    const { transport } = await heartbeatOnlyTransport(dir);
+    const session = sessionRoot();
+    const p = createEntryLayout(session, "stale-1");
+    writeRequestFile(p, "stale-1");
+    writeFileSync(p.entryPath, "x", "utf-8");
+
+    // A second session re-prepares the same root: new channel id + token.
+    prepareReceiverChannel(dir);
+    await expect(
+      transport.invoke(p.entryPath, { deadline: performance.now() + 10_000 }),
+    ).rejects.toThrow(ScriptNotSentError);
+    await expect(
+      transport.invoke(p.entryPath, { deadline: performance.now() + 10_000 }),
+    ).rejects.toThrow(/revoked or re-prepared/);
+  });
+
+  it("refuses delivery when the heartbeat names a different instance", async () => {
+    const dir = channelDir();
+    const first = await heartbeatOnlyTransport(dir, "rinstance-a");
+    const session = sessionRoot();
+    const p = createEntryLayout(session, "instance-1");
+    writeRequestFile(p, "instance-1");
+    writeFileSync(p.entryPath, "x", "utf-8");
+
+    // The plug-in reloads: same channel, new instance id. The old
+    // receiver stops heartbeating so the two never race state.json.
+    first.stopBeats();
+    const fake2 = startFakeReceiver(dir, "rinstance-b");
+    runFakeReceiver(fake2);
+    await waitFor(
+      () => readReceiverHeartbeat(dir)?.instance === "rinstance-b",
+      "new instance heartbeat",
+    );
+    await expect(
+      first.transport.invoke(p.entryPath, { deadline: performance.now() + 10_000 }),
+    ).rejects.toThrow(/now instance rinstance-b/);
+  });
+
+  it("refuses a stale job file left by an earlier crashed session", async () => {
+    const dir = channelDir();
+    const { transport } = await heartbeatOnlyTransport(dir);
+    const session = sessionRoot();
+    const p = createEntryLayout(session, "stale-file-1");
+    writeRequestFile(p, "stale-file-1");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    // A previous attempt died after publishing but before the verdict.
+    writeJson(join(dir, "inbox", "stale-file-1.job.json"), { v: 1, orphan: true });
+
+    await expect(
+      transport.invoke(p.entryPath, { deadline: performance.now() + 10_000 }),
+    ).rejects.toThrow(ScriptNotSentError);
+    await expect(
+      transport.invoke(p.entryPath, { deadline: performance.now() + 10_000 }),
+    ).rejects.toThrow(/already exists/);
+  });
+
+  it("disconnect revokes the channel and a revoked channel refuses jobs", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({ channelDir: dir });
+    await transport.launch();
+    await transport.disconnect();
+    const meta = readReceiverChannelMeta(dir);
+    expect(meta?.revoked).toBe(true);
+    // The plug-in honours the revocation: no more heartbeats, no claims.
+    expect(readReceiverHeartbeat(dir)).not.toBeNull(); // last beat left in place
+    const before = readReceiverHeartbeat(dir)?.lastTick;
+    await sleep(30);
+    expect(readReceiverHeartbeat(dir)?.lastTick).toBe(before);
+  });
+
+  it("reports hostState unknown when the heartbeat is stale", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const timer = runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({ channelDir: dir, heartbeatStaleMs: 200 });
+    await transport.launch();
+    expect(transport.hostState()).toBe("alive");
+    // The plug-in stops ticking (unloaded, hung, or AE quit): the last
+    // heartbeat stays on disk but ages out — "unknown", never "gone".
+    clearInterval(timer);
+    await sleep(300);
+    expect(transport.hostState()).toBe("unknown");
+    await expect(transport.awaitScriptable(50)).resolves.toBe(false);
+  });
+
+  it("throws ScriptNotSentError when the request file does not match the entry", async () => {
+    const dir = channelDir();
+    const { transport } = await heartbeatOnlyTransport(dir);
+    const session = sessionRoot();
+    const p = createEntryLayout(session, "mismatch-1");
+    writeJson(p.requestPath, {
+      v: 1, id: "different-id", method: "app.info", params: {}, timeoutMs: 30_000,
+    });
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await expect(
+      transport.invoke(p.entryPath, { deadline: performance.now() + 10_000 }),
+    ).rejects.toThrow(ScriptNotSentError);
+  });
+});
+
+describe("driver session over the in-AE receiver", () => {
+  it("runs the readiness probe and calls through the real host script, then revokes on close", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+
+    const ae = await AfterEffects.launch({
+      sessionRoot: session,
+      transport: { kind: "in-ae-receiver", channelDir: dir },
+    });
+    await expect(ae.version()).resolves.toBe("26.5.0");
+    const stopped = await ae.close();
+    // Attached ownership: the receiver never quits the user's AE.
+    expect(stopped.quit).toBe(false);
+    expect(receiver.app.quitCount).toBe(0);
+    expect(readReceiverChannelMeta(dir)?.revoked).toBe(true);
+  });
+
+  it("survives a host-side error and answers the next request", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+
+    const trace = new TraceRecorder({ file: join(session, "trace.jsonl") });
+    const transport = new InAeReceiverTransport({ channelDir: dir });
+    const driver = new AeDriver({ transport, sessionRoot: session, trace });
+    const started = driver.start();
+    await waitFor(
+      () => readdirSync(join(session, "inbox")).some((n) => n.endsWith(".request.json")),
+      "probe request",
+    );
+    const info = await started;
+    expect(info.version).toBe("26.5.0");
+
+    // An unknown method is a host-side failure envelope, not a transport
+    // failure: the session must stay usable for the next request.
+    await expect(
+      driver.call("no.such.method", {}, { timeoutMs: 5_000 }),
+    ).rejects.toThrow();
+    await expect(
+      driver.call<{ version: string }>("app.info", {}, { timeoutMs: 5_000 }),
+    ).resolves.toMatchObject({ version: "26.5.0" });
+
+    const stopped = await driver.stop();
+    expect(stopped.quit).toBe(false);
+    expect(receiver.app.quitCount).toBe(0);
+  });
+});

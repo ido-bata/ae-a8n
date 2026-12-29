@@ -54,11 +54,37 @@ export type DispatcherTransportSelection = {
   readonly aeVersion?: string;
 };
 
+/**
+ * The opt-in in-AE receiver transport (#728), selected by name. It is
+ * never chosen implicitly and never falls back: it binds to a running
+ * After Effects that already has the product-bundled A8NReceiver
+ * plug-in loaded (`receiver`). macOS only in this release.
+ */
+export type InAeReceiverTransportSelection = {
+  readonly kind: "in-ae-receiver";
+  /** Channel directory; defaults to `~/.ae-a8n/receiver`. */
+  readonly channelDir?: string;
+  /**
+   * Pin the session to one receiver instance: `launch()` refuses when
+   * the answering plug-in's heartbeat `instance` differs — a reconnect
+   * can prove it reached the same plug-in generation, and a different
+   * one is never operated.
+   */
+  readonly instance?: string;
+  /**
+   * Pin the session to one AE version explicitly (e.g. "26.5" or
+   * "26.5.3"), compared at the precision the heartbeat reports.
+   */
+  readonly aeVersion?: string;
+};
+
 /** What `LaunchOptions.transport` accepts: a transport instance, or the named opt-in selection. */
 export type TransportSelection =
   | HostTransport
   | "in-ae-dispatcher"
-  | DispatcherTransportSelection;
+  | DispatcherTransportSelection
+  | "in-ae-receiver"
+  | InAeReceiverTransportSelection;
 
 export type { DiagnosticsOptions, SessionDiagnostics } from "../driver/runtime/session-diagnostics.js";
 

@@ -1,0 +1,71 @@
+# In-AE receiver — product-bundled execution path
+
+- Ticket: [#728](https://github.com/ido-bata/ae-a8n/issues/728) — implementation; parent program [#675](https://github.com/ido-bata/ae-a8n/issues/675)
+- Decision: [ADR-0013](../docs/adr/ADR-0013.md)
+- Related: [#729](https://github.com/ido-bata/ae-a8n/issues/729) (packaging, target-scoped loading, mutual attestation), [#730](https://github.com/ido-bata/ae-a8n/issues/730) (stop/recovery deadlines, quarantine, requalification), ae-test [#207](https://github.com/ido-bata/ae-test/issues/207) (RouteGate closure)
+- Status: **implemented, fake/mock only**. The plug-in builds against the real AE SDK and the Node transport passes contract tests, but nothing here has executed inside a real After Effects. Real-host acceptance is #675's job and remains open.
+
+## Problem
+
+Every existing delivery path either starts After Effects itself (script-invocation, startup folder) or requires a receiver somebody else installed (the in-AE dispatcher, aepic's probe). #675 needs a path where a normal developer runs `AfterEffects.launch({ transport: { kind: "in-ae-receiver" } })` against an AE they already use, without ae-devtools, aepic, trigger strings, or per-call consent — and without the driver ever owning or quitting that AE.
+
+## Execution model
+
+The receiver is a small AEGP plug-in (`receiver/`, product-bundled, built by `receiver/build.sh` against the operator-supplied AE SDK) plus a `HostTransport` (`src/driver/receiver/`). It adds **no second host-script implementation**: the job payload is the driver's ordinary per-request entry script (`writeBootstrapScript` output), which `evalFile`s the same `host/a8n.js` every other transport runs. `AEGP_ExecuteScript` is the only execution primitive; there is no RPC listener, socket, or standing network endpoint — the channel is files in a private directory.
+
+Inside AE, `A8NReceiverEntry` (PiPL entry point) does registration-safe work only: store `SPBasicSuite`, resolve the channel root (`AE_A8N_RECEIVER_CHANNEL` or `~/.ae-a8n/receiver`), register the plug-in identity and one idle hook. `ReceiverIdleHook` is dispatched by the host on the AE main thread — the only context where AEGP calls are legal — roughly every 100 ms (`max_sleepPL = 6`). Each dispatch: re-reads `channel.json`, refreshes the heartbeat `state.json`, and handles **at most one** pending job. The main thread is never blocked waiting for work; the hook returns immediately when the inbox is empty.
+
+Per job the plug-in: validates credentials and expiry, verifies `scriptSha256` against the script bytes, writes `outbox/<id>.state.json` = `claimed` **before** removing the job file (delivery proof precedes destruction), runs the script via `AEGP_ExecuteScript`, guarantees a result envelope exists at the job's `resultPath` (`EnsureResult` writes a failure envelope when the script produced none), then writes the terminal state (`done` / `refused` / `expired`, with `reason`/`executeErr` when applicable). A job already claimed is never executed twice: a leftover job file whose id has a state record or a seen-ring entry is dropped.
+
+## Channel contract
+
+Root: `~/.ae-a8n/receiver` by default (`defaultReceiverChannelDir`); overridable per transport. Layout:
+
+```
+channel.json                  {v:1, channel, token, generation, createdAt, revoked?}   0600
+state.json                    plug-in heartbeat                                             0600
+inbox/<id>.job.json           one job per request, atomic .part+rename publish              0600
+outbox/<id>.state.json        plug-in verdict, atomic publish                               0600
+```
+
+Job document: `{v:1, channel, token, id, method, expiresAt, script, scriptSha256, resultPath}`. The request envelope and result envelope are unchanged — the entry script reads `<session>/inbox/<id>.request.json` and writes `<session>/outbox/<id>.result.json` exactly as on the script-invocation lane, so the driver's `#settle` poll, timeout, UNKNOWN-hold and late-result adoption work unmodified.
+
+`prepareReceiverChannel` mints a fresh `channel` id and 256-bit `token` on every `launch()`. The token gates every job; the channel id binds the heartbeat. `revokeReceiverChannel` (called by `disconnect`/`close`) marks `channel.json` revoked — the plug-in stops claiming on its next poll and leaves the last heartbeat in place, so staleness is the revocation signal the driver reads.
+
+Privacy: root, `inbox/`, `outbox/` and every file are owner-only. On POSIX `mode & 077 == 0` and no symlinks; on Windows the same icacls verdicts the dispatcher channel uses. The plug-in re-checks the same contract before claiming and refuses everything when it does not hold.
+
+## Binding and refusal rules
+
+- `launch()` never starts AE. It prepares the channel and waits ≤15 s for a heartbeat whose `channel` matches and whose `instance`/`aeVersion` satisfy the optional pins (`transport.instance`, `transport.aeVersion`). No heartbeat → `HostUnavailableError` naming the plug-in install path. There is **no fallback** to another transport.
+- `invoke()` refuses (`ScriptNotSentError`, provably unsent) when: a second request is published while one is in flight; `channel.json` was re-prepared or revoked mid-session; the heartbeat now names a different receiver instance; the request file does not match its entry script; or a stale job file for the same id already exists.
+- The in-flight guard clears on a terminal state record **or** on the result file existing — the driver resolves the moment the result lands, which can precede the plug-in's `done` write by a pump interval.
+- `hostState()` reports `alive`/`unknown` from heartbeat freshness (5 s default); it never reports `gone` — an unloaded plug-in and a crashed AE look identical from the channel, and the driver treats both as unproven.
+- `ownership()` is always `attached`: the transport cannot quit, signal, or prove anything about the AE process. `app.quit` on this lane is the host script's own quit path, gated by the driver's normal ownership rules — the transport itself never terminates anything.
+- `verifiesDestination = true`: every post-probe call carries the session marker (`session.require`), and the host script enforces it — a receiver that never answered this session's probe refuses mutations. This is the same mechanism as the dispatcher lane.
+
+## Distribution contract (what #729 still owes)
+
+This ticket ships the plug-in **source and build script**, not an installer. `build.sh` requires `AE_SDK_ROOT` (operator-supplied, never vendored), produces `A8NReceiver.plugin`, PiPL resource, `Info.plist`, ad-hoc signature, and a SHA-256 record. Per-OS status:
+
+| Artifact | Status |
+|---|---|
+| macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed; load/execution **unverified** |
+| macOS x86_64 | not built in this ticket |
+| Windows | not implemented — the job path is `#if !defined(_WIN32)`; `available()` is false off-darwin |
+
+Loading the plug-in into a user's AE (where it lives, how it is signed for real, target-scoped activation, mutual attestation between driver and plug-in) is #729's scope and is **not** claimed here. Until then the transport is opt-in and useless without a manually installed build — which is the intended honest state, not a gap to paper over.
+
+## Stop / recovery boundary (what #730 still owes)
+
+A claimed job runs to completion inside AE; there is no in-band cancel. `expiresAt` bounds *unclaimed* pickup only. Timeout → the driver's existing UNKNOWN-hold/timed-out gates apply unchanged (never resend, reconcile by late result or rebuild). Quarantine of a wedged receiver, monotonic deadlines across the file channel, and requalification are #730.
+
+## Verification state
+
+| Claim | Level |
+|---|---|
+| Plug-in compiles + links + PiPL resource against real SDK headers | implemented (build log + sha256 in `receiver/build/`) |
+| Channel prepare/privacy/job publish/heartbeat parse | automated test (`test/receiver/transport.test.ts`) |
+| Duplicate delivery, stale generation, revoked channel, broken request, in-flight guard, instance/aeVersion pins | automated test, same receive path |
+| Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
+| Session marker adopt/require enforced end-to-end | automated test (same path) |
+| Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, modal/permission behaviour | **unverified — #675 real-host acceptance** |

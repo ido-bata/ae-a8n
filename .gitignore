@@ -12,6 +12,11 @@ coverage/
 # npm pack output
 *.tgz
 
+# A8NReceiver plug-in build output (#728): regenerable via
+# receiver/build.sh against an operator-supplied AE SDK. Whether a
+# prebuilt binary ships in the package is #729's decision.
+receiver/build/
+
 # per-worktree lifecycle state (see scripts/worktree/)
 .worktree.env
 
