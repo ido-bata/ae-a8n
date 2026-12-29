@@ -181,7 +181,17 @@ controller が exit 73 で終了する。切断で動作中の時計を初期化
 
 `AfterFX.exe -r` は Job 外の既存 AE に処理を転送しうる。起動元の Job が空でも、転送先・attach 先・別経路で生成される helper の所有や終了は証明できない。実 AE には既存ユーザー環境から隔離した専用環境、転送・外部 attach を防ぐ起動経路、helper を含む独立した期限と非逸脱境界が必要。保護対象への非干渉と PID・開始時刻で識別した全 owned process の残存ゼロを別々に確認するまで BLOCKED とする。
 
-### 実 AE 用の最小構成案（未導入）
+### `uuu-win` の既存 Windows 経路は起動前 BLOCKED（2026-12-29、#721）
+
+承認済みの端末 `uuu-win`（Windows build 26300）を tailnet の登録情報、既存 SSH 接続、ホスト名で照合した。SSH は Session 0 にあり、Explorer と利用者の AE 27.0.1 は Session 1 で稼働していた。検証候補 `%USERPROFILE%\app\Adobe After Effects 2026\Support Files\AfterFX.exe` の版は 26.5.4。利用者の 27.0 用 Startup フォルダーにあったのは `a8n-dispatcher.jsx.off` であり、起動済みの dispatcher を示す証拠ではない。許可範囲外のアカウントやプロセスには接触していない。
+
+[Adobe のスクリプト資料](https://helpx.adobe.com/after-effects/using/scripts.html) によると、`AfterFX.exe -r` は既存インスタンスでスクリプトを実行する。候補を別の実行ファイルに固定しても、初回の送信先を Job 内の起動世代に固定できない。プロセスをまとめて停止する [Windows Job Object](https://learn.microsoft.com/windows/win32/procthread/job-objects) の対象は所属プロセスに限られ、`Win32_Process.Create` で作られた子は既定で所属しない。Job 内が空でも、外部の転送先や helper が残っていないとは限らない。
+
+既定チャネルの `%USERPROFILE%\.ae-a8n\dispatcher\state.json` は確認時に存在しなかった。別チャネルの不在までは意味しない。dispatcher は既存インスタンスへの接続（`attached`）であり、Windows の有効化にも `-r` を使う。有効化後も [#672](https://github.com/ido-bata/ae-a8n/issues/672) のようにモーダルで heartbeat が停止し得る。停止を終了や再送許可とは扱えない。`aerender` はレンダリング専用で、コンポジション編集や `app.quit` を含む公開 API 経路の代わりにはならない。固定の合成 Job 検査は変更せず、実機の起動許可には使わない。
+
+公開 API と組み込み transport は、既存 AE の有無を調べる前にこの Windows 経路を拒否する。利用者の AE を閉じたり、Startup を有効化したりして回避しない。この判断は上記の候補と経路に限り、Windows 上の別経路の可能性までは否定しない。実機操作と回収の検証は **NOT_RUN**。
+
+### 実 AE 用の最小構成案（未導入・過去の検討）
 
 対象は Windows での情報取得と使い捨て comp 操作だけ。最短候補は
 `installDir` を固定した `script-invocation` を、別の実行先へ転送できない
@@ -199,7 +209,7 @@ Windows build 29708、AE 26.5.3、ae-a8n 0.3.0。初回起動に 76,950ms を要
 `owned` と終了を観測した例もある。これらは現行 build、起動前の隔離、
 独立強制回収の証明ではない。起動に操作の 500ms や合成 Job の T を流用しない。
 
-現機では `D:\4_apps\adobe` 配下の 2026 は 26.5.4、2027 は 27.0.1。
+過去の照会では `D:\4_apps\adobe` 配下の 2026 は 26.5.4、2027 は 27.0.1。
 対話シェルは Session 1 で、SSH の子に対話デスクトップの専有は引き継がれない。
 `AdobeUpdateService` の稼働だけでは対象操作の依頼先とは判断できない。
 子の生成を許可した実 AE で、各 helper・サービスの起動元、実行先、
@@ -240,7 +250,7 @@ active 数の照合を続ける。最後のハンドルが閉じれば `KILL_ON_
 送信後の応答遮断時には、同じ bridge の応答とは独立した観測元から
 対象プロジェクトと操作 ID の一致を確認し、未確認なら再送も次の起動もしない。
 
-以下は独立停止機能のある専有ゲストが既存枠で利用できる場合の一案である。
+以下は独立停止機能のある専有ゲストを想定した過去の設計案である。#721 の次の手順として VM や別ホストを探したり、起動したりする必要はない。既存の候補は BLOCKED のままとし、起動前に送信先を固定し、独立して停止・照合できる経路が示されたときに再評価する。
 
 1. 既存の管理機能で破棄可能な Windows ゲストを 1 台だけ借りる。永続ユーザー
    データを持たない専用イメージ、利用許諾済みの AE、対話セッション、

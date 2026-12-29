@@ -16,20 +16,23 @@ vi.mock("../../src/driver/hosts/install-path.js", async (original) => ({
   resolveInstall: vi.fn(() => { throw new Error("inert transport-construction sentinel"); }),
 }));
 
-const refusal = {
-  name: "RouteAdmissionError",
-  routeId: "ae-bridge-real-host",
-  recovery: { delivery: "not-sent", state: "not-required", reentry: "blocked" },
-};
-
-describe("public macOS host admission", () => {
+describe.each([
+  { platform: "darwin", otherPlatform: "win32", reason: "ADR-0012", platformReason: "macOS:" },
+  { platform: "win32", otherPlatform: "darwin", reason: "#721", platformReason: "Windows:" },
+] as const)("public $platform host admission", ({ platform, otherPlatform, reason, platformReason }) => {
+  const refusal = {
+    name: "RouteAdmissionError",
+    routeId: "ae-bridge-real-host",
+    reason: expect.stringContaining(platformReason),
+    recovery: { delivery: "not-sent", state: "not-required", reentry: "blocked" },
+  };
   let root: string;
   let sessionRoot: string;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "a8n-admission-"));
     sessionRoot = join(root, "session");
-    vi.stubGlobal("process", Object.create(process, { platform: { value: "darwin" } }) as NodeJS.Process);
+    vi.stubGlobal("process", Object.create(process, { platform: { value: platform } }) as NodeJS.Process);
     vi.mocked(resolveInstall).mockClear();
   });
 
@@ -55,7 +58,7 @@ describe("public macOS host admission", () => {
     for (const transport of [
       "in-ae-dispatcher",
       { kind: "in-ae-dispatcher", channelDir },
-      new DispatcherTransport({ channelDir, platform: "win32" }),
+      new DispatcherTransport({ channelDir, platform: otherPlatform }),
     ] as const) {
       await expect(AfterEffects.launch({ sessionRoot, transport })).rejects.toMatchObject(refusal);
       await expect(AfterEffects.attach({ sessionRoot, transport })).rejects.toMatchObject(refusal);
@@ -65,9 +68,9 @@ describe("public macOS host admission", () => {
   });
 
   it("blocks low-level script construction and dispatcher enqueue and preparation even with an alternate platform", async () => {
-    expect(() => new ScriptInvocationTransport({ platform: "win32", processes: () => [] })).toThrow(/ADR-0012/);
+    expect(() => new ScriptInvocationTransport({ platform: otherPlatform, processes: () => [] })).toThrow(reason);
     expect(resolveInstall).not.toHaveBeenCalled();
-    const transport = new DispatcherTransport({ channelDir: join(root, "channel"), platform: "win32" });
+    const transport = new DispatcherTransport({ channelDir: join(root, "channel"), platform: otherPlatform });
     await expect(transport.invoke(join(root, "unused.jsx"))).rejects.toMatchObject(refusal);
     await expect(transport.launch()).rejects.toMatchObject(refusal);
     expect(readdirSync(root)).toEqual([]);
@@ -80,11 +83,11 @@ describe("public macOS host admission", () => {
       writeErr: out,
     });
     expect(result.exitCode).not.toBe(0);
-    expect(out).toHaveBeenCalledWith(expect.stringContaining("ADR-0012"));
+    expect(out).toHaveBeenCalledWith(expect.stringContaining(reason));
     expect(readdirSync(root)).toEqual([]);
   });
 
-  it("continues to run a caller-supplied fake host on macOS", async () => {
+  it("continues to run a caller-supplied fake host", async () => {
     const ae = await AfterEffects.launch({ sessionRoot, transport: new FakeAfterEffectsTransport() });
     await expect(ae.version()).resolves.toEqual(expect.any(String));
     await expect(ae.close()).resolves.toMatchObject({ quit: true });

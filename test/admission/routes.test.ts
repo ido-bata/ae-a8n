@@ -124,7 +124,7 @@ describe("RouteGate", () => {
     const gate = new RouteGate(recordWith([{
       ...BASE_ROUTE, id: "ae-bridge-real-host", backend: "fake-host",
     }]), "win32");
-    expect(() => gate.admit("ae-bridge-real-host", "ae-a8n")).toThrow(RouteAdmissionError);
+    expect(() => gate.admit("ae-bridge-real-host", "ae-a8n")).toThrow(/Windows: AfterFX\.exe -r.*#721/);
   });
 
   it.each(["ae-bridge-real-host", "realhost-oracle-u4"])("refuses %s on macOS regardless of the route record", (id) => {
