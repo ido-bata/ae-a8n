@@ -63,8 +63,8 @@ export type WindowsProbeOptions = {
   readonly targetUser: string | null;
   /**
    * `"session"` (default) evaluates the isolated-session prerequisites;
-   * `"local"` evaluates the local script-invocation path, where the caller's
-   * own session is the target and a running AE is attached to, not refused.
+   * `"local"` checks prerequisites for the caller's session; it does not
+   * qualify script delivery to any existing After Effects process.
    */
   readonly intent?: ProbeIntent;
 };
@@ -215,10 +215,12 @@ export async function probeWindows(
   runner: CommandRunner,
   options: WindowsProbeOptions,
 ): Promise<WindowsProbeResult> {
+  const sessionIntent = options.intent !== "local";
+  const readSession = async () => runner.run(PROBE_COMMANDS.sessionId);
   const [osResult, sessionResult, userResult, consoleResult, installResult, processResult] =
     await Promise.all([
       runner.run(PROBE_COMMANDS.os),
-      runner.run(PROBE_COMMANDS.sessionId),
+      sessionIntent ? readSession() : readSession().catch(() => ({ stdout: "", stderr: "", exitCode: null })),
       runner.run(PROBE_COMMANDS.currentUser),
       runner.run(PROBE_COMMANDS.consoleUser),
       runner.run(PROBE_COMMANDS.installs),
@@ -246,10 +248,11 @@ export async function probeWindows(
     targetUser: targetUserEvidence,
   };
 
+  const sessionId = sessionResult.exitCode === 0 ? parseNumber(sessionResult.stdout) : null;
   const facts: WindowsFacts = {
     osCaption: parseText(captionPart ?? ""),
     osVersion: parseText(versionPart ?? ""),
-    sessionId: parseNumber(sessionResult.stdout),
+    sessionId: sessionId !== null && sessionId >= 0 ? sessionId : null,
     currentUser: parseText(userResult.stdout),
     consoleUser: parseText(consoleResult.stdout),
     aeInstalls: parseInstallListing(installResult.stdout),
@@ -259,9 +262,7 @@ export async function probeWindows(
   };
 
   const checks: DiagnosticCheck[] = [];
-  const { sessionId, currentUser, consoleUser, aeInstalls, aeProcesses } = facts;
-  const intent: ProbeIntent = options.intent ?? "session";
-  const sessionIntent = intent === "session";
+  const { currentUser, consoleUser, aeInstalls, aeProcesses } = facts;
 
   if (facts.osCaption === null) {
     checks.push(
@@ -301,16 +302,18 @@ export async function probeWindows(
     );
   }
 
-  if (sessionIntent && (sessionId === null || sessionId === 0)) {
+  if (facts.sessionId === null || facts.sessionId === 0) {
     checks.push(
       diagnostic("A8N-SESSION-002", {
         detail:
-          sessionId === null
+          facts.sessionId === null
             ? "the agent's interactive session id could not be read"
             : "the agent is running in session 0, which has no interactive desktop",
-        remedy: "Run the agent from a logged-in interactive session, not a service or SSH session.",
-        remedyKind: "human",
-        evidence: { sessionId: sessionId ?? "unreadable" },
+        remedy: sessionIntent
+          ? "Run the agent from a logged-in interactive session, not a service or SSH session."
+          : "Leave the user's desktop untouched. This probe does not qualify a path to a GUI session.",
+        remedyKind: sessionIntent ? "human" : "none",
+        evidence: { sessionId: facts.sessionId ?? "unreadable" },
       }),
     );
   }
@@ -391,16 +394,14 @@ export async function probeWindows(
   }
 
   if (aeProcesses.length > 0 && !sessionIntent) {
-    // Local mode attaches to a running After Effects on purpose; it is not
-    // the "another AE on the target" collision the isolated path refuses.
     checks.push(
-      diagnostic("A8N-AE-009", {
+      diagnostic("A8N-AE-003", {
         detail:
           `After Effects is already running: ${describeProcesses(aeProcesses)}; ` +
-          "a local launch attaches to it and reports ownership \"attached\"",
+          "local script delivery cannot be bound to a Job-owned After Effects generation",
         remedy:
-          "Nothing to do — AfterEffects.launch reuses the running instance and " +
-          "close() will not quit it. Quit AE yourself first only if you want a fresh instance.",
+          "Leave existing After Effects instances untouched. A separately qualified route must prove " +
+          "the destination before any launch or dispatch.",
         remedyKind: "none",
         evidence: { processes: evidence.processes },
       }),

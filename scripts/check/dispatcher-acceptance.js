@@ -241,11 +241,13 @@ import {
   AfterEffects,
   DispatcherTransport,
   HostNotOwnedError,
+  RouteAdmissionError,
   TimeoutError,
 } from ${JSON.stringify(manifest.name)};
 import {
   FakeApplication,
   createDefaultComp,
+  createFakeDispatcherChannel,
   createFakeGlobals,
   runHostScript,
 } from ${JSON.stringify(`${manifest.name}/testing`)};
@@ -259,18 +261,7 @@ const AE_VERSION = ${JSON.stringify(aeVersion)};
 const PREPARE_ONLY = ${JSON.stringify(prepareOnly)};
 const WAIT_MS = Number(process.env.A8N_ACCEPTANCE_WAIT_MS ?? 600000);
 
-/* The fake lane's dispatcher heartbeat is rewritten by a timer inside
- * THIS process — unlike a real AE-hosted dispatcher, whose heartbeat is
- * written by AE's own idle ticks and cannot be starved by consumer-side
- * work. When exactly one After Effects app instance exists in the OS
- * census, session supervision attributes it and its monitor runs
- * synchronous Accessibility queries that can hold this event loop well
- * past the production 10s freshness budget (#472: observed on RC
- * attempt-5, where a busy foreign AE stalled the fake tick until the
- * isolation-check launch read "no fresh state.json"). The fake lane
- * therefore gives its transports an explicit, larger budget; the real
- * lane keeps the default because its heartbeat never depends on this
- * process. */
+/* Only the in-process heartbeat shares the harness's event-loop budget. */
 const IN_PROCESS_PEER_HEARTBEAT_STALE_MS = 120_000;
 
 const results = [];
@@ -352,21 +343,11 @@ async function runScenarios(ae) {
 /* Isolation checks shared by both lanes: an unauthorized session is refused,
  * a wrong instance pin never launches, and the reported pin reconnects to
  * the same dispatcher instance. */
-async function runIsolationChecks({ channelDir, instance, heartbeatStaleMs }) {
-  // Transport instances (not the {kind} selection) so the fake lane's
-  // in-process-peer freshness budget reaches every launch below; with
-  // heartbeatStaleMs unset this is exactly what the selection built.
-  const dispatcher = (expectedInstance) =>
-    new DispatcherTransport({
-      channelDir,
-      hostScriptPath: HOST_SCRIPT,
-      ...(expectedInstance === undefined ? {} : { expectedInstance }),
-      ...(heartbeatStaleMs === undefined ? {} : { heartbeatStaleMs }),
-    });
+async function runIsolationChecks({ dispatcher, instance, sessionDir = tmp }) {
   const transport2 = dispatcher();
   const ae2 = await AfterEffects.launch({
     transport: transport2,
-    sessionRoot: tmp("a8n-acc-session2-"),
+    sessionRoot: sessionDir("a8n-acc-session2-"),
   });
   await check("unauthorized extension call refused", async () => {
     let refused = null;
@@ -385,7 +366,7 @@ async function runIsolationChecks({ channelDir, instance, heartbeatStaleMs }) {
       await AfterEffects.launch({
         transport: dispatcher("not-the-instance"),
         hostScript: HOST_SCRIPT,
-        sessionRoot: tmp("a8n-acc-session3-"),
+        sessionRoot: sessionDir("a8n-acc-session3-"),
       });
     } catch (error) {
       refused = error;
@@ -397,7 +378,7 @@ async function runIsolationChecks({ channelDir, instance, heartbeatStaleMs }) {
     const ae3 = await AfterEffects.launch({
       transport: dispatcher(instance),
       hostScript: HOST_SCRIPT,
-      sessionRoot: tmp("a8n-acc-session4-"),
+      sessionRoot: sessionDir("a8n-acc-session4-"),
       authorization: { extensionMethods: true },
     });
     await check("pinned reconnect reaches the same instance", async () => {
@@ -412,35 +393,47 @@ async function runIsolationChecks({ channelDir, instance, heartbeatStaleMs }) {
 }
 
 async function fakeLane() {
-  const channelDir = join(tmp("a8n-acc-channel-"), "channel");
-  const sessionRoot = tmp("a8n-acc-session-");
-  const transport = new DispatcherTransport({
-    channelDir,
+  const { channelDir, connect, dispose } = createFakeDispatcherChannel();
+  const dispatcher = (expectedInstance) => connect({
     hostScriptPath: HOST_SCRIPT,
     heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS,
+    expectedInstance,
   });
-  await transport.prepare();
+  let timer;
+  try {
+    const transport = dispatcher();
+    await transport.prepare();
 
-  // Activate the dispatcher inside the fake AE engine, exactly as a human's
-  // Run Script File would, then drive the scheduler by hand.
-  const app = new FakeApplication();
-  if (app.project.numItems === 0) {
-    app.project.load(createDefaultComp(), null);
+    const app = new FakeApplication();
+    if (app.project.numItems === 0) {
+      app.project.load(createDefaultComp(), null);
+    }
+    const engineGlobal = {};
+    const outcome = runHostScript(join(channelDir, "activate.jsx"), createFakeGlobals(app), {
+      engineGlobal,
+    });
+    assert(outcome.success, "activate.jsx failed in the fake host: " + JSON.stringify(outcome));
+    const tick = engineGlobal["__a8nDispatcherTick"];
+    assert(typeof tick === "function", "dispatcher tick was not scheduled");
+    const setPeerRunning = (running) => {
+      clearInterval(timer);
+      timer = running ? setInterval(() => {
+        try { tick(); } catch { /* a tick error surfaces via the channel, not here */ }
+      }, 25) : undefined;
+    };
+    setPeerRunning(true);
+    return await runFakeScenarios({ channelDir, app, transport, dispatcher, setPeerRunning });
+  } finally {
+    clearInterval(timer);
+    await dispose();
   }
-  const engineGlobal = {};
-  const outcome = runHostScript(join(channelDir, "activate.jsx"), createFakeGlobals(app), {
-    engineGlobal,
-  });
-  assert(outcome.success, "activate.jsx failed in the fake host: " + JSON.stringify(outcome));
-  const tick = engineGlobal["__a8nDispatcherTick"];
-  assert(typeof tick === "function", "dispatcher tick was not scheduled");
-  const timer = setInterval(() => {
-    try { tick(); } catch { /* a tick error surfaces via the channel, not here */ }
-  }, 25);
+}
 
+async function runFakeScenarios({ channelDir, app, transport, dispatcher, setPeerRunning }) {
+  const sessionDir = (prefix) => mkdtempSync(join(process.cwd(), prefix));
   const launchOptions = {
     transport,
-    sessionRoot,
+    sessionRoot: sessionDir("a8n-acc-session-"),
     authorization: { extensionMethods: true },
   };
   const ae = await AfterEffects.launch(launchOptions);
@@ -453,18 +446,11 @@ async function fakeLane() {
     boundInstance = scenario.instance;
   });
 
-  // Sessions below need the dispatcher answering. The in-process peer's
-  // heartbeat can be starved by this process's own synchronous GUI
-  // supervision, so the fake lane passes the larger freshness budget.
-  await runIsolationChecks({
-    channelDir,
-    instance: boundInstance,
-    heartbeatStaleMs: IN_PROCESS_PEER_HEARTBEAT_STALE_MS,
-  });
+  await runIsolationChecks({ dispatcher, instance: boundInstance, sessionDir });
 
   // 8. UNKNOWN is never resent: with the dispatcher stopped, a call times
   //    out and exactly one request file remains — nothing is retried.
-  clearInterval(timer);
+  setPeerRunning(false);
   const inbox = join(channelDir, "inbox");
   const requestsBefore = readdirSync(inbox).filter((n) => n.endsWith(".request.json")).length;
   await check("timeout is UNKNOWN and not resent", async () => {
@@ -490,9 +476,7 @@ async function fakeLane() {
   });
   // Let the dispatcher refuse the stale request so close() is not left
   // waiting on a dead channel.
-  const resumeTimer = setInterval(() => {
-    try { tick(); } catch { /* same as above */ }
-  }, 25);
+  setPeerRunning(true);
 
   // 9. Safe shutdown: attached ownership never quits the host. The fake
   //    app's in-memory edits die with the process; there is no disk project
@@ -502,7 +486,6 @@ async function fakeLane() {
     assert(closed.quit === false, "close() reported quit on an attached session");
     assert(app.quitCount === 0, "the fake AE was quit");
   });
-  clearInterval(resumeTimer);
 
   console.log("fake lane results:");
   for (const line of results) console.log("  " + line);
@@ -551,6 +534,11 @@ async function realLane() {
     return await realLaneRun();
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
+    if (error instanceof RouteAdmissionError) {
+      console.log("RESULT: real-host blocked — " + message);
+      emitResult("real", "blocked", { reason: message });
+      return 3;
+    }
     console.log("RESULT: real-host FAIL — " + message);
     emitResult("real", "fail", { reason: "harness error: " + message });
     return 1;
@@ -638,7 +626,14 @@ async function realLaneRun() {
     // The same isolation checks as the fake lane: unauthorized refusal,
     // wrong-pin refusal, pinned reconnect. UNKNOWN non-resend stays
     // fake-lane-only — a human cannot be asked to stop the dispatcher.
-    await runIsolationChecks({ channelDir, instance: boundInstance });
+    await runIsolationChecks({
+      dispatcher: (expectedInstance) => new DispatcherTransport({
+        channelDir,
+        hostScriptPath: HOST_SCRIPT,
+        expectedInstance,
+      }),
+      instance: boundInstance,
+    });
 
     console.log("real lane results:");
     for (const line of results) console.log("  " + line);
@@ -791,7 +786,6 @@ if (mode === "fake") {
     );
   } else {
     console.log("\nreal lane (packed package + real After Effects)…");
-    console.log("A human must run the printed activate.jsx inside AE.");
     const real = runProbe("real");
     console.log(real.output.trim());
     const verdict = probeResult(real.output);
@@ -805,9 +799,8 @@ if (mode === "fake") {
       console.log("\nconsumer dispatcher acceptance passed against a real After Effects.");
     } else if (realStatus === "blocked") {
       console.log(
-        "\nconsumer dispatcher acceptance: real lane blocked — no dispatcher " +
-          "heartbeat inside the wait budget. That is unverified, not a pass; " +
-          "re-run once a human has activated the printed activate.jsx.",
+        "\nconsumer dispatcher acceptance: real lane blocked — " +
+          "see the refusal above. That is unverified, not a pass.",
       );
     } else {
       console.log(

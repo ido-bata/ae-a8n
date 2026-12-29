@@ -17,6 +17,8 @@ const INSTALL = "D:\\4_apps\\adobe\\Adobe After Effects 2026\\Support Files";
 type HostFacts = {
   readonly os?: string;
   readonly sessionId?: string;
+  readonly sessionExitCode?: number;
+  readonly sessionThrows?: boolean;
   readonly currentUser?: string;
   readonly consoleUser?: string;
   readonly installs?: string;
@@ -27,6 +29,8 @@ type HostFacts = {
 const BASE: Required<HostFacts> = {
   os: `${CAPTION}|${VERSION}`,
   sessionId: "1",
+  sessionExitCode: 0,
+  sessionThrows: false,
   currentUser: "HOST\\tester",
   consoleUser: "HOST\\tester",
   installs: `${INSTALL}|26.5.0`,
@@ -55,18 +59,20 @@ function fakeRunner(overrides: HostFacts = {}): CommandRunner & {
         });
       }
       const script = command.args.at(-1);
+      if (script === PROBE_COMMANDS.sessionId.args.at(-1)) {
+        if (facts.sessionThrows) return Promise.reject(new Error("session query failed"));
+        return Promise.resolve({ stdout: facts.sessionId, stderr: "", exitCode: facts.sessionExitCode });
+      }
       const stdout =
         script === PROBE_COMMANDS.os.args.at(-1)
           ? facts.os
-          : script === PROBE_COMMANDS.sessionId.args.at(-1)
-            ? facts.sessionId
-            : script === PROBE_COMMANDS.currentUser.args.at(-1)
-              ? facts.currentUser
-              : script === PROBE_COMMANDS.consoleUser.args.at(-1)
-                ? facts.consoleUser
-                : script === PROBE_COMMANDS.installs.args.at(-1)
-                  ? facts.installs
-                  : "";
+          : script === PROBE_COMMANDS.currentUser.args.at(-1)
+            ? facts.currentUser
+            : script === PROBE_COMMANDS.consoleUser.args.at(-1)
+              ? facts.consoleUser
+              : script === PROBE_COMMANDS.installs.args.at(-1)
+                ? facts.installs
+                : "";
       return Promise.resolve({ stdout, stderr: "", exitCode: 0 });
     },
   };
@@ -180,6 +186,40 @@ describe("probeWindows", () => {
     });
     expect(result.facts.sessionId).toBeNull();
     expect(result.checks.map((check) => check.code)).toContain("A8N-SESSION-002");
+  });
+
+  it.each([
+    [{ sessionId: "0" }, 0],
+    [{ sessionId: "" }, "unreadable"],
+    [{ sessionId: "1", sessionExitCode: 1 }, "unreadable"],
+    [{ sessionThrows: true }, "unreadable"],
+  ] as const)("blocks local intent without a measured interactive session (%j)", async (facts, sessionId) => {
+    const result = await probeWindows(fakeRunner(facts), {
+      isolation: "remote-host",
+      targetUser: null,
+      intent: "local",
+    });
+    expect(result.facts.sessionId).toBe(sessionId === "unreadable" ? null : sessionId);
+    expect(result.checks).toContainEqual(expect.objectContaining({
+      code: "A8N-SESSION-002",
+      severity: "blocker",
+      evidence: { sessionId },
+    }));
+  });
+
+  it.each(["0", "1"])("blocks a running AfterFX destination for local intent in session %s", async (sessionId) => {
+    const result = await probeWindows(fakeRunner({
+      sessionId,
+      processes: "\"AfterFX.exe\",\"8028\",\"Console\",\"1\",\"1,234 K\"\r\n",
+    }), { isolation: "remote-host", targetUser: null, intent: "local" });
+    const destination = result.checks.find((check) => check.code === "A8N-AE-003");
+    expect(destination).toMatchObject({
+      severity: "blocker",
+      detail: expect.stringContaining("pid 8028 (session 1)"),
+      remedy: expect.stringContaining("Leave existing After Effects instances untouched"),
+      remedyKind: "none",
+    });
+    expect(result.checks.map((check) => check.code)).not.toContain("A8N-AE-009");
   });
 
   it("reports the console user as the target only in session isolation", async () => {

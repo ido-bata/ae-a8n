@@ -37,6 +37,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../src/admission/gate.js", async (original) => ({
   ...await original<object>(), assertBuiltinHostAdmission: () => {},
 }));
+vi.mock("../../src/driver/runtime/mac-session.js", async (original) => ({
+  ...await original<object>(),
+  currentSession: () => ({ uid: -1, username: "fake", asid: null, kind: "none" }),
+}));
 import * as acorn from "acorn";
 
 import { AfterEffects, HostNotOwnedError } from "../../src/index.js";

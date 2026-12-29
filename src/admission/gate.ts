@@ -49,8 +49,16 @@ export function refuseUncontainedMacHost(routeId: "ae-bridge-real-host" | "realh
   );
 }
 
+function refuseUnqualifiedWindowsHost(): never {
+  throw new RouteAdmissionError(
+    "ae-bridge-real-host",
+    "Windows: AfterFX.exe -r cannot bind the first delivery to a Job-owned generation; dispatcher activation and independent closure unverified (#721)",
+  );
+}
+
 export function assertBuiltinHostAdmission(): void {
   if (process.platform === "darwin") refuseUncontainedMacHost("ae-bridge-real-host");
+  if (process.platform === "win32") refuseUnqualifiedWindowsHost();
 }
 
 /** Everything an admitted attempt needs, resolved once before launch. */
@@ -104,6 +112,9 @@ export class RouteGate {
     if (this.#platform === "darwin" &&
         (routeId === "ae-bridge-real-host" || routeId === "realhost-oracle-u4")) {
       return refuseUncontainedMacHost(routeId);
+    }
+    if (this.#platform === "win32" && routeId === "ae-bridge-real-host") {
+      return refuseUnqualifiedWindowsHost();
     }
     const admission = admitRoute(this.#record, this.#platform, routeId, owner, backendVersion);
     if (!admission.admit) {
