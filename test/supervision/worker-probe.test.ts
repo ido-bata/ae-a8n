@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AfterEffects, AfterEffectsError } from "../../src/api/index.js";
-import { AeDriver, TimeoutError } from "../../src/driver/core.js";
+import { AeDriver, TimeoutError, TimedOutRequestHoldError } from "../../src/driver/core.js";
 import { SessionSupervision } from "../../src/driver/runtime/supervision-session.js";
 import { buildHostScript } from "../../src/extension-manifest.js";
 import { TraceRecorder } from "../../src/trace.js";
@@ -188,6 +188,10 @@ describe("call deadline vs. observation blocking (#687)", () => {
     return new AeDriver({
       transport,
       sessionRoot: dir,
+      // The hung invoke under test never writes a result, so a quit after
+      // the timeout legitimately waits the timed-out gate's budget before
+      // being refused (#693); keep that wait far below the test budget.
+      quitTimeoutMs: 400,
       trace: new TraceRecorder({ file: join(dir, "trace.jsonl") }),
       // The hook reads the supervision source lazily, exactly as
       // `openAfterEffects` wires it: a `SessionSupervision` when one is
@@ -458,7 +462,36 @@ describe("public ae.call under real supervision wiring (#687)", () => {
     // "unresponsive" had the census run).
     expect(timeout.delivery).toBe("unknown");
     expect(timeout.hostCondition).toBe("unknown");
-    // The session survives the timed-out call: a later read answers.
+    // The timed-out request may still be executing host-side: the
+    // same-generation gate (#693) refuses the next dispatch unsent rather
+    // than risk the second-script contention — reads included, because
+    // the hazard is a script running *now*, not an unproven history. The
+    // gate waits inside the caller's own budget first; 500 ms is enough
+    // to prove no late result is coming from this fixture.
+    const held = await ae.call("probe.echo", {}, { timeoutMs: 500 }).then(
+      () => {
+        throw new Error("expected the timed-out hold");
+      },
+      (e: unknown) => e,
+    );
+    expect(held).toBeInstanceOf(AfterEffectsError);
+    expect((held as AfterEffectsError).code).toBe("A8N-TMO-001");
+    expect((held as AfterEffectsError).cause).toBeInstanceOf(TimedOutRequestHoldError);
+    // Still exactly one send: the hold refused before dispatch.
+    expect(transport.sends).toBe(1);
+    // The late result lands: the next call reconciles it locally — no
+    // host contact — and proceeds. The timed-out request is never resent.
+    writeFileSync(
+      join(dir, "outbox", `${timeout.requestId}.result.json`),
+      JSON.stringify({
+        v: 1,
+        id: timeout.requestId,
+        ok: true,
+        durationMs: 1,
+        result: { name: "Late Project" },
+      }),
+    );
     await expect(ae.version()).resolves.toBeTruthy();
+    expect(transport.sends).toBe(1);
   }, 20_000);
 });

@@ -12,6 +12,7 @@ import {
   HostQuarantinedError,
   HostUnavailableError,
   TimeoutError,
+  TimedOutRequestHoldError,
   UnknownScopeHoldError,
 } from "../driver/core.js";
 import { errorMessage } from "../errors.js";
@@ -41,6 +42,7 @@ export {
   ProtocolError,
   ScriptNotSentError,
   TimeoutError,
+  TimedOutRequestHoldError,
   UnknownScopeHoldError,
 };
 
@@ -647,6 +649,33 @@ export function contextualise(op: string, error: unknown): never {
           "runtime.unknown-hold",
           "requires-human",
           "If the UNKNOWN cannot be reconciled or safely discarded, terminate the owned host (`permit: \"terminate-owned-host\"`) and rebuild the session; a human decides only when neither path is provable.",
+        ),
+      ],
+    });
+  }
+  if (error instanceof TimedOutRequestHoldError) {
+    // The same-generation timed-out gate (#693): nothing was sent. The
+    // timed-out request's script may still be executing inside After
+    // Effects, and the engine runs one script at a time — dispatching
+    // now could produce the second-script contention. The gate lifts
+    // itself: every later call re-checks the outbox without contacting
+    // the host, so the first call after the late result lands proceeds.
+    throw new AfterEffectsError(error.message, op, {
+      cause: error,
+      code: error.code,
+      nextActions: [
+        inspectAction(
+          error.code,
+          "Nothing was sent. `ae.pendingRequests()` lists the timed-out request(s); their result files are re-checked on every call without contacting the host.",
+        ),
+        retryAction(
+          "runtime.timed-out-hold",
+          "Retry the operation once the timed-out request's late result lands — the next call reconciles it locally and proceeds. The timed-out request is never resent; its original outcome stays `timed-out`/`unknown` evidence, not a resend.",
+        ),
+        humanAction(
+          "runtime.timed-out-hold",
+          "requires-human",
+          "If no late result ever lands and the window must close now, a human decides whether to terminate the owned host (`permit: \"terminate-owned-host\"`) and rebuild the session — termination is the only path that proves the running script is gone.",
         ),
       ],
     });

@@ -406,6 +406,35 @@ export class UnknownScopeHoldError extends Error {
   }
 }
 
+/**
+ * A dispatch was refused because an earlier request of THIS session
+ * generation timed out and its host-side completion is still unproven
+ * (#693): the engine may still be executing that script, and sending
+ * anything — read, mutation or quit — could run two scripts against one
+ * After Effects at once (the second-script contention class). Nothing
+ * was sent; the refusal names the requests to reconcile. Every later call
+ * re-checks their result files without contacting the host, so the gate
+ * lifts itself the moment a late result lands.
+ */
+export class TimedOutRequestHoldError extends Error {
+  readonly code = "A8N-TMO-001" as const;
+  /** The timed-out request ids this refusal waits on. */
+  readonly requestIds: readonly string[];
+
+  constructor(requestIds: readonly string[], method: string) {
+    super(
+      `${method} was not sent: earlier request(s) ${requestIds.join(", ")} ` +
+        "timed out and their host-side completion is unproven — the engine " +
+        "may still be running them, and a second script against one After " +
+        "Effects is the contention this gate exists to prevent. Nothing was " +
+        "resent; retry once the late result lands (each call re-checks the " +
+        "outbox without contacting the host), or reconcile the session.",
+    );
+    this.name = "TimedOutRequestHoldError";
+    this.requestIds = requestIds;
+  }
+}
+
 export type DriverOptions = {
   readonly transport: HostTransport;
   /** Directory for request/result files, artifacts, and the trace. */
@@ -1651,6 +1680,77 @@ export class AeDriver {
   }
 
   /**
+   * Same-generation timed-out gate (#693): a `timed-out` record in the
+   * live epoch means its script may still be executing inside the host —
+   * unlike an `unknown` record (a previous generation's unproven outcome),
+   * this window is *now*: the engine runs one script at a time, so any
+   * dispatch — read, mutation or quit — could produce the second-script
+   * contention. The gate waits, bounded by this call's own deadline, for
+   * each timed-out request's result file: a landed envelope is local
+   * evidence (no host contact), adopted as the record's outcome, and the
+   * original request is never resent. While a timed-out outcome stays
+   * unproven past the deadline the call is refused unsent with
+   * `TimedOutRequestHoldError` — the audit's "wait within remaining
+   * budget or refuse with explicit not-sent". Reads are gated here even
+   * though the UNKNOWN-hold exempts them: the hazard is a script possibly
+   * running *right now*, not an unproven historical outcome.
+   */
+  async #awaitTimedOutSettled(
+    bounded: boolean,
+    began: number,
+    timeoutMs: number,
+    method: string,
+  ): Promise<void> {
+    // The same cutoff #settle uses, so the wait can never spend the
+    // settlement headroom the caller's budget reserved.
+    const deadline = bounded ? waitCutoff(began, timeoutMs) : began + timeoutMs;
+    for (;;) {
+      const pending = this.#execution
+        .unresolvedRequests()
+        .filter((request) => request.state === "timed-out");
+      if (pending.length === 0) {
+        return;
+      }
+      const unresolved: string[] = [];
+      for (const request of pending) {
+        const probe = probeResult(this.#paths, request.id);
+        if (probe.state !== "read") {
+          unresolved.push(request.id);
+          continue;
+        }
+        let parsed: ReturnType<typeof parseResultEnvelope>;
+        try {
+          parsed = parseResultEnvelope(probe.envelope);
+        } catch {
+          // A result file that never became a valid envelope proves
+          // nothing; the record stays timed-out and the gate keeps holding.
+          unresolved.push(request.id);
+          continue;
+        }
+        // The late result proves the script finished; adopt its outcome —
+        // ok or host error — into the execution record. The value stays
+        // in the outbox for the original caller's requestId join; the
+        // request itself is never resent.
+        this.#execution.recordRequestSettled(request.id, {
+          state: "settled",
+          outcome: parsed.ok ? "ok" : "error",
+        });
+        this.#record("session.late-result", "ok", 0, {
+          args: { requestId: request.id, method: request.method },
+          result: { adopted: "outcome" },
+        });
+      }
+      if (unresolved.length === 0) {
+        return;
+      }
+      if (performance.now() >= deadline) {
+        throw new TimedOutRequestHoldError(unresolved, method);
+      }
+      await new Promise((resolve) => setTimeout(resolve, REQUEST_POLL_INTERVAL_MS));
+    }
+  }
+
+  /**
    * Dispose one UNKNOWN request under consumer authorization (#510):
    * `reconciled` when an authoritative readback or the recorded result
    * proved what happened, `discarded` when the affected work copy was
@@ -1848,6 +1948,22 @@ export class AeDriver {
           ? { session: { id: this.#sessionId, require: true } }
           : {}),
     };
+
+    // Same-generation timed-out gate (#693): a `timed-out` record in the
+    // live epoch means its script may still be executing inside the host —
+    // the engine runs one script at a time, so dispatching anything now
+    // (read, mutation or quit) risks the second-script contention. The
+    // gate waits — inside THIS call's own deadline — for the outbox to
+    // prove the late outcome, then refuses unsent while it stays unproven.
+    // It never censuses the host: a blocking `hostState()` would break the
+    // bounded-call guarantee, and a gone host fails the dispatch below on
+    // its own honest terms.
+    await this.#awaitTimedOutSettled(
+      options.operationStart !== undefined,
+      began,
+      timeoutMs,
+      method,
+    );
 
     // UNKNOWN-hold gate (#510, spec §UNKNOWNの影響範囲と継続条件): a
     // mutation whose effect scope an earlier request's UNKNOWN outcome

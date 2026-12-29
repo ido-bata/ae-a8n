@@ -648,6 +648,9 @@ export async function openAfterEffects(
         }),
     ...(hostScript === null ? {} : { hostScriptPath: hostScript }),
     ...(options.timeoutMs === undefined ? {} : { defaultTimeoutMs: options.timeoutMs }),
+    ...(options.quitTimeoutMs === undefined
+      ? {}
+      : { quitTimeoutMs: requirePositive(options.quitTimeoutMs, "quitTimeoutMs") }),
     ...(options.readinessTimeoutMs === undefined
       ? {}
       : { readinessTimeoutMs: requirePositive(options.readinessTimeoutMs, "readinessTimeoutMs") }),
