@@ -1,20 +1,8 @@
 /**
  * U4 oracle admission gate (#682 O-b).
  *
- * Every real-host entry point — `AfterEffects.launch` inside the
- * scenario and every `runProbe` Apple Event — must refuse BEFORE any
- * launch or Apple Event send when the run is unqualified, the target
- * mismatches, or no explicit authorization exists. Two independent
- * checks, both required:
- *
- *   - `assertOracleAdmission` — target selection. Authorization is the
- *     `AE_A8N_ORACLE_ADMIT` environment variable: a newline- or
- *     comma-separated list of authorized `.app` bundle paths. Binding
- *     the grant to the exact app path means an authorization issued
- *     for one target cannot be replayed against another.
- *   - `assertOracleQualification` — qualification. The shared route
- *     gate over `.config/debug-routes.json`; the env var is
- *     self-asserted and can never substitute for it.
+ * Target selection is not execution authority. Only a connected target
+ * manager can grant and enforce a U4 execution lease.
  */
 
 import { admitRouteOrBlock } from "../admission.mjs";
@@ -72,18 +60,7 @@ export function assertOracleAdmission({ appPath, env = process.env }) {
   return { channel: "env", env: ORACLE_ADMIT_ENV, appPath };
 }
 
-/**
- * The qualification half of admission (#682 O-b re-audit): the env
- * listing only *selects* a target — it is self-asserted and cannot
- * qualify a run. Qualification is the shared route gate
- * (`scripts/admission.mjs` → `dist/admission/gate.js` → the shipped
- * `.config/debug-routes.json` record): while `realhost-oracle-u4` is
- * `unqualified` — or the gate/dist is unavailable — this throws
- * `OracleAdmissionError` and the caller must stop before any launch or
- * Apple Event. Fail-closed by construction: neither the job nor an
- * environment variable can supply a qualification.
- */
-export async function assertOracleQualification() {
+export async function connectOracleTarget() {
   try {
     await admitRouteOrBlock({ routeId: ORACLE_ROUTE_ID });
   } catch (error) {
@@ -93,4 +70,5 @@ export async function assertOracleQualification() {
         `${ORACLE_ADMIT_ENV} selects a target but cannot qualify a run`,
     );
   }
+  throw new OracleAdmissionError("oracle qualification refused: target manager not connected");
 }

@@ -14,4 +14,4 @@ export declare function runProbe(options: {
   timeoutMs?: number;
   deadline?: number;
   env?: NodeJS.ProcessEnv;
-}): Promise<ProbeSnapshot>;
+}): Promise<never>;

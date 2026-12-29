@@ -13,4 +13,4 @@ export declare function assertOracleAdmission(options: {
   env?: NodeJS.ProcessEnv;
 }): { channel: "env"; env: string; appPath: string };
 
-export declare function assertOracleQualification(): Promise<void>;
+export declare function connectOracleTarget(): Promise<never>;
