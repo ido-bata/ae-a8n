@@ -97,6 +97,8 @@ describe("B01 capability table", () => {
     expect(defaults).not.toContain("foreground-delivery");
     expect(defaults).not.toContain("desktop-global");
     expect(defaults).not.toContain("ime-composition");
+    expect(defaults).not.toContain("launch-background");
+    expect(cuaCapability("launch-background")).toMatchObject({ support: "unsupported", tools: ["launch_app"] });
   });
 
   it("never claims real-host verification — the qualified lane has not run", () => {
@@ -368,13 +370,17 @@ describe("version honesty", () => {
 });
 
 describe("session lifecycle", () => {
-  it("forwards the session label to lifecycle tools only", async () => {
-    const { client, calls } = fakeClient({ fallback: ok({ ended: true }) });
+  it("forwards the explicit session label to window reads and session end", async () => {
+    const { client, calls } = fakeClient({ fallback: ok({}) });
     const backend = new CuaGuiBackend({ client, session: "ae-a8n-637", platform: "darwin" });
+    await backend.listWindows({ pid: OWNED.pid });
+    await backend.windowState(OWNED);
     await backend.endSession();
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.tool).toBe("end_session");
-    expect(calls[0]?.args).toMatchObject({ session: "ae-a8n-637" });
+    expect(calls).toEqual([
+      { tool: "list_windows", args: { pid: OWNED.pid, session: "ae-a8n-637" } },
+      { tool: "get_window_state", args: { pid: OWNED.pid, window_id: OWNED.windowId, session: "ae-a8n-637" } },
+      { tool: "end_session", args: { session: "ae-a8n-637" } },
+    ]);
   });
 
   it("never issues cua-driver stop — the daemon is shared", async () => {

@@ -18,8 +18,10 @@
  * option for a later ticket if call latency ever matters.
  */
 
-import { execFile } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
 import { promisify } from "node:util";
+
+import { errorMessage } from "../errors.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -180,90 +182,143 @@ export type CuaDiscovery = {
   readonly screenRecording: boolean | null;
   /** Why discovery could not answer fully — evidence, never a guess. */
   readonly detail: string | null;
+  readonly timedOut: boolean;
 };
 
+export class CuaProbeTimeout extends Error {
+  constructor() {
+    super("Cua discovery deadline expired");
+    this.name = "CuaProbeTimeout";
+  }
+}
+
+export function runCuaProbeCommand(
+  argv: readonly string[],
+  deadline: number,
+  bin = "cua-driver",
+  exec?: CuaExec,
+): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) {
+      reject(new CuaProbeTimeout());
+      return;
+    }
+
+    let child: ChildProcess | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+    const expire = () => {
+      if (settled) return;
+      const left = deadline - performance.now();
+      if (left > 0) {
+        timer = setTimeout(expire, Math.ceil(left));
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      reject(new CuaProbeTimeout());
+      if (child === undefined) return;
+      try {
+        if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+        }
+      } catch {
+        // The CLI may already have exited; discovery does not assert it was stopped.
+      } finally {
+        child.stdin?.destroy();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        child.unref();
+      }
+    };
+    const complete = (error: unknown, stdout: string, stderr: string) => {
+      if (settled) return;
+      if (performance.now() >= deadline) {
+        expire();
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      if (error === null) resolve({ stdout, stderr });
+      else reject(error instanceof Error ? error : new Error(errorMessage(error)));
+    };
+    const maxBuffer = 4 * 1024 * 1024;
+    timer = setTimeout(expire, Math.ceil(remaining));
+    try {
+      if (exec === undefined) {
+        child = execFile(bin, [...argv], { maxBuffer, encoding: "utf-8" }, complete);
+      } else {
+        void exec(bin, argv, { timeout: Math.ceil(remaining), maxBuffer, encoding: "utf-8" }).then(
+          ({ stdout, stderr }) => complete(null, stdout, stderr),
+          (error: unknown) => complete(error, "", ""),
+        );
+      }
+    } catch (error) {
+      complete(error, "", "");
+    }
+  });
+}
+
+function daemonStatus(stdout: string): boolean | null {
+  const text = stdout.trim();
+  if (/^Cua Driver daemon is running\r?\n/.test(text) && /^[ \t]+pid: [1-9]\d*\s*$/m.test(text)) return true;
+  if (text === "Cua Driver daemon is not running") return false;
+  return null;
+}
+
 /**
- * Probe the driver without mutating anything: `--version`, `status`,
- * `permissions status`. Every step is independent and fail-soft —
- * discovery reports what it could verify and names what it could not,
- * so a partially broken install surfaces as data instead of an exception.
+ * Probe version and plain-text daemon status. Permissions are optional:
+ * that CLI command can start the service and is not used by public discovery.
  */
 export async function probeCuaDriver(options: {
   readonly bin?: string;
   readonly exec?: CuaExec;
+  readonly deadline?: number;
+  readonly permissions?: boolean;
+  readonly expectedVersion?: string;
 } = {}): Promise<CuaDiscovery> {
-  const bin = options.bin ?? "cua-driver";
-  const exec = options.exec ?? nodeExec;
-  const run = async (argv: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
-    try {
-      const { stdout, stderr } = await exec(bin, argv, {
-        timeout: 15_000,
-        maxBuffer: 4 * 1024 * 1024,
-        encoding: "utf-8",
-      });
-      return { ok: true, stdout, stderr };
-    } catch (error) {
-      const raw =
-        typeof error === "object" && error !== null && "stdout" in error
-          ? (error as { stdout?: unknown }).stdout
-          : undefined;
-      const stdout =
-        typeof raw === "string"
-          ? raw
-          : raw instanceof Uint8Array
-            ? new TextDecoder("utf-8").decode(raw)
-            : "";
-      return { ok: false, stdout, stderr: error instanceof Error ? error.message : String(error) };
-    }
-  };
-
-  const versionRun = await run(["--version"]);
-  if (!versionRun.ok) {
-    return {
-      available: false,
-      version: null,
-      daemonRunning: null,
-      accessibility: null,
-      screenRecording: null,
-      detail: `cua-driver --version failed: ${versionRun.stderr || versionRun.stdout}`.trim(),
-    };
-  }
-  const version = versionRun.stdout.trim().split("\n")[0] ?? null;
-
-  const statusRun = await run(["status", "--json"]);
+  const deadline = options.deadline ?? performance.now() + 15_000;
+  const run = (argv: string[]) => runCuaProbeCommand(argv, deadline, options.bin, options.exec);
+  let version: string | null = null;
   let daemonRunning: boolean | null = null;
-  if (statusRun.ok) {
-    try {
-      const parsed = JSON.parse(statusRun.stdout) as { daemon_running?: unknown };
-      daemonRunning = typeof parsed.daemon_running === "boolean" ? parsed.daemon_running : null;
-    } catch {
-      daemonRunning = null;
-    }
-  }
-
-  const permsRun = await run(["permissions", "status", "--json"]);
   let accessibility: boolean | null = null;
   let screenRecording: boolean | null = null;
-  if (permsRun.ok) {
-    try {
-      const parsed = JSON.parse(permsRun.stdout) as {
+  let detail: string | null = null;
+  let timedOut = false;
+  try {
+    const rawVersion = (await run(["--version"])).stdout.trim();
+    if (!/^cua-driver \S+$/.test(rawVersion)) {
+      detail = "Unrecognized cua-driver --version output";
+    } else {
+      version = rawVersion;
+      if (options.expectedVersion === undefined || version === options.expectedVersion) {
+        daemonRunning = daemonStatus((await run(["status"])).stdout);
+        if (daemonRunning === null) detail = "Unrecognized cua-driver status output";
+      }
+    }
+    if (daemonRunning === true && options.permissions === true) {
+      const { stdout } = await run(["permissions", "status", "--json"]);
+      const parsed = JSON.parse(stdout) as {
         accessibility?: unknown;
         screen_recording?: unknown;
       };
       accessibility = typeof parsed.accessibility === "boolean" ? parsed.accessibility : null;
       screenRecording =
         typeof parsed.screen_recording === "boolean" ? parsed.screen_recording : null;
-    } catch {
-      // leave nulls — unanswerable is reported, not guessed
     }
+  } catch (error) {
+    timedOut = error instanceof CuaProbeTimeout;
+    detail = error instanceof Error ? error.message : String(error);
   }
 
   return {
-    available: true,
+    available: version !== null,
     version,
     daemonRunning,
     accessibility,
     screenRecording,
-    detail: null,
+    detail,
+    timedOut,
   };
 }

@@ -2,9 +2,8 @@
  * The B01 capability table (#637) — what the installed cua-driver can
  * and cannot do for an After Effects target, classified per
  * capability. Facts come from the version-matched installed skill
- * (cua-driver 0.73.7) and its advertised tool schemas (`list-tools`,
- * `describe`), cross-checked against `cua-driver status` and
- * `permissions status` on the evaluating host.
+ * (cua-driver 0.73.7) and its advertised tool schemas. Adapter support
+ * is separate from CLI advertisement, public access and live verification.
  *
  * Classification rules the table follows:
  *
@@ -20,8 +19,8 @@
  *     consent, or the #636 interaction authorization). The driver
  *     reports these as typed refusals (`automation_consent_required`,
  *     `background_unavailable`), never silent escalation.
- *   - `unsupported` / `needs-human` — no mechanism, or blocked on a
- *     fact only a human/environment can supply.
+ *   - `unsupported` / `needs-human` — no adapter mechanism, or blocked
+ *     on a fact only a human/environment can supply.
  *
  * Per-capability notes that keep the table honest:
  *
@@ -58,16 +57,14 @@ export const CUA_DRIVER_EVALUATED_VERSION = "0.73.7";
 /**
  * The static B01 table. `support`/`verification` here describe the
  * mechanism and the adapter contract; live availability (binary,
- * daemon, TCC) is overlaid by `cuaAvailability()` at discovery time —
- * a supported row on a host without the driver still reports
- * `unavailable`, never silently downgraded to another backend.
+ * daemon, TCC) is separate. No row is a public execution grant.
  */
 export const CUA_CAPABILITIES: readonly CuaCapability[] = [
   {
     id: "window-enumeration",
     support: "supported",
     verification: "automated test",
-    tools: ["list_windows", "list_apps"],
+    tools: ["list_windows"],
     permission: "accessibility",
     reason: null,
   },
@@ -85,7 +82,7 @@ export const CUA_CAPABILITIES: readonly CuaCapability[] = [
     id: "window-observation-pixels",
     support: "supported",
     verification: "automated test",
-    tools: ["get_window_state", "zoom", "get_desktop_state"],
+    tools: ["get_window_state"],
     permission: "screen-recording",
     reason: null,
   },
@@ -96,7 +93,7 @@ export const CUA_CAPABILITIES: readonly CuaCapability[] = [
     tools: ["click", "double_click", "right_click"],
     permission: "accessibility",
     reason:
-      "element_token path works on backgrounded/minimized/off-Space windows; " +
+      "the CLI advertises element_token for background delivery; " +
       "x,y pixel clicks need a visible window and are the restricted route.",
   },
   {
@@ -178,9 +175,8 @@ export const CUA_CAPABILITIES: readonly CuaCapability[] = [
     tools: ["set_window_frame"],
     permission: "accessibility",
     reason:
-      "sets the frame in list_windows desktop coordinates and verifies " +
-      "through an independent readback — matches the windowops " +
-      "before/after evidence shape.",
+      "the adapter passes an exact window ID and frame coordinates; " +
+      "a CLI response is not independent readback.",
   },
   {
     id: "state-verify",
@@ -196,22 +192,21 @@ export const CUA_CAPABILITIES: readonly CuaCapability[] = [
     id: "session-lifecycle",
     support: "supported",
     verification: "automated test",
-    tools: ["start_session", "end_session", "get_session", "list_sessions"],
+    tools: ["end_session"],
     permission: "none",
     reason:
-      "per-label lifecycle on the shared daemon; end_session runs cursor/" +
-      "recording/config cleanup exactly once. `cua-driver stop` is never used.",
+      "the adapter only ends a Cua session, not After Effects or the daemon. " +
+      "Explicit labels are forwarded to supported window reads.",
   },
   {
     id: "launch-background",
-    support: "supported",
-    verification: "automated test",
+    support: "unsupported",
+    verification: "unsupported",
     tools: ["launch_app"],
     permission: "none",
     reason:
-      "macOS background launch that does not front the app — the only launch " +
-      "route this backend exposes. Whether AE may be launched at all remains " +
-      "#636's admission decision, not this table's.",
+      "CLI advertised only. Requesting a new instance does not prove ownership " +
+      "or non-interference. The adapter has no launch operation.",
   },
   {
     id: "foreground-delivery",
@@ -231,9 +226,8 @@ export const CUA_CAPABILITIES: readonly CuaCapability[] = [
     tools: ["get_desktop_state", "get_cursor_position", "move_cursor", "clipboard_read", "clipboard_write"],
     permission: "screen-recording",
     reason:
-      "desktop-scope observation and input is the mutate-session class: it " +
-      "can land in a foreign app. Requires global-input authorization this " +
-      "contract does not grant; the backend refuses it by default.",
+      "CLI advertised only. Global observation and input can affect foreign " +
+      "apps; the adapter does not expose this route.",
   },
   {
     id: "ime-composition",

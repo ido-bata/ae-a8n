@@ -76,11 +76,8 @@ import {
 export type CuaBackendOptions = {
   readonly client: CuaClient;
   /**
-   * Public session label forwarded to lifecycle tools only
-   * (`start_session`/`end_session`/`get_session`/`list_sessions`).
-   * Observation/action tools run on the transport's implicit session —
-   * element tokens are snapshot-scoped, not session-scoped, so this is
-   * sufficient for the observe→act→verify loop this backend exposes.
+   * Label shared by window reads and session cleanup. It does not
+   * establish ownership or authorize an action.
    */
   readonly session?: string;
   /** Host platform; defaults to `process.platform`. */
@@ -179,6 +176,8 @@ const DENIED_CODES = new Set([
 
 /** Tools that accept the public `session` label. */
 const SESSION_TOOLS = new Set([
+  "list_windows",
+  "get_window_state",
   "start_session",
   "end_session",
   "get_session",
@@ -222,10 +221,6 @@ export class CuaGuiBackend {
      */
     readonly versionMatchesEvaluated: boolean | null;
   }> {
-    // probeCuaDriver shells out itself; when the caller injected a
-    // non-CLI client we still probe via CLI because discovery is about
-    // the *host's* driver, not the transport. A custom client can pass
-    // its own probe through `discoverWith`.
     const discovery = await probeCuaDriver();
     return {
       discovery,
@@ -658,7 +653,7 @@ export function cuaVersionMatches(version: string | null): boolean | null {
   if (version === null) {
     return null;
   }
-  const match = /(\d+\.\d+\.\d+)/.exec(version);
+  const match = /^cua-driver (\d+\.\d+\.\d+\S*)$/.exec(version.trim());
   if (match === null) {
     return null;
   }
