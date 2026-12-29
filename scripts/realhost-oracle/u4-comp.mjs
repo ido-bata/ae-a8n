@@ -37,6 +37,7 @@ import { dirname, join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertOracleAdmission, assertOracleQualification } from "./admission.mjs";
+import { currentEpoch, observeAfterCompletion } from "./completion.mjs";
 import { runProbe } from "./probe.mjs";
 import { judgeExpectedAddition, evaluateU4Legs, U4_REQUESTED_BUDGET_MS } from "./judge.mjs";
 
@@ -97,6 +98,7 @@ if (process.platform !== "darwin") {
 }
 
 const { AfterEffects } = await import(pathToFileURL(join(PKG, "dist/index.js")).href);
+const protocol = await import(pathToFileURL(join(PKG, "dist/protocol/envelope.js")).href);
 
 const runId = `u4${Date.now().toString(36)}`;
 const nameA = `${runId}-a`;
@@ -141,7 +143,7 @@ const report = {
     packageFileCount: packageTree.fileCount,
     hostScriptSha256: HOST_SCRIPT !== undefined && existsSync(HOST_SCRIPT) ? sha256File(HOST_SCRIPT) : null,
     oracleScripts: Object.fromEntries(
-      ["admission.mjs", "probe.mjs", "judge.mjs", "u4-comp.mjs", "u4-extension.mjs"]
+      ["admission.mjs", "completion.mjs", "probe.mjs", "judge.mjs", "u4-comp.mjs", "u4-extension.mjs"]
         .filter((name) => existsSync(join(HERE, name)))
         .map((name) => [name, sha256File(join(HERE, name))]),
     ),
@@ -155,9 +157,9 @@ const report = {
     "probe shares the Apple Event family with the script-invocation transport; it does not share request ids, result files, queueing or the in-AE dispatcher",
   observationLimits: [
     "probe and bridge share the Apple Event family and the same AE process on the script-invocation transport; on the in-AE-dispatcher transport the send path is fully independent",
-    "AE serializes script evaluation: a probe queues behind any in-AE work still running, so a snapshot can lag the mutation it is meant to observe",
+    "B waits passively for a matching completion before a single independent probe; response loss prohibits further scripts, including cleanup quit",
     "the oracle cannot observe intra-AE dispatch ordering or prove which request produced a mutation; exactly-once rests on run-unique names, pinned attributes, prior-snapshot absence, project-file identity when the project is saved, monotonic snapshot times, outbox results joined by requestId AND result-envelope id, the host-side execCount stamped by the scenario extension (persistence self-checked by u4.execProbe), and send-side dispatch artifacts (inbox envelope, staging entry, trace rows) correlated by requestId and session epoch",
-    "the same-generation timed-out dispatch gate (#693) bounds every post-timeout send inside this scenario — leg B's sessionStillUsable read exercises its wait-then-proceed path on a real host; the gate's own regression lives in test/ops/holds/timeout-hold.test.ts",
+    "the driver gate covers bridge calls only; a separate completion check guards the independent Apple Event",
     "the U4 project is never saved, so `file` is empty on every snapshot and the project-file identity check is vacuous for this run — cross-project confusion is instead bounded by run-unique names, the full item-set diff and the single-instance launch discipline",
     "if a second instance of the same .app were already running, DoScriptFile could reach either; the scenario launches exactly one instance per leg and the user's other-version AE is a different bundle path, but same-app multi-instance is not excluded by the probe itself",
     "an item deleted and re-created with identical type, name and attributes inside one observation window is indistinguishable from no mutation",
@@ -167,15 +169,17 @@ const report = {
 };
 
 const snapshots = [];
-const probe = async (label) => {
-  const snap = await runProbe({ appPath: APP_PATH, workDir: PROBE_DIR });
+let scriptUnresolved = false;
+const probe = async (label, deadline) => {
+  scriptUnresolved = true;
+  const snap = await runProbe({ appPath: APP_PATH, workDir: PROBE_DIR, deadline });
+  scriptUnresolved = false;
   const entry = { label, ...snap };
   snapshots.push(entry);
   return entry;
 };
 // Snapshots recorded before `snap` — the stale-generation evidence a
-// judge may consult. Peeks taken while a leg's own mutation could
-// already have landed are after the leg boundary and never priors.
+// judge may consult.
 const priorsOf = (snap) => snapshots.slice(0, snapshots.indexOf(snap));
 
 const countName = (snap, name) => snap.items.filter((item) => item.n === name).length;
@@ -233,7 +237,7 @@ const pendingFor = (root) => {
 const openSessions = [];
 const quitUnverified = new WeakSet();
 const closeQuietly = async (ae) => {
-  if (quitUnverified.has(ae)) return;
+  if (scriptUnresolved || quitUnverified.has(ae)) return;
   try {
     await ae.close({ unsavedChanges: "discard" });
   } catch { /* already gone or never owned */ }
@@ -377,20 +381,20 @@ try {
     // baseline below, so they never count as this operation's results.
     const execProbeCounts = [];
     for (let i = 0; i < 2; i += 1) {
-      try {
-        const probeResult = await aeA.call("u4.execProbe", {});
-        execProbeCounts.push(probeResult?.execCount ?? null);
-      } catch {
-        execProbeCounts.push(null);
-      }
+      scriptUnresolved = true;
+      const probeResult = await aeA.call("u4.execProbe", {});
+      scriptUnresolved = false;
+      execProbeCounts.push(probeResult?.execCount ?? null);
     }
     const execCounterVerified =
       execProbeCounts[0] === 1 && execProbeCounts[1] === 2;
     leg("B.execCounter", { counts: execProbeCounts, verified: execCounterVerified });
+    if (!execCounterVerified) throw new Error("B execution counter unverified");
     // Dispatch-count evidence: result files already in the outbox before
     // the call are not this operation's; only files appearing inside the
     // leg window count toward exactly-once.
     const outboxBefore = new Set(pendingFor(rootA).map((p) => p.file));
+    const epoch = currentEpoch(rootA);
     // Two clocks, both anchored at the call start (#682 re-audit): the
     // wall-clock epoch places outbox mtimes on the deadline axis, and the
     // monotonic clock measures the caller-visible receipt — reconstructing
@@ -400,6 +404,7 @@ try {
     const bStartMonoMs = performance.now();
     let bError = null;
     let bResult = null;
+    scriptUnresolved = true;
     try {
       bResult = await aeA.call(
         "u4.slowComp",
@@ -409,7 +414,7 @@ try {
     } catch (error) {
       bError = error;
     }
-    const returnedMs = Math.round(performance.now() - bStartMonoMs);
+    const returnedMs = performance.now() - bStartMonoMs;
     leg("B.timeout.return", {
       returnedMs,
       budgetMs,
@@ -433,17 +438,12 @@ try {
     const timedOutRequestId =
       bError?.cause?.requestId ?? bError?.requestId ?? null;
 
-    // Give the in-AE work its full duration plus margin, then observe.
-    const waitUntil = Date.now() + slowMs + 15_000;
-    while (Date.now() < waitUntil && countName(s1, nameB) === 0) {
-      await new Promise((r) => setTimeout(r, 1000));
-      try {
-        const peek = await runProbe({ appPath: APP_PATH, workDir: PROBE_DIR });
-        snapshots.push({ label: "b-peek", ...peek });
-        if (countName(peek, nameB) > 0) break;
-      } catch { /* AE busy — probe queues behind the running script */ }
-    }
-    const s2 = await probe("s2-after-slow-comp-b");
+    const s2 = await observeAfterCompletion({
+      root: rootA, epoch, id: timedOutRequestId, name: nameB,
+      pending: aeA.pendingRequests(), baseline: outboxBefore,
+      deadline: bStartMonoMs + slowMs + 15_000, protocol,
+      observe: (deadline) => probe("s2-after-slow-comp-b", deadline),
+    });
     const judgeB = judgeExpectedAddition({
       before: s1,
       after: s2,
@@ -524,6 +524,9 @@ try {
     // Note the result may land BEFORE the caller-visible return: the
     // driver waits out its recovery grace for a pending result, so
     // "late" means after the budget deadline, not after the return.
+    scriptUnresolved = true;
+    await aeA.version();
+    scriptUnresolved = false;
     leg("B.oracle.exactlyOnce", {
       judge: judgeB.verdict,
       reasons: judgeB.reasons,
@@ -542,7 +545,7 @@ try {
       sendSide,
       unrelatedNewResults: lateResults.length - matchedResults.length,
       pending: pend,
-      sessionStillUsable: await aeA.version().then(() => true).catch(() => false),
+      sessionStillUsable: true,
     });
     // Exactly-once needs BOTH halves: the oracle diff proves the mutation
     // landed once, and the outbox proves the timed-out request produced
@@ -623,6 +626,7 @@ try {
   report.error = { name: error?.name, message: String(error?.message ?? error).slice(0, 500) };
   console.error("FAILED:", report.error);
 } finally {
+  if (scriptUnresolved) report.cleanupPending = true;
   for (const ae of openSessions.splice(0)) {
     await closeQuietly(ae);
   }
