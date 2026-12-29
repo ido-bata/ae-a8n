@@ -62,6 +62,14 @@ const EXPIRY_GRACE_MS = 2_000;
 const REVOKE_GRACE_MS = 2_000;
 /** Heartbeat freshness window; the plug-in ticks ~100 ms. */
 const HEARTBEAT_STALE_MS = 5_000;
+/**
+ * How long an in-flight job may sit past its own expiry before the
+ * transport stops trusting the channel (#730). A claimed job that
+ * never reaches a terminal record or a result file by then is
+ * UNRECOVERED: the session quarantines rather than let the next
+ * request overlap a script that may still be running inside AE.
+ */
+const IN_FLIGHT_DROP_GRACE_MS = 60_000;
 
 type Sleep = (ms: number) => Promise<void>;
 const defaultSleep: Sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -87,6 +95,10 @@ export type InAeReceiverTransportOptions = {
   readonly sleep?: Sleep;
   readonly heartbeatStaleMs?: number;
   readonly revokeGraceMs?: number;
+  /** Test hook: shrink the unrecovered-job grace (#730). */
+  readonly inFlightDropGraceMs?: number;
+  /** Test hook: shrink the publish-side expiry grace. */
+  readonly expiryGraceMs?: number;
 };
 
 function aeVersionParts(version: string): number[] {
@@ -121,6 +133,8 @@ export class InAeReceiverTransport implements HostTransport {
   readonly #sleep: Sleep;
   readonly #heartbeatStaleMs: number;
   readonly #revokeGraceMs: number;
+  readonly #inFlightDropGraceMs: number;
+  readonly #expiryGraceMs: number;
   readonly #channelDir: string | undefined;
   readonly #expectedInstance: string | undefined;
   readonly #expectedAeVersionParts: readonly number[] | undefined;
@@ -132,6 +146,19 @@ export class InAeReceiverTransport implements HostTransport {
   #boundInstance: string | null = null;
   #closed = false;
   #inFlight: { readonly id: string; readonly dropAt: number; readonly resultPath: string } | null = null;
+  /**
+   * Set when an in-flight job outlived its recovery grace without a
+   * terminal record or a result file (#730). While set, `invoke`
+   * refuses: a script that may still be running inside AE must never
+   * overlap the next request. Cleared only by proven recovery — the
+   * job's late result/terminal record, or a new plug-in generation.
+   */
+  #quarantined: {
+    readonly id: string;
+    readonly reason: string;
+    readonly instance: string;
+    readonly resultPath: string;
+  } | null = null;
   #pump: NodeJS.Timeout | null = null;
 
   constructor(options: InAeReceiverTransportOptions = {}) {
@@ -140,6 +167,8 @@ export class InAeReceiverTransport implements HostTransport {
     this.#sleep = options.sleep ?? defaultSleep;
     this.#heartbeatStaleMs = options.heartbeatStaleMs ?? HEARTBEAT_STALE_MS;
     this.#revokeGraceMs = options.revokeGraceMs ?? REVOKE_GRACE_MS;
+    this.#inFlightDropGraceMs = options.inFlightDropGraceMs ?? IN_FLIGHT_DROP_GRACE_MS;
+    this.#expiryGraceMs = options.expiryGraceMs ?? EXPIRY_GRACE_MS;
     this.#channelDir = options.channelDir;
     this.#expectedInstance = options.expectedInstance;
     this.#pluginArtifact = options.pluginArtifact;
@@ -241,6 +270,20 @@ export class InAeReceiverTransport implements HostTransport {
       await this.#sleep(200);
     }
 
+    this.#acceptHeartbeat(beat);
+    this.#boundInstance = beat.instance;
+  }
+
+  /**
+   * Pins and attestation shared by launch() and requalify() (#729/#730):
+   * record the reported plug-in identity, then refuse on instance /
+   * aeVersion pin mismatch or artifact-attestation failure.
+   */
+  #acceptHeartbeat(beat: ReceiverHeartbeat): void {
+    this.#attestedPlugin = {
+      pluginVersion: beat.pluginVersion ?? null,
+      buildSha256: beat.buildSha256 ?? null,
+    };
     if (this.#expectedInstance !== undefined && beat.instance !== this.#expectedInstance) {
       throw new HostUnavailableError(
         `the answering receiver is instance ${beat.instance}, not the pinned ` +
@@ -257,14 +300,9 @@ export class InAeReceiverTransport implements HostTransport {
           `${this.#expectedAeVersionParts.join(".")}: refusing to operate a different install`,
       );
     }
-    this.#attestedPlugin = {
-      pluginVersion: beat.pluginVersion ?? null,
-      buildSha256: beat.buildSha256 ?? null,
-    };
     if (this.#pluginArtifact !== undefined) {
       this.#assertArtifact(beat);
     }
-    this.#boundInstance = beat.instance;
   }
 
   /**
@@ -352,6 +390,19 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new Error("in-AE receiver transport is closed");
     }
+    if (this.#quarantined !== null) {
+      // A late result may have landed since the last pump; check before
+      // refusing so a recovered session is not held hostage by timing.
+      this.#pumpOnce();
+    }
+    if (this.#quarantined !== null) {
+      // #730: an unrecovered job may still be running inside AE — no
+      // new request is published until requalify() proves recovery.
+      throw new ScriptNotSentError(
+        `the in-AE receiver is quarantined: ${this.#quarantined.reason}; ` +
+          "the request was not sent — call requalify() after the host recovers",
+      );
+    }
     if (this.#inFlight !== null) {
       // Settle check first: the driver resolves a call the moment the
       // result file exists, which can precede the plug-in's terminal
@@ -403,7 +454,7 @@ export class InAeReceiverTransport implements HostTransport {
       options.deadline === undefined
         ? 60_000
         : Math.max(0, options.deadline - performance.now());
-    const expiresAt = Date.now() + remainingMs + EXPIRY_GRACE_MS;
+    const expiresAt = Date.now() + remainingMs + this.#expiryGraceMs;
 
     const job = {
       v: 1,
@@ -429,9 +480,11 @@ export class InAeReceiverTransport implements HostTransport {
 
     this.#inFlight = {
       id: paths.id,
-      // Well past the job's own expiry: a plug-in that never wrote a
-      // verdict must not wedge the session's in-flight guard forever.
-      dropAt: expiresAt + 60_000,
+      // Past the job's own expiry plus the recovery grace: a plug-in
+      // that never wrote a verdict must not wedge the session's
+      // in-flight guard forever — but it quarantines rather than
+      // silently freeing the slot (#730).
+      dropAt: expiresAt + this.#inFlightDropGraceMs,
       resultPath: paths.resultPath,
     };
     this.#ensurePump();
@@ -452,18 +505,37 @@ export class InAeReceiverTransport implements HostTransport {
    * file; this pump only tracks delivery state for the in-flight
    * guard and for close().
    */
-  #pumpOnce(): void {
-    if (this.#closed || this.#inFlight === null) {
-      this.#stopPump();
-      return;
-    }
-    if (this.#now() >= this.#inFlight.dropAt) {
-      this.#inFlight = null;
-      this.#stopPump();
-      return;
-    }
+  #terminalStatus(id: string): boolean {
     const prepared = this.#prepared;
-    if (prepared === null) return;
+    if (prepared === null) return false;
+    const status = readReceiverJobStatus(prepared, id);
+    return status !== null && status.state !== "claimed";
+  }
+
+  #pumpOnce(): void {
+    if (this.#closed || this.#prepared === null) {
+      this.#stopPump();
+      return;
+    }
+    // Late recovery of a quarantined job (#730): a result file or a
+    // terminal state record proves the script did finish, so the
+    // session may resume on the same generation.
+    if (this.#quarantined !== null) {
+      if (
+        existsSync(this.#quarantined.resultPath) ||
+        this.#terminalStatus(this.#quarantined.id)
+      ) {
+        this.#quarantined = null;
+      }
+      if (this.#quarantined === null && this.#inFlight === null) {
+        this.#stopPump();
+      }
+      return;
+    }
+    if (this.#inFlight === null) {
+      this.#stopPump();
+      return;
+    }
     // The result file existing means the entry script finished — the
     // driver has (or is about to) collect the answer, so the slot is
     // free even if the state record's terminal write is still in flight.
@@ -472,10 +544,115 @@ export class InAeReceiverTransport implements HostTransport {
       this.#stopPump();
       return;
     }
-    const status = readReceiverJobStatus(prepared, this.#inFlight.id);
-    if (status === null || status.state === "claimed") return;
-    this.#inFlight = null;
-    this.#stopPump();
+    const status = readReceiverJobStatus(this.#prepared, this.#inFlight.id);
+    if (status !== null && status.state !== "claimed") {
+      this.#inFlight = null;
+      this.#stopPump();
+      return;
+    }
+    if (this.#now() >= this.#inFlight.dropAt) {
+      // Unrecovered (#730): claimed — or never even recorded — past
+      // expiry plus the recovery grace, with no verdict and no result.
+      // The script may still be running inside AE; quarantine the
+      // session instead of letting the next request overlap it.
+      this.#quarantined = {
+        id: this.#inFlight.id,
+        reason:
+          `job ${this.#inFlight.id} had no result and no terminal record ` +
+          `${this.#inFlightDropGraceMs}ms past its expiry`,
+        instance: this.#boundInstance ?? "",
+        resultPath: this.#inFlight.resultPath,
+      };
+      this.#inFlight = null;
+      // The pump stays armed: it watches for the late result that
+      // proves recovery.
+    }
+  }
+
+  /**
+   * Exit quarantine (#730). Returns true only on proven recovery:
+   *
+   *  - the quarantined job's late result file or terminal state record
+   *    arrived — the same generation finished late and the session can
+   *    continue; or
+   *  - the heartbeat now names a DIFFERENT receiver `instance`: the
+   *    plug-in generation that owned the wedged job is gone (AE or the
+   *    plug-in restarted), so the job is recovered by generation loss.
+   *    The channel is re-prepared — new channel id + token — and the
+   *    session rebinds to the new instance under the same pins and
+   *    artifact attestation as launch().
+   *
+   * Otherwise the transport stays quarantined and this returns false:
+   * re-entry is refused, and a fresh transport instance does not
+   * inherit the quarantine only because it cannot see the old job —
+   * callers must treat an unconfirmed recovery as terminal for this
+   * candidate, exactly like the driver's UNKNOWN hold.
+   */
+  async requalify(timeoutMs = 30_000): Promise<boolean> {
+    this.#requirePlatform();
+    if (this.#closed) {
+      throw new HostUnavailableError("the in-AE receiver transport is closed");
+    }
+    if (this.#quarantined === null) return true;
+    const deadline = this.#now() + timeoutMs;
+    const quarantined = this.#quarantined;
+    const prepared = this.#requirePrepared();
+
+    for (;;) {
+      this.#pumpOnce();
+      if (this.#quarantined === null) return true;
+
+      const beat = this.#heartbeat();
+      if (
+        beat !== null &&
+        quarantined.instance !== "" &&
+        beat.instance !== quarantined.instance
+      ) {
+        // Generation loss is the recovery proof: rotate the channel so
+        // nothing stamped with the old credentials can ever be claimed,
+        // then rebind under the same pins/attestation as launch().
+        try {
+          revokeReceiverChannel(prepared);
+        } catch {
+          // A missing channel.json already means nothing more is claimed.
+        }
+        this.#prepared = prepareReceiverChannel(this.#channelDir);
+        this.#boundInstance = null;
+        this.#quarantined = null;
+        this.#inFlight = null;
+        try {
+          const bindDeadline = Math.min(deadline, this.#now() + 15_000);
+          let fresh: ReceiverHeartbeat | null = null;
+          while (this.#now() < bindDeadline) {
+            fresh = this.#heartbeat();
+            if (fresh !== null) break;
+            await this.#sleep(200);
+          }
+          if (fresh === null) {
+            this.#quarantined = quarantined;
+            return false;
+          }
+          this.#acceptHeartbeat(fresh);
+          this.#boundInstance = fresh.instance;
+          return true;
+        } catch (error) {
+          // Pin/attestation refusal: the wedge is resolved but this
+          // session still may not operate the new generation.
+          this.#quarantined = quarantined;
+          throw error;
+        }
+      }
+
+      if (this.#now() >= deadline) return false;
+      await this.#sleep(200);
+    }
+  }
+
+  /** The quarantine record, or null when the session is usable. */
+  quarantine(): { readonly id: string; readonly reason: string } | null {
+    return this.#quarantined === null
+      ? null
+      : { id: this.#quarantined.id, reason: this.#quarantined.reason };
   }
 
   #stopPump(): void {
@@ -550,6 +727,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
+    this.#quarantined = null;
     if (prepared === null) return;
     try {
       revokeReceiverChannel(prepared);

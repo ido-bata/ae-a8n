@@ -31,7 +31,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -53,6 +54,7 @@ import {
   readReceiverChannelMeta,
   readReceiverHeartbeat,
 } from "../../src/driver/receiver/channel.js";
+import { stageHostScript, writeBootstrapScript } from "../../src/driver/bootstrap.js";
 import { TraceRecorder } from "../../src/trace.js";
 import { runHostScript } from "../../src/testing/fake-ae/es3-runtime.js";
 import {
@@ -119,7 +121,7 @@ type FakeReceiver = {
     },
   ): void;
   /** Claim + execute every pending job once (one idle dispatch). */
-  pump(): number;
+  pump(execute?: boolean): number;
 };
 
 /** The artifact identity the fake plug-in reports and tests pin. */
@@ -199,7 +201,7 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
         pollMs: 100,
       });
     },
-    pump() {
+    pump(execute = true) {
       const m = meta();
       if (m === null || m.revoked === true) return 0;
       const inbox = join(root, "inbox");
@@ -234,6 +236,12 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
         }
         writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state: "claimed", at: Date.now() });
         rmSync(jobPath, { force: true });
+        if (!execute) {
+          // Claimed but never finished — the wedged-script stand-in
+          // for #730 quarantine tests.
+          handled++;
+          continue;
+        }
 
         // AEGP_ExecuteScript: run the claimed script text in the AE
         // engine's script context. The entry script embeds the request
@@ -291,6 +299,33 @@ function writeRequestFile(paths: { requestPath: string }, id: string): void {
     params: {},
     timeoutMs: 30_000,
   });
+}
+
+const HOST_SCRIPT = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "host",
+  "a8n.js",
+);
+
+/** A real bootstrap entry script — the same bytes the driver stages. */
+function realEntryLayout(root: string, id: string): {
+  entryPath: string;
+  requestPath: string;
+  resultPath: string;
+} {
+  const paths = createEntryLayout(root, id);
+  writeRequestFile(paths, id);
+  const staged = stageHostScript(join(root, "staging"), HOST_SCRIPT);
+  writeBootstrapScript({
+    entryPath: paths.entryPath,
+    hostScriptPath: staged,
+    requestPath: paths.requestPath,
+    resultPath: paths.resultPath,
+    id,
+  });
+  return paths;
 }
 
 /**
@@ -679,5 +714,120 @@ describe("driver session over the in-AE receiver", () => {
     const stopped = await driver.stop();
     expect(stopped.quit).toBe(false);
     expect(receiver.app.quitCount).toBe(0);
+  });
+});
+
+describe("quarantine and requalification (#730)", () => {
+  const fastGrace = { expiryGraceMs: 0, inFlightDropGraceMs: 40 };
+
+  async function wedgedSetup(dir: string) {
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      ...fastGrace,
+    });
+    await transport.launch();
+    return { transport, receiver, stopBeats: () => clearInterval(beatTimer) };
+  }
+
+  async function publishJob(
+    transport: InAeReceiverTransport,
+    session: string,
+    id: string,
+  ) {
+    const p = createEntryLayout(session, id);
+    writeRequestFile(p, id);
+    writeFileSync(p.entryPath, "entry-script-body", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    return p;
+  }
+
+  it("returns true from requalify when nothing is quarantined", async () => {
+    const dir = channelDir();
+    const { transport } = await wedgedSetup(dir);
+    await expect(transport.requalify(100)).resolves.toBe(true);
+    expect(transport.quarantine()).toBeNull();
+  });
+
+  it("quarantines an unrecovered job and refuses the next invoke", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const { transport, receiver } = await wedgedSetup(dir);
+    await publishJob(transport, session, "wedge-1");
+    // Claimed on the plug-in side but never executed: no verdict, no result.
+    expect(receiver.pump(false)).toBe(1);
+
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    expect(transport.quarantine()?.id).toBe("wedge-1");
+
+    const p2 = createEntryLayout(session, "wedge-2");
+    writeRequestFile(p2, "wedge-2");
+    writeFileSync(p2.entryPath, "x", "utf-8");
+    await expect(
+      transport.invoke(p2.entryPath, { deadline: performance.now() + 5_000 }),
+    ).rejects.toThrow(/quarantined/);
+
+    // Same instance keeps beating — no recovery proof, so requalify
+    // times out and the quarantine stands.
+    await expect(transport.requalify(300)).resolves.toBe(false);
+    expect(transport.quarantine()).not.toBeNull();
+    await expect(
+      transport.invoke(p2.entryPath, { deadline: performance.now() + 5_000 }),
+    ).rejects.toThrow(/quarantined/);
+  });
+
+  it("clears quarantine when the late result arrives", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const { transport, receiver } = await wedgedSetup(dir);
+    const p = await publishJob(transport, session, "wedge-late");
+    expect(receiver.pump(false)).toBe(1);
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+
+    // The script finished late: its result file is the recovery proof.
+    writeJson(p.resultPath, { v: 1, id: "wedge-late", ok: true });
+    await waitFor(() => transport.quarantine() === null, "late recovery", 5_000);
+
+    const p2 = await publishJob(transport, session, "after-late");
+    expect(p2.resultPath).toContain("after-late");
+  });
+
+  it("requalifies across a plug-in generation change and runs the next job", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const { transport, receiver, stopBeats } = await wedgedSetup(dir);
+    await publishJob(transport, session, "wedge-gen");
+    expect(receiver.pump(false)).toBe(1);
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    expect(transport.quarantine()?.id).toBe("wedge-gen");
+
+    // The wedged generation is gone (AE/plug-in restarted): a new
+    // instance answers on the same channel root.
+    stopBeats();
+    const receiver2 = startFakeReceiver(dir, "rinstance-b");
+    runFakeReceiver(receiver2);
+
+    await expect(transport.requalify(5_000)).resolves.toBe(true);
+    expect(transport.quarantine()).toBeNull();
+    expect(transport.boundInstance()).toBe("rinstance-b");
+    // The channel rotated: nothing stamped with the old token is claimed.
+    const meta = readReceiverChannelMeta(dir);
+    expect(meta?.revoked).toBeUndefined();
+
+    // Next job on the new generation succeeds end-to-end: a real
+    // bootstrap entry runs host/a8n.js and writes a real result.
+    const p2 = realEntryLayout(session, "after-gen");
+    await transport.invoke(p2.entryPath, { deadline: performance.now() + 5_000 });
+    await waitFor(() => existsSync(p2.resultPath), "next-job result", 5_000);
+    const result = JSON.parse(readFileSync(p2.resultPath, "utf-8")) as {
+      ok?: boolean;
+      result?: { version?: string };
+    };
+    expect(result.ok).toBe(true);
+    expect(result.result?.version).toBe("26.5.0");
   });
 });
