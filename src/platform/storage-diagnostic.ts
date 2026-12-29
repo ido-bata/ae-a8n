@@ -116,3 +116,23 @@ export function writeOrStorageError<T>(path: string, write: () => T): T {
     throw new StorageShortfallError(shortfall, error);
   }
 }
+
+/**
+ * The async counterpart of `writeOrStorageError` for `fs/promises`
+ * writes: same conversion, same contract — only ENOSPC/EDQUOT become
+ * `StorageShortfallError`, everything else propagates unchanged.
+ */
+export async function writeOrStorageErrorAsync<T>(
+  path: string,
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const shortfall = storageShortfall(error, path);
+    if (shortfall === null) {
+      throw error;
+    }
+    throw new StorageShortfallError(shortfall, error);
+  }
+}

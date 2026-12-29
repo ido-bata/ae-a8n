@@ -29,6 +29,7 @@ import {
 import { errorMessage } from "../../errors.js";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { writeOrStorageError } from "../storage-diagnostic.js";
 
 import { NODE_FLOOR_MAJOR, nodeMajor } from "../../doctor/index.js";
 import { diagnostic, type DiagnosticCheck } from "../../doctor/diagnostics.js";
@@ -1094,7 +1095,7 @@ function writeSetupState(stateFile: string, completed: ReadonlySet<string>): voi
   )}\n`;
   // The file records no secret, but it names the user's machine layout; keep it
   // private anyway.
-  writeFileSync(stateFile, body, { mode: 0o600 });
+  writeOrStorageError(stateFile, () => writeFileSync(stateFile, body, { mode: 0o600 }));
 }
 
 function defaultRunCommand(
@@ -1116,8 +1117,8 @@ function defaultRunCommand(
   const directory = mkdtempSync(join(tmpdir(), "ae-a8n-darwin-run-"));
   const stdoutPath = join(directory, "stdout.log");
   const stderrPath = join(directory, "stderr.log");
-  writeFileSync(stdoutPath, result.stdout);
-  writeFileSync(stderrPath, result.stderr);
+  writeOrStorageError(stdoutPath, () => writeFileSync(stdoutPath, result.stdout));
+  writeOrStorageError(stderrPath, () => writeFileSync(stderrPath, result.stderr));
   return Promise.resolve({
     exitCode: result.status,
     stdoutPath,

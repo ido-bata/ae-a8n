@@ -71,6 +71,7 @@ import {
   type AeScriptingPermission,
 } from "../platform/darwin/scripting-permission.js";
 import { sweepStaleLaunchAppStates } from "../platform/darwin/state-registry.js";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import {
   MAX_DIAGNOSTIC_CHARS,
   psProcesses,
@@ -2112,7 +2113,9 @@ export class ScriptInvocationTransport implements HostTransport {
       dirname(scriptPath),
       `.a8n-deliver-${randomBytes(16).toString("hex")}.jsx`,
     );
-    writeFileSync(deliveryPath, bytes, { mode: 0o600 });
+    writeOrStorageError(deliveryPath, () =>
+      writeFileSync(deliveryPath, bytes, { mode: 0o600 }),
+    );
     try {
       const launcherPid = await this.#startWindows(["-r", this.#windowsArgumentPath(deliveryPath)]);
       if (launcherPid !== undefined && launcherPid !== this.#spawnedPid) {

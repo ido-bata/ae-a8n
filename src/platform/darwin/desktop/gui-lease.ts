@@ -47,6 +47,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { writeOrStorageError } from "../../storage-diagnostic.js";
 
 export const GUI_LEASE_SCHEMA_VERSION = "1.0";
 
@@ -398,7 +399,7 @@ export function acquireGuiLease(options: GuiLeaseOptions): GuiLeaseOutcome {
     };
   }
   try {
-    writeFileSync(descriptor, `${JSON.stringify(record)}\n`);
+    writeOrStorageError(path, () => writeFileSync(descriptor, `${JSON.stringify(record)}\n`));
   } finally {
     closeSync(descriptor);
   }
@@ -522,6 +523,8 @@ export function auditGuiEvent(
     ts: now().toISOString(),
     ...event,
   };
-  appendFileSync(auditLog, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+  writeOrStorageError(auditLog, () =>
+    appendFileSync(auditLog, `${JSON.stringify(record)}\n`, { mode: 0o600 }),
+  );
   return auditLog;
 }

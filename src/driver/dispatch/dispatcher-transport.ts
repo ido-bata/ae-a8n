@@ -47,6 +47,10 @@ import {
 } from "node:fs";
 import { errorMessage } from "../../errors.js";
 import { readFile, writeFile } from "node:fs/promises";
+import {
+  writeOrStorageError,
+  writeOrStorageErrorAsync,
+} from "../../platform/storage-diagnostic.js";
 import { homedir, userInfo } from "node:os";
 import { basename, dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -572,10 +576,12 @@ export class DispatcherTransport implements HostTransport {
     if (!existsSync(metaPath)) {
       const token = randomBytes(32).toString("hex");
       meta = { v: 1, token, createdAt: this.#now(), hostScript: this.#stagedHost };
-      await writeFile(metaPath, `${JSON.stringify(meta)}\n`, {
-        mode: 0o600,
-        flag: "wx",
-      });
+      await writeOrStorageErrorAsync(metaPath, () =>
+        writeFile(metaPath, `${JSON.stringify(meta)}\n`, {
+          mode: 0o600,
+          flag: "wx",
+        }),
+      );
     } else {
       meta = JSON.parse(await readFile(metaPath, "utf-8")) as typeof meta;
     }
@@ -588,7 +594,9 @@ export class DispatcherTransport implements HostTransport {
     // changes; the token and creation time are never rewritten.
     if (JSON.stringify(meta.hostScript ?? null) !== JSON.stringify(this.#stagedHost)) {
       meta.hostScript = this.#stagedHost;
-      await writeFile(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600 });
+      await writeOrStorageErrorAsync(metaPath, () =>
+        writeFile(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600 }),
+      );
     }
 
     await this.#writeActivateScript();
@@ -621,7 +629,7 @@ export class DispatcherTransport implements HostTransport {
         );
       }
     }
-    writeFileSync(target, source);
+    writeOrStorageError(target, () => writeFileSync(target, source));
     const sha256 = createHash("sha256").update(source).digest("hex");
     if (this.#hostScriptPath === undefined) {
       this.#stagedHost = { sha256, methods: [], registration: null };
@@ -639,13 +647,16 @@ export class DispatcherTransport implements HostTransport {
     if (this.#token === null) {
       throw new Error("channel is not prepared");
     }
-    await writeFile(
-      this.activateScriptPath,
-      dispatcherActivationScript({
-        channelDir: this.#channelDir,
-        token: this.#token,
-      }),
-      { mode: 0o600 },
+    const token = this.#token;
+    await writeOrStorageErrorAsync(this.activateScriptPath, () =>
+      writeFile(
+        this.activateScriptPath,
+        dispatcherActivationScript({
+          channelDir: this.#channelDir,
+          token,
+        }),
+        { mode: 0o600 },
+      ),
     );
   }
 
@@ -675,14 +686,17 @@ export class DispatcherTransport implements HostTransport {
       throw new Error("internal error: generated activation nonce is malformed");
     }
     const path = join(this.#channelDir, `activate-${nonce}.jsx`);
-    await writeFile(
-      path,
-      dispatcherActivationScript({
-        channelDir: this.#channelDir,
-        token: this.#token,
-        nonce,
-      }),
-      { mode: 0o600 },
+    const token = this.#token;
+    await writeOrStorageErrorAsync(path, () =>
+      writeFile(
+        path,
+        dispatcherActivationScript({
+          channelDir: this.#channelDir,
+          token,
+          nonce,
+        }),
+        { mode: 0o600 },
+      ),
     );
     return { path, nonce };
   }
@@ -1168,7 +1182,9 @@ export class DispatcherTransport implements HostTransport {
       throw new ScriptNotSentError(`a channel request for ${paths.id} already exists`);
     }
     const part = `${target}.part`;
-    await writeFile(part, JSON.stringify(channelRequest), { mode: 0o600 });
+    await writeOrStorageErrorAsync(part, () =>
+      writeFile(part, JSON.stringify(channelRequest), { mode: 0o600 }),
+    );
     try {
       assertDispatchBudget(options);
       if (this.#closed || this.#inFlight !== null) {
@@ -1251,9 +1267,11 @@ export class DispatcherTransport implements HostTransport {
   /** Same publish-by-rename the session workspace uses: never a partial file. */
   #publishResult(target: string, contents: string | Buffer): void {
     const part = `${target}.part`;
-    writeFileSync(part, contents);
-    rmSync(target, { force: true });
-    renameSync(part, target);
+    writeOrStorageError(target, () => {
+      writeFileSync(part, contents);
+      rmSync(target, { force: true });
+      renameSync(part, target);
+    });
   }
 
   #stopPump(): void {
@@ -1497,7 +1515,9 @@ export class DispatcherTransport implements HostTransport {
         );
       }
     }
-    await writeFile(target, source, { mode: 0o644 });
+    await writeOrStorageErrorAsync(target, () =>
+      writeFile(target, source, { mode: 0o644 }),
+    );
     return target;
   }
 

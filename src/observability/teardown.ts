@@ -23,6 +23,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import { dirname, join } from "node:path";
 
 import { evidenceIndexPath, parseGuiEvidenceIndexDocument } from "../evidence/index.js";
@@ -546,8 +547,10 @@ export function writeTeardownVerdict(
   try {
     mkdirSync(dirname(reportPath), { recursive: true });
     const tmp = `${reportPath}.tmp-${process.pid}-${Date.now()}`;
-    writeFileSync(tmp, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
-    renameSync(tmp, reportPath);
+    writeOrStorageError(reportPath, () => {
+      writeFileSync(tmp, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+      renameSync(tmp, reportPath);
+    });
     return { ...report, reportPath };
   } catch {
     return report;

@@ -12,6 +12,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, open, readdir, rename, stat, unlink, writeFile, type FileHandle } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, sep } from "node:path";
+import { writeOrStorageErrorAsync } from "../../storage-diagnostic.js";
 
 export interface FileChannel {
   /** The file bytes, or null when it does not exist. */
@@ -135,7 +136,7 @@ export class DirectoryChannel implements FileChannel {
     const target = this.#resolve(path);
     await mkdir(dirname(target), { recursive: true });
     const tmpPath = `${target}.${randomBytes(6).toString("hex")}.tmp`;
-    await writeFile(tmpPath, bytes);
+    await writeOrStorageErrorAsync(tmpPath, () => writeFile(tmpPath, bytes));
     try {
       await replaceByRename(tmpPath, target);
     } catch (error) {
@@ -148,7 +149,7 @@ export class DirectoryChannel implements FileChannel {
     const target = this.#resolve(path);
     await mkdir(dirname(target), { recursive: true });
     try {
-      await writeFile(target, bytes, { flag: "wx" });
+      await writeOrStorageErrorAsync(target, () => writeFile(target, bytes, { flag: "wx" }));
       return true;
     } catch (error) {
       if (errorCode(error) === "EEXIST") {

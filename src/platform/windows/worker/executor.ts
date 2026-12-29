@@ -20,6 +20,7 @@ import {
   type JobPayload,
 } from "./job.js";
 import { errorMessage } from "../../../errors.js";
+import { writeOrStorageErrorAsync } from "../../storage-diagnostic.js";
 
 export const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 export const DEFAULT_EXECUTOR_TIMEOUT_MS = 180_000;
@@ -328,8 +329,12 @@ export class SpawnJobExecutor implements JobExecutor {
         };
         try {
           await mkdir(this.#runDirectory, { recursive: true });
-          await writeFile(join(this.#runDirectory, "stdout.log"), stdout);
-          await writeFile(join(this.#runDirectory, "stderr.log"), stderr);
+          await writeOrStorageErrorAsync(join(this.#runDirectory, "stdout.log"), () =>
+            writeFile(join(this.#runDirectory, "stdout.log"), stdout),
+          );
+          await writeOrStorageErrorAsync(join(this.#runDirectory, "stderr.log"), () =>
+            writeFile(join(this.#runDirectory, "stderr.log"), stderr),
+          );
         } catch (error) {
           // The child's outcome is still what was observed; only its output is
           // missing. Never hide that, and never leave the promise unresolved.

@@ -36,6 +36,7 @@
 
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { writeOrStorageError } from "../storage-diagnostic.js";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -242,7 +243,9 @@ async function editAppStatesDomain(input: {
     for (const id of removed) {
       delete appStates[id];
     }
-    writeFileSync(updatedJson, `${JSON.stringify(document)}\n`, "utf-8");
+    writeOrStorageError(updatedJson, () =>
+      writeFileSync(updatedJson, `${JSON.stringify(document)}\n`, "utf-8"),
+    );
     await run("plutil", ["-convert", "xml1", "-o", updatedPlist, updatedJson]);
     await run("defaults", ["import", domain, updatedPlist]);
     return { kind: "edited", removed };

@@ -18,6 +18,7 @@
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import { dirname, join, resolve } from "node:path";
 
 import { consoleSessionUid, type MacSession } from "../driver/runtime/mac-session.js";
@@ -2137,7 +2138,9 @@ export class AfterEffects {
     try {
       const reportPath = join(driver.artifactsDir, "quit-blocker-gui-state.json");
       mkdirSync(dirname(reportPath), { recursive: true });
-      writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+      writeOrStorageError(reportPath, () =>
+        writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 }),
+      );
     } catch {
       // Evidence, not outcome: a write failure must not mask the close error.
     }

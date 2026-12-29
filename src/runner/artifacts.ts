@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 import type { SessionIdentity, TargetSpec } from "../platform/contract.js";
 
@@ -112,10 +113,16 @@ export function writeRunArtifacts(runDirectory: string, input: ArtifactInput): R
   const manifestPath = join(runDirectory, "manifest.json");
   const reportPath = join(runDirectory, "report.json");
   const tracePath = join(runDirectory, "trace.jsonl");
-  writeFileSync(manifestPath, `${JSON.stringify(input.manifest, null, 2)}\n`, { mode: 0o600 });
-  writeFileSync(reportPath, `${JSON.stringify(input.report, null, 2)}\n`, { mode: 0o600 });
+  writeOrStorageError(manifestPath, () =>
+    writeFileSync(manifestPath, `${JSON.stringify(input.manifest, null, 2)}\n`, { mode: 0o600 }),
+  );
+  writeOrStorageError(reportPath, () =>
+    writeFileSync(reportPath, `${JSON.stringify(input.report, null, 2)}\n`, { mode: 0o600 }),
+  );
   const traceLines = input.trace.map((event) => JSON.stringify(event)).join("\n");
-  writeFileSync(tracePath, traceLines.length === 0 ? "" : `${traceLines}\n`, { mode: 0o600 });
+  writeOrStorageError(tracePath, () =>
+    writeFileSync(tracePath, traceLines.length === 0 ? "" : `${traceLines}\n`, { mode: 0o600 }),
+  );
   const files: string[] = [];
   for (const captured of [input.manifest.stdout, input.manifest.stderr]) {
     if (captured !== null && captured.path !== null) {

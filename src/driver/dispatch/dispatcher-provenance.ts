@@ -33,6 +33,7 @@ import {
 import { join } from "node:path";
 
 import { errorMessage } from "../../errors.js";
+import { writeOrStorageError } from "../../platform/storage-diagnostic.js";
 import { A8N_VERSION } from "../../version.js";
 import type { OwnedProcess } from "../transport.js";
 
@@ -127,10 +128,12 @@ export function recordDispatcherProvenance(
   // the record must not depend on call order: create it like prepare() does.
   mkdirSync(channelDir, { recursive: true });
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(provenance, null, 2)}\n`, {
-    mode: 0o600,
+  writeOrStorageError(path, () => {
+    writeFileSync(tmp, `${JSON.stringify(provenance, null, 2)}\n`, {
+      mode: 0o600,
+    });
+    renameSync(tmp, path);
   });
-  renameSync(tmp, path);
 }
 
 function isSession(value: unknown): value is DispatcherSessionProvenance {

@@ -68,6 +68,9 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import { errorMessage } from "../errors.js";
 import {
+  writeOrStorageError,
+} from "../platform/storage-diagnostic.js";
+import {
   channelAclVerdict,
   icaclsCommand,
   keyFileAclVerdict,
@@ -635,7 +638,9 @@ export function prepareNativeChannel(
       meta.sessionAeVersion = options.sessionAeVersion;
     }
     try {
-      writeFileSync(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600, flag: "wx" });
+      writeOrStorageError(metaPath, () =>
+        writeFileSync(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600, flag: "wx" }),
+      );
       reused = false;
     } catch (error) {
       /* A concurrent prepare won the `wx` race: fall through and adopt
@@ -660,7 +665,9 @@ export function prepareNativeChannel(
     let locked = false;
     while (!locked && Date.now() < deadline) {
       try {
-        writeFileSync(lockPath, `${process.pid}\n`, { mode: 0o600, flag: "wx" });
+        writeOrStorageError(lockPath, () =>
+          writeFileSync(lockPath, `${process.pid}\n`, { mode: 0o600, flag: "wx" }),
+        );
         locked = true;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
@@ -686,8 +693,10 @@ export function prepareNativeChannel(
           next.sessionAeVersion = meta.sessionAeVersion;
         }
         const part = `${metaPath}.${process.pid}.part`;
-        writeFileSync(part, `${JSON.stringify(next)}\n`, { mode: 0o600 });
-        renameSync(part, metaPath);
+        writeOrStorageError(metaPath, () => {
+          writeFileSync(part, `${JSON.stringify(next)}\n`, { mode: 0o600 });
+          renameSync(part, metaPath);
+        });
         meta = readChannelMeta(metaPath);
       }
     } finally {
@@ -974,8 +983,10 @@ export function publishNativeRequest(
     );
   }
   const part = `${target}.part`;
-  writeFileSync(part, body, { mode: 0o600 });
-  renameSync(part, target);
+  writeOrStorageError(target, () => {
+    writeFileSync(part, body, { mode: 0o600 });
+    renameSync(part, target);
+  });
 }
 
 function readResultFile(path: string): unknown {
