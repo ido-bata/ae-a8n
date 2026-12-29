@@ -145,8 +145,21 @@ export class WorkerObserveProbe implements GuiProbe {
       clearTimeout(pending.timer);
       pending.resolve(message.snapshot ?? { ok: false, reason: "empty observation reply" });
     });
-    worker.on("error", () => this.#dropWorker("the observation worker failed"));
-    worker.on("exit", () => this.#dropWorker("the observation worker exited"));
+    worker.on("error", () => {
+      // A stale worker's late events must not touch the current
+      // generation: after a timeout drop, `terminate()` resolves
+      // asynchronously and the next `observe()` may already have spawned
+      // a replacement — an unguarded `exit`/`error` from the old worker
+      // would kill the new one and fail its pending observations (#687).
+      if (this.#worker === worker) {
+        this.#dropWorker("the observation worker failed");
+      }
+    });
+    worker.on("exit", () => {
+      if (this.#worker === worker) {
+        this.#dropWorker("the observation worker exited");
+      }
+    });
     this.#worker = worker;
     return worker;
   }

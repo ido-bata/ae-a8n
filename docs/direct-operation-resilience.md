@@ -47,7 +47,7 @@ unqualified 計測 lane の観測を含む。
 
 | 区別 | 現行の扱い | 分類先 |
 | --- | --- | --- |
-| ディスクキャッシュ容量警告 vs 実際の空き不足/書込失敗 | 警告 dialog は本文未捕捉のため `after-effects-disk-cache-warning`（report-only・policy evidence）を新設し、disk-cache 文言を含む window のみ命名。押さない。disk-full/ENOSPC の書込失敗診断（必要量・対象の提示、無駄な起動/再試行の停止、キャッシュ削除・設定変更なし）は**未実装 — gap**。 | taxonomy + 本書 gap 節 |
+| ディスクキャッシュ容量警告 vs 実際の空き不足/書込失敗 | 警告 dialog は本文未捕捉のため `after-effects-disk-cache-warning`（report-only・policy evidence）を新設し、disk-cache 文言を含む window のみ命名。押さない。disk-full/ENOSPC の書込失敗は `StorageShortfallError` が path・実測 free bytes・「retry 不可」を構造化して報告（#696, `src/platform/storage-diagnostic.ts`）。キャッシュ削除・設定変更・必要量の推定は行わない。 | taxonomy + storage-diagnostic test | automated test |
 | crash repair vs 復旧プロジェクト vs プロセス消失 | `after-effects-crash-repair`（human-required, A8N-SEC-001）/ `after-effects-crash-recovery-project`（human-required, A8N-AE-012）/ `process-gone` anomaly は別 class・別 code で区別済み。修復選択・未保存破棄は自動承認しない。 | taxonomy / anomaly.ts |
 | スクリプト例外応答 vs ネイティブエラー表示 vs 進捗表示 vs 二重起動警告 | script-error（human-required, A8N-AE-010、line/message を extract）/ script-progress（report-only）/ second-script（human-required, contention 注釈）は区別済み。**ネイティブエラー表示・二重起動警告は未観測 — 既知 class に一致しなければ unknown → A8N-SEC-001 quarantine（fail-closed）**。捕捉可能な例外は元の位置・原因を返す（script-error の extract）。 | taxonomy |
 | AX不可視・未知modal・監視不能・回復停止・event-loop 飢餓 | AX-invisible modal は census frame で 2 連続観測して blocking 化（#321）、起動 grace あり（#322）、真の AX-invisible は delayed detection が既知の死角。BirthPrefs modal（AX不可視・RunModal park）は #466 scrub + readiness timeout で対処。未知 modal → quarantine。監視不能は `monitor-lost`/degraded で fail-closed。回復処理自体の停止は tick 例外を飲み込み heartbeat staleness で検出（`monitor.ts`）。event-loop 飢餓は #687 worker 化で根治。 | gui-probe.ts, monitor.ts, worker-probe.ts |
@@ -58,12 +58,13 @@ unqualified 計測 lane の観測を含む。
 | --- | --- | --- | --- |
 | call timeout | 3s budget 指定でも event-loop 飢餓で 20.4s 後に返却（#682 run8 実測） | worker thread 観測で deadline 内返却。dispatch 1 回・UNKNOWN 保持・late result・session 継続 | `test/supervision/` worker-probe test、operation-timeouts test |
 | quit ack 喪失 | quarantine のみで構造化証拠なし、close() が理由不明の `HostQuarantinedError` | `quitLoss` が delivery/target を構造化し、oracle が zero-C を fail 判定 | quit-loss test、`evaluateU4Legs`（run8 legs replay） |
+| 観測 worker 世代交代（#687 監査） | 期限切れ drop → 次 worker 起動後に旧 worker の遅延 `exit`/`error` が無条件で `#dropWorker` を呼び、新世代の worker と pending を停止し得た | `exit`/`error` は `this.#worker === worker` の現行世代のみ drop。**terminate 要求 ≠ 終了確認**: drop は `terminate()` を要求するだけで、worker の消滅は `exit` event で確認される。**同期 helper 残存**: wedged worker の thread は terminate 完了まで残存し得るが、event loop は既に解放済みで caller の deadline を侵さない | stale-generation 負例 test（旧コードで fail を確認）、実 supervision 配線 + 同期停止 fixture で 3s budget を外部計測（+500ms slack なし） |
 | spec load / CLI exit（ae-test #201） | spec import 無制限・report 出力後に process 残留を検出する経路なし | per-file spec-load bound、phase timing、exit watchdog（interrupt 経路は意図した exit code を保持） | ae-test config/lifecycle/runner test、`scripts/oneshot-measure.mjs` 10/10 |
 | launch 失敗時の trace | `TraceWrites` の queued append が rm と競合（attach/rebuild flake） | 失敗経路でも settle 前に drain（#680） | attach/rebuild test |
 
 ## 未確認・gap（実機 qualified lane 認定待ちを含む）
 
-- **disk-full/ENOSPC 診断は未実装**: 必要量・対象を診断し、無駄な起動/再試行を止める仕組みはない。書込失敗は generic error として伝播する。次の slice 候補。
+- **disk-full/ENOSPC 診断は #696 で実装済み**（自動復旧率の分母に入る障害としては、実ディスク満杯の実機再現が未実施 — errno 注入の automated test のみ）。残る gap は他の書き込み経路（trace/request store）への展開と「必要量」閾値の実測。
 - **disk-cache dialog の本文は未捕捉**: matcher は disk-cache 文言を要求するため、実 dialog がその文言を含まなければ unknown → quarantine に留まる（fail-closed で安全側）。実機で本文を捕捉して class を実測化するには qualified lane または unqualified lane での観測記録が必要。
 - **ネイティブエラー表示・二重起動警告は未観測**: class 未登録。観測されれば taxonomy 追加の余地あり。現状は unknown → quarantine。
 - **supervision の fail-closed gap（#338 監査より）**: win32 dispatcher session、native-channel session（両 OS）、win32 detached supervisor は monitor 未起動で `unavailable`。誤対象操作ではなく監視欠落側の gap。
