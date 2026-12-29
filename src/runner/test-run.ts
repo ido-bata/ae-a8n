@@ -9,6 +9,7 @@
 
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync } from "node:fs";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import { join } from "node:path";
 
 import { DIAGNOSTIC_CODES, diagnostic, type DiagnosticCheck } from "../doctor/diagnostics.js";
@@ -473,9 +474,11 @@ export async function runTest(input: TestRunInput): Promise<TestRunResult> {
         // The report and trace were written before this point. When the run
         // directory was kept, append the close result so it survives with the
         // rest of the evidence; a removed directory has no trace to append to.
-        appendFileSync(join(runDirectory, "trace.jsonl"), `${JSON.stringify(closeEvent)}\n`, {
-          mode: 0o600,
-        });
+        writeOrStorageError(join(runDirectory, "trace.jsonl"), () =>
+          appendFileSync(join(runDirectory, "trace.jsonl"), `${JSON.stringify(closeEvent)}\n`, {
+            mode: 0o600,
+          }),
+        );
       } catch {
         // The run directory was not kept (or cannot be appended to).
       }

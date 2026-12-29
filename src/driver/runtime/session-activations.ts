@@ -32,6 +32,7 @@ import {
 import { join } from "node:path";
 
 import { errorMessage } from "../../errors.js";
+import { writeOrStorageError } from "../../platform/storage-diagnostic.js";
 
 export const SESSION_DISPATCHER_ACTIVATIONS_SCHEMA =
   "a8n.session-dispatcher-activations/v1";
@@ -136,8 +137,10 @@ export function recordSessionDispatcherActivation(
   const path = sessionDispatcherActivationsPath(sessionRoot);
   mkdirSync(sessionRoot, { recursive: true });
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, path);
+  writeOrStorageError(path, () => {
+    writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`, { mode: 0o600 });
+    renameSync(tmp, path);
+  });
 }
 
 /**

@@ -10,6 +10,10 @@
 import { appendFileSync } from "node:fs";
 import { appendFile, mkdir, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import {
+  writeOrStorageError,
+  writeOrStorageErrorAsync,
+} from "./platform/storage-diagnostic.js";
 
 /** Serialize JSONL writes without blocking the thread enforcing the caller's deadline. */
 export class TraceWrites {
@@ -24,7 +28,7 @@ export class TraceWrites {
           return undefined;
         }))?.size) return;
       }
-      await appendFile(file, line, "utf8");
+      await writeOrStorageErrorAsync(file, () => appendFile(file, line, "utf8"));
     }).catch(onError);
   }
 
@@ -260,11 +264,12 @@ export class TraceRecorder {
       ...(detail.notes === undefined ? {} : { notes: detail.notes }),
     };
 
-    if (this.#file !== undefined) {
+    const file = this.#file;
+    if (file !== undefined) {
       try {
         const line = `${JSON.stringify(event)}\n`;
-        if (this.writes) this.writes.append(this.#file, line, error => this.#errorListener?.(error));
-        else appendFileSync(this.#file, line, "utf-8");
+        if (this.writes) this.writes.append(file, line, error => this.#errorListener?.(error));
+        else writeOrStorageError(file, () => appendFileSync(file, line, "utf-8"));
       } catch (error) {
         this.#errorListener?.(error);
       }

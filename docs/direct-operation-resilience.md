@@ -64,7 +64,7 @@ unqualified 計測 lane の観測を含む。
 
 ## 未確認・gap（実機 qualified lane 認定待ちを含む）
 
-- **disk-full/ENOSPC 診断は #696 で実装済み**（自動復旧率の分母に入る障害としては、実ディスク満杯の実機再現が未実施 — errno 注入の automated test のみ）。残る gap は他の書き込み経路（trace/request store）への展開と「必要量」閾値の実測。
+- **disk-full/ENOSPC 診断は #696 で実装済み、#704 で session 書き込み経路へ展開済み**（実ディスク満杯の実機再現は未実施 — errno 注入の automated test のみ）。`writeOrStorageError`/`writeOrStorageErrorAsync`（`src/platform/storage-diagnostic.ts`）が trace append・request store・evidence・launch/dispatcher provenance・session activations・script 配送・native/dispatcher channel・session diagnostics bundle・recovery evidence・runner state/artifacts・supervision state/lease・attempt ledger・teardown report・workspace staging・GUI lease・darwin state registry・Windows session channel/capture/worker 書き込みをカバーする。残る gap は「必要量」閾値の実測と、cli/extension build・testing target receipt・admission fixture lease・fake-ae 内部書き込みなど session 外の経路。
 - **disk-cache dialog の本文は未捕捉**: matcher は disk-cache 文言を要求するため、実 dialog がその文言を含まなければ unknown → quarantine に留まる（fail-closed で安全側）。実機で本文を捕捉して class を実測化するには qualified lane または unqualified lane での観測記録が必要。
 - **ネイティブエラー表示・二重起動警告は未観測**: class 未登録。観測されれば taxonomy 追加の余地あり。現状は unknown → quarantine。
 - **supervision の fail-closed gap（#338 監査より）**: win32 dispatcher session、native-channel session（両 OS）、win32 detached supervisor は monitor 未起動で `unavailable`。誤対象操作ではなく監視欠落側の gap。

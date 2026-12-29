@@ -26,6 +26,7 @@
  */
 
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { writeOrStorageError } from "../../platform/storage-diagnostic.js";
 import { join } from "node:path";
 
 import type { RecoveryOutcome } from "./recovery.js";
@@ -184,8 +185,10 @@ export function writeRecoveryEvidence(
   const tmp = `${path}.tmp-${process.pid}`;
   try {
     mkdirSync(artifactsDir, { recursive: true });
-    writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`, "utf-8");
-    renameSync(tmp, path);
+    writeOrStorageError(path, () => {
+      writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`, "utf-8");
+      renameSync(tmp, path);
+    });
     return { path };
   } catch (error) {
     return { path: null, error: error instanceof Error ? error.message : String(error) };

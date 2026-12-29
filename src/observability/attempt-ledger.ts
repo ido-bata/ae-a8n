@@ -17,6 +17,7 @@
  */
 
 import { appendFileSync, existsSync, mkdirSync, statSync } from "node:fs";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import { dirname } from "node:path";
 
 import type {
@@ -232,7 +233,9 @@ export class AttemptLedger {
     try {
       mkdirSync(dirname(this.#file), { recursive: true });
       if (!existsSync(this.#file) || statSync(this.#file).size === 0) {
-        appendFileSync(this.#file, `${JSON.stringify(this.#envelope)}\n`, "utf-8");
+        writeOrStorageError(this.#file, () =>
+          appendFileSync(this.#file, `${JSON.stringify(this.#envelope)}\n`, "utf-8"),
+        );
       }
     } catch (error) {
       this.#writeErrors += 1;
@@ -249,7 +252,7 @@ export class AttemptLedger {
         this.#writeErrors++;
         this.#onError?.(error);
       });
-      else appendFileSync(this.#file, line, "utf-8");
+      else writeOrStorageError(this.#file, () => appendFileSync(this.#file, line, "utf-8"));
       this.#appended += 1;
     } catch (error) {
       this.#writeErrors += 1;

@@ -8,6 +8,7 @@
 
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import { join } from "node:path";
 
 import type { RequestEnvelope } from "./envelope.js";
@@ -55,9 +56,11 @@ function writeAtomically(target: string, contents: string): void {
   // makes it atomic. ExtendScript's File.rename cannot overwrite, so the
   // target is removed first; readers only ever look up ids that are unique.
   const staging = `${target}.part`;
-  writeFileSync(staging, contents, "utf-8");
-  rmSync(target, { force: true });
-  renameSync(staging, target);
+  writeOrStorageError(target, () => {
+    writeFileSync(staging, contents, "utf-8");
+    rmSync(target, { force: true });
+    renameSync(staging, target);
+  });
 }
 
 function readIfPresent(path: string): string | null {

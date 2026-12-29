@@ -29,6 +29,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
+
 export const EXECUTION_SCHEMA_VERSION = "ae-a8n.execution/v1";
 export const EXECUTION_STATE_FILE = "execution.json";
 /** Settled history is bounded; unresolved records are never dropped. */
@@ -392,8 +394,10 @@ export class ExecutionRequestStore {
     mkdirSync(this.#sessionDir, { recursive: true, mode: 0o700 });
     const path = executionStatePath(this.#sessionDir);
     const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-    writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, { mode: 0o600 });
-    renameSync(tmp, path);
+    writeOrStorageError(path, () => {
+      writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, { mode: 0o600 });
+      renameSync(tmp, path);
+    });
   }
 }
 

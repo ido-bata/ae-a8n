@@ -28,6 +28,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 
 import { errorMessage } from "../errors.js";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import {
   GUI_EVIDENCE_INDEX_KIND,
   type EvidenceArtifact,
@@ -634,8 +635,10 @@ export class GuiEvidenceIndex {
     const tmp = `${path}.tmp-${process.pid}`;
     try {
       mkdirSync(artifactsDir, { recursive: true });
-      writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, "utf-8");
-      renameSync(tmp, path);
+      writeOrStorageError(path, () => {
+        writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, "utf-8");
+        renameSync(tmp, path);
+      });
       return { path };
     } catch (error) {
       return { path: null, error: errorMessage(error) };

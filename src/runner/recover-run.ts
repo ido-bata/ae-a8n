@@ -20,6 +20,7 @@ import type { RunReport } from "./artifacts.js";
 import { RUN_ID_PATTERN } from "./run-id.js";
 import { readQuarantine, stateLayout, targetKey, type StateLayout } from "./state.js";
 import { errorMessage } from "../errors.js";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 export type RecoveryAction = "reported" | "cleared" | "refused" | "recorded";
 
@@ -164,7 +165,9 @@ function recordUnknown(
   try {
     // Exclusive create: a report that appeared since the caller's check — the
     // run finished in between — is kept, never replaced by "unknown".
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    writeOrStorageError(reportPath, () =>
+      writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 }),
+    );
     return { state: "written" };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {

@@ -37,6 +37,7 @@ import {
   type TargetSpec,
 } from "../../contract.js";
 import { errorMessage } from "../../../errors.js";
+import { writeOrStorageErrorAsync } from "../../storage-diagnostic.js";
 import { windowsCapabilities } from "../capabilities.js";
 import { DirectoryChannel, type FileChannel } from "../session/channel.js";
 import {
@@ -1212,8 +1213,12 @@ export class WindowsAdapter implements PlatformAdapter {
     await mkdir(directory, { recursive: true });
     const stdoutPath = join(directory, "stdout.log");
     const stderrPath = join(directory, "stderr.log");
-    await writeFile(stdoutPath, artifacts?.stdout ?? new Uint8Array());
-    await writeFile(stderrPath, artifacts?.stderr ?? new Uint8Array());
+    await writeOrStorageErrorAsync(stdoutPath, () =>
+      writeFile(stdoutPath, artifacts?.stdout ?? new Uint8Array()),
+    );
+    await writeOrStorageErrorAsync(stderrPath, () =>
+      writeFile(stderrPath, artifacts?.stderr ?? new Uint8Array()),
+    );
     return { stdoutPath, stderrPath };
   }
 

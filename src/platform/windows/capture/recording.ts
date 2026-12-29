@@ -70,6 +70,7 @@ import type {
   EvidenceExclusion,
 } from "../../../evidence/types.js";
 import { windowsWgcHelperScript } from "./record-script.js";
+import { writeOrStorageErrorAsync } from "../../storage-diagnostic.js";
 
 /* ------------------------------------------------------------------ */
 /* Injectable seams                                                   */
@@ -444,7 +445,7 @@ export class WindowsScreenRecorder implements ScreenRecorder {
       this.#options.helperDir,
       `ae-a8n-wgc-${process.pid}-${randomUUID()}.ps1`,
     );
-    await writeFile(path, windowsWgcHelperScript(), "utf8");
+    await writeOrStorageErrorAsync(path, () => writeFile(path, windowsWgcHelperScript(), "utf8"));
     return path;
   }
 
@@ -691,7 +692,10 @@ export class WindowsScreenRecorder implements ScreenRecorder {
     // Graceful stop: WGC watches the stop file; ffmpeg reads 'q' on
     // stdin. Both let the encoder finalize the moov atom.
     if (live.stopFile !== null) {
-      await writeFile(live.stopFile, "stop", "utf8").catch(() => undefined);
+      const stopFile = live.stopFile;
+      await writeOrStorageErrorAsync(stopFile, () => writeFile(stopFile, "stop", "utf8")).catch(
+        () => undefined,
+      );
     } else {
       try {
         live.child.stdin?.write("q", () => undefined);

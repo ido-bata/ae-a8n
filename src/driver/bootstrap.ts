@@ -18,6 +18,7 @@
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 /**
  * Quotes a value as an ES3 string literal. `JSON.stringify` handles the common
@@ -114,7 +115,7 @@ export function writeBootstrapScript(options: {
     "",
   ].join("\n");
 
-  writeFileSync(options.entryPath, source, "utf-8");
+  writeOrStorageError(options.entryPath, () => writeFileSync(options.entryPath, source, "utf-8"));
   return options.entryPath;
 }
 
