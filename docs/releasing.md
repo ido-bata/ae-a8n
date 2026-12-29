@@ -1,5 +1,22 @@
 # Releasing to npm
 
+## 0.8 candidate: hold
+
+Keep the release PR in draft. The built-in macOS lifecycle and dispatcher
+reject with `RouteAdmissionError` before contacting AE. Windows has no
+qualified real-host evidence for this candidate. The earlier 0.7.0
+guarantee and fake-host timings do not qualify either route.
+
+Before reconsidering release, bind the public package and target generation
+to the same evidence: a real edit and independent readback, recovery from
+a script error, one delivery on response loss, deadline-bound return,
+independently verified cleanup and a successful new job. A quit reply or a
+pre-launch refusal cannot discharge an unresolved earlier job. Keep that
+target quarantined until reconciliation. These checks do not replace the
+release gates below or authorize publication.
+
+## Publication process
+
 Staged releases of `@ido-bata/ae-a8n` are published under the `next`
 dist-tag; `latest` is moved only by the managed promotion below. The
 first version (`0.1.0-alpha.0`) was published by a person with 2FA. From
