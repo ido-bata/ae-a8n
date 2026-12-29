@@ -151,13 +151,33 @@ describe("classification", () => {
     expect(extractDialogContent(permission).tier).toBe("unknown");
   });
 
-  it("keeps a 警告 that does not name the disk cache unclassified (#693)", () => {
-    // The real disk-cache dialog's body was never captured; only windows
-    // whose text explicitly names the cache earn the report-only class.
-    // A same-titled warning about anything else stays unknown → quarantine.
+  it("keeps an unrelated 警告 unclassified (#693)", () => {
     const other = win({ title: "警告", texts: ["プラグインを読み込めませんでした"] });
     expect(matchDialogClass(other)).toBeNull();
     expect(extractDialogContent(other).tier).toBe("unknown");
+  });
+
+  it("reports insufficient drive capacity for the configured disk cache", () => {
+    const warning = win({
+      texts: ["The drive that contains the disk cache folder does not have enough free space to store the full amount specified in your preferences."],
+    });
+    expect(matchDialogClass(warning)).toMatchObject({
+      name: "after-effects-disk-cache-warning", tier: "report-only", button: null,
+    });
+  });
+
+  it.each([
+    win({ title: "Disk cache usage is high" }),
+    win({ texts: ["Delete all disk cache files?"] }),
+    win({ texts: ["Disk cache preferences have changed."] }),
+    win({ texts: ["Unable to write the disk cache."] }),
+    win({ texts: ["ディスクキャッシュ: 空き容量がありません。書き込みに失敗しました。"] }),
+    win({ texts: [...DISK_CACHE.texts, "The disk cache write failed."] }),
+    win({ texts: [...DISK_CACHE.texts, "ENOSPC"] }),
+    win({ title: "EDQUOT", texts: DISK_CACHE.texts }),
+  ])("does not treat cache references or write failures as capacity notices", (window) => {
+    expect(matchDialogClass(window)).toBeNull();
+    expect(extractDialogContent(window).code).toBe("A8N-SEC-001");
   });
 
   it("keeps the conversion notice unclassified when its shape differs (#481)", () => {
