@@ -11,10 +11,11 @@ import {
   writeOrStorageErrorAsync,
 } from "../../src/platform/storage-diagnostic.js";
 import { TraceRecorder } from "../../src/trace.js";
+import type * as FsType from "node:fs";
 
 const failAppendFileSync = vi.hoisted(() => vi.fn<() => boolean>(() => false));
 vi.mock("node:fs", async importOriginal => {
-  const fs = await importOriginal<typeof import("node:fs")>();
+  const fs = await importOriginal<typeof FsType>();
   return {
     ...fs,
     appendFileSync: (...args: Parameters<typeof fs.appendFileSync>) => {
@@ -124,7 +125,7 @@ describe("writeOrStorageError", () => {
 
 describe("writeOrStorageErrorAsync", () => {
   it("returns the write result on success", async () => {
-    await expect(writeOrStorageErrorAsync("/tmp/x", async () => 42)).resolves.toBe(42);
+    await expect(writeOrStorageErrorAsync("/tmp/x", () => Promise.resolve(42))).resolves.toBe(42);
   });
 
   it("converts ENOSPC into StorageShortfallError preserving the cause", async () => {
@@ -132,23 +133,17 @@ describe("writeOrStorageErrorAsync", () => {
     const file = join(dir, "full.txt");
     const raw = errnoError("ENOSPC");
     await expect(
-      writeOrStorageErrorAsync(file, async () => {
-        throw raw;
-      }),
+      writeOrStorageErrorAsync(file, () => Promise.reject(raw)),
     ).rejects.toBeInstanceOf(StorageShortfallError);
     await expect(
-      writeOrStorageErrorAsync(file, async () => {
-        throw raw;
-      }),
+      writeOrStorageErrorAsync(file, () => Promise.reject(raw)),
     ).rejects.toMatchObject({ code: "ENOSPC", path: file });
   });
 
   it("propagates non-storage errors unchanged", async () => {
     const raw = errnoError("EIO");
     await expect(
-      writeOrStorageErrorAsync("/tmp/x", async () => {
-        throw raw;
-      }),
+      writeOrStorageErrorAsync("/tmp/x", () => Promise.reject(raw)),
     ).rejects.toBe(raw);
   });
 });
