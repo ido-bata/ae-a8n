@@ -80,6 +80,10 @@ const CONVERSION_NOTICE = win({
   // The real host lists the sole button with no AX name: "missing value".
   buttons: ["missing value"],
 });
+const DISK_CACHE = win({
+  title: "警告",
+  texts: ["Disk cache usage is high. Consider increasing the disk cache size."],
+});
 const UNKNOWN = win({ title: "Mystery", texts: ["never measured wording"], buttons: ["Maybe"] });
 
 describe("registry invariants", () => {
@@ -128,6 +132,7 @@ describe("classification", () => {
     ["after-effects-script-progress", "report-only", SCRIPT_PROGRESS],
     ["after-effects-unsaved-changes", "human-required", UNSAVED],
     ["after-effects-project-conversion-notice", "auto-safe", CONVERSION_NOTICE],
+    ["after-effects-disk-cache-warning", "report-only", DISK_CACHE],
   ] as const)("classifies %s as %s", (name, tier, window) => {
     const spec = matchDialogClass(window);
     expect(spec?.name).toBe(name);
@@ -144,6 +149,15 @@ describe("classification", () => {
     });
     expect(matchDialogClass(permission)).toBeNull();
     expect(extractDialogContent(permission).tier).toBe("unknown");
+  });
+
+  it("keeps a 警告 that does not name the disk cache unclassified (#693)", () => {
+    // The real disk-cache dialog's body was never captured; only windows
+    // whose text explicitly names the cache earn the report-only class.
+    // A same-titled warning about anything else stays unknown → quarantine.
+    const other = win({ title: "警告", texts: ["プラグインを読み込めませんでした"] });
+    expect(matchDialogClass(other)).toBeNull();
+    expect(extractDialogContent(other).tier).toBe("unknown");
   });
 
   it("keeps the conversion notice unclassified when its shape differs (#481)", () => {
@@ -173,7 +187,7 @@ describe("classification", () => {
   });
 
   it("never lets a non-auto-safe class press through chooseAction", () => {
-    for (const window of [SECOND_SCRIPT, SCRIPT_ERROR, UNSAVED]) {
+    for (const window of [SECOND_SCRIPT, SCRIPT_ERROR, UNSAVED, DISK_CACHE]) {
       const decision = chooseAction([ALERT, window]);
       expect(decision.presses).toEqual([]);
       expect(decision.action).not.toBe("known");

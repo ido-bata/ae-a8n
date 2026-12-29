@@ -466,6 +466,36 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       ),
   },
   {
+    name: "after-effects-disk-cache-warning",
+    tier: "report-only",
+    code: null,
+    button: null,
+    pressPolicy:
+      "AE's disk-cache notice is an informational warning, not a decision: it is " +
+      "named and reported so a run can tell it apart from an unmeasured 警告 " +
+      "(which quarantines as unknown). Its body text was never captured, so the " +
+      "matcher requires explicit disk-cache wording. A cache-capacity notice " +
+      "and an actual disk-full condition are different problems — this class " +
+      "presses nothing either way, and disk-full stays a write/launch " +
+      "diagnostic rather than a dialog answer (#693)",
+    evidence: {
+      level: "policy",
+      platform: "macOS",
+      aeVersion: "27.0x78",
+      observedAt: "2026-12-29",
+      source:
+        "issue #682 real-host U4 runs (verify-clone AE; ad-hoc AX dismissal, body text not captured)",
+      detail:
+        "Observed once per session on the verify-clone AE 2027 as a 警告-titled " +
+        "dialog dismissed through AX during the #682 oracle runs. Only the " +
+        "title was recorded — the body was never captured — so this class " +
+        "matches only windows whose text explicitly names the disk cache. " +
+        "Registered report-only: named and reported, never pressed.",
+    },
+    matches: (window) =>
+      /disk[ -]?cache|ディスクキャッシュ/iu.test(windowText(window)),
+  },
+  {
     name: "after-effects-startup-directory-warning",
     tier: "human-required",
     code: "A8N-AE-012",
