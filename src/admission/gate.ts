@@ -41,6 +41,13 @@ export class RouteAdmissionError extends Error {
   }
 }
 
+export function refuseUncontainedMacHost(routeId: "ae-bridge-real-host" | "realhost-oracle-u4"): never {
+  throw new RouteAdmissionError(
+    routeId,
+    "macOS: no pre-launch generation-bound delivery or enforceable containment of launchd/XPC work; no independent T/D closure (ADR-0012)",
+  );
+}
+
 /** Everything an admitted attempt needs, resolved once before launch. */
 export type AdmittedRoute = {
   readonly route: ExecutionRoute;
@@ -88,6 +95,10 @@ export class RouteGate {
         routeId,
         `attempt is quarantined: ${this.#quarantineReason}; reconcile before re-admission`,
       );
+    }
+    if (this.#platform === "darwin" &&
+        (routeId === "ae-bridge-real-host" || routeId === "realhost-oracle-u4")) {
+      return refuseUncontainedMacHost(routeId);
     }
     const admission = admitRoute(this.#record, this.#platform, routeId, owner, backendVersion);
     if (!admission.admit) {

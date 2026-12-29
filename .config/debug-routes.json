@@ -27,7 +27,8 @@
       "entrypoint": "src/api AfterEffects.launch; scripts/probe/startup.mjs",
       "owner": "ae-a8n",
       "scope": [
-        "product API transport to real After Effects"
+        "product API transport to real After Effects",
+        "macOS ADR-0012 の評価範囲: 既存 Mac・既存権限・verify-clone AE 2027 27.0x78、検証候補は非 GUI の version 読み取りのみ（実行不可）"
       ],
       "allowlist": [],
       "containment": "none",
@@ -36,7 +37,7 @@
       "postcondition": "unset",
       "evidence": "NOT_RUN — no qualified real-host executor",
       "qualification": "unqualified",
-      "blockedReason": "No launch-bound AE executor or independent T/D. AfterFX.exe -r can forward to an existing instance outside the Job; attach and helper ownership are unproven. macOS process groups cannot contain setsid/launchd/XPC escape."
+      "blockedReason": "macOS (ADR-0012): open が既存 AE を再利用しうる。起動前の世代付き配送、利用者環境への非干渉、launchd/XPC 作業の封じ込め、独立 T/D 回収を保証できない。Windows: AfterFX.exe -r can forward outside the Job; attach and helper ownership remain unproven."
     },
     {
       "id": "win32-synthetic",
@@ -188,7 +189,8 @@
       "entrypoint": "scripts/realhost-oracle/u4-comp.mjs",
       "owner": "ae-a8n",
       "scope": [
-        "U4 disposable-comp acceptance measurement against an explicitly authorized .app bundle"
+        "U4 disposable-comp acceptance measurement against an explicitly authorized .app bundle (NOT_RUN)",
+        "macOS ADR-0012 の評価範囲: 既存 Mac・既存権限・verify-clone AE 2027 27.0x78、非 GUI の version 読み取りも起動前に拒否"
       ],
       "allowlist": [
         "AE_A8N_ORACLE_ADMIT は .app の選択だけに使用。管理主体が世代ごとに U4 専用の公開操作と独立観測を照合し、配送する。単独の runProbe は常に拒否"
@@ -199,7 +201,7 @@
       "postcondition": "u4-report.json に独立観測・要求 ID が一致する遅延結果・候補ハッシュ・世代ごとの独立回収を記録",
       "evidence": "旧経路の実測（verify-clone AE 2027 27.0x78、/tmp/680-measure/）：u4-run5 は合格、u4-run6 は B が合格し C でホストを喪失。管理接続の契約は非 GUI のテストのみで、旧経路の実測はこの経路の資格を証明しない",
       "qualification": "unqualified",
-      "blockedReason": "本番の実行先管理主体が未接続。実機資格と U4/U5 実測は #636 / #675 の対象"
+      "blockedReason": "ADR-0012: 同一 Mac では起動前の世代付き配送と非干渉を保証できない。直接子が終了しても launchd/XPC のジョブ由来処理が残りうるため、独立 T/D 回収も未成立。実機資格と U4/U5 実測は #636 / #675 の対象"
     }
   ]
 }

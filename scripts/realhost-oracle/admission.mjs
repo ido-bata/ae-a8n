@@ -5,7 +5,7 @@
  * manager can grant and enforce a U4 execution lease.
  */
 
-import { admitRouteOrBlock } from "../admission.mjs";
+import { connectMacHost } from "../admission.mjs";
 
 export const ORACLE_ADMIT_ENV = "AE_A8N_ORACLE_ADMIT";
 
@@ -62,7 +62,7 @@ export function assertOracleAdmission({ appPath, env = process.env }) {
 
 export async function connectOracleTarget() {
   try {
-    await admitRouteOrBlock({ routeId: ORACLE_ROUTE_ID });
+    await connectMacHost(ORACLE_ROUTE_ID);
   } catch (error) {
     throw new OracleAdmissionError(
       `oracle qualification refused: route "${ORACLE_ROUTE_ID}" is not admitted ` +
