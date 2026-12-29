@@ -38,7 +38,7 @@ caseが拒否された事実は、そのcaseの拒否だけを示す。検査器
 
 ## 契約変更を候補から独立して検出する
 
-`node <trusted-skill>/scripts/verify-contract.mts <trusted-root> <candidate-root>` はtrusted-rootの `quality-contract.json`（保護する相対file/directoryの配列）を読み、内容・実行bit・追加・削除を比較する。候補側manifestへ置き換えない。変更はexit 1、入力・I/O異常はexit 2、不変はexit 0。契約変更は独立した判断へ渡し、不変というだけで実装の品質を合格にしない。
+`node <trusted-skill>/scripts/verify-contract.mts <trusted-root> <candidate-root>` はtrusted-rootの `.config/quality-contract.json`（旧配置 `quality-contract.json` も受理）（保護する相対file/directoryの配列）を読み、内容・実行bit・追加・削除を比較する。候補側manifestへ置き換えない。変更はexit 1、入力・I/O異常はexit 2、不変はexit 0。契約変更は独立した判断へ渡し、不変というだけで実装の品質を合格にしない。
 
 aude-skillsの `Trusted quality contract` workflowは、dispatchしたrevisionを信頼元、40桁SHAを候補とする。候補コードは実行しない。品質規則を正当に更新するPRはこの比較で変更として検出される。承認した契約を新しいtrusted revisionとして採用する権限は、生成者の自己申告と分離する。
 

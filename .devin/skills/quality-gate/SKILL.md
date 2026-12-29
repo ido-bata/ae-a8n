@@ -19,6 +19,9 @@ metadata:
 
 # Quality Gate
 
+[正本選択](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/references/forge.md) を先に確認する。
+
+
 ## 全体品質との接続
 
 [system-quality](https://github.com/rebuildup/aude-skills/blob/main/skills/system-quality/SKILL.md) が扱う要求保存、アンチケース排除、改善比較をproject-local gateへ接続する。必要解析と自前コード・script・設定・Skillの適用範囲を照合し、無分類・未実行を成功にしない。違反混入は固有診断による拒否を確認し、crashやtimeoutは検出成功にしない。検査・抑制・対象除外・期待値の変更は信頼された比較元と照合する。候補自身がgateを変更・迂回できるなら独立強制は未成立である。
@@ -486,13 +489,11 @@ budgetはworkflow設計の代替ではない。
 4.通常利用 + 合理的headroomにbudgetを設定
 5. usage spike時は「回数」ではなくrunner/job単位で再計測
 
-### 8.11 反復テストの適応的な頻度制御
+### 8.11 共通CIルーティング・guard監査（ADR-0038）
 
-初期化・再整備時は既存runnerの差分実行とcacheを優先して調査する。必要であれば、**決定的な任意workerテスト**だけに履歴ベースの頻度減衰をopt-inで導入する（[実装例と適用条件](https://github.com/rebuildup/aude-skills/blob/main/templates/quality/README.md)、ADR-0033）。
+CI分岐は共通ルーターへ委譲し、リポジトリは `quality-profile.yaml`（`lanes` / 期限付き `waivers`）のみ宣言する。`adaptive-tests`（ADR-0033）はローカル任意限定・CI対象外（[stage placement](references/verification-stage-placement.md)）。
 
-検証入力・環境・commandの同一性が不明、または変更・失敗・履歴欠損時は実行する。延期は成功ではない。required worker / integration / CI / release / security / native / deviceのgateは減衰によって省略しない。
-
-quality profileに対象check、入力・環境の識別、最大間隔、強制実行入口、延期結果、測定・撤去条件を残す。状態はworkerごとに隔離し、他の環境へ流用しない。
+`guard` のブロックは技術的負債の証明。迷ってもルール側に従い、`action:` に沿って自律修正・再検証する。ユーザー還元・待機・回避（`--no-verify` / baseline / 無断 `waivers:`）禁止（[guard-rules](references/guard-rules.md)）。
 
 ### 8.12 増分変更の構造品質
 
@@ -546,20 +547,14 @@ stack predecessorがreview/rebase/updateで変化した場合、affected downstr
 
 ## 12. Release gate
 
-`release-x-y-z -> main` 前にcanonical release entry pointからticketより広いrelease-level verificationを行う。
+`release-x-y-z -> main` 前にcanonical release entry pointでrelease-level verificationを行う。
 
 必要に応じて:
 
-- full integration suite
-- clean production build/package
-- release artifact smoke test
-- critical user-journey E2E
-- supported browser/device/OS matrix
-- migration rehearsal
-- packaging/signing/notarization
-- deployment/IaC validation
-- upgrade/backward-compatibility
-- release-like environment smoke
+- full integration / build・package / release artifact smoke / critical E2E
+- supported browser/device/OS matrix / migration rehearsal
+- packaging・signing・notarization / deployment・IaC / upgrade互換性
+- 一時証跡の棚卸し・削除と恒久メディア契約（[evidence-and-media-lifecycle](references/evidence-and-media-lifecycle.md)）
 
 ## 13. PR readiness gate
 
@@ -582,7 +577,7 @@ GitHub への Issue / PR review 投稿が権限・rate-limit・validation・own-
 
 ## 14. False green禁止
 
-actual executionとreported claimの照合（fail-closedと0件実行silent passの区別、CI event/ref一致、prose invariant乖離防止）は [gate-honesty](references/gate-honesty.md) に従う。
+actual executionとreported claimの照合（fail-closedと0件実行silent passの区別、CI event/ref一致、prose invariant乖離防止）は [gate-honesty](references/gate-honesty.md) に従う。harness hook の exit 2 差し戻し・gate 保護・Differential test / verify 運用は [harness-enforcement](references/harness-enforcement.md) に従う。
 
 禁止:
 
