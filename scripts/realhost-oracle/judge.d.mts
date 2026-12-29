@@ -46,3 +46,18 @@ export declare function judgeExpectedAddition(options: {
   priorSnapshots?: OracleSnapshot[];
   expected: OracleExpectation;
 }): OracleVerdict;
+
+export declare const U4_RECEIPT_SLACK_MS: number;
+
+export interface U4LegRecord {
+  [key: string]: unknown;
+}
+
+export interface U4Evaluation {
+  verdict: "pass" | "fail";
+  failures: string[];
+}
+
+export declare function evaluateU4Legs(
+  legs: Record<string, U4LegRecord | undefined>,
+): U4Evaluation;
