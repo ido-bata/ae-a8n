@@ -56,6 +56,29 @@
 | `inprocess/proof.mjs` + `proof-host.jsx` | ae-bridge | file channel の prepare/ping 自体は AE を起動しない。実 AE 側の `inprocess-proof` は未資格 |
 | `probe/script-trust.mjs`, `probe/startup.mjs` | local-only / ae-bridge | 前者は plist 読取、後者は `ae-bridge-real-host` で起動前に拒否 |
 
+## U4 の実行は管理主体に委ねる（#714）
+
+`AE_A8N_ORACLE_ADMIT` は `.app` の選択に使う。選択した `.app` は `--install-dir` の直下に限る。環境変数や台帳の記載は、起動や観測を許可しない。[U4 の入口](../scripts/realhost-oracle/u4-comp.mjs)は固定の接続先だけを使い、候補パッケージをローカルで import しない。単独の `runProbe` は対象パスが一致しても拒否する。
+
+管理主体は、候補のハッシュを配備済みの不変なバイト列で検証し、対象・操作一覧・世代・リース・独立停止予約と結び付ける。各世代の取得前に、停止期限 T（開始から 300 秒）と回収期限 D（T の 30 秒後）を単調時計で固定する。引き継ぎ後は操作ごとに独立した照合を行い、管理主体が同じ条件を配送と不可分に確認する。起動・公開 API 操作・独立観測はいずれも管理主体が配送し、独立観測は bridge の要求・応答経路を使わない。
+
+操作名と公開 API の対応は次のとおり。管理主体が保持するセッションを使い、U4 自身は公開 API を呼び出さない。
+
+| 操作名 | 公開 API |
+| --- | --- |
+| `launch` | `AfterEffects.launch(...)` |
+| `project` | `ae.project()` |
+| `project.info`、`project.createComp` | `project.info()`、`project.createComp(...)` |
+| `u4.execProbe`、`u4.slowComp` | `ae.call(method, params, options)` |
+| `pendingRequests` | `ae.pendingRequests()`（台帳の参照のみ） |
+| `version`、`close` | `ae.version()`、`ae.close({ unsavedChanges: "discard" })` |
+
+管理主体は U4 と同じ単調時計の時刻を使うか、期限を延ばさずに自身の時計へ変換する。B の 3,000 ms には配送前の照合も含まれる。公開 API に指定する予算は 3,000 ms のままとし、管理主体は残り時間で配送と応答待ちを制限する。操作結果は対象・世代・リース・予約・操作名・ドライバーの epoch に結び付けて返す。`TimeoutError` は管理主体が発生元で操作と要求 ID を照合したうえで型を保って返す。U4 自身の待機切れや未照合のタイムアウトは公開 API の結果として扱わない。
+
+B のタイムアウト後は管理元を照合しながら、一致する遅延結果をファイルで待つ。独立観測と `version` の応答で B を確認できなければ、再送も終了命令も出さず、管理主体の隔離に委ねる。C に進むには、A の `quit: true` に加え、D までに管理主体が同じ世代とドライバーの epoch に対する残存ゼロ・保護対象の不変・リース解放を独立に確認し、新しい世代を資格化し直す必要がある。
+
+`RouteGate` は引き続き実プロセスを起動する経路を拒否する。`executionCoverage` は事前確認、固定の合成試験は fake の `version` のみ、プロセス内のタイマーは待機の打ち切り用であり、いずれも U4 の管理主体や独立停止の代わりにはならない。実行先固有の API は未接続で、本番は **BLOCKED**。非 GUI テストは接続契約を検証するが、実機資格と U4/U5 の実測は #636 / #675 に残る。
+
 ## CI / workflow 入口
 
 | Path | 分類 | 備考 |

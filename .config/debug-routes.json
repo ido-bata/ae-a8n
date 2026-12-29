@@ -185,21 +185,21 @@
       "platform": "darwin",
       "backend": "ae-bridge",
       "version": "any",
-      "entrypoint": "scripts/realhost-oracle/u4-comp.mjs, scripts/realhost-oracle/probe.mjs runProbe",
+      "entrypoint": "scripts/realhost-oracle/u4-comp.mjs",
       "owner": "ae-a8n",
       "scope": [
         "U4 disposable-comp acceptance measurement against an explicitly authorized .app bundle"
       ],
       "allowlist": [
-        "AE_A8N_ORACLE_ADMIT newline/comma list of authorized .app paths; asserted before package import, AfterEffects.launch and every osascript DoScriptFile"
+        "AE_A8N_ORACLE_ADMIT は .app の選択だけに使用。管理主体が世代ごとに U4 専用の公開操作と独立観測を照合し、配送する。単独の runProbe は常に拒否"
       ],
       "containment": "none",
-      "deadline": "per-call timeoutMs, osascript timeout, bounded probe/poll waits; no independent T/D enforcer",
+      "deadline": "各世代の取得前に単調時計で T=300秒、D=T+30秒を固定。独立停止・残存確認を担う管理主体は未接続",
       "tmpRoot": "caller --work-dir",
-      "postcondition": "u4-report.json verdict pass with oracle snapshots, requestId-joined late result and artifact hashes",
-      "evidence": "verified on real host (verify-clone AE 2027 27.0x78): u4-run5 pass, u4-run6 B-leg pass/C-leg host-loss finding, reports under /tmp/680-measure/ — unqualified lane",
+      "postcondition": "u4-report.json に独立観測・要求 ID が一致する遅延結果・候補ハッシュ・世代ごとの独立回収を記録",
+      "evidence": "旧経路の実測（verify-clone AE 2027 27.0x78、/tmp/680-measure/）：u4-run5 は合格、u4-run6 は B が合格し C でホストを喪失。管理接続の契約は非 GUI のテストのみで、旧経路の実測はこの経路の資格を証明しない",
       "qualification": "unqualified",
-      "blockedReason": "AE_A8N_ORACLE_ADMIT is per-run env authorization, not RouteGate qualification; probe shares the Apple Event family with script-invocation transport (disclosed residual); same-.app multi-instance not excluded by the probe itself"
+      "blockedReason": "本番の実行先管理主体が未接続。実機資格と U4/U5 実測は #636 / #675 の対象"
     }
   ]
 }

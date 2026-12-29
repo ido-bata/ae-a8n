@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { setTimeout as sleep } from "node:timers/promises";
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function currentEpoch(root) {
   const { epoch } = JSON.parse(readFileSync(join(root, "execution.json"), "utf8"));
@@ -13,7 +14,7 @@ export function currentEpoch(root) {
 // and never replaces the timeout that the caller received.
 export async function observeAfterCompletion({
   root, epoch, id, name, pending, baseline, deadline, protocol, observe,
-  now = () => performance.now(), wait = sleep,
+  now = () => performance.now(), wait = sleep, check = () => {},
 }) {
   const file = `${id}.result.json`;
   if (typeof id !== "string" || !/^[\w-]+$/.test(id) || baseline.has(file) ||
@@ -25,6 +26,8 @@ export async function observeAfterCompletion({
   const read = (...parts) => JSON.parse(readFileSync(join(root, ...parts), "utf8"));
   let reason = "completion deadline expired";
   while (now() < deadline) {
+    await check(deadline);
+    if (now() >= deadline) break;
     try {
       const result = protocol.parseRequestResult(read("outbox", file), id);
       const request = protocol.parseRequestEnvelope(read("inbox", `${id}.request.json`));
