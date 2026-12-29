@@ -4,6 +4,16 @@ Drive a real Adobe After Effects from Node: open a project, apply an effect,
 set its parameters, render a frame to PNG — and get typed errors, a trace, and
 the files back.
 
+> **Unreleased 0.8 candidate:** On macOS, the built-in `launch`, `attach`,
+> `resume`, `rebuild`, `terminate` and dispatcher paths refuse before
+> contacting AE. `RouteAdmissionError` reports `not-sent`, `not-required`
+> and `blocked` for that attempt. It does not clear an earlier job: if
+> delivery or cleanup is unknown, do not resend, switch transports or quit
+> a running AE. Keep the job isolated until independent reconciliation.
+> No Windows real-host route is qualified for this candidate either.
+> The example and first-run instructions below describe the published
+> **0.7.0** API, not a successful run of this candidate.
+
 ```ts
 import { AfterEffects } from "@ido-bata/ae-a8n";
 
@@ -25,7 +35,7 @@ await ae.close({ unsavedChanges: "discard" }); // the edits above are ours to th
 > candidate is unverified — the unverified scope is listed under "What is
 > not proven" below. The API may change before 1.0.0.
 
-## First run in about five minutes
+## First run with the published 0.7.0 package
 
 1. `npm install @ido-bata/ae-a8n`
 2. `npx @ido-bata/ae-a8n doctor` — read-only; it names every blocker with a
@@ -46,6 +56,14 @@ guided multi-user flow (`doctor --user`, `test`, `recover`) is in
 `ae-a8n setup` is not implemented yet.
 
 ## Status
+
+| 0.8 candidate | Current availability |
+| --- | --- |
+| macOS | Built-in native and dispatcher paths blocked before launch ([ADR-0012](docs/adr/ADR-0012.md)). |
+| Windows | No qualified delivery to an owned AE generation or independent cleanup proof. |
+| Fake host | Explicit test transport only. It does not start AE or prove native behavior. |
+
+### Historical evidence, not 0.8 qualification
 
 | | |
 | --- | --- |
