@@ -117,10 +117,15 @@ export function recordLaunchProvenance(
   // A full volume must surface as a diagnosed storage shortfall — path,
   // measured free bytes, and "retrying cannot succeed" — not a bare
   // ENOSPC the caller may retry into (#696).
-  writeOrStorageError(path, () => {
-    writeFileSync(tmp, `${JSON.stringify(provenance, null, 2)}\n`, "utf-8");
-    renameSync(tmp, path);
-  });
+  const contents = `${JSON.stringify(provenance, null, 2)}\n`;
+  writeOrStorageError(
+    path,
+    () => {
+      writeFileSync(tmp, contents, "utf-8");
+      renameSync(tmp, path);
+    },
+    Buffer.byteLength(contents, "utf-8"),
+  );
 }
 
 /**

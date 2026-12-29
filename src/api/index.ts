@@ -2138,8 +2138,11 @@ export class AfterEffects {
     try {
       const reportPath = join(driver.artifactsDir, "quit-blocker-gui-state.json");
       mkdirSync(dirname(reportPath), { recursive: true });
-      writeOrStorageError(reportPath, () =>
-        writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 }),
+      const contents = `${JSON.stringify(report, null, 2)}\n`;
+      writeOrStorageError(
+        reportPath,
+        () => writeFileSync(reportPath, contents, { mode: 0o600 }),
+        Buffer.byteLength(contents, "utf-8"),
       );
     } catch {
       // Evidence, not outcome: a write failure must not mask the close error.

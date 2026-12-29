@@ -174,10 +174,15 @@ export type MonitorLease = {
 
 function writeLeaseRecord(path: string, record: MonitorLeaseRecord): void {
   const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-  writeOrStorageError(path, () => {
-    writeFileSync(tmp, `${JSON.stringify(record)}\n`, { mode: 0o600 });
-    renameSync(tmp, path);
-  });
+  const contents = `${JSON.stringify(record)}\n`;
+  writeOrStorageError(
+    path,
+    () => {
+      writeFileSync(tmp, contents, { mode: 0o600 });
+      renameSync(tmp, path);
+    },
+    Buffer.byteLength(contents, "utf-8"),
+  );
 }
 
 function removeLeaseFileIfMatch(
@@ -356,8 +361,11 @@ export function acquireMonitorLease(
       };
     }
     try {
-      writeOrStorageError(path, () =>
-        writeFileSync(descriptor, `${JSON.stringify(record)}\n`),
+      const contents = `${JSON.stringify(record)}\n`;
+      writeOrStorageError(
+        path,
+        () => writeFileSync(descriptor, contents),
+        Buffer.byteLength(contents, "utf-8"),
       );
     } finally {
       closeSync(descriptor);
@@ -382,8 +390,11 @@ export function acquireMonitorLease(
       };
     }
     try {
-      writeOrStorageError(path, () =>
-        writeFileSync(descriptor, `${JSON.stringify(record)}\n`),
+      const contents = `${JSON.stringify(record)}\n`;
+      writeOrStorageError(
+        path,
+        () => writeFileSync(descriptor, contents),
+        Buffer.byteLength(contents, "utf-8"),
       );
     } finally {
       closeSync(descriptor);

@@ -28,7 +28,11 @@ export class TraceWrites {
           return undefined;
         }))?.size) return;
       }
-      await writeOrStorageErrorAsync(file, () => appendFile(file, line, "utf8"));
+      await writeOrStorageErrorAsync(
+        file,
+        () => appendFile(file, line, "utf8"),
+        Buffer.byteLength(line, "utf8"),
+      );
     }).catch(onError);
   }
 
@@ -268,8 +272,9 @@ export class TraceRecorder {
     if (file !== undefined) {
       try {
         const line = `${JSON.stringify(event)}\n`;
+        const lineBytes = Buffer.byteLength(line, "utf-8");
         if (this.writes) this.writes.append(file, line, error => this.#errorListener?.(error));
-        else writeOrStorageError(file, () => appendFileSync(file, line, "utf-8"));
+        else writeOrStorageError(file, () => appendFileSync(file, line, "utf-8"), lineBytes);
       } catch (error) {
         this.#errorListener?.(error);
       }

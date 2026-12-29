@@ -576,11 +576,15 @@ export class DispatcherTransport implements HostTransport {
     if (!existsSync(metaPath)) {
       const token = randomBytes(32).toString("hex");
       meta = { v: 1, token, createdAt: this.#now(), hostScript: this.#stagedHost };
-      await writeOrStorageErrorAsync(metaPath, () =>
-        writeFile(metaPath, `${JSON.stringify(meta)}\n`, {
-          mode: 0o600,
-          flag: "wx",
-        }),
+      const contents = `${JSON.stringify(meta)}\n`;
+      await writeOrStorageErrorAsync(
+        metaPath,
+        () =>
+          writeFile(metaPath, contents, {
+            mode: 0o600,
+            flag: "wx",
+          }),
+        Buffer.byteLength(contents, "utf-8"),
       );
     } else {
       meta = JSON.parse(await readFile(metaPath, "utf-8")) as typeof meta;
@@ -594,8 +598,11 @@ export class DispatcherTransport implements HostTransport {
     // changes; the token and creation time are never rewritten.
     if (JSON.stringify(meta.hostScript ?? null) !== JSON.stringify(this.#stagedHost)) {
       meta.hostScript = this.#stagedHost;
-      await writeOrStorageErrorAsync(metaPath, () =>
-        writeFile(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600 }),
+      const contents = `${JSON.stringify(meta)}\n`;
+      await writeOrStorageErrorAsync(
+        metaPath,
+        () => writeFile(metaPath, contents, { mode: 0o600 }),
+        Buffer.byteLength(contents, "utf-8"),
       );
     }
 
@@ -629,7 +636,7 @@ export class DispatcherTransport implements HostTransport {
         );
       }
     }
-    writeOrStorageError(target, () => writeFileSync(target, source));
+    writeOrStorageError(target, () => writeFileSync(target, source), source.length);
     const sha256 = createHash("sha256").update(source).digest("hex");
     if (this.#hostScriptPath === undefined) {
       this.#stagedHost = { sha256, methods: [], registration: null };
@@ -648,15 +655,14 @@ export class DispatcherTransport implements HostTransport {
       throw new Error("channel is not prepared");
     }
     const token = this.#token;
-    await writeOrStorageErrorAsync(this.activateScriptPath, () =>
-      writeFile(
-        this.activateScriptPath,
-        dispatcherActivationScript({
-          channelDir: this.#channelDir,
-          token,
-        }),
-        { mode: 0o600 },
-      ),
+    const contents = dispatcherActivationScript({
+      channelDir: this.#channelDir,
+      token,
+    });
+    await writeOrStorageErrorAsync(
+      this.activateScriptPath,
+      () => writeFile(this.activateScriptPath, contents, { mode: 0o600 }),
+      Buffer.byteLength(contents, "utf-8"),
     );
   }
 
@@ -687,16 +693,15 @@ export class DispatcherTransport implements HostTransport {
     }
     const path = join(this.#channelDir, `activate-${nonce}.jsx`);
     const token = this.#token;
-    await writeOrStorageErrorAsync(path, () =>
-      writeFile(
-        path,
-        dispatcherActivationScript({
-          channelDir: this.#channelDir,
-          token,
-          nonce,
-        }),
-        { mode: 0o600 },
-      ),
+    const contents = dispatcherActivationScript({
+      channelDir: this.#channelDir,
+      token,
+      nonce,
+    });
+    await writeOrStorageErrorAsync(
+      path,
+      () => writeFile(path, contents, { mode: 0o600 }),
+      Buffer.byteLength(contents, "utf-8"),
     );
     return { path, nonce };
   }
@@ -1182,8 +1187,11 @@ export class DispatcherTransport implements HostTransport {
       throw new ScriptNotSentError(`a channel request for ${paths.id} already exists`);
     }
     const part = `${target}.part`;
-    await writeOrStorageErrorAsync(part, () =>
-      writeFile(part, JSON.stringify(channelRequest), { mode: 0o600 }),
+    const body = JSON.stringify(channelRequest);
+    await writeOrStorageErrorAsync(
+      part,
+      () => writeFile(part, body, { mode: 0o600 }),
+      Buffer.byteLength(body, "utf-8"),
     );
     try {
       assertDispatchBudget(options);
@@ -1267,11 +1275,15 @@ export class DispatcherTransport implements HostTransport {
   /** Same publish-by-rename the session workspace uses: never a partial file. */
   #publishResult(target: string, contents: string | Buffer): void {
     const part = `${target}.part`;
-    writeOrStorageError(target, () => {
-      writeFileSync(part, contents);
-      rmSync(target, { force: true });
-      renameSync(part, target);
-    });
+    writeOrStorageError(
+      target,
+      () => {
+        writeFileSync(part, contents);
+        rmSync(target, { force: true });
+        renameSync(part, target);
+      },
+      typeof contents === "string" ? Buffer.byteLength(contents, "utf-8") : contents.length,
+    );
   }
 
   #stopPump(): void {
@@ -1515,8 +1527,10 @@ export class DispatcherTransport implements HostTransport {
         );
       }
     }
-    await writeOrStorageErrorAsync(target, () =>
-      writeFile(target, source, { mode: 0o644 }),
+    await writeOrStorageErrorAsync(
+      target,
+      () => writeFile(target, source, { mode: 0o644 }),
+      Buffer.byteLength(source, "utf-8"),
     );
     return target;
   }

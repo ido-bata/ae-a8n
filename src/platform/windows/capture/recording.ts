@@ -445,7 +445,12 @@ export class WindowsScreenRecorder implements ScreenRecorder {
       this.#options.helperDir,
       `ae-a8n-wgc-${process.pid}-${randomUUID()}.ps1`,
     );
-    await writeOrStorageErrorAsync(path, () => writeFile(path, windowsWgcHelperScript(), "utf8"));
+    const script = windowsWgcHelperScript();
+    await writeOrStorageErrorAsync(
+      path,
+      () => writeFile(path, script, "utf8"),
+      Buffer.byteLength(script, "utf8"),
+    );
     return path;
   }
 
@@ -693,9 +698,11 @@ export class WindowsScreenRecorder implements ScreenRecorder {
     // stdin. Both let the encoder finalize the moov atom.
     if (live.stopFile !== null) {
       const stopFile = live.stopFile;
-      await writeOrStorageErrorAsync(stopFile, () => writeFile(stopFile, "stop", "utf8")).catch(
-        () => undefined,
-      );
+      await writeOrStorageErrorAsync(
+        stopFile,
+        () => writeFile(stopFile, "stop", "utf8"),
+        4,
+      ).catch(() => undefined);
     } else {
       try {
         live.child.stdin?.write("q", () => undefined);

@@ -136,7 +136,11 @@ export class DirectoryChannel implements FileChannel {
     const target = this.#resolve(path);
     await mkdir(dirname(target), { recursive: true });
     const tmpPath = `${target}.${randomBytes(6).toString("hex")}.tmp`;
-    await writeOrStorageErrorAsync(tmpPath, () => writeFile(tmpPath, bytes));
+    await writeOrStorageErrorAsync(
+      tmpPath,
+      () => writeFile(tmpPath, bytes),
+      bytes.byteLength,
+    );
     try {
       await replaceByRename(tmpPath, target);
     } catch (error) {
@@ -149,7 +153,11 @@ export class DirectoryChannel implements FileChannel {
     const target = this.#resolve(path);
     await mkdir(dirname(target), { recursive: true });
     try {
-      await writeOrStorageErrorAsync(target, () => writeFile(target, bytes, { flag: "wx" }));
+      await writeOrStorageErrorAsync(
+        target,
+        () => writeFile(target, bytes, { flag: "wx" }),
+        bytes.byteLength,
+      );
       return true;
     } catch (error) {
       if (errorCode(error) === "EEXIST") {

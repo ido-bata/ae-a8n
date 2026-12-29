@@ -329,11 +329,15 @@ export class SpawnJobExecutor implements JobExecutor {
         };
         try {
           await mkdir(this.#runDirectory, { recursive: true });
-          await writeOrStorageErrorAsync(join(this.#runDirectory, "stdout.log"), () =>
-            writeFile(join(this.#runDirectory, "stdout.log"), stdout),
+          await writeOrStorageErrorAsync(
+            join(this.#runDirectory, "stdout.log"),
+            () => writeFile(join(this.#runDirectory, "stdout.log"), stdout),
+            stdout.byteLength,
           );
-          await writeOrStorageErrorAsync(join(this.#runDirectory, "stderr.log"), () =>
-            writeFile(join(this.#runDirectory, "stderr.log"), stderr),
+          await writeOrStorageErrorAsync(
+            join(this.#runDirectory, "stderr.log"),
+            () => writeFile(join(this.#runDirectory, "stderr.log"), stderr),
+            stderr.byteLength,
           );
         } catch (error) {
           // The child's outcome is still what was observed; only its output is

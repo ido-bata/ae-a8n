@@ -233,8 +233,11 @@ export class AttemptLedger {
     try {
       mkdirSync(dirname(this.#file), { recursive: true });
       if (!existsSync(this.#file) || statSync(this.#file).size === 0) {
-        writeOrStorageError(this.#file, () =>
-          appendFileSync(this.#file, `${JSON.stringify(this.#envelope)}\n`, "utf-8"),
+        const line = `${JSON.stringify(this.#envelope)}\n`;
+        writeOrStorageError(
+          this.#file,
+          () => appendFileSync(this.#file, line, "utf-8"),
+          Buffer.byteLength(line, "utf-8"),
         );
       }
     } catch (error) {
@@ -252,7 +255,12 @@ export class AttemptLedger {
         this.#writeErrors++;
         this.#onError?.(error);
       });
-      else writeOrStorageError(this.#file, () => appendFileSync(this.#file, line, "utf-8"));
+      else
+        writeOrStorageError(
+          this.#file,
+          () => appendFileSync(this.#file, line, "utf-8"),
+          Buffer.byteLength(line, "utf-8"),
+        );
       this.#appended += 1;
     } catch (error) {
       this.#writeErrors += 1;

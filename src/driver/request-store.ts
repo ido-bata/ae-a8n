@@ -394,10 +394,15 @@ export class ExecutionRequestStore {
     mkdirSync(this.#sessionDir, { recursive: true, mode: 0o700 });
     const path = executionStatePath(this.#sessionDir);
     const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-    writeOrStorageError(path, () => {
-      writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, { mode: 0o600 });
-      renameSync(tmp, path);
-    });
+    const contents = `${JSON.stringify(this.#doc, null, 2)}\n`;
+    writeOrStorageError(
+      path,
+      () => {
+        writeFileSync(tmp, contents, { mode: 0o600 });
+        renameSync(tmp, path);
+      },
+      Buffer.byteLength(contents, "utf-8"),
+    );
   }
 }
 

@@ -376,7 +376,7 @@ function copyTail(source: string, target: string, maxBytes: number): { bytes: nu
     const take = Math.min(maxBytes, size);
     const buffer = Buffer.alloc(take);
     const got = take === 0 ? 0 : readFully(fd, buffer, size - take);
-    writeOrStorageError(target, () => writeFileSync(target, buffer.subarray(0, got)));
+    writeOrStorageError(target, () => writeFileSync(target, buffer.subarray(0, got)), got);
     return { bytes: got, truncated: size > got };
   } finally {
     closeSync(fd);
@@ -747,8 +747,11 @@ export function collectSessionDiagnostics(options: CollectOptions): SessionDiagn
         }
         const tailAllowance = Math.min(tail.length, Math.max(take, 0));
         if (tailAllowance > 0) {
-          writeOrStorageError(join(bundleDir, "trace-tail.jsonl"), () =>
-            writeFileSync(join(bundleDir, "trace-tail.jsonl"), tail.subarray(tail.length - tailAllowance)),
+          writeOrStorageError(
+            join(bundleDir, "trace-tail.jsonl"),
+            () =>
+              writeFileSync(join(bundleDir, "trace-tail.jsonl"), tail.subarray(tail.length - tailAllowance)),
+            tailAllowance,
           );
           spend(tailAllowance);
         } else {
@@ -777,8 +780,11 @@ export function collectSessionDiagnostics(options: CollectOptions): SessionDiagn
     trace,
     notes,
   };
-  writeOrStorageError(join(bundleDir, "summary.json"), () =>
-    writeFileSync(join(bundleDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`, "utf-8"),
+  const summaryContents = `${JSON.stringify(summary, null, 2)}\n`;
+  writeOrStorageError(
+    join(bundleDir, "summary.json"),
+    () => writeFileSync(join(bundleDir, "summary.json"), summaryContents, "utf-8"),
+    Buffer.byteLength(summaryContents, "utf-8"),
   );
   return summary;
 }

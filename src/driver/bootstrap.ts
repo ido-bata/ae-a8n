@@ -115,7 +115,11 @@ export function writeBootstrapScript(options: {
     "",
   ].join("\n");
 
-  writeOrStorageError(options.entryPath, () => writeFileSync(options.entryPath, source, "utf-8"));
+  writeOrStorageError(
+    options.entryPath,
+    () => writeFileSync(options.entryPath, source, "utf-8"),
+    Buffer.byteLength(source, "utf-8"),
+  );
   return options.entryPath;
 }
 
@@ -206,5 +210,5 @@ function stageOneFile(source: string, target: string): void {
   if (!info.isFile()) {
     return;
   }
-  copyFileSync(source, target);
+  writeOrStorageError(target, () => copyFileSync(source, target), info.size);
 }

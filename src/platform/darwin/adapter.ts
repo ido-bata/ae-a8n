@@ -1095,7 +1095,11 @@ function writeSetupState(stateFile: string, completed: ReadonlySet<string>): voi
   )}\n`;
   // The file records no secret, but it names the user's machine layout; keep it
   // private anyway.
-  writeOrStorageError(stateFile, () => writeFileSync(stateFile, body, { mode: 0o600 }));
+  writeOrStorageError(
+    stateFile,
+    () => writeFileSync(stateFile, body, { mode: 0o600 }),
+    Buffer.byteLength(body, "utf-8"),
+  );
 }
 
 function defaultRunCommand(
@@ -1117,8 +1121,16 @@ function defaultRunCommand(
   const directory = mkdtempSync(join(tmpdir(), "ae-a8n-darwin-run-"));
   const stdoutPath = join(directory, "stdout.log");
   const stderrPath = join(directory, "stderr.log");
-  writeOrStorageError(stdoutPath, () => writeFileSync(stdoutPath, result.stdout));
-  writeOrStorageError(stderrPath, () => writeFileSync(stderrPath, result.stderr));
+  writeOrStorageError(
+    stdoutPath,
+    () => writeFileSync(stdoutPath, result.stdout),
+    Buffer.byteLength(result.stdout, "utf-8"),
+  );
+  writeOrStorageError(
+    stderrPath,
+    () => writeFileSync(stderrPath, result.stderr),
+    Buffer.byteLength(result.stderr, "utf-8"),
+  );
   return Promise.resolve({
     exitCode: result.status,
     stdoutPath,

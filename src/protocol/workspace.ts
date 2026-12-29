@@ -56,11 +56,15 @@ function writeAtomically(target: string, contents: string): void {
   // makes it atomic. ExtendScript's File.rename cannot overwrite, so the
   // target is removed first; readers only ever look up ids that are unique.
   const staging = `${target}.part`;
-  writeOrStorageError(target, () => {
-    writeFileSync(staging, contents, "utf-8");
-    rmSync(target, { force: true });
-    renameSync(staging, target);
-  });
+  writeOrStorageError(
+    target,
+    () => {
+      writeFileSync(staging, contents, "utf-8");
+      rmSync(target, { force: true });
+      renameSync(staging, target);
+    },
+    Buffer.byteLength(contents, "utf-8"),
+  );
 }
 
 function readIfPresent(path: string): string | null {
