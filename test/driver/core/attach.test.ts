@@ -415,9 +415,13 @@ describe("AfterEffects.attach", () => {
     // paid a synchronous PowerShell session measurement (up to its 5 s
     // timeout — the whole test budget) before the census ever ran. The
     // win32-seamed inverse proves the branch now follows `transport.platform`:
-    // on any host it takes the Windows recovery path, where session
+    // on any host it takes the Windows recovery path — where session
     // measurement is honestly unavailable off Windows and recorded on the
-    // trace — then the transport's own win32 attach refusal stands.
+    // trace — then the transport's own win32 attach refusal stands. On
+    // Windows the measurement can genuinely succeed, so the portable
+    // assertion is the negative one: the darwin branch, which would record
+    // "cannot name the login session" for this sessionless transport, must
+    // not appear.
     const transport = new ScriptInvocationTransport({
       platform: "win32",
       macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
@@ -434,7 +438,10 @@ describe("AfterEffects.attach", () => {
     expect(error).toBeInstanceOf(AttachTargetError);
     expect((error as AttachTargetError).reason).toBe("unsupported");
     const trace = readFileSync(join(root, "trace.jsonl"), "utf-8");
-    expect(trace).toContain("interactive session could not be measured");
+    expect(trace).not.toContain("cannot name the login session");
+    if (process.platform !== "win32") {
+      expect(trace).toContain("interactive session could not be measured");
+    }
   });
 
   it("flushes queued trace writes before a failed attach returns (#680)", async () => {
