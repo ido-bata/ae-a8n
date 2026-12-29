@@ -361,6 +361,14 @@ export type LaunchOptions = {
   /** Per-operation timeout, excluding the readiness probe. */
   readonly timeoutMs?: number;
   /**
+   * Budget for the `app.quit` dispatch inside `close()`/`stop()`, in
+   * milliseconds. Default 10 000. While an earlier request of this session
+   * generation is `timed-out` and its late result is still unproven, the
+   * quit waits inside this budget for the outbox to prove the outcome
+   * before it is refused unsent (#693) — a shorter budget bounds that wait.
+   */
+  readonly quitTimeoutMs?: number;
+  /**
    * How long the readiness probe may wait for After Effects to become
    * scriptable, in milliseconds. Default 180 000.
    *

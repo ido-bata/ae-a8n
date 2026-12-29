@@ -116,8 +116,13 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function launch(timeoutMs = 5_000): Promise<AfterEffects> {
-  return AfterEffects.launch({ sessionRoot: join(root, "session"), transport, timeoutMs });
+function launch(timeoutMs = 5_000, quitTimeoutMs?: number): Promise<AfterEffects> {
+  return AfterEffects.launch({
+    sessionRoot: join(root, "session"),
+    transport,
+    timeoutMs,
+    ...(quitTimeoutMs === undefined ? {} : { quitTimeoutMs }),
+  });
 }
 
 /** Request envelopes the driver sent for a method. */
@@ -138,7 +143,12 @@ async function timesOut(promise: Promise<unknown>): Promise<AfterEffectsError> {
 
 describe("public lifecycle deadlines", () => {
   it.each([false, true])("does not renew a queued invocation's budget (expired before send: %s)", async expired => {
-    const ae = await launch();
+    // The expired-before-send case leaves a timed-out record whose script
+    // never reached the host, so no late result can ever land: the quit
+    // inside close() waits the timed-out gate's budget and is refused
+    // unsent (#693). A small quit budget keeps that wait inside the test
+    // budget; the refusal itself is the honest outcome.
+    const ae = await launch(5_000, 400);
     const invoke = transport.invoke.bind(transport);
     const start = process.hrtime.bigint();
     const elapsed = () => Number(process.hrtime.bigint() - start) / 1e6;
@@ -173,7 +183,7 @@ describe("public lifecycle deadlines", () => {
     } finally {
       logWrite.mockReset();
       transport.invoke = invoke;
-      await ae.close();
+      await ae.close().catch(() => undefined);
     }
   });
 
@@ -219,7 +229,10 @@ describe("public lifecycle deadlines", () => {
   });
 
   it("does not wait for stalled evidence writes before returning a timeout", async () => {
-    const ae = await launch();
+    // The hung invoke never produces a result file, so the timed-out
+    // record stays unproven and the quit inside close() waits the gate's
+    // budget before being refused unsent (#693); keep that wait small.
+    const ae = await launch(5_000, 400);
     const invoke = transport.invoke.bind(transport);
     let release!: () => void;
     const stalled = new Promise<void>(resolve => { release = resolve; });
@@ -235,7 +248,7 @@ describe("public lifecycle deadlines", () => {
       release();
       logWrite.mockReset();
       transport.invoke = invoke;
-      await ae.close();
+      await ae.close().catch(() => undefined);
     }
   });
 

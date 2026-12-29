@@ -16,10 +16,10 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { AeDriver, UnknownScopeHoldError } from "../../src/driver/core.js";
-import { ExecutionRequestStore } from "../../src/driver/request-store.js";
-import { TraceRecorder } from "../../src/trace.js";
-import { FakeAfterEffectsTransport } from "../../src/testing/fake-transport.js";
+import { AeDriver, UnknownScopeHoldError } from "../../../src/driver/core.js";
+import { ExecutionRequestStore } from "../../../src/driver/request-store.js";
+import { TraceRecorder } from "../../../src/trace.js";
+import { FakeAfterEffectsTransport } from "../../../src/testing/fake-transport.js";
 
 let sessionRoot: string;
 let transport: FakeAfterEffectsTransport;
@@ -176,7 +176,7 @@ describe("GUI-lane UNKNOWN hold (#511)", () => {
     seedUnknown("u-gui", "layer.applyEffect", "session");
     const driver = makeDriver();
     await driver.start();
-    const { Session } = await import("../../src/api/lifecycle/session.js");
+    const { Session } = await import("../../../src/api/lifecycle/session.js");
     const session = new Session(
       driver,
       new TraceRecorder({ file: join(sessionRoot, "trace-session.jsonl") }),
@@ -216,7 +216,7 @@ describe("GUI-lane UNKNOWN hold (#511)", () => {
     seedUnknown("u-shared", "app.render", "shared-resource");
     const driver = makeDriver();
     await driver.start();
-    const { Session } = await import("../../src/api/lifecycle/session.js");
+    const { Session } = await import("../../../src/api/lifecycle/session.js");
     const session = new Session(
       driver,
       new TraceRecorder({ file: join(sessionRoot, "trace-session2.jsonl") }),
