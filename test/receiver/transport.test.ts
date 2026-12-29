@@ -264,7 +264,7 @@ async function heartbeatOnlyTransport(dir: string, instance?: string) {
   const timer = setInterval(() => receiver.beat(), 5);
   timer.unref?.();
   timers.push(timer);
-  const transport = new InAeReceiverTransport({ channelDir: dir });
+  const transport = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
   await transport.launch();
   return { transport, receiver, stopBeats: () => clearInterval(timer) };
 }
@@ -294,6 +294,7 @@ describe("InAeReceiverTransport", () => {
     let now = 1_000;
     const transport = new InAeReceiverTransport({
       channelDir: dir,
+      platform: "darwin",
       now: () => now,
       sleep: (ms) => {
         now += ms;
@@ -310,12 +311,14 @@ describe("InAeReceiverTransport", () => {
 
     const wrong = new InAeReceiverTransport({
       channelDir: dir,
+      platform: "darwin",
       expectedInstance: "rinstance-b",
     });
     await expect(wrong.launch()).rejects.toThrow(/not the pinned/);
 
     const right = new InAeReceiverTransport({
       channelDir: dir,
+      platform: "darwin",
       expectedInstance: "rinstance-a",
     });
     await expect(right.launch()).resolves.toBeUndefined();
@@ -330,6 +333,7 @@ describe("InAeReceiverTransport", () => {
     timers.push(timer);
     const transport = new InAeReceiverTransport({
       channelDir: dir,
+      platform: "darwin",
       expectedAeVersion: "27.0",
     });
     await expect(transport.launch()).rejects.toThrow(/refusing to operate a different install/);
@@ -454,7 +458,7 @@ describe("InAeReceiverTransport", () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     runFakeReceiver(receiver);
-    const transport = new InAeReceiverTransport({ channelDir: dir });
+    const transport = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
     await transport.launch();
     await transport.disconnect();
     const meta = readReceiverChannelMeta(dir);
@@ -470,7 +474,7 @@ describe("InAeReceiverTransport", () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const timer = runFakeReceiver(receiver);
-    const transport = new InAeReceiverTransport({ channelDir: dir, heartbeatStaleMs: 200 });
+    const transport = new InAeReceiverTransport({ channelDir: dir, platform: "darwin", heartbeatStaleMs: 200 });
     await transport.launch();
     expect(transport.hostState()).toBe("alive");
     // The plug-in stops ticking (unloaded, hung, or AE quit): the last
@@ -505,7 +509,7 @@ describe("driver session over the in-AE receiver", () => {
 
     const ae = await AfterEffects.launch({
       sessionRoot: session,
-      transport: { kind: "in-ae-receiver", channelDir: dir },
+      transport: new InAeReceiverTransport({ channelDir: dir, platform: "darwin" }),
     });
     await expect(ae.version()).resolves.toBe("26.5.0");
     const stopped = await ae.close();
@@ -522,7 +526,7 @@ describe("driver session over the in-AE receiver", () => {
     runFakeReceiver(receiver);
 
     const trace = new TraceRecorder({ file: join(session, "trace.jsonl") });
-    const transport = new InAeReceiverTransport({ channelDir: dir });
+    const transport = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
     const driver = new AeDriver({ transport, sessionRoot: session, trace });
     const started = driver.start();
     await waitFor(
