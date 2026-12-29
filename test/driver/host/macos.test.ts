@@ -1280,3 +1280,29 @@ describe("probeMacScriptingPlugin", () => {
     30_000,
   );
 });
+
+describe("host attestation platform (#702)", () => {
+  const install = {
+    executable: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects",
+    versionName: "Adobe After Effects 2026.app",
+    renderExecutable: null,
+  };
+
+  it("reports the transport's platform seam as the host os, not the controller's", () => {
+    // The capability handshake branches on this os; a seammed transport
+    // must attest the host it describes. On a darwin controller a
+    // win32-seamed transport reporting "darwin" would hand Windows-only
+    // callers macOS capabilities — the same controller/host confusion
+    // #701 fixed for recovery wiring.
+    for (const platform of ["darwin", "win32"] as const) {
+      const t = new ScriptInvocationTransport({
+        platform,
+        macScriptingPermission: () => ALLOWED_SCRIPTING_PERMISSION,
+        install,
+        processes: () => [],
+      });
+      expect(t.platform).toBe(platform);
+      expect(t.attestation().platform?.os).toBe(platform);
+    }
+  });
+});

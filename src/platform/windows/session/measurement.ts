@@ -62,12 +62,36 @@ export function measureConsoleSessionId(): number | null {
 }
 
 /**
+ * The current process's own session id, measured once per process.
+ *
+ * A process's session membership is fixed at creation — it cannot change —
+ * so a measured id stays true for the process's whole life, and every
+ * caller (session-open recovery wiring, per-action session re-proof,
+ * supervision) would otherwise pay a fresh synchronous `powershell.exe`
+ * spawn for the same answer. Only a *successful* measurement is cached:
+ * null means "could not measure", which is transient and must be retried,
+ * never remembered as an answer.
+ */
+let ownSessionId: number | undefined;
+
+/**
+ * Test seam: forgets the memoized own-session measurement so a test can
+ * observe fresh spawns. Production callers never need it.
+ */
+export function resetWindowsSessionMeasurement(): void {
+  ownSessionId = undefined;
+}
+
+/**
  * The current process's session id, measured by the OS. Null when it cannot
  * be measured: an unknown session is never treated as interactive.
  */
 export function measureWindowsSessionId(): number | null {
   if (process.platform !== "win32") {
     return null;
+  }
+  if (ownSessionId !== undefined) {
+    return ownSessionId;
   }
   let output: string;
   try {
@@ -84,7 +108,11 @@ export function measureWindowsSessionId(): number | null {
     return null;
   }
   const sessionId = Number(text);
-  return Number.isSafeInteger(sessionId) ? sessionId : null;
+  if (!Number.isSafeInteger(sessionId)) {
+    return null;
+  }
+  ownSessionId = sessionId;
+  return sessionId;
 }
 
 /**
