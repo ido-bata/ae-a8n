@@ -41,6 +41,11 @@ function errnoEnospc(): NodeJS.ErrnoException {
   return error;
 }
 
+/** Session request envelopes live under `<sessionRoot>/inbox/` on every OS. */
+function isInboxPath(path: string): boolean {
+  return /[/\\]inbox[/\\]/.test(path);
+}
+
 function failIfArmed(path: unknown): void {
   if (
     injection.armed &&
@@ -48,7 +53,7 @@ function failIfArmed(path: unknown): void {
     injection.match(path)
   ) {
     injection.failures += 1;
-    if (path.includes("/inbox/")) {
+    if (isInboxPath(path)) {
       injection.requestWrites += 1;
     }
     throw errnoEnospc();
@@ -152,7 +157,7 @@ describe("ENOSPC on a required dispatch write", () => {
     // Only the request-envelope write fails: earlier session bookkeeping
     // still lands, so the envelope is provably the write that stopped the
     // dispatch.
-    armEnospc((path) => path.includes("/inbox/"));
+    armEnospc(isInboxPath);
 
     const error = await ae.openProject(projectPath).then(
       () => null,
@@ -198,7 +203,7 @@ describe("ENOSPC during launch", () => {
     // Only the dispatch write fails: the transport's launch and the
     // session's own bookkeeping still run, so the attempt reaches the
     // readiness probe — the same shape a rebuild's relaunch takes.
-    armEnospc((path) => path.includes("/inbox/"));
+    armEnospc(isInboxPath);
 
     const error = await AfterEffects.launch({ sessionRoot, transport }).then(
       () => null,
@@ -303,7 +308,7 @@ describe("ENOSPC during rebuild", () => {
     const invoke = vi.spyOn(transport, "invoke");
     // Only the dispatch write fails: rebuild's own supervision/provenance
     // bookkeeping still lands, so the attempt reaches the relaunch.
-    armEnospc((path) => path.includes("/inbox/"));
+    armEnospc(isInboxPath);
 
     const error = await openRebuiltSession({ sessionRoot, transport }, rebuildDeps()).then(
       () => null,
