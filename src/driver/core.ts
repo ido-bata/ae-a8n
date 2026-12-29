@@ -625,7 +625,9 @@ function watchInvoke<T extends "blocked" | "gone">(
 // Leave time for the mandatory settlement write and caller notification.
 // Never spend the entire budget on the host, even when it ignores abort.
 export function waitCutoff(start: number, budget: number): number {
-  return start + budget - Math.min(10, budget / 50);
+  // A loaded Windows runner can lose two scheduler ticks before settlement.
+  const reserve = process.platform === "win32" ? 50 : 10;
+  return start + budget - Math.min(reserve, budget / 50);
 }
 
 export function armInvocation(cutoff: number, expire: () => void): () => void {
