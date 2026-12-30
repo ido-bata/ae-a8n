@@ -23,6 +23,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import { basename, dirname, join } from "node:path";
 
 import { HostUnavailableError } from "../core.js";
@@ -39,7 +40,15 @@ import {
   type OwnedProcess,
   type PendingLaunch,
 } from "../transport.js";
+import { psProcesses, type HostProcess } from "../hosts/host-processes.js";
+import type { MacSession } from "../runtime/mac-session.js";
 import {
+  launchOwnedReceiverInstance,
+  ownedReceiverChannelDir,
+  terminateOwnedReceiverInstance,
+} from "./instance.js";
+import {
+  defaultReceiverChannelDir,
   heartbeatMatches,
   isReceiverJobTerminal,
   prepareReceiverChannel,
@@ -140,6 +149,28 @@ export type InAeReceiverTransportOptions = {
   readonly inFlightDropGraceMs?: number;
   /** Test hook: shrink the publish-side expiry grace. */
   readonly expiryGraceMs?: number;
+  /**
+   * Start a dedicated After Effects instance for this session (#742):
+   * `open -n -g` with `AE_A8N_RECEIVER_CHANNEL` pointed at a private
+   * channel root, so the user's own After Effects and its plug-in are
+   * never touched. The spawned process is census-attributed and reported
+   * as `ownedProcess`; `close()` terminates it. Requires a private
+   * `channelDir` — the default shared root is refused, because two live
+   * plug-ins on one channel is exactly the contention this option
+   * exists to avoid.
+   */
+  readonly ownedInstance?: boolean;
+  /** After Effects install override forwarded to the instance launcher. */
+  readonly aeInstallDir?: string;
+  /** GUI session the instance is spawned into (test seam). */
+  readonly guiSession?: () => MacSession | null;
+  /** Process census (test seam). */
+  readonly processes?: () => readonly HostProcess[];
+  /** Instance spawn/terminate seams (tests). */
+  readonly spawnInstance?: typeof launchOwnedReceiverInstance;
+  readonly terminateInstance?: typeof terminateOwnedReceiverInstance;
+  /** Heartbeat wait budget; owned cold starts get a longer default. */
+  readonly heartbeatWaitMs?: number;
 };
 
 function aeVersionParts(version: string): number[] {
@@ -177,6 +208,13 @@ export class InAeReceiverTransport implements HostTransport {
   readonly #inFlightDropGraceMs: number;
   readonly #expiryGraceMs: number;
   readonly #channelDir: string | undefined;
+  readonly #ownedInstance: boolean;
+  readonly #aeInstallDir: string | undefined;
+  readonly #guiSession: (() => MacSession | null) | undefined;
+  readonly #processes: (() => readonly HostProcess[]) | undefined;
+  readonly #spawnInstance: typeof launchOwnedReceiverInstance;
+  readonly #terminateInstance: typeof terminateOwnedReceiverInstance;
+  readonly #heartbeatWaitMs: number | undefined;
   readonly #expectedInstance: string | undefined;
   readonly #expectedAeVersionParts: readonly number[] | undefined;
   readonly #pluginArtifact: string | undefined;
@@ -205,6 +243,7 @@ export class InAeReceiverTransport implements HostTransport {
   } | null = null;
   #pump: NodeJS.Timeout | null = null;
   #leaseTimer: NodeJS.Timeout | null = null;
+  #ownedProcess: OwnedProcess | null = null;
 
   constructor(options: InAeReceiverTransportOptions = {}) {
     this.#platform = options.platform ?? process.platform;
@@ -215,6 +254,13 @@ export class InAeReceiverTransport implements HostTransport {
     this.#inFlightDropGraceMs = options.inFlightDropGraceMs ?? IN_FLIGHT_DROP_GRACE_MS;
     this.#expiryGraceMs = options.expiryGraceMs ?? EXPIRY_GRACE_MS;
     this.#channelDir = options.channelDir;
+    this.#ownedInstance = options.ownedInstance === true;
+    this.#aeInstallDir = options.aeInstallDir;
+    this.#guiSession = options.guiSession;
+    this.#processes = options.processes;
+    this.#spawnInstance = options.spawnInstance ?? launchOwnedReceiverInstance;
+    this.#terminateInstance = options.terminateInstance ?? terminateOwnedReceiverInstance;
+    this.#heartbeatWaitMs = options.heartbeatWaitMs;
     this.#expectedInstance = options.expectedInstance;
     this.#pluginArtifact = options.pluginArtifact;
     this.#expectedAeVersionParts =
@@ -298,21 +344,49 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
-    this.#prepared = prepareReceiverChannel(this.#channelDir);
+    let channelDir = this.#channelDir;
+    if (this.#ownedInstance) {
+      if (channelDir !== undefined && resolvePath(channelDir) === resolvePath(defaultReceiverChannelDir())) {
+        throw new HostUnavailableError(
+          "ownedInstance requires a private channelDir — the default shared " +
+            "channel root is refused because two live plug-ins on one " +
+            "channel is the contention this option exists to avoid",
+        );
+      }
+      channelDir = channelDir ?? ownedReceiverChannelDir();
+    }
+    this.#prepared = prepareReceiverChannel(channelDir);
     this.#channelRoot = this.#prepared.root;
     this.#boundInstance = null;
+    this.#ownedProcess = null;
     this.#startLeaseRenewal();
 
     try {
-      const deadline = this.#now() + 15_000;
+      if (this.#ownedInstance) {
+        const spawnOptions = {
+          channelDir: this.#prepared.root,
+          ...(this.#aeInstallDir === undefined ? {} : { installDir: this.#aeInstallDir }),
+          ...(this.#guiSession === undefined
+            ? {}
+            : { session: this.#guiSession() }),
+          ...(this.#processes === undefined ? {} : { processes: this.#processes }),
+        };
+        this.#ownedProcess = await this.#spawnInstance(spawnOptions);
+      }
+      const waitMs = this.#heartbeatWaitMs ?? (this.#ownedInstance ? 90_000 : 15_000);
+      const deadline = this.#now() + waitMs;
       let beat: ReceiverHeartbeat | null = null;
       for (;;) {
         beat = this.#heartbeat();
         if (beat !== null) break;
         if (this.#now() >= deadline) {
           throw new HostUnavailableError(
-            "no A8NReceiver heartbeat within 15s — is the A8NReceiver plug-in " +
-              "installed in a running After Effects? (receiver/build.sh)",
+            this.#ownedInstance
+              ? `no A8NReceiver heartbeat within ${Math.round(waitMs / 1000)}s on the owned ` +
+                  "instance channel — the dedicated After Effects process did not " +
+                  "load the plug-in (check the plug-in install and channel dir)"
+              : "no A8NReceiver heartbeat within 15s — is the A8NReceiver plug-in " +
+                  "installed in a running After Effects? (receiver/build.sh)",
           );
         }
         await this.#sleep(200);
@@ -326,6 +400,17 @@ export class InAeReceiverTransport implements HostTransport {
       await this.#reconcileLedger();
     } catch (error) {
       this.#teardownChannel();
+      if (this.#ownedProcess !== null) {
+        try {
+          await this.#terminateInstance(this.#ownedProcess.pid, {
+            processes: this.#processes ?? (() => psProcesses()),
+          });
+        } catch {
+          // Best effort: the spawn already failed; a lingering process is
+          // reported by the caller's process census, not silently leaked.
+        }
+        this.#ownedProcess = null;
+      }
       throw error;
     }
   }
@@ -1081,6 +1166,15 @@ export class InAeReceiverTransport implements HostTransport {
   /* -------------------------------------------------------- HostTransport */
 
   ownership(): HostOwnership {
+    if (this.#ownedProcess !== null) {
+      return {
+        kind: "owned",
+        evidence:
+          "the session spawned a dedicated After Effects instance " +
+          `(pid ${this.#ownedProcess.pid}) for the receiver channel; ` +
+          "the user's own After Effects processes were never targeted",
+      };
+    }
     return {
       kind: "attached",
       evidence:
@@ -1098,17 +1192,17 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   hostPid(): number | null {
-    return null;
+    return this.#ownedProcess?.pid ?? null;
   }
 
   ownedProcess(): OwnedProcess | null {
-    return null;
+    return this.#ownedProcess;
   }
 
   attestation(): Partial<HostAttestation> {
     return {
-      pid: null,
-      ownedProcess: null,
+      pid: this.#ownedProcess?.pid ?? null,
+      ownedProcess: this.#ownedProcess,
       platform: this.#platform === "darwin" ? { os: "darwin", arch: process.arch } : null,
       executionMode: "local",
       sessionUid: typeof process.getuid === "function" ? process.getuid() : null,
@@ -1191,6 +1285,20 @@ export class InAeReceiverTransport implements HostTransport {
         lastTick = tick;
       }
       await this.#sleep(100);
+    }
+    const owned = this.#ownedProcess;
+    this.#ownedProcess = null;
+    if (owned !== null) {
+      // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
+      // SIGKILL. A graceful `app.quit` already sent by the driver leaves
+      // this an "already-gone" no-op; a quit that never landed or a
+      // wedged instance is terminated here so close never leaks an
+      // After Effects process. The outcome is evidence, not an error —
+      // "still-running" means the OS refused, which the caller's
+      // process census will show.
+      await this.#terminateInstance(owned.pid, {
+        processes: this.#processes ?? (() => psProcesses()),
+      });
     }
   }
 }
