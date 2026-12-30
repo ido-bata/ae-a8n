@@ -61,6 +61,20 @@ export type LaunchOwnedReceiverInstanceOptions = {
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/**
+ * `open` arguments for the owned instance. `-noerr` rides `--args` so it
+ * reaches the app's argv: it suppresses After Effects' startup error UI,
+ * verified on AE 26.5.3 to skip the crash-repair modal that otherwise
+ * blocks an unclean-exit relaunch before the plug-in loads (#744). The
+ * owned instance is unattended, so suppressing startup dialogs is correct.
+ */
+export function ownedInstanceOpenArgs(
+  bundle: string,
+  env: readonly string[],
+): string[] {
+  return ["-n", "-g", "--env", ...env, bundle, "--args", "-noerr"];
+}
+
 function uidOf(_platform: NodeJS.Platform): number {
   return typeof process.getuid === "function" ? process.getuid() : -1;
 }
@@ -115,7 +129,7 @@ export async function launchOwnedReceiverInstance(
   const launchOpen =
     options.launchOpen ??
     ((b: string, e: readonly string[]) => {
-      startInSession(session, "open", ["-n", "-g", "--env", ...e, b]);
+      startInSession(session, "open", ownedInstanceOpenArgs(b, e));
     });
   launchOpen(bundle, env);
 

@@ -15,6 +15,7 @@ import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
 import type { MacSession } from "../../src/driver/runtime/mac-session.js";
 import {
   launchOwnedReceiverInstance,
+  ownedInstanceOpenArgs,
   RECEIVER_CHANNEL_ENV,
   terminateOwnedReceiverInstance,
 } from "../../src/driver/receiver/instance.js";
@@ -124,6 +125,23 @@ describe("launchOwnedReceiverInstance", () => {
     );
     expect(owned).toBeInstanceOf(Error);
     expect((owned as Error).message).toMatch(/no new After Effects process/);
+  });
+});
+
+describe("ownedInstanceOpenArgs", () => {
+  it("passes -noerr through --args after the bundle (#744)", () => {
+    const args = ownedInstanceOpenArgs("/Applications/AE.app", [
+      "AE_A8N_RECEIVER_CHANNEL=/tmp/chan",
+    ]);
+    expect(args).toEqual([
+      "-n",
+      "-g",
+      "--env",
+      "AE_A8N_RECEIVER_CHANNEL=/tmp/chan",
+      "/Applications/AE.app",
+      "--args",
+      "-noerr",
+    ]);
   });
 });
 

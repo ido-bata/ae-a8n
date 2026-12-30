@@ -48,6 +48,10 @@ import {
   terminateOwnedReceiverInstance,
 } from "./instance.js";
 import {
+  startOwnedInstanceWatchdog,
+  type OwnedWatchdog,
+} from "./owned-watchdog.js";
+import {
   defaultReceiverChannelDir,
   heartbeatMatches,
   isReceiverJobTerminal,
@@ -171,6 +175,17 @@ export type InAeReceiverTransportOptions = {
   readonly terminateInstance?: typeof terminateOwnedReceiverInstance;
   /** Heartbeat wait budget; owned cold starts get a longer default. */
   readonly heartbeatWaitMs?: number;
+  /**
+   * Orphan-reclaim watchdog for the owned instance (#744). `open -n`
+   * starts AE outside this process's children, so a detached helper
+   * watches the owner pid and reclaims the owned pid if the caller dies
+   * mid-launch or mid-session. Pass `false` to disable, or an object to
+   * tune the backstop deadline. The watchdog starts only on the real
+   * spawn path — a `spawnInstance` test seam owns its own lifecycle.
+   */
+  readonly ownedWatchdog?: false | { readonly deadlineMs?: number };
+  /** Watchdog spawn seam (tests). */
+  readonly startWatchdog?: typeof startOwnedInstanceWatchdog;
 };
 
 function aeVersionParts(version: string): number[] {
@@ -215,6 +230,11 @@ export class InAeReceiverTransport implements HostTransport {
   readonly #spawnInstance: typeof launchOwnedReceiverInstance;
   readonly #terminateInstance: typeof terminateOwnedReceiverInstance;
   readonly #heartbeatWaitMs: number | undefined;
+  readonly #ownedWatchdog: false | { readonly deadlineMs?: number } | undefined;
+  readonly #startWatchdog: typeof startOwnedInstanceWatchdog;
+  readonly #customWatchdog: boolean;
+  readonly #spawnIsDefault: boolean;
+  #watchdog: OwnedWatchdog | null = null;
   readonly #expectedInstance: string | undefined;
   readonly #expectedAeVersionParts: readonly number[] | undefined;
   readonly #pluginArtifact: string | undefined;
@@ -261,6 +281,10 @@ export class InAeReceiverTransport implements HostTransport {
     this.#spawnInstance = options.spawnInstance ?? launchOwnedReceiverInstance;
     this.#terminateInstance = options.terminateInstance ?? terminateOwnedReceiverInstance;
     this.#heartbeatWaitMs = options.heartbeatWaitMs;
+    this.#ownedWatchdog = options.ownedWatchdog;
+    this.#startWatchdog = options.startWatchdog ?? startOwnedInstanceWatchdog;
+    this.#customWatchdog = options.startWatchdog !== undefined;
+    this.#spawnIsDefault = options.spawnInstance === undefined;
     this.#expectedInstance = options.expectedInstance;
     this.#pluginArtifact = options.pluginArtifact;
     this.#expectedAeVersionParts =
@@ -359,6 +383,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#channelRoot = this.#prepared.root;
     this.#boundInstance = null;
     this.#ownedProcess = null;
+    this.#watchdog = null;
     this.#startLeaseRenewal();
 
     try {
@@ -372,6 +397,31 @@ export class InAeReceiverTransport implements HostTransport {
           ...(this.#processes === undefined ? {} : { processes: this.#processes }),
         };
         this.#ownedProcess = await this.#spawnInstance(spawnOptions);
+        // #744: the spawned instance is not our child — arm the orphan
+        // watchdog so a dead caller still gets it reclaimed. Best-effort:
+        // the close path terminates the pid regardless. With the default
+        // spawner the watchdog is armed only on the real spawn path; a
+        // `spawnInstance` test seam owns its lifecycle unless the caller
+        // also injects `startWatchdog`.
+        if (
+          this.#ownedWatchdog !== false &&
+          (this.#spawnIsDefault || this.#customWatchdog)
+        ) {
+          try {
+            this.#watchdog = this.#startWatchdog({
+              ownedPid: this.#ownedProcess.pid,
+              ownerPid: process.pid,
+              platform: this.#platform,
+              ...(this.#ownedWatchdog !== undefined &&
+              typeof this.#ownedWatchdog === "object" &&
+              this.#ownedWatchdog.deadlineMs !== undefined
+                ? { deadlineMs: this.#ownedWatchdog.deadlineMs }
+                : {}),
+            });
+          } catch {
+            this.#watchdog = null;
+          }
+        }
       }
       const waitMs = this.#heartbeatWaitMs ?? (this.#ownedInstance ? 90_000 : 15_000);
       const deadline = this.#now() + waitMs;
@@ -1199,6 +1249,11 @@ export class InAeReceiverTransport implements HostTransport {
     return this.#ownedProcess;
   }
 
+  /** The orphan-reclaim helper armed for the owned instance, if any (#744). */
+  ownedWatchdog(): OwnedWatchdog | null {
+    return this.#watchdog;
+  }
+
   attestation(): Partial<HostAttestation> {
     return {
       pid: this.#ownedProcess?.pid ?? null,
@@ -1288,6 +1343,7 @@ export class InAeReceiverTransport implements HostTransport {
     }
     const owned = this.#ownedProcess;
     this.#ownedProcess = null;
+    this.#watchdog = null;
     if (owned !== null) {
       // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
       // SIGKILL. A graceful `app.quit` already sent by the driver leaves

@@ -1061,6 +1061,84 @@ describe("InAeReceiverTransport ownedInstance", () => {
     expect(transport.ownership().kind).toBe("attached");
   });
 
+  it("arms the orphan watchdog on the real spawn path contract (#744)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const watchdogCalls: { ownedPid: number; ownerPid: number }[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+      startWatchdog: (options) => {
+        watchdogCalls.push({
+          ownedPid: options.ownedPid,
+          ownerPid: options.ownerPid,
+        });
+        return { pid: 777777 };
+      },
+    });
+    await transport.launch();
+    expect(watchdogCalls).toEqual([
+      { ownedPid: 424242, ownerPid: process.pid },
+    ]);
+    expect(transport.ownedWatchdog()?.pid).toBe(777777);
+    await transport.close();
+  });
+
+  it("does not arm the watchdog for a spawnInstance seam without startWatchdog", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+    });
+    await transport.launch();
+    expect(transport.ownedWatchdog()).toBeNull();
+    await transport.close();
+  });
+
+  it("ownedWatchdog:false disables the watchdog even with startWatchdog", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    let watchdogCalls = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      ownedWatchdog: false,
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+      startWatchdog: () => {
+        watchdogCalls++;
+        return { pid: 1 };
+      },
+    });
+    await transport.launch();
+    expect(watchdogCalls).toBe(0);
+    expect(transport.ownedWatchdog()).toBeNull();
+    await transport.close();
+  });
+
   it("keeps attached ownership semantics without ownedInstance", async () => {
     const { transport } = await heartbeatOnlyTransport(channelDir());
     expect(transport.ownership().kind).toBe("attached");

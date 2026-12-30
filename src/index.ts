@@ -798,6 +798,11 @@ export {
   type InAeReceiverTransportOptions,
 } from "./driver/receiver/transport.js";
 export {
+  startOwnedInstanceWatchdog,
+  type OwnedWatchdog,
+  type StartOwnedWatchdogOptions,
+} from "./driver/receiver/owned-watchdog.js";
+export {
   defaultReceiverChannelDir,
   readReceiverArtifactManifest,
   readReceiverHeartbeat,
