@@ -1,23 +1,65 @@
 /**
- * owned-watchdog (#744): the detached helper that reclaims an owned AE
- * instance when its owner dies. The watch loop itself runs in a spawned
- * `node` process; these tests cover the spawn contract and the
- * platform/argument surface — the loop's kill behaviour is exercised on
- * the real host.
+ * owned-watchdog (#744, #748): the detached helper that reclaims an
+ * owned AE instance when its owner dies. Spawn-contract tests cover
+ * the argument surface; the proof/identity helpers are unit-tested
+ * against injected censuses — the watch loop's kill behaviour is
+ * exercised on the real host.
  */
-import { describe, expect, it } from "vitest";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ChildProcess } from "node:child_process";
 
 import {
+  recordOwnedReceiverProcess,
+  resolveProvenOwned,
   startOwnedInstanceWatchdog,
+  terminateProvenOwned,
+  type OwnedProcessProof,
   type StartOwnedWatchdogOptions,
 } from "../../src/driver/receiver/owned-watchdog.js";
+import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
+
+const AE_EXE =
+  "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects";
+
+const dirs: string[] = [];
+function channelDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "rx-watchdog-"));
+  dirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
 
 const base: StartOwnedWatchdogOptions = {
-  ownedPid: 4242,
+  channelDir: "/tmp/rx-channel",
   ownerPid: 1111,
+  ownerStartedAtMs: 1_000,
   platform: "darwin",
 };
+
+function proc(pid: number, startedAt: number, executable = AE_EXE): HostProcess {
+  return { pid, startedAt, executable };
+}
+
+function writeHeartbeat(root: string, pid: number): void {
+  writeFileSync(
+    join(root, "state.json"),
+    JSON.stringify({
+      v: 1,
+      kind: "in-ae-receiver",
+      protocol: 1,
+      instance: "rinst0001",
+      channel: "chan-abc123",
+      lastTick: Date.now(),
+      pid,
+    }),
+  );
+  chmodSync(join(root, "state.json"), 0o600);
+}
 
 describe("startOwnedInstanceWatchdog", () => {
   it("does nothing off macOS", () => {
@@ -34,7 +76,7 @@ describe("startOwnedInstanceWatchdog", () => {
     expect(result.pid).toBeUndefined();
   });
 
-  it("spawns the detached helper with owned/owner/deadline args", () => {
+  it("spawns the detached helper with channel/owner/deadline args", () => {
     const calls: { script: string; args: readonly string[] }[] = [];
     const now = 1_000_000;
     const result = startOwnedInstanceWatchdog({
@@ -51,9 +93,10 @@ describe("startOwnedInstanceWatchdog", () => {
     const { script, args } = calls[0]!;
     expect(script).toMatch(/owned-watchdog\.(js|ts)$/);
     expect(args[0]).toBe("--watchdog");
-    expect(args[1]).toBe("4242"); // owned pid
+    expect(args[1]).toBe("/tmp/rx-channel"); // channel dir
     expect(args[2]).toBe("1111"); // owner pid
-    expect(args[3]).toBe(String(now + 60_000)); // deadline epoch
+    expect(args[3]).toBe("1000"); // owner start time
+    expect(args[4]).toBe(String(now + 60_000)); // deadline epoch
   });
 
   it("reports pid undefined when the spawn throws", () => {
@@ -77,6 +120,118 @@ describe("startOwnedInstanceWatchdog", () => {
         return undefined;
       },
     });
-    expect(Number(calls[0]!.args[3]) - now).toBe(6 * 60 * 60 * 1000);
+    expect(Number(calls[0]!.args[4]) - now).toBe(6 * 60 * 60 * 1000);
+  });
+});
+
+describe("recordOwnedReceiverProcess + resolveProvenOwned", () => {
+  it("proves the recorded pid while pid+start+exe all match", () => {
+    const dir = channelDir();
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: AE_EXE,
+    };
+    recordOwnedReceiverProcess(dir, proof);
+    expect(
+      resolveProvenOwned(dir, [proc(4242, 10_500), proc(1111, 1_000, "/usr/bin/true")]),
+    ).toEqual({ status: "live", proof });
+  });
+
+  it("reports gone when the recorded pid was recycled (start time differs)", () => {
+    const dir = channelDir();
+    recordOwnedReceiverProcess(dir, {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: AE_EXE,
+    });
+    // Same pid, same executable, different start → a different process.
+    expect(
+      resolveProvenOwned(dir, [proc(4242, 99_000)]),
+    ).toEqual({ status: "gone" });
+    // Same pid, right start, different executable → also gone.
+    expect(
+      resolveProvenOwned(dir, [proc(4242, 10_000, "/usr/bin/other")]),
+    ).toEqual({ status: "gone" });
+  });
+
+  it("falls back to the heartbeat pid proof when owned.json is absent", () => {
+    const dir = channelDir();
+    writeHeartbeat(dir, 5555);
+    const proven = resolveProvenOwned(dir, [proc(5555, 20_000)]);
+    expect(proven.status).toBe("live");
+    if (proven.status === "live") {
+      expect(proven.proof.pid).toBe(5555);
+      expect(proven.proof.startedAt).toBe(20_000);
+    }
+  });
+
+  it("reports none with no proof files at all", () => {
+    const dir = channelDir();
+    expect(resolveProvenOwned(dir, [proc(4242, 10_000)])).toEqual({
+      status: "none",
+    });
+  });
+});
+
+describe("terminateProvenOwned", () => {
+  it("SIGTERMs a verified identity and reports terminated", () => {
+    const signals: [number, string][] = [];
+    let alive = true;
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: AE_EXE,
+    };
+    const outcome = terminateProvenOwned(proof, {
+      processes: () => (alive ? [proc(4242, 10_000)] : []),
+      signal: (pid, sig) => {
+        signals.push([pid, sig]);
+        alive = false;
+      },
+      sleepSync: () => {},
+      now: () => 0,
+    });
+    expect(outcome).toBe("terminated");
+    expect(signals).toEqual([[4242, "SIGTERM"]]);
+  });
+
+  it("never signals a pid whose identity changed before SIGKILL", () => {
+    const signals: [number, string][] = [];
+    // The process ignores SIGTERM; mid-grace the pid is recycled.
+    let census = [proc(4242, 10_000)];
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: AE_EXE,
+    };
+    let tick = 0;
+    const outcome = terminateProvenOwned(proof, {
+      processes: () => census,
+      signal: (pid, sig) => {
+        signals.push([pid, sig]);
+        if (sig === "SIGTERM") census = [proc(4242, 77_000, "/usr/bin/other")];
+      },
+      sleepSync: () => {},
+      now: () => {
+        tick += 9_000;
+        return tick;
+      },
+    });
+    expect(outcome).toBe("terminated");
+    expect(signals).toEqual([[4242, "SIGTERM"]]);
+  });
+
+  it("reports already-gone without signalling when identity does not match", () => {
+    const signals: [number, string][] = [];
+    const outcome = terminateProvenOwned(
+      { pid: 4242, startedAt: 10_000, executable: AE_EXE },
+      {
+        processes: () => [proc(4242, 55_000)],
+        signal: (pid, sig) => signals.push([pid, sig]),
+      },
+    );
+    expect(outcome).toBe("already-gone");
+    expect(signals).toEqual([]);
   });
 });

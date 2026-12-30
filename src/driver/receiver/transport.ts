@@ -49,6 +49,7 @@ import {
   terminateOwnedReceiverInstance,
 } from "./instance.js";
 import {
+  recordOwnedReceiverProcess,
   startOwnedInstanceWatchdog,
   type OwnedWatchdog,
 } from "./owned-watchdog.js";
@@ -390,36 +391,23 @@ export class InAeReceiverTransport implements HostTransport {
 
     try {
       if (this.#ownedInstance) {
-        const spawnOptions = {
-          channelDir: this.#prepared.root,
-          ...(this.#aeInstallDir === undefined ? {} : { installDir: this.#aeInstallDir }),
-          ...(this.#guiSession === undefined
-            ? {}
-            : { session: this.#guiSession() }),
-          ...(this.#processes === undefined ? {} : { processes: this.#processes }),
-        };
-        this.#ownedProcess = await this.#spawnInstance(spawnOptions);
-        // #746: bind the channel to the spawned process BEFORE the
-        // heartbeat wait — until this write lands, channel.json names
-        // no target and the plug-in contract is inert.
-        bindReceiverChannelTarget(this.#requirePrepared(), {
-          pid: this.#ownedProcess.pid,
-          startedAt: this.#ownedProcess.startedAt,
-        });
-        // #744: the spawned instance is not our child — arm the orphan
-        // watchdog so a dead caller still gets it reclaimed. Best-effort:
-        // the close path terminates the pid regardless. With the default
-        // spawner the watchdog is armed only on the real spawn path; a
-        // `spawnInstance` test seam owns its lifecycle unless the caller
-        // also injects `startWatchdog`.
+        // #748: arm the orphan watchdog BEFORE the spawn so a caller
+        // that dies inside the spawn→attribute window still leaves a
+        // reclaimer behind. The watchdog proves the owned pid from the
+        // private channel root (owned.json / heartbeat pid), never
+        // from a bare census diff.
         if (
           this.#ownedWatchdog !== false &&
           (this.#spawnIsDefault || this.#customWatchdog)
         ) {
           try {
+            const census = this.#processes ?? (() => psProcesses());
+            const ownerStartedAt =
+              census().find((p) => p.pid === process.pid)?.startedAt ?? 0;
             this.#watchdog = this.#startWatchdog({
-              ownedPid: this.#ownedProcess.pid,
+              channelDir: this.#prepared.root,
               ownerPid: process.pid,
+              ownerStartedAtMs: ownerStartedAt,
               platform: this.#platform,
               ...(this.#ownedWatchdog !== undefined &&
               typeof this.#ownedWatchdog === "object" &&
@@ -431,6 +419,35 @@ export class InAeReceiverTransport implements HostTransport {
             this.#watchdog = null;
           }
         }
+        const spawnOptions = {
+          channelDir: this.#prepared.root,
+          ...(this.#aeInstallDir === undefined ? {} : { installDir: this.#aeInstallDir }),
+          ...(this.#guiSession === undefined
+            ? {}
+            : { session: this.#guiSession() }),
+          ...(this.#processes === undefined ? {} : { processes: this.#processes }),
+        };
+        this.#ownedProcess = await this.#spawnInstance(spawnOptions);
+        // #748: publish the attributed identity into the private
+        // channel root so the watchdog can prove — and only prove —
+        // this pid. Best-effort: the heartbeat pid is the fallback
+        // proof once the plug-in loads.
+        try {
+          recordOwnedReceiverProcess(this.#prepared.root, {
+            pid: this.#ownedProcess.pid,
+            startedAt: this.#ownedProcess.startedAt,
+            executable: this.#ownedProcess.executable,
+          });
+        } catch {
+          /* proof is best-effort; heartbeat pid remains */
+        }
+        // #746: bind the channel to the spawned process BEFORE the
+        // heartbeat wait — until this write lands, channel.json names
+        // no target and the plug-in contract is inert.
+        bindReceiverChannelTarget(this.#requirePrepared(), {
+          pid: this.#ownedProcess.pid,
+          startedAt: this.#ownedProcess.startedAt,
+        });
       } else {
         // #746: the attached route binds the channel to the ONE After
         // Effects process the census proves is running this install.
@@ -501,6 +518,10 @@ export class InAeReceiverTransport implements HostTransport {
         try {
           await this.#terminateInstance(this.#ownedProcess.pid, {
             processes: this.#processes ?? (() => psProcesses()),
+            expected: {
+              startedAt: this.#ownedProcess.startedAt,
+              executable: this.#ownedProcess.executable,
+            },
           });
         } catch {
           // Best effort: the spawn already failed; a lingering process is
@@ -1401,6 +1422,10 @@ export class InAeReceiverTransport implements HostTransport {
       // process census will show.
       await this.#terminateInstance(owned.pid, {
         processes: this.#processes ?? (() => psProcesses()),
+        expected: {
+          startedAt: owned.startedAt,
+          executable: owned.executable,
+        },
       });
     }
   }

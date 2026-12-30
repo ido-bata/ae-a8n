@@ -1068,7 +1068,11 @@ describe("InAeReceiverTransport ownedInstance", () => {
     beatTimer.unref?.();
     timers.push(beatTimer);
 
-    const watchdogCalls: { ownedPid: number; ownerPid: number }[] = [];
+    const watchdogCalls: {
+      channelDir: string;
+      ownerPid: number;
+      ownerStartedAtMs: number | undefined;
+    }[] = [];
     const transport = new InAeReceiverTransport({
       ownedInstance: true,
       channelDir: dir,
@@ -1078,18 +1082,83 @@ describe("InAeReceiverTransport ownedInstance", () => {
         Promise.resolve({ pid, outcome: "terminated" as const }),
       startWatchdog: (options) => {
         watchdogCalls.push({
-          ownedPid: options.ownedPid,
+          channelDir: options.channelDir,
           ownerPid: options.ownerPid,
+          ownerStartedAtMs: options.ownerStartedAtMs,
         });
         return { pid: 777777 };
       },
     });
     await transport.launch();
-    expect(watchdogCalls).toEqual([
-      { ownedPid: 424242, ownerPid: process.pid },
-    ]);
+    // #748: the watchdog is armed BEFORE the spawn, bound to the
+    // private channel root and this process as owner.
+    expect(watchdogCalls).toHaveLength(1);
+    expect(watchdogCalls[0]!.channelDir).toBe(dir);
+    expect(watchdogCalls[0]!.ownerPid).toBe(process.pid);
     expect(transport.ownedWatchdog()?.pid).toBe(777777);
     await transport.close();
+  });
+
+  it("publishes the attributed owned process for the watchdog (#748)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+      startWatchdog: () => ({ pid: 1 }),
+    });
+    await transport.launch();
+    const proof = JSON.parse(
+      readFileSync(join(dir, "owned.json"), "utf-8"),
+    ) as Record<string, unknown>;
+    expect(proof).toMatchObject({
+      v: 1,
+      pid: ownedProcess.pid,
+      startedAt: ownedProcess.startedAt,
+      executable: ownedProcess.executable,
+    });
+    await transport.close();
+  });
+
+  it("passes the owned identity to terminateInstance (#748)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const termOptions: {
+      expected?: { startedAt?: number; executable?: string };
+    }[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (_pid, options) => {
+        termOptions.push(options ?? {});
+        return Promise.resolve({
+          pid: ownedProcess.pid,
+          outcome: "terminated" as const,
+        });
+      },
+      startWatchdog: () => ({ pid: 1 }),
+    });
+    await transport.launch();
+    await transport.close();
+    expect(termOptions).toHaveLength(1);
+    expect(termOptions[0]!.expected).toEqual({
+      startedAt: ownedProcess.startedAt,
+      executable: ownedProcess.executable,
+    });
   });
 
   it("does not arm the watchdog for a spawnInstance seam without startWatchdog", async () => {

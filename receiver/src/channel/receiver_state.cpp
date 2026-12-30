@@ -340,8 +340,8 @@ static void WriteHeartbeat(struct AEGP_UtilitySuite6* utilP, long plugin_id)
         o += (size_t)snprintf(doc + o, sizeof(doc) - o,
             ",\"buildSha256\":\"%s\"", build_sha);
     o += (size_t)snprintf(doc + o, sizeof(doc) - o,
-        ",\"activatedAt\":%lld,\"lastTick\":%lld,\"pollMs\":%d}",
-        s_activated_ms, now, 100);
+        ",\"pid\":%ld,\"activatedAt\":%lld,\"lastTick\":%lld,\"pollMs\":%d}",
+        (long)getpid(), s_activated_ms, now, 100);
     doc[sizeof(doc) - 1] = '\0';
 
     RxJoinPath(path, sizeof(path), s_root, "state.json");
