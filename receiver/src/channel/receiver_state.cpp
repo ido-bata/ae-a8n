@@ -12,7 +12,7 @@
 #include <unistd.h>
 
 #include <limits.h>
-#include <mach-o/dyld.h>
+#include <dlfcn.h>
 
 #include "build_identity.h"
 #include "channel/receiver_sha256.h"
@@ -40,24 +40,31 @@ static int s_misc_logged = 0;
 static char s_build_sha[65];
 static int s_build_sha_tried = 0;
 
-/* SHA-256 of this executable, computed once. The Node side compares
-   it against the artifact manifest build.sh emitted — mutual
+/* SHA-256 of this plug-in's executable, computed once. The Node side
+   compares it against the artifact manifest build.sh emitted — mutual
    attestation that the answering plug-in is the artifact the driver
    expects (#729). All-zero output means the hash failed (the helper
-   zero-fills on I/O error) and the field is omitted. */
+   zero-fills on I/O error) and the field is omitted.
+
+   The path comes from dladdr() on this function's own address, NOT
+   _NSGetExecutablePath(): inside a dlopen'd bundle the latter names
+   the host process's main executable (After Effects itself), which
+   made the digest attest the wrong binary (#737). dli_fname is the
+   Mach-O image this code was loaded from — the plug-in's
+   Contents/MacOS executable. */
 static const char* SelfBuildSha256(void)
 {
-    char exe[PATH_MAX];
+    Dl_info info;
     char resolved[PATH_MAX];
-    uint32_t size = (uint32_t)sizeof(exe);
     size_t i;
     int nonzero = 0;
 
     if (s_build_sha_tried) return s_build_sha[0] ? s_build_sha : NULL;
     s_build_sha_tried = 1;
     s_build_sha[0] = '\0';
-    if (_NSGetExecutablePath(exe, &size) != 0) return NULL;
-    if (!realpath(exe, resolved)) return NULL;
+    memset(&info, 0, sizeof(info));
+    if (dladdr((const void*)&SelfBuildSha256, &info) == 0) return NULL;
+    if (!info.dli_fname || !realpath(info.dli_fname, resolved)) return NULL;
     ReceiverSha256FileHex(resolved, s_build_sha);
     for (i = 0; i < 64; i++)
     {
