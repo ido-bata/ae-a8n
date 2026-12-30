@@ -62,17 +62,35 @@ export type LaunchOwnedReceiverInstanceOptions = {
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * `open` arguments for the owned instance. `-noerr` rides `--args` so it
- * reaches the app's argv: it suppresses After Effects' startup error UI,
- * verified on AE 26.5.3 to skip the crash-repair modal that otherwise
- * blocks an unclean-exit relaunch before the plug-in loads (#744). The
- * owned instance is unattended, so suppressing startup dialogs is correct.
+ * `open` arguments for the owned instance. Two startup suppressions ride
+ * `--args` so they reach the app's argv (#744, verified on AE 26.5.3):
+ *
+ * - `-noerr` suppresses After Effects' own startup error UI — the
+ *   crash-repair modal that otherwise blocks an unclean-exit relaunch
+ *   before the plug-in loads.
+ * - `-ApplePersistenceIgnoreState YES` is an NSUserDefaults argument-domain
+ *   key that disables macOS state restoration — without it, a crashed
+ *   instance's next launch raises the AppKit "reopen windows?" Resume
+ *   dialog, which `-noerr` does not cover.
+ *
+ * The owned instance is unattended and always starts a fresh untitled
+ * project, so neither suppression loses anything the caller needs.
  */
 export function ownedInstanceOpenArgs(
   bundle: string,
   env: readonly string[],
 ): string[] {
-  return ["-n", "-g", "--env", ...env, bundle, "--args", "-noerr"];
+  return [
+    "-n",
+    "-g",
+    "--env",
+    ...env,
+    bundle,
+    "--args",
+    "-noerr",
+    "-ApplePersistenceIgnoreState",
+    "YES",
+  ];
 }
 
 function uidOf(_platform: NodeJS.Platform): number {

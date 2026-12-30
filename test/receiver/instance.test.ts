@@ -129,7 +129,7 @@ describe("launchOwnedReceiverInstance", () => {
 });
 
 describe("ownedInstanceOpenArgs", () => {
-  it("passes -noerr through --args after the bundle (#744)", () => {
+  it("passes startup suppressions through --args after the bundle (#744)", () => {
     const args = ownedInstanceOpenArgs("/Applications/AE.app", [
       "AE_A8N_RECEIVER_CHANNEL=/tmp/chan",
     ]);
@@ -141,6 +141,8 @@ describe("ownedInstanceOpenArgs", () => {
       "/Applications/AE.app",
       "--args",
       "-noerr",
+      "-ApplePersistenceIgnoreState",
+      "YES",
     ]);
   });
 });
