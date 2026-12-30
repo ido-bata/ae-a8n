@@ -49,6 +49,7 @@ import { HostUnavailableError } from "../../src/driver/core.js";
 import { AeDriver } from "../../src/driver/core.js";
 import { ScriptNotSentError } from "../../src/driver/transport.js";
 import { InAeReceiverTransport } from "../../src/driver/receiver/transport.js";
+import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
 import {
   defaultReceiverChannelDir,
   prepareReceiverChannel,
@@ -110,6 +111,8 @@ function writeJson(path: string, value: unknown): void {
 
 type FakeReceiver = {
   readonly instance: string;
+  /** The host pid the plug-in reports in its heartbeat (#748/#750). */
+  readonly pid: number;
   readonly app: FakeApplication;
   /** One heartbeat, exactly as receiver_state.cpp emits it. */
   beat(
@@ -151,7 +154,12 @@ function testArtifactManifest(overrides: Record<string, unknown> = {}): Record<s
  * state record first, job file second — then runs the claimed script
  * through the ES3 runtime, as `AEGP_ExecuteScript` would.
  */
-function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
+function startFakeReceiver(
+  root: string,
+  instance = "rfake0001",
+  pid = 424242,
+  options?: { readonly omitHeartbeatPid?: boolean },
+): FakeReceiver {
   const app = new FakeApplication();
   app.version = "26.5.0";
   if (app.project.numItems === 0) {
@@ -174,6 +182,7 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
 
   const receiver: FakeReceiver = {
     instance,
+    pid,
     app,
     beat(aeVersion = "26.5", plugin) {
       const m = meta();
@@ -200,6 +209,7 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
         activatedAt: Date.now(),
         lastTick: Date.now(),
         pollMs: 100,
+        ...(options?.omitHeartbeatPid === true ? {} : { pid: receiver.pid }),
       });
     },
     pump(execute = true) {
@@ -881,14 +891,24 @@ describe("quarantine and requalification (#730)", () => {
 describe("unresolved-job ledger and closure verdict (#740)", () => {
   const fastGrace = { expiryGraceMs: 0, inFlightDropGraceMs: 40 };
 
-  it("keeps an unproven job in the ledger across caller exit and refuses re-entry until generation loss", async () => {
+  it("keeps an unproven job in the ledger across caller exit and refuses re-entry until the owner process is gone", async () => {
     const dir = channelDir();
     const session = sessionRoot();
-    const receiver = startFakeReceiver(dir);
+    const OWNER_PID = 424242;
+    const OWNER_START = 1_700_000_000_000;
+    // The fake census the reconciler consults: the owning AE process
+    // is "alive" until the test removes it — heartbeat presence alone
+    // never proves process death (#750).
+    let census: HostProcess[] = [
+      { pid: OWNER_PID, startedAt: OWNER_START, executable: "/fake/AE" },
+    ];
+    const processes = () => census;
+    const receiver = startFakeReceiver(dir, "rfake0001", OWNER_PID);
     const beatTimer = runFakeReceiver(receiver);
     const t1 = new InAeReceiverTransport({
       channelDir: dir,
       platform: "darwin",
+      processes,
       ...fastGrace,
     });
     await t1.launch();
@@ -904,22 +924,112 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
     // The ledger entry survives the transport: closure evidence says
     // the work is unresolved, not clean.
     expect(t1.closureVerdict()).toMatchObject({ kind: "unresolved" });
+    // The old receiver's heartbeat stops (its plug-in is inert), but
+    // its AE process is still alive in the census.
+    clearInterval(beatTimer);
 
-    // The same generation still answers on the rotated channel → the
-    // next launch refuses re-entry rather than risk overlap.
-    const t2 = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
+    // The owner process still lives → re-entry is refused even though
+    // the next launch would bind a different receiver instance.
+    const receiver2 = startFakeReceiver(dir, "rinstance-b", 555555);
+    runFakeReceiver(receiver2);
+    const t2 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      processes,
+    });
     await expect(t2.launch()).rejects.toThrow(/unresolved job/);
 
-    // Generation loss is the only release: the owning instance is
-    // gone and a new one answers.
-    clearInterval(beatTimer);
-    const receiver2 = startFakeReceiver(dir, "rinstance-b");
-    runFakeReceiver(receiver2);
-    const t3 = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
+    // Only proven owner-process loss releases the entry.
+    census = [];
+    const t3 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      processes,
+    });
     await expect(t3.launch()).resolves.toBeUndefined();
     expect(t3.boundInstance()).toBe("rinstance-b");
     expect(t3.closureVerdict()).toEqual({ kind: "clean" });
     await t3.disconnect();
+  });
+
+  it("resolves an entry whose owner pid was recycled (start time differs)", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const OWNER_PID = 424242;
+    const OWNER_START = 1_700_000_000_000;
+    let census: HostProcess[] = [
+      { pid: OWNER_PID, startedAt: OWNER_START, executable: "/fake/AE" },
+    ];
+    const processes = () => census;
+    const receiver = startFakeReceiver(dir, "rfake0001", OWNER_PID);
+    const beatTimer = runFakeReceiver(receiver);
+    const t1 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      processes,
+      ...fastGrace,
+    });
+    await t1.launch();
+    const p = createEntryLayout(session, "ledger-recycle");
+    writeRequestFile(p, "ledger-recycle");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await t1.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+    await t1.disconnect();
+    expect(t1.closureVerdict()).toMatchObject({ kind: "unresolved" });
+    clearInterval(beatTimer);
+
+    // Same pid, different start time → the original owner is gone and
+    // the pid now belongs to an unrelated process.
+    census = [
+      { pid: OWNER_PID, startedAt: OWNER_START + 60_000, executable: "/other/proc" },
+    ];
+    const receiver2 = startFakeReceiver(dir, "rinstance-b", 555555);
+    runFakeReceiver(receiver2);
+    const t2 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      processes,
+    });
+    await expect(t2.launch()).resolves.toBeUndefined();
+    await t2.disconnect();
+  });
+
+  it("never resolves an unbound ledger entry by generation loss (#750)", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    // A plug-in too old to report `pid` in its heartbeat: the ledger
+    // entry carries no owner binding, so no census evidence can ever
+    // prove its generation ended — re-entry stays refused.
+    const receiver = startFakeReceiver(dir, "rfake0001", 424242, {
+      omitHeartbeatPid: true,
+    });
+    const beatTimer = runFakeReceiver(receiver);
+    const t1 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      ...fastGrace,
+    });
+    await t1.launch();
+    const p = createEntryLayout(session, "ledger-nopid");
+    writeRequestFile(p, "ledger-nopid");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await t1.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+    await t1.disconnect();
+    expect(t1.closureVerdict()).toMatchObject({ kind: "unresolved" });
+
+    // Even with every process gone from the census, the unbound entry
+    // cannot be proven resolved.
+    const receiver2 = startFakeReceiver(dir, "rinstance-b", 555555);
+    runFakeReceiver(receiver2);
+    const t2 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      processes: () => [],
+    });
+    await expect(t2.launch()).rejects.toThrow(/unresolved job/);
+    clearInterval(beatTimer);
   });
 
   it("releases the ledger entry on a channel-bound terminal record", async () => {

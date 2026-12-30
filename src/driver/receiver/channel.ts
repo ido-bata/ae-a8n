@@ -484,6 +484,16 @@ export type ReceiverLedgerEntry = {
   readonly phase: ReceiverLedgerPhase;
   readonly recordedAt: number;
   readonly resultPath?: string;
+  /**
+   * The After Effects process that owned this job (#750): pid plus
+   * process start time. Generation-loss resolution is bound to this
+   * identity — a heartbeat that merely names a different instance is
+   * not proof the owning process ended. Absent on entries written
+   * before #750 or by a plug-in too old to report `pid`; such entries
+   * can never be resolved by generation loss (fail closed).
+   */
+  readonly ownerPid?: number;
+  readonly ownerStartedAt?: number;
 };
 
 export type ReceiverLedger = {
@@ -522,7 +532,14 @@ export function readReceiverLedger(root: string): ReceiverLedger {
       typeof e.instance !== "string" ||
       typeof e.phase !== "string" ||
       !LEDGER_PHASES.includes(e.phase) ||
-      typeof e.recordedAt !== "number"
+      typeof e.recordedAt !== "number" ||
+      (e.ownerPid !== undefined &&
+        (typeof e.ownerPid !== "number" ||
+          !Number.isInteger(e.ownerPid) ||
+          e.ownerPid <= 0)) ||
+      (e.ownerStartedAt !== undefined &&
+        (typeof e.ownerStartedAt !== "number" ||
+          !Number.isFinite(e.ownerStartedAt)))
     ) {
       throw new HostUnavailableError(`invalid receiver job ledger entry at ${path}`);
     }
@@ -534,6 +551,10 @@ export function readReceiverLedger(root: string): ReceiverLedger {
       phase: e.phase as ReceiverLedgerPhase,
       recordedAt: e.recordedAt,
       ...(typeof e.resultPath === "string" ? { resultPath: e.resultPath } : {}),
+      ...(typeof e.ownerPid === "number" ? { ownerPid: e.ownerPid } : {}),
+      ...(typeof e.ownerStartedAt === "number"
+        ? { ownerStartedAt: e.ownerStartedAt }
+        : {}),
     });
   }
   return { v: RECEIVER_CHANNEL_VERSION, entries };
