@@ -216,25 +216,35 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
           id: string;
           channel: string;
           token: string;
+          instance?: string;
           expiresAt: number;
           script: string;
           resultPath: string;
         };
-        const refuse = (state: string) => {
-          writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state, at: Date.now() });
+        const refuse = (state: string, reason?: string) => {
+          writeJson(join(outbox, `${id}.state.json`), {
+            v: 1, id, channel: m.channel, state, at: Date.now(),
+            ...(reason === undefined ? {} : { reason }),
+          });
           rmSync(jobPath, { force: true });
           handled++;
         };
-        // The plug-in's own gates: credentials, then expiry.
+        // The plug-in's own gates: credentials, generation, then expiry.
         if (job.channel !== m.channel || job.token !== m.token || job.id !== id) {
-          refuse("refused");
+          refuse("refused", "channel-mismatch");
+          continue;
+        }
+        if (job.instance !== undefined && job.instance !== receiver.instance) {
+          refuse("refused", "instance-mismatch");
           continue;
         }
         if (job.expiresAt <= Date.now()) {
           refuse("expired");
           continue;
         }
-        writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state: "claimed", at: Date.now() });
+        writeJson(join(outbox, `${id}.state.json`), {
+          v: 1, id, channel: m.channel, state: "claimed", at: Date.now(),
+        });
         rmSync(jobPath, { force: true });
         if (!execute) {
           // Claimed but never finished — the wedged-script stand-in
@@ -250,7 +260,9 @@ function startFakeReceiver(root: string, instance = "rfake0001"): FakeReceiver {
         const entryPath = join(tmpDir("a8n-rx-entry-"), `job-${scriptSeq}.jsx`);
         writeFileSync(entryPath, job.script, "utf-8");
         runHostScript(entryPath, createFakeGlobals(app), { engineGlobal });
-        writeJson(join(outbox, `${id}.state.json`), { v: 1, id, state: "done", at: Date.now() });
+        writeJson(join(outbox, `${id}.state.json`), {
+          v: 1, id, channel: m.channel, state: "done", at: Date.now(),
+        });
         handled++;
       }
       return handled;
@@ -526,6 +538,9 @@ describe("InAeReceiverTransport", () => {
       createHash("sha256").update("entry-script-body", "utf-8").digest("hex"),
     );
     expect(job.resultPath).toBe(paths.resultPath);
+    // The job is bound to the answering generation (#740): a plug-in
+    // in any other After Effects refuses it.
+    expect(job.instance).toBe("rfake0001");
     expect(typeof job.expiresAt).toBe("number");
     expect(job.expiresAt as number).toBeGreaterThan(Date.now());
     if (process.platform !== "win32") {
@@ -552,10 +567,13 @@ describe("InAeReceiverTransport", () => {
       transport.invoke(p2.entryPath, { deadline: performance.now() + 30_000 }),
     ).rejects.toThrow(/already has request inflight-1 in flight/);
 
-    // Once the plug-in reaches a terminal verdict the in-flight guard
-    // clears (its pump polls every 100 ms) and the next request publishes.
+    // Once the plug-in reaches a channel-bound terminal verdict the
+    // in-flight guard clears (its pump polls every 100 ms) and the
+    // next request publishes.
     writeJson(join(dir, "outbox", "inflight-1.state.json"), {
-      v: 1, id: "inflight-1", state: "done", at: Date.now(),
+      v: 1, id: "inflight-1",
+      channel: readReceiverChannelMeta(dir)?.channel,
+      state: "done", at: Date.now(),
     });
     await sleep(300);
     await transport.invoke(p2.entryPath, { deadline: performance.now() + 30_000 });
@@ -780,7 +798,7 @@ describe("quarantine and requalification (#730)", () => {
     ).rejects.toThrow(/quarantined/);
   });
 
-  it("clears quarantine when the late result arrives", async () => {
+  it("clears quarantine only on a channel-bound terminal record", async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { transport, receiver } = await wedgedSetup(dir);
@@ -788,8 +806,35 @@ describe("quarantine and requalification (#730)", () => {
     expect(receiver.pump(false)).toBe(1);
     await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
 
-    // The script finished late: its result file is the recovery proof.
+    // A bare result file is NOT recovery proof (#740): the plug-in
+    // writes the terminal record after the script AND envelope are
+    // done, and only that record binds the verdict to this channel.
     writeJson(p.resultPath, { v: 1, id: "wedge-late", ok: true });
+    await sleep(300);
+    expect(transport.quarantine()).not.toBeNull();
+
+    // A terminal record WITHOUT the channel binding is not proof either.
+    writeJson(join(dir, "outbox", "wedge-late.state.json"), {
+      v: 1, id: "wedge-late", state: "done", at: Date.now(),
+    });
+    await sleep(300);
+    expect(transport.quarantine()).not.toBeNull();
+
+    // An unknown state string is not a terminal verdict.
+    writeJson(join(dir, "outbox", "wedge-late.state.json"), {
+      v: 1, id: "wedge-late",
+      channel: readReceiverChannelMeta(dir)?.channel,
+      state: "finished-ish", at: Date.now(),
+    });
+    await sleep(300);
+    expect(transport.quarantine()).not.toBeNull();
+
+    // The channel-bound terminal record is the recovery proof.
+    writeJson(join(dir, "outbox", "wedge-late.state.json"), {
+      v: 1, id: "wedge-late",
+      channel: readReceiverChannelMeta(dir)?.channel,
+      state: "done", at: Date.now(),
+    });
     await waitFor(() => transport.quarantine() === null, "late recovery", 5_000);
 
     const p2 = await publishJob(transport, session, "after-late");
@@ -829,5 +874,110 @@ describe("quarantine and requalification (#730)", () => {
     };
     expect(result.ok).toBe(true);
     expect(result.result?.version).toBe("26.5.0");
+  });
+});
+
+describe("unresolved-job ledger and closure verdict (#740)", () => {
+  const fastGrace = { expiryGraceMs: 0, inFlightDropGraceMs: 40 };
+
+  it("keeps an unproven job in the ledger across caller exit and refuses re-entry until generation loss", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = runFakeReceiver(receiver);
+    const t1 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      ...fastGrace,
+    });
+    await t1.launch();
+    const p = createEntryLayout(session, "ledger-wedge");
+    writeRequestFile(p, "ledger-wedge");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await t1.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    // Claimed on the plug-in side, never executed: host-side completion
+    // is unproven when the caller goes away.
+    expect(receiver.pump(false)).toBe(1);
+    await t1.disconnect();
+
+    // The ledger entry survives the transport: closure evidence says
+    // the work is unresolved, not clean.
+    expect(t1.closureVerdict()).toMatchObject({ kind: "unresolved" });
+
+    // The same generation still answers on the rotated channel → the
+    // next launch refuses re-entry rather than risk overlap.
+    const t2 = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
+    await expect(t2.launch()).rejects.toThrow(/unresolved job/);
+
+    // Generation loss is the only release: the owning instance is
+    // gone and a new one answers.
+    clearInterval(beatTimer);
+    const receiver2 = startFakeReceiver(dir, "rinstance-b");
+    runFakeReceiver(receiver2);
+    const t3 = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
+    await expect(t3.launch()).resolves.toBeUndefined();
+    expect(t3.boundInstance()).toBe("rinstance-b");
+    expect(t3.closureVerdict()).toEqual({ kind: "clean" });
+    await t3.disconnect();
+  });
+
+  it("releases the ledger entry on a channel-bound terminal record", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = runFakeReceiver(receiver);
+    const t1 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      ...fastGrace,
+    });
+    await t1.launch();
+    const p = createEntryLayout(session, "ledger-done");
+    writeRequestFile(p, "ledger-done");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await t1.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump()).toBe(1);
+    await waitFor(
+      () => t1.closureVerdict().kind === "clean",
+      "ledger entry cleared",
+    );
+    await t1.disconnect();
+
+    // Nothing unresolved: the next launch binds immediately.
+    const t2 = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
+    await expect(t2.launch()).resolves.toBeUndefined();
+    await t2.disconnect();
+    clearInterval(beatTimer);
+  });
+
+  it("reports in-flight and quarantined verdicts", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      ...fastGrace,
+    });
+    await transport.launch();
+    expect(transport.closureVerdict()).toEqual({ kind: "clean" });
+
+    const p = createEntryLayout(session, "cv-1");
+    writeRequestFile(p, "cv-1");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(transport.closureVerdict()).toEqual({ kind: "in-flight", id: "cv-1" });
+
+    // Claimed but never finished → quarantine is itself closure evidence.
+    expect(receiver.pump(false)).toBe(1);
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "quarantined",
+      id: "cv-1",
+    });
+    await transport.disconnect();
   });
 });

@@ -52,18 +52,23 @@ static void WriteState(struct AEGP_UtilitySuite6* utilP,
     char path[RX_PATH_MAX];
     char doc[RX_STATE_DOC_MAX];
     char escId[RX_REQ_ID_MAX * 2 + 8];
+    char escChannel[RX_CHANNEL_ID_MAX * 2 + 8];
     char escReason[RX_REASON_MAX * 2 + 8];
     size_t o = 0;
 
     RxJsonEscape(escId, sizeof(escId), idZ);
     escReason[0] = '\0';
     if (reasonZ && reasonZ[0]) RxJsonEscape(escReason, sizeof(escReason), reasonZ);
+    RxJsonEscape(escChannel, sizeof(escChannel), RxStateChannel());
 
     StatePath(path, sizeof(path), idZ);
     o = 0;
     o += (size_t)snprintf(doc + o, sizeof(doc) - o,
         "{\"v\":1,\"id\":\"");
     o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s", escId);
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+        "\",\"channel\":\"");
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s", escChannel);
     o += (size_t)snprintf(doc + o, sizeof(doc) - o, "\",\"state\":\"");
     o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s\"", stateZ);
     if (escReason[0])
@@ -159,6 +164,23 @@ static int ValidateJob(JVal* doc,
     {
         *refuseReason = "token-mismatch";
         return 0;
+    }
+    /* Generation binding (#740): when the job names a receiver
+       `instance`, only that generation may execute it. Jobs from an
+       older driver omit the field and stay claimable. */
+    {
+        JVal* finst = JGet(doc, "instance");
+        if (finst)
+        {
+            char instance[RX_REQ_ID_MAX + 1];
+            if (finst->kind != JK_STR ||
+                !RxJStr(doc, "instance", instance, sizeof(instance)) ||
+                strcmp(instance, RxStateInstance()) != 0)
+            {
+                *refuseReason = "instance-mismatch";
+                return 0;
+            }
+        }
     }
     if (!RxJStr(doc, "id", idOut, idCap) || strcmp(idOut, fileIdZ) != 0 ||
         !RxReqIdOk(idOut, strlen(idOut)))
