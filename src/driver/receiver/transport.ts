@@ -41,6 +41,7 @@ import {
   type PendingLaunch,
 } from "../transport.js";
 import { psProcesses, type HostProcess } from "../hosts/host-processes.js";
+import { resolveInstall } from "../hosts/install-path.js";
 import type { MacSession } from "../runtime/mac-session.js";
 import {
   launchOwnedReceiverInstance,
@@ -52,6 +53,7 @@ import {
   type OwnedWatchdog,
 } from "./owned-watchdog.js";
 import {
+  bindReceiverChannelTarget,
   defaultReceiverChannelDir,
   heartbeatMatches,
   isReceiverJobTerminal,
@@ -397,6 +399,13 @@ export class InAeReceiverTransport implements HostTransport {
           ...(this.#processes === undefined ? {} : { processes: this.#processes }),
         };
         this.#ownedProcess = await this.#spawnInstance(spawnOptions);
+        // #746: bind the channel to the spawned process BEFORE the
+        // heartbeat wait — until this write lands, channel.json names
+        // no target and the plug-in contract is inert.
+        bindReceiverChannelTarget(this.#requirePrepared(), {
+          pid: this.#ownedProcess.pid,
+          startedAt: this.#ownedProcess.startedAt,
+        });
         // #744: the spawned instance is not our child — arm the orphan
         // watchdog so a dead caller still gets it reclaimed. Best-effort:
         // the close path terminates the pid regardless. With the default
@@ -420,6 +429,44 @@ export class InAeReceiverTransport implements HostTransport {
             });
           } catch {
             this.#watchdog = null;
+          }
+        }
+      } else {
+        // #746: the attached route binds the channel to the ONE After
+        // Effects process the census proves is running this install.
+        // Zero candidates leaves the channel unbound — inert by
+        // contract, and the heartbeat wait reports the honest
+        // timeout. More than one is ambiguous: which instance the
+        // caller meant cannot be proven, so launch refuses rather
+        // than bind the wrong host. A census/install failure also
+        // leaves the channel unbound rather than guessing.
+        let candidates: readonly HostProcess[] | null = null;
+        try {
+          const install = resolveInstall(
+            this.#platform,
+            this.#aeInstallDir === undefined ? {} : { installDir: this.#aeInstallDir },
+          );
+          candidates = (this.#processes ?? psProcesses)().filter(
+            (p) => p.executable === install.executable,
+          );
+        } catch {
+          candidates = null;
+        }
+        if (candidates !== null) {
+          if (candidates.length > 1) {
+            throw new HostUnavailableError(
+              `the receiver channel needs exactly one After Effects ` +
+                `target, but the process census found ${candidates.length} ` +
+                `(pids ${candidates.map((p) => p.pid).join(", ")}) — ` +
+                "close the extra instances or use ownedInstance",
+            );
+          }
+          const only = candidates[0];
+          if (only !== undefined) {
+            bindReceiverChannelTarget(this.#requirePrepared(), {
+              pid: only.pid,
+              startedAt: only.startedAt,
+            });
           }
         }
       }

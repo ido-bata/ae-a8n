@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { HostUnavailableError } from "../../src/driver/core.js";
 import {
+  bindReceiverChannelTarget,
   defaultReceiverChannelDir,
   heartbeatMatches,
   prepareReceiverChannel,
@@ -139,6 +140,74 @@ describe("rotateReceiverChannel (#740)", () => {
     expect(revokeReceiverChannel(prepared)).toBe(false);
     expect(() => rotateReceiverChannel(prepared)).toThrow(/changed underneath/);
     expect(rotateReceiverChannel(rotated).channel).not.toBe(rotated.channel);
+  });
+
+  it("carries the process target across rotation (#746)", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    bindReceiverChannelTarget(prepared, { pid: 4242, startedAt: 1_700_000_000_000 });
+    const rotated = rotateReceiverChannel(prepared);
+    expect(readReceiverChannelMeta(root)?.target).toEqual({
+      pid: 4242,
+      startedAt: 1_700_000_000_000,
+    });
+    expect(rotated.channel).not.toBe(prepared.channel);
+  });
+});
+
+describe("bindReceiverChannelTarget (#746)", () => {
+  it("writes the target and leaves an unbound channel targetless", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    // prepare alone never binds: the plug-in contract is inert until
+    // the driver proves which process it intends to drive.
+    expect(readReceiverChannelMeta(root)?.target).toBeUndefined();
+    bindReceiverChannelTarget(prepared, { pid: 4242, startedAt: 1_700_000_000_000 });
+    const meta = readReceiverChannelMeta(root);
+    expect(meta?.target).toEqual({ pid: 4242, startedAt: 1_700_000_000_000 });
+    expect(meta?.channel).toBe(prepared.channel);
+    expect(meta?.token).toBe(prepared.token);
+  });
+
+  it("is generation-CAS and refuses revoked or foreign channels", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const first = prepareReceiverChannel(root);
+    const second = prepareReceiverChannel(root);
+    // A stale session cannot bind over the live generation.
+    expect(() =>
+      bindReceiverChannelTarget(first, { pid: 1, startedAt: 1 }),
+    ).toThrow(/changed underneath/);
+    expect(readReceiverChannelMeta(root)?.target).toBeUndefined();
+    bindReceiverChannelTarget(second, { pid: 2, startedAt: 2 });
+    // Nor can it rebind once revoked.
+    revokeReceiverChannel(second);
+    expect(() =>
+      bindReceiverChannelTarget(second, { pid: 3, startedAt: 3 }),
+    ).toThrow(/changed underneath/);
+  });
+
+  it("rejects malformed targets", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    expect(() =>
+      bindReceiverChannelTarget(prepared, { pid: 0, startedAt: 1 }),
+    ).toThrow(HostUnavailableError);
+    expect(() =>
+      bindReceiverChannelTarget(prepared, { pid: 1.5, startedAt: 1 }),
+    ).toThrow(HostUnavailableError);
+    expect(() =>
+      bindReceiverChannelTarget(prepared, { pid: 1, startedAt: Number.NaN }),
+    ).toThrow(HostUnavailableError);
+  });
+
+  it("a malformed target in channel.json fails closed on read", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    bindReceiverChannelTarget(prepared, { pid: 7, startedAt: 9 });
+    const metaPath = join(root, "channel.json");
+    const raw = JSON.parse(readFileSync(metaPath, "utf-8")) as Record<string, unknown>;
+    writeJson(metaPath, { ...raw, target: { pid: "seven" } });
+    expect(() => readReceiverChannelMeta(root)).toThrow(/invalid receiver channel target/);
   });
 });
 

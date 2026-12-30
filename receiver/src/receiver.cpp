@@ -136,9 +136,10 @@ extern "C" __attribute__((visibility("default"))) A_Err A8NReceiverEntry(
     s_aegp_plugin_id = aegp_plugin_id;
 
     /* Channel root: explicit override for development, otherwise the
-       per-user default the Node driver prepares. An unusable root
-       disables the receiver — it still registers (so AE shows it
-       loaded) but claims nothing. */
+       per-user default the Node driver prepares. Resolving a root is
+       NOT activation (#746): the receiver claims and heartbeats only
+       while channel.json names THIS process as its target — an
+       unbound or foreign-bound channel leaves it completely inert. */
     channelEnv = getenv("AE_A8N_RECEIVER_CHANNEL");
     (void)RxStateConfigure(channelEnv);
 
