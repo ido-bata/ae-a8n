@@ -82,6 +82,15 @@ const HEARTBEAT_STALE_MS = 5_000;
 const IN_FLIGHT_DROP_GRACE_MS = 60_000;
 /** How often the session renews its channel lease while alive. */
 const LEASE_RENEW_MS = 5_000;
+/**
+ * Bounded settle window during disconnect (#740): the plug-in writes
+ * the terminal record just after the result envelope, so a single
+ * pump can miss it. Wait briefly for late evidence to clear the
+ * ledger — entries still unproven stay for the next launch's
+ * reconcile.
+ */
+const SETTLE_GRACE_MS = 1_000;
+const SETTLE_POLL_MS = 50;
 /** Consecutive identical foreign-instance heartbeats proving a generation change. */
 const GENERATION_STABLE_SAMPLES = 5;
 const GENERATION_SAMPLE_MS = 150;
@@ -900,10 +909,33 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   /**
+   * Synchronous local evidence that a ledger entry is resolved (#740):
+   * a channel-bound terminal record, or its validated result
+   * envelope. Generation loss and the pending-job rule need the
+   * async reconcile path — they are NOT proven here.
+   */
+  #ledgerEntrySettled(entry: ReceiverLedgerEntry): boolean {
+    const prepared = this.#prepared;
+    if (prepared === null) return false;
+    const status = readReceiverJobStatus(prepared, entry.id);
+    if (
+      status !== null &&
+      status.channel === entry.channel &&
+      isReceiverJobTerminal(status.state)
+    ) {
+      return true;
+    }
+    return (
+      entry.resultPath !== undefined &&
+      this.#resultEnvelopeMatches(entry.resultPath, entry.id)
+    );
+  }
+
+  /**
    * One ledger entry is resolved only by independent evidence (#740):
    *
-   *  - a channel-bound terminal record for its id;
-   *  - its validated result envelope;
+   *  - local evidence (#ledgerEntrySettled): a channel-bound terminal
+   *    record for its id, or its validated result envelope;
    *  - a still-pending job file — the prepare that just ran rotated the
    *    credentials, so an unclaimed job can never execute; or
    *  - generation loss: fresh heartbeats exist and none name the
@@ -916,14 +948,11 @@ export class InAeReceiverTransport implements HostTransport {
     entry: ReceiverLedgerEntry,
     liveInstances: ReadonlySet<string>,
   ): boolean {
+    if (this.#ledgerEntrySettled(entry)) return true;
     const prepared = this.#requirePrepared();
     const status = readReceiverJobStatus(prepared, entry.id);
     const bound =
       status !== null && status.channel === entry.channel ? status : null;
-    if (bound !== null && isReceiverJobTerminal(bound.state)) return true;
-    if (entry.resultPath !== undefined && this.#resultEnvelopeMatches(entry.resultPath, entry.id)) {
-      return true;
-    }
     let jobPending = false;
     try {
       jobPending = existsSync(receiverJobPath(prepared, entry.id));
@@ -932,6 +961,32 @@ export class InAeReceiverTransport implements HostTransport {
     }
     if (bound === null && jobPending) return true;
     return liveInstances.size > 0 && !liveInstances.has(entry.instance);
+  }
+
+  /**
+   * Drop ledger entries the local evidence already resolves (#740).
+   * Returns how many entries remain. Used by the disconnect settle
+   * window so a terminal record landing just after the result
+   * envelope does not leave a stale "unresolved" verdict behind.
+   */
+  #settleLedgerOnce(): number {
+    const root = this.#channelRoot;
+    if (root === null) return 0;
+    let ledger;
+    try {
+      ledger = readReceiverLedger(root);
+    } catch {
+      return -1;
+    }
+    let remaining = 0;
+    for (const entry of ledger.entries) {
+      if (this.#ledgerEntrySettled(entry)) {
+        removeReceiverLedgerEntry(root, entry.id, entry.channel);
+      } else {
+        remaining++;
+      }
+    }
+    return remaining;
   }
 
   /**
@@ -983,6 +1038,10 @@ export class InAeReceiverTransport implements HostTransport {
   closureVerdict(): ReceiverClosureVerdict {
     if (!this.#closed && this.#prepared !== null) {
       this.#pumpOnce();
+      // Sweep entries the local evidence already resolves so the
+      // verdict reports what is genuinely unproven, not bookkeeping
+      // that has simply not been pumped yet.
+      this.#settleLedgerOnce();
     }
     if (this.#quarantined !== null) {
       return {
@@ -1083,8 +1142,19 @@ export class InAeReceiverTransport implements HostTransport {
 
   async disconnect(): Promise<void> {
     if (this.#closed) return;
-    // Settle once while still open: #pumpOnce refuses after #closed.
-    this.#pumpOnce();
+    // Settle while still open (#740): #pumpOnce refuses after #closed.
+    // A job that answered just before close gets a bounded window for
+    // its terminal record to land and clear the ledger; anything still
+    // unproven stays recorded for the next launch's reconcile.
+    const settleDeadline = this.#now() + SETTLE_GRACE_MS;
+    // The iteration cap also bounds an injected clock that never
+    // advances: 40 polls ≈ 2s, past the grace window.
+    for (let poll = 0; poll < 40; poll++) {
+      this.#pumpOnce();
+      const remaining = this.#settleLedgerOnce();
+      if (remaining <= 0 || this.#now() >= settleDeadline) break;
+      await this.#sleep(SETTLE_POLL_MS);
+    }
     this.#closed = true;
     const prepared = this.#prepared;
     const root = prepared?.root ?? this.#channelRoot;
