@@ -60,6 +60,13 @@ export function defaultReceiverChannelDir(home: string = homedir()): string {
   return join(home, ".ae-a8n", "receiver");
 }
 
+export type ReceiverChannelTarget = {
+  /** The After Effects pid this channel is bound to (#746). */
+  readonly pid: number;
+  /** Process start time, ms since the epoch (`ps` second resolution). */
+  readonly startedAt: number;
+};
+
 export type ReceiverChannelMeta = {
   readonly v: number;
   readonly channel: string;
@@ -67,6 +74,16 @@ export type ReceiverChannelMeta = {
   readonly generation: number;
   readonly createdAt: number;
   readonly revoked?: boolean;
+  /**
+   * The single After Effects process allowed to activate on this
+   * channel (#746). Absent means NO process may claim: an unbound
+   * channel is inert by contract, which is what keeps a plug-in in an
+   * unrelated After Effects — another version, another instance, or a
+   * general launch with no channel env — from ever heartbeating or
+   * claiming jobs. Written by `bindReceiverChannelTarget` once the
+   * driver has proven which process it intends to drive.
+   */
+  readonly target?: ReceiverChannelTarget;
 };
 
 export type PreparedReceiverChannel = {
@@ -276,6 +293,20 @@ function readChannelMeta(path: string): ReceiverChannelMeta | null {
     typeof meta.createdAt !== "number"
   ) {
     throw new HostUnavailableError(`invalid receiver channel metadata at ${path}`);
+  }
+  if (meta.target !== undefined) {
+    const target = meta.target as Record<string, unknown> | null;
+    if (
+      target === null ||
+      typeof target !== "object" ||
+      typeof target.pid !== "number" ||
+      !Number.isInteger(target.pid) ||
+      target.pid <= 0 ||
+      typeof target.startedAt !== "number" ||
+      !Number.isFinite(target.startedAt)
+    ) {
+      throw new HostUnavailableError(`invalid receiver channel target at ${path}`);
+    }
   }
   return meta as unknown as ReceiverChannelMeta;
 }
@@ -590,6 +621,9 @@ export function rotateReceiverChannel(
     token: randomBytes(32).toString("hex"),
     generation: Date.now(),
     createdAt: Date.now(),
+    // The process binding survives rotation: the same After Effects
+    // keeps answering, only the credentials change (#746).
+    ...(current.target === undefined ? {} : { target: current.target }),
   };
   writePrivateFile(join(prepared.root, "channel.json"), JSON.stringify(meta));
   return {
@@ -601,6 +635,48 @@ export function rotateReceiverChannel(
     generation: meta.generation,
     leaseNonce: prepared.leaseNonce,
   };
+}
+
+/**
+ * Bind the channel to ONE After Effects process (#746). Until this
+ * runs, channel.json carries no target and the plug-in contract is
+ * "inert": no heartbeat, no claim, no side effects — in ANY After
+ * Effects, owned or not. The write is generation-CAS like revoke:
+ * it lands only while channel.json still names THIS prepared
+ * generation and is not revoked, so a stale session can never
+ * rebind a channel a newer owner took over.
+ */
+export function bindReceiverChannelTarget(
+  prepared: PreparedReceiverChannel,
+  target: ReceiverChannelTarget,
+): void {
+  if (!Number.isInteger(target.pid) || target.pid <= 0) {
+    throw new HostUnavailableError(`invalid receiver channel target pid: ${target.pid}`);
+  }
+  if (!Number.isFinite(target.startedAt)) {
+    throw new HostUnavailableError("invalid receiver channel target start time");
+  }
+  const current = readChannelMeta(join(prepared.root, "channel.json"));
+  if (
+    current === null ||
+    current.channel !== prepared.channel ||
+    current.token !== prepared.token ||
+    current.generation !== prepared.generation ||
+    current.revoked === true
+  ) {
+    throw new HostUnavailableError(
+      "the receiver channel changed underneath this session; refusing to bind a target",
+    );
+  }
+  const meta: ReceiverChannelMeta = {
+    v: RECEIVER_CHANNEL_VERSION,
+    channel: prepared.channel,
+    token: prepared.token,
+    generation: prepared.generation,
+    createdAt: current.createdAt,
+    target: { pid: target.pid, startedAt: target.startedAt },
+  };
+  writePrivateFile(join(prepared.root, "channel.json"), JSON.stringify(meta));
 }
 
 /** Re-read channel.json; null when absent. Throws on malformed. */

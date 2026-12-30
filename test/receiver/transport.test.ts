@@ -1147,3 +1147,45 @@ describe("InAeReceiverTransport ownedInstance", () => {
     await transport.disconnect();
   });
 });
+
+/* ------------------------------------------- channel target binding (#746) */
+
+describe("receiver channel target binding (#746)", () => {
+  it("owned launch binds channel.json to the spawned pid+start", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve({
+        pid: 424242,
+        startedAt: 1_700_000_000_000,
+        executable: "/x/After Effects",
+        bundle: "/x.app",
+      }),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+    });
+    await transport.launch();
+    expect(readReceiverChannelMeta(dir)?.target).toEqual({
+      pid: 424242,
+      startedAt: 1_700_000_000_000,
+    });
+    await transport.close();
+  });
+
+  it("attached launch leaves the channel unbound when no install census resolves", async () => {
+    // On hosts without a resolvable AE install (CI), the census cannot
+    // name a target: the channel stays unbound — inert by contract —
+    // and the fake heartbeat still answers for the transport tests.
+    const dir = channelDir();
+    const { transport } = await heartbeatOnlyTransport(dir);
+    expect(readReceiverChannelMeta(dir)?.target).toBeUndefined();
+    await transport.disconnect();
+  });
+});

@@ -27,10 +27,11 @@ const char* RxStateRoot(void);
 const char* RxStateInstance(void);
 
 /* Per-idle-tick channel poll. Re-reads channel.json, enforces the
-   privacy contract, binds channel+token for this tick, and publishes
-   the heartbeat (throttled). Returns 1 while a live channel is bound;
-   0 when absent, revoked, mismatched, or unreadable — the receiver
-   then claims nothing. */
+   privacy contract AND the target binding (#746: channel.json must
+   name this process by pid + start time), binds channel+token for
+   this tick, and publishes the heartbeat (throttled). Returns 1
+   while a live channel is bound; 0 when absent, revoked, mismatched,
+   unbound, or unreadable — the receiver then claims nothing. */
 int RxStatePollChannel(struct AEGP_UtilitySuite6* utilP,
                        long plugin_id,
                        const char* aeVersionZ);

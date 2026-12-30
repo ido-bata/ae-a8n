@@ -13,6 +13,8 @@
 
 #include <limits.h>
 #include <dlfcn.h>
+#include <sys/sysctl.h>
+#include <sys/types.h>
 
 #include "build_identity.h"
 #include "channel/receiver_sha256.h"
@@ -21,6 +23,10 @@
 #define RX_SEEN_ID_LEN (RX_REQ_ID_MAX + 1)
 #define RX_STATE_EVERY_MS 500
 #define RX_CHANNEL_JSON_MAX 16384
+/* channel.json `target.startedAt` is `ps lstart` precision (whole
+   seconds); the plug-in's own start time comes from sysctl with
+   sub-second resolution, so identity is judged within this window. */
+#define RX_TARGET_START_TOLERANCE_MS 2000
 #define RX_LOG_SUBSYSTEM "ae-a8n"
 #define RX_LOG_EVENT "receiver"
 
@@ -109,6 +115,26 @@ static const char* HomeDir(void)
     const char* home = getenv("HOME");
     if (home && home[0] == '/') return home;
     return NULL;
+}
+
+/* This process's start time in epoch ms, from the kernel's own record
+   (KERN_PROC_PID → kp_proc.p_starttime). Returns -1 when the kernel
+   will not say — callers treat that as "cannot prove identity". */
+static long long SelfStartTimeMs(void)
+{
+    int mib[4];
+    struct kinfo_proc kp;
+    size_t len = sizeof(kp);
+
+    mib[0] = CTL_KERN;
+    mib[1] = KERN_PROC;
+    mib[2] = KERN_PROC_PID;
+    mib[3] = (int)getpid();
+    memset(&kp, 0, sizeof(kp));
+    if (sysctl(mib, 4, &kp, &len, NULL, 0) != 0) return -1;
+    if (len < sizeof(kp)) return -1;
+    return (long long)kp.kp_proc.p_starttime.tv_sec * 1000 +
+           (long long)kp.kp_proc.p_starttime.tv_usec / 1000;
 }
 
 int RxStateConfigure(const char* overrideRoot)
@@ -228,6 +254,41 @@ static int PollChannelJson(struct AEGP_UtilitySuite6* utilP)
     {
         JFree(doc);
         return 0;
+    }
+    /* Target binding (#746): channel.json must name THIS process —
+       pid plus start time — or the receiver stays inert. An absent
+       or mismatched target is the contract that keeps a plug-in in
+       an unrelated After Effects (general launch, another version,
+       another instance, a stale channel) from ever heartbeating or
+       claiming. getpid() inside the plug-in IS the host AE's pid. */
+    {
+        JVal* target = JGet(doc, "target");
+        JVal* tpid;
+        JVal* tstart;
+        long long selfStart;
+        if (!target || target->kind != JK_OBJ)
+        {
+            JFree(doc);
+            return 0;
+        }
+        tpid = JGet(target, "pid");
+        tstart = JGet(target, "startedAt");
+        if (!tpid || tpid->kind != JK_NUM || tpid->num != (double)getpid() ||
+            !tstart || tstart->kind != JK_NUM)
+        {
+            JFree(doc);
+            return 0;
+        }
+        selfStart = SelfStartTimeMs();
+        if (selfStart < 0 ||
+            (selfStart > (long long)tstart->num
+                 ? selfStart - (long long)tstart->num
+                 : (long long)tstart->num - selfStart) >
+                RX_TARGET_START_TOLERANCE_MS)
+        {
+            JFree(doc);
+            return 0;
+        }
     }
     (void)generation; /* generation is Node-side bookkeeping; the token already rotates per launch */
     (void)vstr;
