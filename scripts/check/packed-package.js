@@ -58,6 +58,12 @@ const REQUIRED_FILES = [
   "dist/platform/select.js",
   "dist/platform/darwin/adapter.js",
   "dist/platform/windows/worker/runner.js",
+  // The in-AE receiver sources (#728/#756): consumers build the plug-in
+  // from the package itself — a tarball without them cannot produce the
+  // qualified macOS route.
+  "receiver/build.sh",
+  "receiver/install.sh",
+  "receiver/src/receiver.cpp",
 ];
 
 /**

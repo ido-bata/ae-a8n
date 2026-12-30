@@ -1,19 +1,28 @@
 # Releasing to npm
 
-## 0.8 candidate: hold
+## 0.8 candidate: macOS-first scope
 
-Keep the release PR in draft. The built-in macOS lifecycle and dispatcher
-reject with `RouteAdmissionError` before contacting AE. Windows has no
-qualified real-host evidence for this candidate. The earlier 0.7.0
-guarantee and fake-host timings do not qualify either route.
+The 0.8.0 guarantee is macOS-first. The product-bundled in-AE receiver
+route passed real-host acceptance under #675 (one-shot launch and
+reclaim, deadline UNKNOWN, response-loss exactly-once, quarantine
+auto-stop and reclaim, next-job success; evidence in the issue thread
+and `docs/evidence/`), and the ae-test `transport:in-ae-receiver` route
+is `qualified` on that evidence. The built-in (non-receiver) lifecycle
+and dispatcher paths remain admission-blocked and are not part of the
+0.8.0 guarantee. Windows has no qualified real-host evidence for this
+candidate and the Windows receiver is unsupported; that gap is declared
+in the package description, README, CHANGELOG and the evidence record,
+which is what lets `latest` promotion proceed under the scoped-guarantee
+rule below.
 
-Before reconsidering release, bind the public package and target generation
-to the same evidence: a real edit and independent readback, recovery from
-a script error, one delivery on response loss, deadline-bound return,
-independently verified cleanup and a successful new job. A quit reply or a
-pre-launch refusal cannot discharge an unresolved earlier job. Keep that
-target quarantined until reconciliation. These checks do not replace the
-release gates below or authorize publication.
+The evidence requirements listed here are unchanged: bind the public
+package and target generation to the same evidence — a real edit and
+independent readback, recovery from a script error, one delivery on
+response loss, deadline-bound return, independently verified cleanup
+and a successful new job. A quit reply or a pre-launch refusal cannot
+discharge an unresolved earlier job. Keep that target quarantined until
+reconciliation. These checks do not replace the release gates below or
+authorize publication.
 
 ## Publication process
 

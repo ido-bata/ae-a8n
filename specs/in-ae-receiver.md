@@ -3,7 +3,7 @@
 - Ticket: [#728](https://github.com/ido-bata/ae-a8n/issues/728) — implementation; parent program [#675](https://github.com/ido-bata/ae-a8n/issues/675)
 - Decision: [ADR-0013](../docs/adr/ADR-0013.md)
 - Related: [#729](https://github.com/ido-bata/ae-a8n/issues/729) (packaging, target-scoped loading, mutual attestation), [#730](https://github.com/ido-bata/ae-a8n/issues/730) (stop/recovery deadlines, quarantine, requalification), ae-test [#207](https://github.com/ido-bata/ae-test/issues/207) (RouteGate closure)
-- Status: **implemented, fake/mock only**. The plug-in builds against the real AE SDK and the Node transport passes contract tests, but nothing here has executed inside a real After Effects. Real-host acceptance is #675's job and remains open.
+- Status: **verified on real host** (macOS AE 26.5.3x9, arm64). Real-host acceptance under #675 covers attached and owned one-shot launch, deadline UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue thread and `docs/evidence/`. Windows remains unimplemented.
 
 ## Problem
 
@@ -50,7 +50,7 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 
 | Artifact | Status |
 |---|---|
-| macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/execution **unverified** |
+| macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/claim/execute **verified on real host** (AE 26.5.3x9) |
 | macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
 | Windows | not implemented — the job path is `#if !defined(_WIN32)`; `available()` is false off-darwin |
 
@@ -67,7 +67,7 @@ receiver/install.sh uninstall  [--target-root <dir>]
 - `verify` is read-only: deployed binary SHA-256 vs the recorded manifest/marker, plus the ours-proof. `uninstall` removes the bundle, manifest, marker, and retained copies only when the deployed bytes are provably ours.
 - `--target-root` exists for tests/staging; the default is the approved MediaCore path. Other OS placements (Windows, uuu-win) are out of scope here.
 
-Still owed by #729: real-host install→load→attest against the approved MediaCore path (the placement itself is approved; execution evidence is pending), and the route `qualification` flip in ae-test once #675 acceptance lands.
+Done under #729/#754: `install.sh` manages the approved MediaCore placement (hash-attested install/verify/uninstall, foreign-bundle refusal, retained-copy preservation), deployed and `verify`-attested on the real host; the ae-test `transport:in-ae-receiver` route is `qualified` on the real-host evidence (ae-test #207/#210).
 
 ## Stop / recovery boundary (#730 progress)
 
@@ -78,7 +78,7 @@ Transport-level quarantine (#730): an in-flight job that reaches `expiresAt + in
 - late recovery — the quarantined job's result/terminal record arrived; or
 - generation loss — the heartbeat names a different receiver `instance` (AE or plug-in restarted; the wedged generation cannot complete). The channel is then re-prepared (fresh channel id + token, so nothing stamped with the old credentials can be claimed) and the session rebinds under the same instance/aeVersion pins and artifact attestation as `launch()`.
 
-Otherwise it returns false and the quarantine stands — re-entry is refused, matching the driver's rule that an unconfirmed recovery is terminal for the candidate. `quarantine()` exposes the record for diagnostics. Still owed by #730: driver/session wiring that calls `requalify()` on the driver's timeout path, monotonic-deadline documentation across the file channel, and the real-host B1/B2 acceptance (#675 U4/U5).
+Otherwise it returns false and the quarantine stands — re-entry is refused, matching the driver's rule that an unconfirmed recovery is terminal for the candidate. `quarantine()` exposes the record for diagnostics. Done under #730 and followers: `requalify()` runs on the driver's timeout/quarantine path, ledger entries bind to owner pid + start time (#750), the owned route auto-stops a quarantined instance after a bounded grace (#752), and the real-host B1/B2 acceptance passed on the final candidate (#675 U4/U5, ae-test real CLI).
 
 ## Verification state
 
@@ -92,4 +92,4 @@ Otherwise it returns false and the quarantine stands — re-entry is refused, ma
 | Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
 | install/verify/uninstall: hash attest, foreign-bundle refusal, update retention, missing/mismatch reports | automated test (`test/receiver/install.test.ts`, temp target roots) |
 | Session marker adopt/require enforced end-to-end | automated test (same path) |
-| Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, modal/permission behaviour | **unverified — #675 real-host acceptance** |
+| Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, extension methods, deadline UNKNOWN, exactly-once, quarantine auto-stop, reclaim, next job | **verified on real host** — AE 26.5.3x9 arm64, #675 acceptance |
