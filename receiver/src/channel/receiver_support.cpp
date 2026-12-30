@@ -26,6 +26,8 @@
 
 #if defined(_WIN32)
 #define RX_PATH_SEP '\\'
+static wchar_t* RxAbsWideZ(const char* pathZ);
+static int RxPathBoundW(const wchar_t* absW);
 #else
 #define RX_PATH_SEP '/'
 #endif
@@ -69,9 +71,16 @@ int RxSelfPid(void)
 int RxDeletePath(const char* pathZ)
 {
 #if defined(_WIN32)
-    wchar_t* w = RxUtf8ToWideZ(pathZ);
+    /* Delete only a path that provably resolves to itself: through a
+       junction the delete would land on a foreign object. */
+    wchar_t* w = RxAbsWideZ(pathZ);
     BOOL ok;
     if (!w) return -1;
+    if (RxPathBoundW(w) != 1)
+    {
+        free(w);
+        return -1;
+    }
     ok = DeleteFileW(w);
     free(w);
     return ok ? 0 : -1;
@@ -145,46 +154,173 @@ char* RxWideToUtf8Z(const wchar_t* wideZ)
 /* Sleep for `ms`, bounded to the retry window the POSIX path uses. */
 static void RxSleepMs(DWORD ms) { Sleep(ms); }
 
-/* A fresh handle to `pathW`, refusing reparse points (symlinks and
-   junctions) at open time — the Windows counterpart of O_NOFOLLOW.
-   FILE_FLAG_OPEN_REPARSE_POINT opens the link itself, so the
-   attribute check below rejects it instead of following it. */
-static HANDLE RxOpenFileNoReparse(const wchar_t* pathW, DWORD access, DWORD creation)
+/* UTF-8 path -> absolute wide path ("" on failure). Trailing
+   separators are trimmed so "C:\dir\" and "C:\dir" compare equal. */
+static wchar_t* RxAbsWideZ(const char* pathZ)
 {
-    HANDLE h = CreateFileW(pathW, access,
-                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                           NULL, creation,
-                           FILE_FLAG_OPEN_REPARSE_POINT, NULL);
-    BY_HANDLE_FILE_INFORMATION info;
-    if (h == INVALID_HANDLE_VALUE) return INVALID_HANDLE_VALUE;
-    if (!GetFileInformationByHandle(h, &info) ||
-        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+    wchar_t* w = RxUtf8ToWideZ(pathZ);
+    DWORD n;
+    wchar_t* abs;
+    size_t len;
+    if (!w) return NULL;
+    n = GetFullPathNameW(w, 0, NULL, NULL);
+    if (n == 0) { free(w); return NULL; }
+    abs = (wchar_t*)malloc(((size_t)n + 1) * sizeof(wchar_t));
+    if (!abs) { free(w); return NULL; }
+    if (GetFullPathNameW(w, n + 1, abs, NULL) == 0)
     {
-        CloseHandle(h);
-        return INVALID_HANDLE_VALUE;
+        free(abs);
+        free(w);
+        return NULL;
     }
-    return h;
+    free(w);
+    len = wcslen(abs);
+    while (len > 3 && abs[len - 1] == L'\\') abs[--len] = L'\0';
+    return abs;
+}
+
+/* The kernel's canonical name for an open handle, as a malloc'd
+   UTF-16 string with any "\\?\" / "\\?\UNC\" prefix resolved to the
+   plain DOS/UNC spelling. NULL on failure. */
+static wchar_t* RxHandleFinalPathW(HANDLE h)
+{
+    DWORD need = GetFinalPathNameByHandleW(h, NULL, 0,
+                                         VOLUME_NAME_DOS | FILE_NAME_NORMALIZED);
+    wchar_t* buf;
+    DWORD n;
+    if (need == 0) return NULL;
+    buf = (wchar_t*)malloc((size_t)need * sizeof(wchar_t));
+    if (!buf) return NULL;
+    n = GetFinalPathNameByHandleW(h, buf, need,
+                                  VOLUME_NAME_DOS | FILE_NAME_NORMALIZED);
+    if (n == 0 || n >= need)
+    {
+        free(buf);
+        return NULL;
+    }
+    if (wcsncmp(buf, L"\\\\?\\UNC\\", 8) == 0)
+    {
+        /* \\?\UNC\server\share\x -> \\server\share\x */
+        size_t rest = wcslen(buf + 8);
+        memmove(buf + 1, buf + 8, (rest + 1) * sizeof(wchar_t));
+        buf[0] = L'\\';
+        buf[1] = L'\\';
+    }
+    else if (wcsncmp(buf, L"\\\\?\\", 4) == 0)
+    {
+        memmove(buf, buf + 4, (wcslen(buf + 4) + 1) * sizeof(wchar_t));
+    }
+    return buf;
+}
+
+/* Does the object behind `h` canonically live at `absW`? 1 = proven
+   equal (case-insensitive), 0 = a link/junction redirected it,
+   -1 = the kernel would not say — callers treat -1 as refusal. */
+static int RxHandlePathEqualsW(HANDLE h, const wchar_t* absW)
+{
+    wchar_t* final = RxHandleFinalPathW(h);
+    int eq;
+    if (!final) return -1;
+    eq = (_wcsicmp(final, absW) == 0) ? 1 : 0;
+    free(final);
+    return eq;
+}
+
+/* Open `pathW` following reparse points, then prove the resolved
+   object is the requested path. Returns 1 bound / 0 redirected /
+   -1 missing-or-unproven. */
+static int RxVerifyExistingW(const wchar_t* pathW)
+{
+    HANDLE h = CreateFileW(pathW, FILE_READ_ATTRIBUTES,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    int eq;
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    eq = RxHandlePathEqualsW(h, pathW);
+    CloseHandle(h);
+    return eq;
+}
+
+/* Bind a possibly-nonexistent absolute path to the filesystem: the
+   full path when it exists, otherwise its deepest existing ancestor.
+   A junction/symlink anywhere in the existing chain makes the
+   canonical name differ from the requested one -> 0. Nothing
+   provable -> -1; callers must refuse (-1) rather than guess. */
+static int RxPathBoundW(const wchar_t* absW)
+{
+    int r = RxVerifyExistingW(absW);
+    if (r != -1) return r;
+    {
+        wchar_t* tmp = (wchar_t*)malloc((wcslen(absW) + 1) * sizeof(wchar_t));
+        if (!tmp) return -1;
+        wcscpy(tmp, absW);
+        for (;;)
+        {
+            wchar_t* sep;
+            size_t len = wcslen(tmp);
+            if (len == 2 && tmp[1] == L':')
+            {
+                tmp[2] = L'\\';
+                tmp[3] = L'\0';
+                len = 3;
+            }
+            if ((len == 3 && tmp[1] == L':' && tmp[2] == L'\\') || len <= 2)
+            {
+                r = RxVerifyExistingW(tmp);
+                free(tmp);
+                return r;
+            }
+            sep = wcsrchr(tmp, L'\\');
+            if (!sep || sep == tmp)
+            {
+                free(tmp);
+                return -1;
+            }
+            *sep = L'\0';
+            r = RxVerifyExistingW(tmp);
+            if (r != -1)
+            {
+                free(tmp);
+                return r;
+            }
+        }
+    }
 }
 
 long RxReadFileBounded(const char* pathZ, char* buf, size_t cap)
 {
-    wchar_t* w = RxUtf8ToWideZ(pathZ);
+    wchar_t* w = RxAbsWideZ(pathZ);
     HANDLE h;
-    LARGE_INTEGER size;
+    BY_HANDLE_FILE_INFORMATION info;
     DWORD got = 0;
     long n;
     int ok = 1;
     if (!w) return -1;
-    h = RxOpenFileNoReparse(w, GENERIC_READ, OPEN_EXISTING);
-    free(w);
-    if (h == INVALID_HANDLE_VALUE) return -1;
-    if (!GetFileSizeEx(h, &size) || size.QuadPart < 0 ||
-        (unsigned long long)size.QuadPart >= (unsigned long long)cap)
+    /* Follow links, then require the kernel's canonical name to equal
+       the requested path: a symlink or junction anywhere in the chain
+       resolves elsewhere and is refused before a byte is read. */
+    h = CreateFileW(w, GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE || RxHandlePathEqualsW(h, w) != 1 ||
+        !GetFileInformationByHandle(h, &info) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
     {
-        CloseHandle(h);
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        free(w);
         return -1;
     }
-    n = (long)size.QuadPart;
+    {
+        LARGE_INTEGER size;
+        if (!GetFileSizeEx(h, &size) || size.QuadPart < 0 ||
+            (unsigned long long)size.QuadPart >= (unsigned long long)cap)
+        {
+            CloseHandle(h);
+            free(w);
+            return -1;
+        }
+        n = (long)size.QuadPart;
+    }
     {
         size_t off = 0;
         while (off < (size_t)n)
@@ -200,6 +336,7 @@ long RxReadFileBounded(const char* pathZ, char* buf, size_t cap)
         }
     }
     CloseHandle(h);
+    free(w);
     if (!ok) return -1;
     buf[n] = '\0';
     return n;
@@ -207,39 +344,50 @@ long RxReadFileBounded(const char* pathZ, char* buf, size_t cap)
 
 int RxWriteFileAtomic(const char* finalPathZ, const char* textZ, size_t len)
 {
-    char part[RX_PATH_MAX];
-    size_t base = strlen(finalPathZ);
+    wchar_t* wfinal = RxAbsWideZ(finalPathZ);
+    wchar_t* wpart = NULL;
+    size_t base;
     int attempt;
-    if (base + 6 >= sizeof(part)) return -1;
-    memcpy(part, finalPathZ, base);
-    memcpy(part + base, ".part", 6);
-    part[base + 5] = '\0';
+    if (!wfinal) return -1;
+    /* The destination must provably resolve to itself; an unproven
+       path is refused rather than written through a possible link. */
+    if (RxPathBoundW(wfinal) != 1)
+    {
+        free(wfinal);
+        return -1;
+    }
+    base = wcslen(wfinal);
 
     for (attempt = 0; attempt < PUBLISH_ATTEMPTS; attempt++)
     {
-        wchar_t* wpart = RxUtf8ToWideZ(part);
-        wchar_t* wfinal = RxUtf8ToWideZ(finalPathZ);
-        int wok = 0;
-        if (wpart && wfinal)
+        /* Unique staging owned by this call: never a predictable name
+           and never a foreign file — CREATE_NEW either makes it ours
+           or fails, and only OUR name is ever deleted. */
+        static unsigned int s_part_seq = 0;
+        unsigned char rnd[4] = {0, 0, 0, 0};
+        DWORD rn;
+        size_t need;
+        rn = (DWORD)BCryptGenRandom(NULL, rnd, sizeof(rnd),
+                                    BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+        if (rn != 0) rn = 0;
+        need = base + 32;
+        wpart = (wchar_t*)malloc((need + 1) * sizeof(wchar_t));
+        if (!wpart) break;
+        _snwprintf(wpart, need + 1,
+                   L"%s.part-%lu-%u-%02x%02x%02x%02x", wfinal,
+                   (unsigned long)GetCurrentProcessId(),
+                   ++s_part_seq,
+                   rnd[0], rnd[1], rnd[2], rnd[3]);
+        wpart[need] = L'\0';
         {
-            /* CREATE_NEW after an explicit delete: the staging file is
-               always fresh, so a planted symlink at `part` can never be
-               followed or truncated. */
-            DeleteFileW(wpart);
             HANDLE h = CreateFileW(wpart, GENERIC_WRITE, 0, NULL,
                                    CREATE_NEW,
                                    FILE_ATTRIBUTE_NORMAL |
                                        FILE_FLAG_OPEN_REPARSE_POINT, NULL);
             if (h != INVALID_HANDLE_VALUE)
             {
-                BY_HANDLE_FILE_INFORMATION info;
                 size_t off = 0;
-                wok = 1;
-                if (!GetFileInformationByHandle(h, &info) ||
-                    (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
-                {
-                    wok = 0;
-                }
+                int wok = 1;
                 while (wok && off < len)
                 {
                     DWORD chunk = (DWORD)(len - off);
@@ -255,13 +403,12 @@ int RxWriteFileAtomic(const char* finalPathZ, const char* textZ, size_t len)
                 CloseHandle(h);
                 if (wok)
                 {
-                    /* Same-volume rename is atomic; REPLACE_EXISTING
-                       matches rename(2) semantics. WRITE_THROUGH keeps
-                       the directory entry durable. */
+                    /* Same directory => same volume: the rename is
+                       atomic. No COPY_ALLOWED — a cross-volume move
+                       would silently break that guarantee. */
                     if (MoveFileExW(wpart, wfinal,
                                     MOVEFILE_REPLACE_EXISTING |
-                                        MOVEFILE_WRITE_THROUGH |
-                                        MOVEFILE_COPY_ALLOWED))
+                                        MOVEFILE_WRITE_THROUGH))
                     {
                         free(wpart);
                         free(wfinal);
@@ -269,12 +416,14 @@ int RxWriteFileAtomic(const char* finalPathZ, const char* textZ, size_t len)
                     }
                 }
             }
+            /* Only ever removes the unique name this call created. */
             DeleteFileW(wpart);
         }
         free(wpart);
-        free(wfinal);
+        wpart = NULL;
         if (attempt + 1 < PUBLISH_ATTEMPTS) RxSleepMs(PUBLISH_RETRY_US / 1000);
     }
+    free(wfinal);
     return -1;
 }
 
@@ -310,23 +459,56 @@ static int RxSelfSid(PSID* sidOut)
     return 1;
 }
 
-/* One allowed ACE's trustee must be the owner, SYSTEM or
-   Administrators — the same property the Node side proves with
-   icacls verdicts (src/platform/windows/acl.ts). */
-static int RxAceTrusteeOk(PSID trustee, PSID self)
+/* Trustee classes mirroring the Node verdicts (src/platform/windows/
+   acl.ts): the process account, SYSTEM and Administrators are the
+   only principals a private channel object may name. */
+static int RxAceTrusteeClass(PSID trustee, PSID self)
 {
-    if (EqualSid(trustee, self)) return 1;
-    if (IsWellKnownSid(trustee, WinLocalSystemSid)) return 1;
-    if (IsWellKnownSid(trustee, WinBuiltinAdministratorsSid)) return 1;
-    return 0;
+    if (self && EqualSid(trustee, self)) return 1; /* self */
+    if (IsWellKnownSid(trustee, WinLocalSystemSid)) return 2; /* SYSTEM */
+    if (IsWellKnownSid(trustee, WinBuiltinAdministratorsSid)) return 3; /* Admins */
+    return 0; /* foreign */
 }
 
-static int RxAclPrivate(const wchar_t* pathW)
+/* Write-ish rights, the C++ twin of the Node READ_ONLY_RIGHTS
+   allow-list: anything outside the read-only set — including rights
+   this check cannot name — counts as write. */
+static int RxAceGrantsWrite(DWORD mask)
+{
+    const DWORD readOnly =
+        FILE_READ_DATA | FILE_READ_EA | FILE_EXECUTE |
+        FILE_READ_ATTRIBUTES | READ_CONTROL | SYNCHRONIZE;
+    if (mask & (GENERIC_WRITE | GENERIC_ALL)) return 1;
+    mask &= ~(GENERIC_READ | GENERIC_EXECUTE);
+    return (mask & ~readOnly) != 0;
+}
+
+/* ACL verdict on an already-open, path-bound handle. The security
+   descriptor is LocalFree'd on every path — this runs on every
+   heartbeat, so a leak here is a leak per tick.
+
+   Contract (the safe common denominator of the Node icacls verdicts):
+   - the owner must be the process account, SYSTEM or Administrators;
+   - every ACE trustee must be one of those three — a foreign DENY or
+     audit-scoped grant is refused outright;
+   - files (wantDir=0): ANY foreign allow ACE fails, read-only
+     included — keyFileAclVerdict's "a reader is a forger";
+   - directories (wantDir=1): a foreign allow ACE fails only when it
+     grants write-ish rights — channelAclVerdict tolerates foreign
+     read-only grants, and this check does the same;
+   - ACE types this check does not model (object, callback, resource,
+     compound) fail closed.
+
+   Stricter than the Node side in one respect: the object owner is
+   verified, which the icacls verdicts do not do. A channel object
+   owned by a foreign account is refused even with a clean DACL —
+   the receiver goes inert rather than operate on an object it
+   cannot fully account for. */
+static int RxAclPrivateHandle(HANDLE h, int wantDir)
 {
     PSECURITY_DESCRIPTOR sd = NULL;
     PSID owner = NULL;
     PACL dacl = NULL;
-    PACL acl = NULL;
     BOOL daclPresent = FALSE;
     BOOL daclDefaulted = FALSE;
     DWORD rc;
@@ -334,17 +516,19 @@ static int RxAclPrivate(const wchar_t* pathW)
     DWORD i;
     int ok = 0;
 
-    rc = GetNamedSecurityInfoW(pathW, SE_FILE_OBJECT,
-                               OWNER_SECURITY_INFORMATION |
-                                   DACL_SECURITY_INFORMATION,
-                               &owner, NULL, &acl, NULL, &sd);
-    if (rc != ERROR_SUCCESS || sd == NULL || acl == NULL) return 0;
+    rc = GetSecurityInfo(h, SE_FILE_OBJECT,
+                         OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                         &owner, NULL, &dacl, NULL, &sd);
+    if (rc != ERROR_SUCCESS || sd == NULL) goto out;
     if (!GetSecurityDescriptorDacl(sd, &daclPresent, &dacl, &daclDefaulted) ||
         !daclPresent || dacl == NULL)
     {
-        return 0; /* no DACL or a NULL DACL is world-writable */
+        goto out; /* no DACL or a NULL DACL is world-accessible */
     }
-    if (!RxSelfSid(&self)) return 0;
+    if (!RxSelfSid(&self)) goto out;
+
+    /* Owner must be an account this check trusts. */
+    if (!owner || RxAceTrusteeClass(owner, self) == 0) goto out;
 
     ok = 1;
     for (i = 0; ok && i < dacl->AceCount; i++)
@@ -356,69 +540,79 @@ static int RxAclPrivate(const wchar_t* pathW)
             case ACCESS_ALLOWED_ACE_TYPE:
             {
                 ACCESS_ALLOWED_ACE* ace = (ACCESS_ALLOWED_ACE*)hdr;
-                if (!RxAceTrusteeOk((PSID)&ace->SidStart, self)) ok = 0;
-                break;
-            }
-            case ACCESS_ALLOWED_OBJECT_ACE_TYPE:
-            {
-                ACCESS_ALLOWED_OBJECT_ACE* ace = (ACCESS_ALLOWED_OBJECT_ACE*)hdr;
-                if (!RxAceTrusteeOk((PSID)&ace->SidStart, self)) ok = 0;
+                if (RxAceTrusteeClass((PSID)&ace->SidStart, self) == 0 &&
+                    (!wantDir || RxAceGrantsWrite(ace->Mask)))
+                {
+                    ok = 0;
+                }
                 break;
             }
             case ACCESS_DENIED_ACE_TYPE:
-            case ACCESS_DENIED_OBJECT_ACE_TYPE:
+            {
+                ACCESS_DENIED_ACE* ace = (ACCESS_DENIED_ACE*)hdr;
+                if (RxAceTrusteeClass((PSID)&ace->SidStart, self) == 0) ok = 0;
+                break;
+            }
             case SYSTEM_AUDIT_ACE_TYPE:
-            case SYSTEM_AUDIT_OBJECT_ACE_TYPE:
-                break; /* never grants access */
+                break; /* auditing grants nothing */
             default:
-                /* Callback/compound/resource ACEs name trustees this
-                   check does not model; fail closed. */
+                /* Object/callback/compound ACEs carry trustee layouts
+                   and semantics this check does not model — refuse. */
                 ok = 0;
                 break;
         }
     }
+out:
     free(self);
+    if (sd) LocalFree(sd);
     return ok;
 }
 
 int RxPrivatePathOk(const char* pathZ, int wantDir)
 {
-    wchar_t* w = RxUtf8ToWideZ(pathZ);
-    WIN32_FILE_ATTRIBUTE_DATA data;
+    wchar_t* w = RxAbsWideZ(pathZ);
+    HANDLE h;
+    BY_HANDLE_FILE_INFORMATION info;
     int ok = 0;
     if (!w) return 0;
-    if (!GetFileAttributesExW(w, GetFileExInfoStandard, &data))
-    {
-        free(w);
-        return 0;
-    }
-    if ((data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
-    {
-        free(w);
-        return 0;
-    }
+    /* One open, three proofs on the same object: the canonical path
+       equals the request (no link redirected us), the attributes match
+       the wanted kind, and the DACL/owner pass the verdict. Checking
+       by path and then opening by path again would leave a swap
+       window; here the verified object IS the inspected object. */
+    /* READ_CONTROL is required to read the security descriptor in
+       RxAclPrivateHandle; without it GetSecurityInfo fails and every
+       object is refused. */
+    h = CreateFileW(w, FILE_READ_ATTRIBUTES | READ_CONTROL,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) { free(w); return 0; }
+    if (RxHandlePathEqualsW(h, w) != 1) goto out;
+    if (!GetFileInformationByHandle(h, &info)) goto out;
     if (wantDir)
     {
-        if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) goto out;
+        if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) goto out;
     }
     else
     {
-        if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) goto out;
+        if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) goto out;
     }
-    ok = RxAclPrivate(w);
+    ok = RxAclPrivateHandle(h, wantDir);
 out:
+    CloseHandle(h);
     free(w);
     return ok;
 }
 
 long long RxFileMtimeMs(const char* pathZ)
 {
-    wchar_t* w = RxUtf8ToWideZ(pathZ);
+    wchar_t* w = RxAbsWideZ(pathZ);
     WIN32_FILE_ATTRIBUTE_DATA data;
     ULARGE_INTEGER ft;
     long long ms;
     if (!w) return -1;
-    if (!GetFileAttributesExW(w, GetFileExInfoStandard, &data))
+    if (RxPathBoundW(w) != 1 ||
+        !GetFileAttributesExW(w, GetFileExInfoStandard, &data))
     {
         free(w);
         return -1;
@@ -433,11 +627,12 @@ long long RxFileMtimeMs(const char* pathZ)
 
 int RxFileExists(const char* pathZ)
 {
-    wchar_t* w = RxUtf8ToWideZ(pathZ);
+    wchar_t* w = RxAbsWideZ(pathZ);
     WIN32_FILE_ATTRIBUTE_DATA data;
     int ok;
     if (!w) return 0;
-    ok = GetFileAttributesExW(w, GetFileExInfoStandard, &data) != 0;
+    ok = (RxPathBoundW(w) == 1 &&
+          GetFileAttributesExW(w, GetFileExInfoStandard, &data) != 0);
     free(w);
     return ok;
 }
