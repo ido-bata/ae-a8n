@@ -82,7 +82,11 @@ function run(args: string[]): { status: number | null; stdout: string; stderr: s
 const bundleBin = (root: string) =>
   join(root, "A8NReceiver.plugin", "Contents", "MacOS", "A8NReceiver");
 
-describe("receiver install.sh (#754)", () => {
+// install.sh is a POSIX sh managed installer for the macOS MediaCore
+// placement (#729) — no Windows equivalent exists to exercise.
+const posixOnly = describe.skipIf(process.platform === "win32");
+
+posixOnly("receiver install.sh (#754)", () => {
   it("installs, verifies, updates with retention, and uninstalls", () => {
     const root = tmp();
     const target = join(root, "MediaCore");
