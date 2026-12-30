@@ -1,5 +1,161 @@
 # Changelog
 
+## 0.8.0
+
+Feature release on the `release-0-8-0` train: the **product-bundled
+in-AE receiver** — a driver-owned AEGP plug-in plus `HostTransport` that
+runs developer scripts inside an already-running After Effects through
+a private file channel — together with the admission, supervision and
+recovery hardening needed to make that route safe on a shared Mac.
+Real-host acceptance on macOS AE 26.5.3x9 (arm64) covers the public
+launch path end to end: one-shot job and immediate reclaim, deadline
+return as UNKNOWN, response-loss exactly-once, quarantine auto-stop of
+the owned instance, and next-job success on the same channel.
+
+Publication scope: **macOS-first**. Real-host evidence is bound to the
+candidate on macOS AE 26.5.3x9 (arm64) for the routes listed under
+"Verification". Windows real-host evidence for this candidate is
+**unverified and declared** — the same scoped-guarantee pattern as
+0.7.0 — and the in-AE receiver has **no Windows implementation**
+(`available()` is false off-darwin; Windows receiver work continues as
+#721/#729 follow-ups). The GUI automation surface stays experimental
+with per-capability verification levels unchanged.
+
+### Added
+
+- **In-AE receiver transport and plug-in** (#728, `src/driver/receiver/`,
+  `receiver/`): `AfterEffects.launch({ transport: { kind:
+  "in-ae-receiver" } })` binds to a running AE through a per-session
+  channel directory — no socket, no standing endpoint, no second
+  host-script implementation. Jobs are the driver's ordinary per-request
+  entry scripts; the plug-in claims at most one job per idle-hook
+  dispatch, stamps channel-stamped state records, and publishes terminal
+  verdicts. `receiver/build.sh` builds `A8NReceiver.plugin` against an
+  operator-supplied AE SDK and emits `A8NReceiver.artifact.json`
+  (os/arch/protocol/version → executable SHA-256); launch-time
+  attestation refuses mismatched or pre-attestation plug-ins (#729).
+- **Channel security** (#729/#740/#746): fresh channel id + 256-bit
+  token per `launch()`, owner-only file permissions verified on both
+  sides, plug-in activation bound to an explicit channel `target`
+  (pid + process start time) so an env-less or foreign instance stays
+  inert, and CAS revoke/rotate on disconnect.
+- **Owned one-shot instance** (#742/#744/#748):
+  `InAeReceiverTransport({ ownedInstance: true })` spawns a dedicated
+  AE via `open -n -g --env` on a private channel, suppresses AE startup
+  error UI (`-noerr -ApplePersistenceIgnoreState YES`), arms an
+  identity-bound orphan watchdog before spawn, and terminates only the
+  proven (pid, start-time, executable) process — the user's own AE is
+  never targeted.
+- **Unrecovered-job quarantine and requalification** (#730/#740): an
+  in-flight job past `expiresAt + inFlightDropGraceMs` with no
+  channel-bound terminal record quarantines the transport — every
+  invoke refuses until `requalify()` proves late recovery or
+  generation loss, which rebinds under fresh channel credentials.
+- **Automatic stop after quarantine** (#752): on the owned route a
+  quarantined job gets a bounded late-terminal window, then the owned
+  instance is terminated through the identity-bound path and the next
+  launch reconciles the ledger against owner-process loss (#750).
+- **Managed plug-in installation** (#754, `receiver/install.sh`):
+  POSIX install/verify/uninstall into the approved shared MediaCore
+  placement with manifest+marker attestation, ours-proof refusal of
+  foreign bundles, retained-copy preservation on update, and refusal
+  while any AE process runs.
+- **Admission and route qualification** (#636 and followers): native
+  debug admission wired through route gates, per-runner-agent deadline
+  watchdogs, bounded terminal lanes, launchd persistence audit, and
+  route records that qualify only on real evidence.
+- **U4 independent oracle** (#682): real-host acceptance readback
+  outside the bridge — disposable comp, operation id/generation/target
+  binding, duplicate-zero judgement, UNKNOWN preserved across response
+  loss.
+- **Cua diagnostics** (#722/#723/#727): installed-version and
+  observation-capability diagnostics for the optional Cua backend;
+  still not a qualified public operation path.
+
+### Fixed
+
+- **Receiver correctness on real AE**: JSON parser no longer drops a
+  character at each buffer grow (#736), heartbeat `buildSha256` now
+  hashes the plug-in's own image instead of the AE binary (#737),
+  receiver transport selections are exempt from builtin-host admission
+  on every platform (#734), ledger entries bind to owner pid + start
+  time so resolution never infers generation loss (#750), and
+  `closureVerdict()` gives consumers a durable post-close verdict
+  instead of the `quarantine() === null` false-zero.
+- **Owned-instance lifecycle**: watchdog owner binding degrades safely
+  when the process census is unavailable (#748), orphan reclaim fires
+  on caller death (#744), and AE's crash-repair/Resume dialogs are
+  suppressed for owned instances only.
+- **Supervision and recovery**: macOS GUI observation moved off the
+  main thread (#687), stale worker events fenced to their generation
+  (#687/#698), quit-loss produces structured evidence (#686/#689),
+  dispatch gates behind same-generation timed-out windows and never
+  releases a hold on another request's result (#693/#709/#712),
+  storage shortfall (ENOSPC/EDQUOT) is diagnosed on session write
+  paths (#696/#704/#705/#711), Windows helper/invisible windows no
+  longer false-block (#329/#663), session-open platform consistency
+  and redundant Windows spawn removed (#702/#703/#706/#707), and the
+  in-AE receiver route is admitted as `attached` ownership with
+  launch `authorization` pass-through (ae-test #207/#209/#210).
+- **Timeline and admission probes**: ruler locator productization
+  progress (#603/#660/#664/#670), scrub permits can no longer
+  authorize exploratory axis mutations (#671), readiness probes no
+  longer early-abort on startup `-609/-600` states (#631 work), and
+  first-delivery paths that could forward to an existing AE are
+  refused at the public entry (#725).
+
+### Verification
+
+Real-host acceptance for this candidate ran on the common Mac against
+AE 26.5.3x9 (arm64) through the public API only — evidence in
+[#675](https://github.com/ido-bata/ae-a8n/issues/675) and
+`docs/evidence/`:
+
+- one-shot: owned launch → job → `close()` reclaims the owned pid in
+  ~0.7 s, ledger empty, `closureVerdict: clean`, user's AE untouched;
+- deadline: `timeoutMs` returns UNKNOWN inside budget (measured
+  overshoot +0.3–3.8 ms on 20 ms budgets; +5 ms adopted as the
+  sub-100 ms regression bound);
+- B1 response loss: SIGSTOP mid-job → UNKNOWN → SIGCONT → independent
+  marker oracle shows exactly-once, no resend, next job succeeds;
+- B2 stop/reclaim: production-default quarantine (~67 s) → owned
+  instance auto-stops (+3.3 s) → relaunch on the same channel →
+  next job succeeds; orphan watchdog reclaim verified on caller kill;
+- consumer path: ae-test real CLI (`verify.spec.mjs`) passes on the
+  qualified `in-ae-receiver` route (extension round-trip, exception
+  recovery, deadline return, next job);
+- distribution: `receiver/install.sh verify` attests the deployed
+  bundle SHA-256 against the build manifest at the approved MediaCore
+  path.
+
+### Known limitations
+
+- **Windows lane.** No Windows real-host evidence for this candidate;
+  declared in the package description, README and this changelog.
+  The in-AE receiver is macOS-only in this release — Windows receiver
+  build/load/job-ownership work is tracked under #721 and the
+  Windows side of #729, both still open.
+- **Attached vs owned receiver.** The default receiver route attaches
+  to a running AE and never owns or quits it; `app.quit` follows the
+  driver's normal ownership rules. The owned route
+  (`ownedInstance: true`) is the one-shot development path — it
+  spawns, attests, and reclaims a dedicated instance, and is verified
+  on macOS only.
+- **Receiver job model.** A claimed job runs to completion inside AE;
+  there is no in-band cancel. `expiresAt` bounds unclaimed pickup,
+  and recovery from a wedged job is quarantine → bounded auto-stop →
+  relaunch, not mid-job termination.
+- **Plug-in build is operator-side.** `receiver/build.sh` needs an
+  operator-supplied AE SDK (`AE_SDK_ROOT`); the npm package ships the
+  sources and the installer, not a prebuilt binary. arm64 macOS is
+  the only built/verified target.
+- **GUI surface verification is per-capability** — unchanged from
+  0.7.0; unverified ops remain experimental.
+- **Deferred.** #721 (uuu-win real job), #722 (Cua public operation
+  path), remaining #693/#631 recovery corners, and parent-issue
+  acceptance reviews stay open as follow-ups; none is a declared
+  0.8.0 guarantee.
+
 ## 0.7.0
 
 Feature release on the `release-0-7-0` train: Resilient Execution
