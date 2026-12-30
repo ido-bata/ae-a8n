@@ -41,7 +41,7 @@ Privacy: root, `inbox/`, `outbox/` and every file are owner-only. On POSIX `mode
 - `invoke()` refuses (`ScriptNotSentError`, provably unsent) when: a second request is published while one is in flight; `channel.json` was re-prepared or revoked mid-session; the heartbeat now names a different receiver instance; the request file does not match its entry script; or a stale job file for the same id already exists.
 - The in-flight guard clears on a terminal state record **or** on the result file existing — the driver resolves the moment the result lands, which can precede the plug-in's `done` write by a pump interval.
 - `hostState()` reports `alive`/`unknown` from heartbeat freshness (5 s default); it never reports `gone` — an unloaded plug-in and a crashed AE look identical from the channel, and the driver treats both as unproven.
-- `ownership()` is always `attached`: the transport cannot quit, signal, or prove anything about the AE process. `app.quit` on this lane is the host script's own quit path, gated by the driver's normal ownership rules — the transport itself never terminates anything.
+- `ownership()` is `attached` unless `ownedInstance: true` (#742): the attached transport cannot quit, signal, or prove anything about the AE process. `app.quit` on this lane is the host script's own quit path, gated by the driver's normal ownership rules. The owned route spawns a dedicated instance it may stop — identity-bound termination on `close()`, and automatic reclaim after quarantine (#752) — while attached sessions still never terminate anything.
 - `verifiesDestination = true`: every post-probe call carries the session marker (`session.require`), and the host script enforces it — a receiver that never answered this session's probe refuses mutations. This is the same mechanism as the dispatcher lane.
 
 ## Distribution contract (#729 progress)
@@ -54,7 +54,20 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 | macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
 | Windows | not implemented — the job path is `#if !defined(_WIN32)`; `available()` is false off-darwin |
 
-Still owed by #729: the target-scoped **load path** — where the built `.plugin` may be placed so exactly one intended AE instance loads it, with staged install/restore that never overwrites an existing file, and the minimal user-facing placement diff (the per-user `~/Library/Application Support/Adobe/After Effects/<ver>/Plug-ins/` route is a real placement change and is presented for approval, not performed). Until a load path exists the transport remains opt-in and inert without a manually installed build.
+Managed placement (#729/#754): `receiver/install.sh` is the product procedure for the one approved shared location — `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/` on the operator Mac, the user-scope directory every AE 2026/2027 load scan reads.
+
+```
+receiver/install.sh install    <build-outdir> [--target-root <dir>]
+receiver/install.sh verify     [--target-root <dir>]
+receiver/install.sh uninstall  [--target-root <dir>]
+```
+
+- `install` re-hashes the built binary against `A8NReceiver.artifact.json` before copying, refuses while any After Effects process is running (no update during a plug-in scan), and refuses to overwrite an existing `A8NReceiver.plugin` that is not provably ours — proof is the deployed binary's SHA-256 matching the incoming manifest or the `A8NReceiver.ae-a8n.json` marker recorded at install time. A known-ours bundle being replaced is preserved as `A8NReceiver.retained-<sha12>` (no `.plugin` suffix, so AE never scans it) for restore.
+- The marker and a copy of the manifest sit **next to** the bundle, never inside it — the signed bundle stays byte-identical to what `build.sh` produced.
+- `verify` is read-only: deployed binary SHA-256 vs the recorded manifest/marker, plus the ours-proof. `uninstall` removes the bundle, manifest, marker, and retained copies only when the deployed bytes are provably ours.
+- `--target-root` exists for tests/staging; the default is the approved MediaCore path. Other OS placements (Windows, uuu-win) are out of scope here.
+
+Still owed by #729: real-host install→load→attest against the approved MediaCore path (the placement itself is approved; execution evidence is pending), and the route `qualification` flip in ae-test once #675 acceptance lands.
 
 ## Stop / recovery boundary (#730 progress)
 
@@ -77,5 +90,6 @@ Otherwise it returns false and the quarantine stands — re-entry is refused, ma
 | Artifact manifest parse; launch attestation (digest/version/arch match, pre-#729 refusal, wrong-arch manifest, malformed manifest) | automated test (`test/receiver/`) |
 | Quarantine on unrecovered job; invoke refusal; late-result recovery; requalify timeout; generation-change rebind + next-job success through the real `host/a8n.js` | automated test (`test/receiver/transport.test.ts`) |
 | Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
+| install/verify/uninstall: hash attest, foreign-bundle refusal, update retention, missing/mismatch reports | automated test (`test/receiver/install.test.ts`, temp target roots) |
 | Session marker adopt/require enforced end-to-end | automated test (same path) |
 | Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, modal/permission behaviour | **unverified — #675 real-host acceptance** |
