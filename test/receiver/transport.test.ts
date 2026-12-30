@@ -1368,3 +1368,127 @@ describe("receiver channel target binding (#746)", () => {
     await transport.disconnect();
   });
 });
+
+describe("owned quarantine auto-stop (#752)", () => {
+  const ownedProcess = {
+    pid: 424242,
+    startedAt: 1_000,
+    executable: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects",
+    bundle: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
+  };
+  const fastGrace = { expiryGraceMs: 0, inFlightDropGraceMs: 40, ownedStopGraceMs: 250 };
+
+  async function ownedWedgedSetup(dir: string) {
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const terminated: {
+      pid: number;
+      expected: { startedAt?: number; executable?: string } | undefined;
+    }[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid, options) => {
+        terminated.push({ pid, expected: options?.expected });
+        return Promise.resolve({ pid, outcome: "terminated" as const });
+      },
+      startWatchdog: () => ({ pid: 1 }),
+      ...fastGrace,
+    });
+    await transport.launch();
+    return { transport, receiver, terminated };
+  }
+
+  async function publishWedgedJob(
+    transport: InAeReceiverTransport,
+    session: string,
+    receiver: FakeReceiver,
+    id: string,
+  ) {
+    const p = createEntryLayout(session, id);
+    writeRequestFile(p, id);
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+    return p;
+  }
+
+  it("stops the owned instance after quarantine when no terminal record lands", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const { transport, receiver, terminated } = await ownedWedgedSetup(dir);
+    await publishWedgedJob(transport, session, receiver, "wedge-owned");
+
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    // The bounded late-terminal window passes with no recovery proof.
+    await waitFor(() => terminated.length === 1, "owned stop", 5_000);
+    expect(terminated[0]!.pid).toBe(ownedProcess.pid);
+    expect(terminated[0]!.expected).toEqual({
+      startedAt: ownedProcess.startedAt,
+      executable: ownedProcess.executable,
+    });
+    // The transport no longer claims the process; close() must not
+    // signal it a second time.
+    expect(transport.ownedProcess()).toBeNull();
+    await transport.close();
+    expect(terminated).toHaveLength(1);
+  });
+
+  it("cancels the owned stop when a terminal record lands inside the grace", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const { transport, receiver, terminated } = await ownedWedgedSetup(dir);
+    await publishWedgedJob(transport, session, receiver, "wedge-late-owned");
+
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    // The wedged script finishes during the stop window: the
+    // channel-bound terminal record is the recovery proof.
+    writeJson(join(dir, "outbox", "wedge-late-owned.state.json"), {
+      v: 1, id: "wedge-late-owned",
+      channel: readReceiverChannelMeta(dir)?.channel,
+      state: "done", at: Date.now(),
+    });
+    await waitFor(() => transport.quarantine() === null, "late recovery", 5_000);
+    // Well past ownedStopGraceMs: the stop was cancelled, not fired.
+    await sleep(500);
+    expect(terminated).toHaveLength(0);
+    expect(transport.ownedProcess()?.pid).toBe(ownedProcess.pid);
+    await transport.close();
+    expect(terminated).toHaveLength(1);
+  });
+
+  it("never stops anything on the attached route", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome: "terminated" as const });
+      },
+      ...fastGrace,
+    });
+    await transport.launch();
+    const p = createEntryLayout(session, "wedge-attached");
+    writeRequestFile(p, "wedge-attached");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    await sleep(500);
+    expect(terminated).toHaveLength(0);
+    await transport.disconnect();
+    expect(terminated).toHaveLength(0);
+  });
+});

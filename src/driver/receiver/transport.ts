@@ -96,6 +96,13 @@ const HEARTBEAT_STALE_MS = 5_000;
  * may still be running inside AE.
  */
 const IN_FLIGHT_DROP_GRACE_MS = 60_000;
+/**
+ * Bounded window between quarantine and the owned-instance stop (#752):
+ * a terminal record that lands just after the drop deadline still
+ * proves recovery and cancels the stop. Past it, the owned route
+ * reclaims its dedicated process — the whole point of owning it.
+ */
+const OWNED_QUARANTINE_STOP_GRACE_MS = 2_000;
 /** How often the session renews its channel lease while alive. */
 const LEASE_RENEW_MS = 5_000;
 /**
@@ -156,6 +163,8 @@ export type InAeReceiverTransportOptions = {
   readonly inFlightDropGraceMs?: number;
   /** Test hook: shrink the publish-side expiry grace. */
   readonly expiryGraceMs?: number;
+  /** Test hook: shrink the post-quarantine owned stop window (#752). */
+  readonly ownedStopGraceMs?: number;
   /**
    * Start a dedicated After Effects instance for this session (#742):
    * `open -n -g` with `AE_A8N_RECEIVER_CHANNEL` pointed at a private
@@ -225,6 +234,7 @@ export class InAeReceiverTransport implements HostTransport {
   readonly #revokeGraceMs: number;
   readonly #inFlightDropGraceMs: number;
   readonly #expiryGraceMs: number;
+  readonly #ownedStopGraceMs: number;
   readonly #channelDir: string | undefined;
   readonly #ownedInstance: boolean;
   readonly #aeInstallDir: string | undefined;
@@ -267,6 +277,7 @@ export class InAeReceiverTransport implements HostTransport {
   #pump: NodeJS.Timeout | null = null;
   #leaseTimer: NodeJS.Timeout | null = null;
   #ownedProcess: OwnedProcess | null = null;
+  #ownedStopTimer: NodeJS.Timeout | null = null;
 
   constructor(options: InAeReceiverTransportOptions = {}) {
     this.#platform = options.platform ?? process.platform;
@@ -276,6 +287,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#revokeGraceMs = options.revokeGraceMs ?? REVOKE_GRACE_MS;
     this.#inFlightDropGraceMs = options.inFlightDropGraceMs ?? IN_FLIGHT_DROP_GRACE_MS;
     this.#expiryGraceMs = options.expiryGraceMs ?? EXPIRY_GRACE_MS;
+    this.#ownedStopGraceMs = options.ownedStopGraceMs ?? OWNED_QUARANTINE_STOP_GRACE_MS;
     this.#channelDir = options.channelDir;
     this.#ownedInstance = options.ownedInstance === true;
     this.#aeInstallDir = options.aeInstallDir;
@@ -566,6 +578,7 @@ export class InAeReceiverTransport implements HostTransport {
   #teardownChannel(): void {
     this.#stopLeaseRenewal();
     this.#stopPump();
+    this.#cancelOwnedStop();
     const prepared = this.#prepared;
     this.#prepared = null;
     this.#boundInstance = null;
@@ -902,6 +915,50 @@ export class InAeReceiverTransport implements HostTransport {
     }
   }
 
+  /**
+   * Owned-route reclaim (#752): once a job is quarantined, the wedged
+   * script may run inside AE forever. The dedicated instance exists
+   * only for this session's jobs, so after a bounded late-terminal
+   * window the transport stops it through the same identity-bound
+   * path close() uses — pid + start time + executable re-verified
+   * before every signal. Attached sessions never reach this: there is
+   * no owned process to stop, and #730 forbids killing a user's AE.
+   */
+  #armOwnedStop(): void {
+    if (this.#ownedProcess === null || this.#ownedStopTimer !== null) return;
+    this.#ownedStopTimer = setTimeout(() => {
+      this.#ownedStopTimer = null;
+      void this.#stopOwnedForQuarantine();
+    }, this.#ownedStopGraceMs);
+    this.#ownedStopTimer.unref?.();
+  }
+
+  #cancelOwnedStop(): void {
+    if (this.#ownedStopTimer !== null) {
+      clearTimeout(this.#ownedStopTimer);
+      this.#ownedStopTimer = null;
+    }
+  }
+
+  async #stopOwnedForQuarantine(): Promise<void> {
+    const owned = this.#ownedProcess;
+    if (owned === null) return;
+    this.#ownedProcess = null;
+    try {
+      await this.#terminateInstance(owned.pid, {
+        processes: this.#processes ?? (() => psProcesses()),
+        expected: {
+          startedAt: owned.startedAt,
+          executable: owned.executable,
+        },
+      });
+    } catch {
+      // Best effort, same contract as disconnect(): a process the OS
+      // refuses to stop is visible in the caller's census, and the
+      // ledger entry stays bound to it either way.
+    }
+  }
+
   #pumpOnce(): void {
     if (this.#closed || this.#prepared === null) {
       this.#stopPump();
@@ -916,6 +973,7 @@ export class InAeReceiverTransport implements HostTransport {
       if (this.#terminalRecord(this.#quarantined.id, this.#quarantined.channel)) {
         this.#ledgerClear(this.#quarantined.id, this.#quarantined.channel);
         this.#quarantined = null;
+        this.#cancelOwnedStop();
       }
       if (this.#quarantined === null && this.#inFlight === null) {
         this.#stopPump();
@@ -968,7 +1026,9 @@ export class InAeReceiverTransport implements HostTransport {
       this.#inFlight = null;
       this.#ledgerPhase(this.#quarantined.id, prepared.channel, "quarantined", this.#quarantined.resultPath);
       // The pump stays armed: it watches for the terminal record that
-      // proves recovery.
+      // proves recovery — and on the owned route, arms the bounded
+      // stop that reclaims the dedicated instance (#752).
+      this.#armOwnedStop();
     }
   }
 
@@ -1036,6 +1096,7 @@ export class InAeReceiverTransport implements HostTransport {
         this.#ledgerClear(quarantined.id, quarantined.channel);
         this.#quarantined = null;
         this.#inFlight = null;
+        this.#cancelOwnedStop();
         return true;
       }
 
@@ -1424,6 +1485,7 @@ export class InAeReceiverTransport implements HostTransport {
     const root = prepared?.root ?? this.#channelRoot;
     this.#stopPump();
     this.#stopLeaseRenewal();
+    this.#cancelOwnedStop();
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
