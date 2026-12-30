@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "windows",
-  "commit": "5b3d461038ecd11076b3bfec90a4482ebcc5243b",
-  "tarballSha256": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
-  "recordedAt": "2026-12-03",
+  "commit": "a4bda1ef72703a0e33b1d3de060edf6365cef4f7",
+  "tarballSha256": "d2a4fbbe299305922619f29a9163b87d19acb728fb41a970fe6d34e663c1b41a",
+  "recordedAt": "2026-12-30",
   "verdict": "unverified",
-  "evidence": "no windows-lane run bound to candidate 5b3d461; attempt-18 windows lane absent (docs/evidence/release-0-7-0-rc-r18 is darwin-only per run manifest); earlier windows evidence bound older commits and does not verify this candidate's GUI/supervision/dispatcher scope; declared unverified in package description, README and CHANGELOG"
+  "evidence": "no windows-lane real-host run is bound to this candidate; the in-AE receiver has no Windows implementation and Windows real-host evidence for the 0.8.0 candidate is unverified — declared in the package description, README, CHANGELOG and docs/releasing.md under the scoped-guarantee rule"
 }

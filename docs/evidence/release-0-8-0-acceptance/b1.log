@@ -1,0 +1,11 @@
++     0ms launching owned instance…
++  3659ms owned pid: 85568 methods: b1.ping,b1.mark
++  3692ms ping: pong:26.5.3x9
++  3721ms job claimed: 1f62ae8c-23f7-40df-9c44-38c1cf697bde.state.json — SIGSTOP owned pid 85568
++  4485ms call returned after 763 ms of stop: {"err":"AfterEffectsError: After Effects did not answer b1.mark within 800ms; whether the After Effects process is still running could not be determined; the call took"}
++  6985ms SIGCONT owned pid 85568
++ 11234ms marker lines: 1
++ 12735ms ledger: {"v":1,"entries":[]}
++ 12827ms next job b1.ping: pong:26.5.3x9
++ 12827ms marker lines after next job: 1 EXACTLY-ONCE-PASS
++ 13542ms DONE
