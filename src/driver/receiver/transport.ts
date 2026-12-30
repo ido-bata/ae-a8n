@@ -400,10 +400,19 @@ export class InAeReceiverTransport implements HostTransport {
           this.#ownedWatchdog !== false &&
           (this.#spawnIsDefault || this.#customWatchdog)
         ) {
+          // Owner start time is best-effort identity evidence: a census
+          // failure (e.g. no `ps` on Windows) degrades the watchdog's
+          // owner check to bare liveness, never blocks arming.
+          let ownerStartedAt = 0;
           try {
-            const census = this.#processes ?? (() => psProcesses());
-            const ownerStartedAt =
-              census().find((p) => p.pid === process.pid)?.startedAt ?? 0;
+            ownerStartedAt =
+              (this.#processes ?? (() => psProcesses()))().find(
+                (p) => p.pid === process.pid,
+              )?.startedAt ?? 0;
+          } catch {
+            ownerStartedAt = 0;
+          }
+          try {
             this.#watchdog = this.#startWatchdog({
               channelDir: this.#prepared.root,
               ownerPid: process.pid,
