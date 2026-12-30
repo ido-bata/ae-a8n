@@ -27,9 +27,13 @@ import {
   readReceiverChannelMeta,
   readReceiverHeartbeat,
   readReceiverJobStatus,
+  readReceiverLedger,
   receiverJobPath,
   receiverJobStatePath,
+  removeReceiverLedgerEntry,
   revokeReceiverChannel,
+  rotateReceiverChannel,
+  upsertReceiverLedgerEntry,
 } from "../../src/driver/receiver/channel.js";
 
 const dirs: string[] = [];
@@ -103,6 +107,115 @@ describe("revokeReceiverChannel", () => {
     expect(meta?.channel).toBe(prepared.channel);
     expect(meta?.token).toBe(prepared.token);
   });
+
+  it("is generation-CAS: a stale prepared cannot revoke a newer channel (#740)", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const first = prepareReceiverChannel(root);
+    const second = prepareReceiverChannel(root);
+    // The first session's close must not revoke what the second owns.
+    expect(revokeReceiverChannel(first)).toBe(false);
+    expect(readReceiverChannelMeta(root)?.revoked).toBeUndefined();
+    expect(revokeReceiverChannel(second)).toBe(true);
+    expect(readReceiverChannelMeta(root)?.revoked).toBe(true);
+    // Already-revoked is not re-written.
+    expect(revokeReceiverChannel(second)).toBe(false);
+  });
+});
+
+describe("rotateReceiverChannel (#740)", () => {
+  it("rotates credentials in place and refuses a stale generation", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    const prepared = prepareReceiverChannel(root);
+    const rotated = rotateReceiverChannel(prepared);
+    expect(rotated.channel).not.toBe(prepared.channel);
+    expect(rotated.token).not.toBe(prepared.token);
+    expect(rotated.root).toBe(root);
+    expect(rotated.leaseNonce).toBe(prepared.leaseNonce);
+    const meta = readReceiverChannelMeta(root);
+    expect(meta?.channel).toBe(rotated.channel);
+    expect(meta?.revoked).toBeUndefined();
+    // The pre-rotation credentials are dead: neither revoke nor a
+    // second rotate may act on them.
+    expect(revokeReceiverChannel(prepared)).toBe(false);
+    expect(() => rotateReceiverChannel(prepared)).toThrow(/changed underneath/);
+    expect(rotateReceiverChannel(rotated).channel).not.toBe(rotated.channel);
+  });
+});
+
+describe("channel lease (#740)", () => {
+  it("refuses a live foreign owner and reclaims a stale lease", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    prepareReceiverChannel(root);
+    const leasePath = join(root, "lease.json");
+    const lease = JSON.parse(readFileSync(leasePath, "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    // A live process (the test runner's parent) holding an unexpired
+    // lease excludes every other owner. pid-liveness probing is
+    // POSIX-flavoured; where signal 0 cannot prove the parent alive
+    // the stale-lease path below still runs.
+    let ppidAlive = true;
+    try {
+      process.kill(process.ppid, 0);
+    } catch {
+      ppidAlive = false;
+    }
+    writeJson(leasePath, {
+      ...lease,
+      pid: process.ppid,
+      expiresAt: Date.now() + 60_000,
+    });
+    if (ppidAlive) {
+      expect(() => prepareReceiverChannel(root)).toThrow(/leased by live owner/);
+    }
+    // An expired lease is reclaimed.
+    writeJson(leasePath, {
+      ...lease,
+      pid: process.ppid,
+      expiresAt: Date.now() - 1,
+    });
+    expect(() => prepareReceiverChannel(root)).not.toThrow();
+  });
+});
+
+describe("receiver job ledger (#740)", () => {
+  const entry = {
+    v: 1,
+    id: "req-ledger-1",
+    channel: "rc0123456789abcdef",
+    instance: "rinstance-1",
+    phase: "sent" as const,
+    recordedAt: 1_700_000_000_000,
+    resultPath: "/tmp/outbox/req-ledger-1.result.json",
+  };
+
+  it("round-trips entries and replaces by (id, channel)", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    prepareReceiverChannel(root);
+    expect(readReceiverLedger(root).entries).toEqual([]);
+    upsertReceiverLedgerEntry(root, entry);
+    upsertReceiverLedgerEntry(root, { ...entry, phase: "claimed" });
+    upsertReceiverLedgerEntry(root, { ...entry, id: "req-ledger-2", channel: "rcffffffffffffffff" });
+    const ledger = readReceiverLedger(root);
+    expect(ledger.entries).toHaveLength(2);
+    expect(ledger.entries.find((e) => e.id === "req-ledger-1")).toMatchObject({
+      phase: "claimed",
+      instance: "rinstance-1",
+      resultPath: entry.resultPath,
+    });
+    removeReceiverLedgerEntry(root, "req-ledger-1", "rc0123456789abcdef");
+    expect(readReceiverLedger(root).entries.map((e) => e.id)).toEqual([
+      "req-ledger-2",
+    ]);
+  });
+
+  it("throws on a malformed ledger instead of ignoring it", () => {
+    const root = tmpDir("a8n-rx-chan-");
+    prepareReceiverChannel(root);
+    writeJson(join(root, "ledger.json"), { v: 1, entries: [{ v: 1 }] });
+    expect(() => readReceiverLedger(root)).toThrow(HostUnavailableError);
+  });
 });
 
 describe("heartbeat", () => {
@@ -168,9 +281,13 @@ describe("job publish and status", () => {
     expect(readReceiverJobStatus(prepared, "req-9")).toBeNull();
 
     writeJson(join(prepared.outbox, "req-9.state.json"), {
-      v: 1, id: "req-9", state: "claimed", at: 123,
+      v: 1, id: "req-9", channel: prepared.channel,
+      state: "claimed", at: 123,
     });
-    expect(readReceiverJobStatus(prepared, "req-9")).toMatchObject({ state: "claimed" });
+    expect(readReceiverJobStatus(prepared, "req-9")).toMatchObject({
+      state: "claimed",
+      channel: prepared.channel,
+    });
 
     // A state record naming a different id is not this job's verdict.
     writeJson(join(prepared.outbox, "req-9.state.json"), {

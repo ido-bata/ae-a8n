@@ -41,16 +41,25 @@ import {
 } from "../transport.js";
 import {
   heartbeatMatches,
+  isReceiverJobTerminal,
   prepareReceiverChannel,
   publishReceiverJob,
   readReceiverArtifactManifest,
   readReceiverChannelMeta,
   readReceiverHeartbeat,
   readReceiverJobStatus,
+  readReceiverLedger,
+  receiverJobPath,
+  removeReceiverLedgerEntry,
+  renewReceiverLease,
+  releaseReceiverLease,
   revokeReceiverChannel,
+  rotateReceiverChannel,
+  upsertReceiverLedgerEntry,
   type PreparedReceiverChannel,
   type ReceiverArtifactManifest,
   type ReceiverHeartbeat,
+  type ReceiverLedgerEntry,
 } from "./channel.js";
 
 const REQUEST_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -64,15 +73,47 @@ const REVOKE_GRACE_MS = 2_000;
 const HEARTBEAT_STALE_MS = 5_000;
 /**
  * How long an in-flight job may sit past its own expiry before the
- * transport stops trusting the channel (#730). A claimed job that
- * never reaches a terminal record or a result file by then is
- * UNRECOVERED: the session quarantines rather than let the next
- * request overlap a script that may still be running inside AE.
+ * transport stops trusting the channel (#730/#740). A claimed job that
+ * never reaches a channel-bound terminal record — or whose result
+ * envelope never validates — by then is UNRECOVERED: the session
+ * quarantines rather than let the next request overlap a script that
+ * may still be running inside AE.
  */
 const IN_FLIGHT_DROP_GRACE_MS = 60_000;
+/** How often the session renews its channel lease while alive. */
+const LEASE_RENEW_MS = 5_000;
+/**
+ * Bounded settle window during disconnect (#740): the plug-in writes
+ * the terminal record just after the result envelope, so a single
+ * pump can miss it. Wait briefly for late evidence to clear the
+ * ledger — entries still unproven stay for the next launch's
+ * reconcile.
+ */
+const SETTLE_GRACE_MS = 1_000;
+const SETTLE_POLL_MS = 50;
+/** Consecutive identical foreign-instance heartbeats proving a generation change. */
+const GENERATION_STABLE_SAMPLES = 5;
+const GENERATION_SAMPLE_MS = 150;
 
 type Sleep = (ms: number) => Promise<void>;
 const defaultSleep: Sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * What the transport can prove about its own outstanding work (#740).
+ * `ae-test`'s RouteGate consumes this instead of inferring recovery
+ * from `quarantine() === null`.
+ */
+export type ReceiverClosureVerdict =
+  | { readonly kind: "clean" }
+  | { readonly kind: "in-flight"; readonly id: string }
+  | { readonly kind: "quarantined"; readonly id: string; readonly reason: string }
+  | {
+      readonly kind: "unresolved";
+      readonly entries: readonly Pick<
+        ReceiverLedgerEntry,
+        "id" | "channel" | "instance" | "phase"
+      >[];
+    };
 
 export type InAeReceiverTransportOptions = {
   /** Channel root; defaults to `~/.ae-a8n/receiver`. */
@@ -145,21 +186,25 @@ export class InAeReceiverTransport implements HostTransport {
   #prepared: PreparedReceiverChannel | null = null;
   #boundInstance: string | null = null;
   #closed = false;
+  /** Channel root survives disconnect so the ledger stays reachable. */
+  #channelRoot: string | null = null;
   #inFlight: { readonly id: string; readonly dropAt: number; readonly resultPath: string } | null = null;
   /**
    * Set when an in-flight job outlived its recovery grace without a
-   * terminal record or a result file (#730). While set, `invoke`
-   * refuses: a script that may still be running inside AE must never
-   * overlap the next request. Cleared only by proven recovery — the
-   * job's late result/terminal record, or a new plug-in generation.
+   * terminal record (#730/#740). While set, `invoke` refuses: a script
+   * that may still be running inside AE must never overlap the next
+   * request. Cleared only by proven recovery — the job's channel-bound
+   * terminal record, or a new plug-in generation proven stable.
    */
   #quarantined: {
     readonly id: string;
     readonly reason: string;
     readonly instance: string;
+    readonly channel: string;
     readonly resultPath: string;
   } | null = null;
   #pump: NodeJS.Timeout | null = null;
+  #leaseTimer: NodeJS.Timeout | null = null;
 
   constructor(options: InAeReceiverTransportOptions = {}) {
     this.#platform = options.platform ?? process.platform;
@@ -254,24 +299,74 @@ export class InAeReceiverTransport implements HostTransport {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
     this.#prepared = prepareReceiverChannel(this.#channelDir);
+    this.#channelRoot = this.#prepared.root;
     this.#boundInstance = null;
+    this.#startLeaseRenewal();
 
-    const deadline = this.#now() + 15_000;
-    let beat: ReceiverHeartbeat | null = null;
-    for (;;) {
-      beat = this.#heartbeat();
-      if (beat !== null) break;
-      if (this.#now() >= deadline) {
-        throw new HostUnavailableError(
-          "no A8NReceiver heartbeat within 15s — is the A8NReceiver plug-in " +
-            "installed in a running After Effects? (receiver/build.sh)",
-        );
+    try {
+      const deadline = this.#now() + 15_000;
+      let beat: ReceiverHeartbeat | null = null;
+      for (;;) {
+        beat = this.#heartbeat();
+        if (beat !== null) break;
+        if (this.#now() >= deadline) {
+          throw new HostUnavailableError(
+            "no A8NReceiver heartbeat within 15s — is the A8NReceiver plug-in " +
+              "installed in a running After Effects? (receiver/build.sh)",
+          );
+        }
+        await this.#sleep(200);
       }
-      await this.#sleep(200);
-    }
 
-    this.#acceptHeartbeat(beat);
-    this.#boundInstance = beat.instance;
+      this.#acceptHeartbeat(beat);
+      this.#boundInstance = beat.instance;
+      // #740: a previous owner may have left jobs whose host-side
+      // completion was never proven. Verify each against the channel
+      // records before this session is allowed to publish.
+      await this.#reconcileLedger();
+    } catch (error) {
+      this.#teardownChannel();
+      throw error;
+    }
+  }
+
+  #startLeaseRenewal(): void {
+    this.#stopLeaseRenewal();
+    this.#leaseTimer = setInterval(() => {
+      if (this.#prepared !== null) renewReceiverLease(this.#prepared);
+    }, LEASE_RENEW_MS);
+    this.#leaseTimer.unref?.();
+  }
+
+  #stopLeaseRenewal(): void {
+    if (this.#leaseTimer !== null) {
+      clearInterval(this.#leaseTimer);
+      this.#leaseTimer = null;
+    }
+  }
+
+  /**
+   * Release the channel side of a failed or finished session: revoke
+   * (generation-CAS, so a newer owner's channel is never clobbered),
+   * release the lease, stop renewal. The unresolved ledger is NOT
+   * touched — it is the durable record the next launch reconciles.
+   */
+  #teardownChannel(): void {
+    this.#stopLeaseRenewal();
+    this.#stopPump();
+    const prepared = this.#prepared;
+    this.#prepared = null;
+    this.#boundInstance = null;
+    this.#inFlight = null;
+    this.#quarantined = null;
+    if (prepared === null) return;
+    try {
+      revokeReceiverChannel(prepared);
+    } catch {
+      // Revocation is best-effort: a missing channel.json already
+      // means the plug-in claims nothing.
+    }
+    releaseReceiverLease(prepared);
   }
 
   /**
@@ -463,15 +558,33 @@ export class InAeReceiverTransport implements HostTransport {
       id: paths.id,
       method: typeof request["method"] === "string" ? request["method"] : "unknown",
       expiresAt,
+      // The receiver instance this job is bound to (#740): a plug-in
+      // in any other After Effects refuses it instead of executing a
+      // job meant for this generation.
+      instance: this.#boundInstance ?? "",
       script,
       scriptSha256,
       resultPath: paths.resultPath,
     };
 
     assertDispatchBudget(options);
+    // Ledger first, job second (#740): an entry without a job file is
+    // harmless (nothing was sent), a job without an entry would be
+    // invisible to the next launch's reconciliation.
+    const ledgerEntry: ReceiverLedgerEntry = {
+      v: 1,
+      id: paths.id,
+      channel: prepared.channel,
+      instance: this.#boundInstance ?? "",
+      phase: "sent",
+      recordedAt: Date.now(),
+      resultPath: paths.resultPath,
+    };
+    upsertReceiverLedgerEntry(prepared.root, ledgerEntry);
     try {
       publishReceiverJob(prepared, paths.id, job);
     } catch (error) {
+      removeReceiverLedgerEntry(prepared.root, paths.id, prepared.channel);
       if (error instanceof HostUnavailableError && /already exists/.test(error.message)) {
         throw new ScriptNotSentError(error.message);
       }
@@ -499,17 +612,72 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   /**
-   * Clears #inFlight once the plug-in's state record reaches a
-   * terminal verdict. The result envelope itself is written by the
-   * entry script into the session outbox — the driver polls that
-   * file; this pump only tracks delivery state for the in-flight
-   * guard and for close().
+   * The result envelope at `resultPath`, validated (#740): it must
+   * parse and name THIS request. File existence alone is not proof —
+   * a stale or foreign file at the path must not free the slot.
    */
-  #terminalStatus(id: string): boolean {
+  #resultEnvelopeMatches(resultPath: string, id: string): boolean {
+    try {
+      const raw = JSON.parse(readFileSync(resultPath, "utf-8")) as Record<string, unknown>;
+      return raw.v === 1 && raw.id === id;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The plug-in's terminal verdict for `id`, strictly (#740): the
+   * state must be one of the known terminal values AND the record
+   * must be bound to this channel. `claimed`, unknown strings, and
+   * records without a channel binding are not terminal.
+   */
+  #terminalRecord(id: string, channel: string): boolean {
     const prepared = this.#prepared;
     if (prepared === null) return false;
     const status = readReceiverJobStatus(prepared, id);
-    return status !== null && status.state !== "claimed";
+    return (
+      status !== null &&
+      status.channel === channel &&
+      isReceiverJobTerminal(status.state)
+    );
+  }
+
+  #ledgerPhase(
+    id: string,
+    channel: string,
+    phase: ReceiverLedgerEntry["phase"],
+    resultPath?: string,
+  ): void {
+    const root = this.#channelRoot;
+    if (root === null) return;
+    try {
+      const prior = readReceiverLedger(root).entries.find(
+        (e) => e.id === id && e.channel === channel,
+      );
+      const kept = resultPath ?? prior?.resultPath;
+      upsertReceiverLedgerEntry(root, {
+        v: 1,
+        id,
+        channel,
+        instance: this.#boundInstance ?? prior?.instance ?? "",
+        phase,
+        recordedAt: Date.now(),
+        ...(kept === undefined ? {} : { resultPath: kept }),
+      });
+    } catch {
+      // The ledger is evidence, not a gate: a write failure must not
+      // break delivery. The entry may be stale; reconcile fails closed.
+    }
+  }
+
+  #ledgerClear(id: string, channel: string): void {
+    const root = this.#channelRoot;
+    if (root === null) return;
+    try {
+      removeReceiverLedgerEntry(root, id, channel);
+    } catch {
+      // Same contract as #ledgerPhase: best-effort bookkeeping.
+    }
   }
 
   #pumpOnce(): void {
@@ -517,14 +685,14 @@ export class InAeReceiverTransport implements HostTransport {
       this.#stopPump();
       return;
     }
-    // Late recovery of a quarantined job (#730): a result file or a
-    // terminal state record proves the script did finish, so the
-    // session may resume on the same generation.
+    // Quarantine recovery (#730/#740): ONLY a channel-bound terminal
+    // record proves the wedged script returned from ExecuteScript. A
+    // result file alone is not enough — the plug-in writes the terminal
+    // record after the script AND the fallback envelope are done, and
+    // the record is what binds the verdict to this channel.
     if (this.#quarantined !== null) {
-      if (
-        existsSync(this.#quarantined.resultPath) ||
-        this.#terminalStatus(this.#quarantined.id)
-      ) {
+      if (this.#terminalRecord(this.#quarantined.id, this.#quarantined.channel)) {
+        this.#ledgerClear(this.#quarantined.id, this.#quarantined.channel);
         this.#quarantined = null;
       }
       if (this.#quarantined === null && this.#inFlight === null) {
@@ -536,57 +704,70 @@ export class InAeReceiverTransport implements HostTransport {
       this.#stopPump();
       return;
     }
-    // The result file existing means the entry script finished — the
-    // driver has (or is about to) collect the answer, so the slot is
-    // free even if the state record's terminal write is still in flight.
-    if (existsSync(this.#inFlight.resultPath)) {
+    const prepared = this.#prepared;
+    const inFlight = this.#inFlight;
+    // The validated result envelope means the entry script finished —
+    // the driver resolves the moment it lands, which can precede the
+    // plug-in's terminal write by a pump interval.
+    if (this.#resultEnvelopeMatches(inFlight.resultPath, inFlight.id)) {
       this.#inFlight = null;
+      this.#ledgerClear(inFlight.id, prepared.channel);
       this.#stopPump();
       return;
     }
-    const status = readReceiverJobStatus(this.#prepared, this.#inFlight.id);
-    if (status !== null && status.state !== "claimed") {
+    const status = readReceiverJobStatus(prepared, inFlight.id);
+    if (
+      status !== null &&
+      status.channel === prepared.channel &&
+      status.state === "claimed"
+    ) {
+      this.#ledgerPhase(inFlight.id, prepared.channel, "claimed");
+    }
+    if (this.#terminalRecord(inFlight.id, prepared.channel)) {
       this.#inFlight = null;
+      this.#ledgerClear(inFlight.id, prepared.channel);
       this.#stopPump();
       return;
     }
-    if (this.#now() >= this.#inFlight.dropAt) {
+    if (this.#now() >= inFlight.dropAt) {
       // Unrecovered (#730): claimed — or never even recorded — past
-      // expiry plus the recovery grace, with no verdict and no result.
-      // The script may still be running inside AE; quarantine the
-      // session instead of letting the next request overlap it.
+      // expiry plus the recovery grace, with no terminal record. The
+      // script may still be running inside AE; quarantine the session
+      // instead of letting the next request overlap it.
       this.#quarantined = {
-        id: this.#inFlight.id,
+        id: inFlight.id,
         reason:
-          `job ${this.#inFlight.id} had no result and no terminal record ` +
+          `job ${inFlight.id} had no channel-bound terminal record ` +
           `${this.#inFlightDropGraceMs}ms past its expiry`,
         instance: this.#boundInstance ?? "",
-        resultPath: this.#inFlight.resultPath,
+        channel: prepared.channel,
+        resultPath: inFlight.resultPath,
       };
       this.#inFlight = null;
-      // The pump stays armed: it watches for the late result that
+      this.#ledgerPhase(this.#quarantined.id, prepared.channel, "quarantined", this.#quarantined.resultPath);
+      // The pump stays armed: it watches for the terminal record that
       // proves recovery.
     }
   }
 
   /**
-   * Exit quarantine (#730). Returns true only on proven recovery:
+   * Exit quarantine (#730/#740). Returns true only on proven recovery:
    *
-   *  - the quarantined job's late result file or terminal state record
-   *    arrived — the same generation finished late and the session can
-   *    continue; or
-   *  - the heartbeat now names a DIFFERENT receiver `instance`: the
-   *    plug-in generation that owned the wedged job is gone (AE or the
-   *    plug-in restarted), so the job is recovered by generation loss.
-   *    The channel is re-prepared — new channel id + token — and the
-   *    session rebinds to the new instance under the same pins and
-   *    artifact attestation as launch().
+   *  - the quarantined job's channel-bound terminal record arrived —
+   *    the same generation finished late and the session can continue; or
+   *  - generation loss, proven two ways (#740): the heartbeat names a
+   *    DIFFERENT receiver `instance` that stays stable across
+   *    GENERATION_STABLE_SAMPLES consecutive fresh reads while the
+   *    quarantined instance never reappears, AND after the channel
+   *    rotates the new instance keeps heartbeating. A single foreign
+   *    heartbeat is not proof — two live plug-ins flap state.json, and
+   *    a recovering old generation must not be mistaken for loss.
    *
-   * Otherwise the transport stays quarantined and this returns false:
-   * re-entry is refused, and a fresh transport instance does not
-   * inherit the quarantine only because it cannot see the old job —
-   * callers must treat an unconfirmed recovery as terminal for this
-   * candidate, exactly like the driver's UNKNOWN hold.
+   * The channel is then rotated in place (generation-CAS) — new
+   * channel id + token — and the session rebinds under the same pins
+   * and artifact attestation as launch().
+   *
+   * Otherwise the transport stays quarantined and this returns false.
    */
   async requalify(timeoutMs = 30_000): Promise<boolean> {
     this.#requirePlatform();
@@ -602,49 +783,243 @@ export class InAeReceiverTransport implements HostTransport {
       this.#pumpOnce();
       if (this.#quarantined === null) return true;
 
-      const beat = this.#heartbeat();
-      if (
-        beat !== null &&
-        quarantined.instance !== "" &&
-        beat.instance !== quarantined.instance
-      ) {
-        // Generation loss is the recovery proof: rotate the channel so
-        // nothing stamped with the old credentials can ever be claimed,
-        // then rebind under the same pins/attestation as launch().
+      const candidate = await this.#awaitForeignInstance(
+        quarantined.instance,
+        deadline,
+      );
+      if (candidate !== null) {
+        // Generation loss proven: rotate credentials (CAS — refuses if
+        // the channel already moved) and rebind to the stable instance.
+        let rotated: PreparedReceiverChannel;
         try {
-          revokeReceiverChannel(prepared);
+          rotated = rotateReceiverChannel(prepared);
         } catch {
-          // A missing channel.json already means nothing more is claimed.
+          return false;
         }
-        this.#prepared = prepareReceiverChannel(this.#channelDir);
-        this.#boundInstance = null;
-        this.#quarantined = null;
-        this.#inFlight = null;
+        this.#prepared = rotated;
+        this.#channelRoot = rotated.root;
+        const rebound = await this.#awaitInstance(candidate, deadline);
+        if (rebound === null) {
+          // The candidate went quiet during rebind: keep the rotated
+          // channel and stay quarantined; the next requalify re-samples.
+          return false;
+        }
         try {
-          const bindDeadline = Math.min(deadline, this.#now() + 15_000);
-          let fresh: ReceiverHeartbeat | null = null;
-          while (this.#now() < bindDeadline) {
-            fresh = this.#heartbeat();
-            if (fresh !== null) break;
-            await this.#sleep(200);
-          }
-          if (fresh === null) {
-            this.#quarantined = quarantined;
-            return false;
-          }
-          this.#acceptHeartbeat(fresh);
-          this.#boundInstance = fresh.instance;
-          return true;
+          this.#acceptHeartbeat(rebound);
         } catch (error) {
-          // Pin/attestation refusal: the wedge is resolved but this
-          // session still may not operate the new generation.
           this.#quarantined = quarantined;
           throw error;
         }
+        this.#boundInstance = rebound.instance;
+        this.#ledgerClear(quarantined.id, quarantined.channel);
+        this.#quarantined = null;
+        this.#inFlight = null;
+        return true;
       }
 
       if (this.#now() >= deadline) return false;
       await this.#sleep(200);
+    }
+  }
+
+  /**
+   * Sample fresh heartbeats until one instance — different from
+   * `excluded` — holds GENERATION_STABLE_SAMPLES consecutive reads.
+   * Any read naming `excluded`, a foreign instance flap, or a stale
+   * heartbeat resets the streak. Null on deadline.
+   */
+  async #awaitForeignInstance(
+    excluded: string,
+    deadline: number,
+  ): Promise<string | null> {
+    let candidate: string | null = null;
+    let streak = 0;
+    while (this.#now() < deadline) {
+      const beat = this.#heartbeat();
+      if (beat === null || beat.instance === excluded) {
+        candidate = null;
+        streak = 0;
+      } else if (candidate === null || beat.instance !== candidate) {
+        candidate = beat.instance;
+        streak = 1;
+      } else {
+        streak++;
+        if (streak >= GENERATION_STABLE_SAMPLES) return candidate;
+      }
+      await this.#sleep(GENERATION_SAMPLE_MS);
+    }
+    return null;
+  }
+
+  /**
+   * After a channel rotation, wait for `instance` to heartbeat the NEW
+   * channel consistently. Returns the last matching beat.
+   */
+  async #awaitInstance(
+    instance: string,
+    deadline: number,
+  ): Promise<ReceiverHeartbeat | null> {
+    let streak = 0;
+    let last: ReceiverHeartbeat | null = null;
+    while (this.#now() < deadline) {
+      const beat = this.#heartbeat();
+      if (beat !== null && beat.instance === instance) {
+        streak++;
+        last = beat;
+        if (streak >= 3) return beat;
+      } else {
+        streak = 0;
+      }
+      await this.#sleep(GENERATION_SAMPLE_MS);
+    }
+    return streak > 0 ? last : null;
+  }
+
+  /* ------------------------------------------------ ledger reconcile */
+
+  /**
+   * Instance ids currently answering THIS channel (#740). Sampled
+   * several times: a wedged generation stops ticking, and two live
+   * plug-ins flap state.json — the SET of instances seen is the proof.
+   * Only heartbeats naming the current channel count: a dead
+   * generation's last beat stays fresh for heartbeatStaleMs but names
+   * the rotated-away channel, while a still-live old generation
+   * re-reads channel.json and beats the new channel under its own
+   * instance — which is exactly the evidence that keeps an entry
+   * unresolved.
+   */
+  async #liveHeartbeatInstances(): Promise<ReadonlySet<string>> {
+    const instances = new Set<string>();
+    const prepared = this.#prepared;
+    if (prepared === null) return instances;
+    for (let i = 0; i < GENERATION_STABLE_SAMPLES; i++) {
+      const raw = readReceiverHeartbeat(prepared.root);
+      if (
+        raw !== null &&
+        heartbeatMatches(raw, prepared) &&
+        this.#now() - raw.lastTick <= this.#heartbeatStaleMs
+      ) {
+        instances.add(raw.instance);
+      }
+      if (i + 1 < GENERATION_STABLE_SAMPLES) {
+        await this.#sleep(GENERATION_SAMPLE_MS);
+      }
+    }
+    return instances;
+  }
+
+  /**
+   * Synchronous local evidence that a ledger entry is resolved (#740):
+   * a channel-bound terminal record, or its validated result
+   * envelope. Generation loss and the pending-job rule need the
+   * async reconcile path — they are NOT proven here.
+   */
+  #ledgerEntrySettled(entry: ReceiverLedgerEntry): boolean {
+    const prepared = this.#prepared;
+    if (prepared === null) return false;
+    const status = readReceiverJobStatus(prepared, entry.id);
+    if (
+      status !== null &&
+      status.channel === entry.channel &&
+      isReceiverJobTerminal(status.state)
+    ) {
+      return true;
+    }
+    return (
+      entry.resultPath !== undefined &&
+      this.#resultEnvelopeMatches(entry.resultPath, entry.id)
+    );
+  }
+
+  /**
+   * One ledger entry is resolved only by independent evidence (#740):
+   *
+   *  - local evidence (#ledgerEntrySettled): a channel-bound terminal
+   *    record for its id, or its validated result envelope;
+   *  - a still-pending job file — the prepare that just ran rotated the
+   *    credentials, so an unclaimed job can never execute; or
+   *  - generation loss: fresh heartbeats exist and none name the
+   *    entry's instance.
+   *
+   * Anything else — claimed, unknown state, vanished records — stays
+   * unresolved while its instance may still be running the script.
+   */
+  #ledgerEntryResolved(
+    entry: ReceiverLedgerEntry,
+    liveInstances: ReadonlySet<string>,
+  ): boolean {
+    if (this.#ledgerEntrySettled(entry)) return true;
+    const prepared = this.#requirePrepared();
+    const status = readReceiverJobStatus(prepared, entry.id);
+    const bound =
+      status !== null && status.channel === entry.channel ? status : null;
+    let jobPending = false;
+    try {
+      jobPending = existsSync(receiverJobPath(prepared, entry.id));
+    } catch {
+      jobPending = false;
+    }
+    if (bound === null && jobPending) return true;
+    return liveInstances.size > 0 && !liveInstances.has(entry.instance);
+  }
+
+  /**
+   * Drop ledger entries the local evidence already resolves (#740).
+   * Returns how many entries remain. Used by the disconnect settle
+   * window so a terminal record landing just after the result
+   * envelope does not leave a stale "unresolved" verdict behind.
+   */
+  #settleLedgerOnce(): number {
+    const root = this.#channelRoot;
+    if (root === null) return 0;
+    let ledger;
+    try {
+      ledger = readReceiverLedger(root);
+    } catch {
+      return -1;
+    }
+    let remaining = 0;
+    for (const entry of ledger.entries) {
+      if (this.#ledgerEntrySettled(entry)) {
+        removeReceiverLedgerEntry(root, entry.id, entry.channel);
+      } else {
+        remaining++;
+      }
+    }
+    return remaining;
+  }
+
+  /**
+   * Verify every ledger entry from previous owners (#740). Resolved
+   * entries are dropped; unresolved ones stay and fail the launch —
+   * re-entry is refused until the owning generation is proven gone.
+   */
+  async #reconcileLedger(): Promise<void> {
+    const prepared = this.#requirePrepared();
+    const root = prepared.root;
+    const ledger = readReceiverLedger(root);
+    if (ledger.entries.length === 0) return;
+    const liveInstances = await this.#liveHeartbeatInstances();
+    const unresolved = ledger.entries.filter(
+      (entry) => !this.#ledgerEntryResolved(entry, liveInstances),
+    );
+    // Drop resolved entries: rewrite the ledger with only what remains.
+    const keptIds = new Set(unresolved.map((e) => `${e.channel}${e.id}`));
+    for (const entry of ledger.entries) {
+      if (!keptIds.has(`${entry.channel}${entry.id}`)) {
+        removeReceiverLedgerEntry(root, entry.id, entry.channel);
+      }
+    }
+    if (unresolved.length > 0) {
+      const detail = unresolved
+        .map((e) => `${e.id} (instance ${e.instance || "unknown"}, ${e.phase})`)
+        .join(", ");
+      throw new HostUnavailableError(
+        `the receiver channel has ${unresolved.length} unresolved job(s) ` +
+          `from a previous session: ${detail}. Their host-side completion ` +
+          "is unproven — reconcile after the owning After Effects generation " +
+          "is gone, or let the plug-in reach a terminal record",
+      );
     }
   }
 
@@ -653,6 +1028,47 @@ export class InAeReceiverTransport implements HostTransport {
     return this.#quarantined === null
       ? null
       : { id: this.#quarantined.id, reason: this.#quarantined.reason };
+  }
+
+  /**
+   * Public closure evidence (#740): what this transport can prove
+   * about outstanding work right now. `clean` requires no in-flight
+   * job, no quarantine, AND no unresolved ledger entries on the root.
+   */
+  closureVerdict(): ReceiverClosureVerdict {
+    if (!this.#closed && this.#prepared !== null) {
+      this.#pumpOnce();
+      // Sweep entries the local evidence already resolves so the
+      // verdict reports what is genuinely unproven, not bookkeeping
+      // that has simply not been pumped yet.
+      this.#settleLedgerOnce();
+    }
+    if (this.#quarantined !== null) {
+      return {
+        kind: "quarantined",
+        id: this.#quarantined.id,
+        reason: this.#quarantined.reason,
+      };
+    }
+    if (this.#inFlight !== null) {
+      return { kind: "in-flight", id: this.#inFlight.id };
+    }
+    const root = this.#channelRoot;
+    if (root !== null) {
+      try {
+        const entries = readReceiverLedger(root).entries.map((e) => ({
+          id: e.id,
+          channel: e.channel,
+          instance: e.instance,
+          phase: e.phase,
+        }));
+        if (entries.length > 0) return { kind: "unresolved", entries };
+      } catch {
+        // An unreadable ledger is itself unresolved evidence.
+        return { kind: "unresolved", entries: [] };
+      }
+    }
+    return { kind: "clean" };
   }
 
   #stopPump(): void {
@@ -710,10 +1126,15 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   /**
-   * Revoke the channel and wait — best effort — for the plug-in to
-   * stop claiming. A job already claimed keeps running inside AE;
-   * interruption is the stop/recovery ticket's scope (#730), not this
-   * transport's.
+   * Settle the pump once so the ledger reflects the latest evidence,
+   * then revoke (generation-CAS) and release the lease. In-flight and
+   * quarantined jobs are NOT declared recovered here (#740): their
+   * ledger entries persist under the channel root, and the next
+   * launch's reconcile — or this session's requalify — must prove
+   * terminal records, result envelopes, or generation loss before
+   * re-entry. A claimed job already running inside AE is untouched;
+   * interruption is the owned one-shot path's scope (#636), not this
+   * attached transport's.
    */
   async close(): Promise<void> {
     await this.disconnect();
@@ -721,9 +1142,24 @@ export class InAeReceiverTransport implements HostTransport {
 
   async disconnect(): Promise<void> {
     if (this.#closed) return;
+    // Settle while still open (#740): #pumpOnce refuses after #closed.
+    // A job that answered just before close gets a bounded window for
+    // its terminal record to land and clear the ledger; anything still
+    // unproven stays recorded for the next launch's reconcile.
+    const settleDeadline = this.#now() + SETTLE_GRACE_MS;
+    // The iteration cap also bounds an injected clock that never
+    // advances: 40 polls ≈ 2s, past the grace window.
+    for (let poll = 0; poll < 40; poll++) {
+      this.#pumpOnce();
+      const remaining = this.#settleLedgerOnce();
+      if (remaining <= 0 || this.#now() >= settleDeadline) break;
+      await this.#sleep(SETTLE_POLL_MS);
+    }
     this.#closed = true;
-    this.#stopPump();
     const prepared = this.#prepared;
+    const root = prepared?.root ?? this.#channelRoot;
+    this.#stopPump();
+    this.#stopLeaseRenewal();
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
@@ -733,16 +1169,20 @@ export class InAeReceiverTransport implements HostTransport {
       revokeReceiverChannel(prepared);
     } catch {
       // Revocation is best-effort here: a missing channel.json already
-      // means the plug-in claims nothing.
+      // means the plug-in claims nothing, and the CAS inside
+      // revokeReceiverChannel means a newer owner's channel is never
+      // clobbered by this stale close.
     }
+    releaseReceiverLease(prepared);
     // Wait for the heartbeat to go stale so a caller that proceeds
     // immediately does not race a plug-in that has not polled yet.
     const deadline = this.#now() + this.#revokeGraceMs;
     let lastTick = -1;
     let stablePolls = 0;
     while (this.#now() < deadline) {
-      const beat = readReceiverHeartbeat(prepared.root);
-      const tick = beat !== null && heartbeatMatches(beat, prepared) ? beat.lastTick : -1;
+      const beat = readReceiverHeartbeat(root ?? prepared.root);
+      const tick =
+        beat !== null && heartbeatMatches(beat, prepared) ? beat.lastTick : -1;
       if (tick === lastTick) {
         stablePolls++;
         if (stablePolls >= 3) break;
