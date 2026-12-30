@@ -82,6 +82,21 @@ static int JHex4(JParser* p, unsigned int* cp)
     return 1;
 }
 
+/* Grow buf until it can hold `extra` more bytes on top of `len`.
+   Must run BEFORE the write it guards: a grow triggered mid-write
+   used to drop the pending character (#736). */
+#define J_ENSURE(extra)                                                     \
+    do {                                                                    \
+        if (len + (extra) > cap) {                                          \
+            size_t ncap = cap * 2;                                          \
+            char* nb;                                                       \
+            while (ncap < len + (extra)) ncap *= 2;                         \
+            nb = (char*)realloc(buf, ncap);                                 \
+            if (!nb) { free(buf); p->failed = 1; return NULL; }             \
+            buf = nb; cap = ncap; w = buf + len;                            \
+        }                                                                   \
+    } while (0)
+
 /* Parse a JSON string body (opening quote already consumed). Returns
    malloc'd bytes or NULL on malformed input / arena overflow. */
 static char* JParseString(JParser* p, size_t* outLen)
@@ -106,13 +121,12 @@ static char* JParseString(JParser* p, size_t* outLen)
             switch (e)
             {
                 case '"': case '\\': case '/':
-                    if (len + 2 > cap) goto grow;
-                    *w++ = e; len++; break;
-                case 'b': if (len + 2 > cap) goto grow; *w++ = '\b'; len++; break;
-                case 'f': if (len + 2 > cap) goto grow; *w++ = '\f'; len++; break;
-                case 'n': if (len + 2 > cap) goto grow; *w++ = '\n'; len++; break;
-                case 'r': if (len + 2 > cap) goto grow; *w++ = '\r'; len++; break;
-                case 't': if (len + 2 > cap) goto grow; *w++ = '\t'; len++; break;
+                    J_ENSURE(2); *w++ = e; len++; break;
+                case 'b': J_ENSURE(2); *w++ = '\b'; len++; break;
+                case 'f': J_ENSURE(2); *w++ = '\f'; len++; break;
+                case 'n': J_ENSURE(2); *w++ = '\n'; len++; break;
+                case 'r': J_ENSURE(2); *w++ = '\r'; len++; break;
+                case 't': J_ENSURE(2); *w++ = '\t'; len++; break;
                 case 'u':
                 {
                     unsigned int cp;
@@ -135,17 +149,10 @@ static char* JParseString(JParser* p, size_t* outLen)
                         else cp = 0xFFFD;
                     }
                     else if (cp >= 0xDC00 && cp <= 0xDFFF) cp = 0xFFFD;
-                    if (len + 5 > cap) goto grow;
                     {
                         /* inline UTF-8 emit (bounded) */
                         size_t need = (cp < 0x80) ? 1 : (cp < 0x800) ? 2 : (cp < 0x10000) ? 3 : 4;
-                        if (len + need > cap)
-                        {
-                            char* nb = (char*)realloc(buf, cap * 2);
-                            if (!nb) { free(buf); p->failed = 1; return NULL; }
-                            buf = nb; cap *= 2; w = buf + len;
-                            if (len + need > cap) { free(buf); p->failed = 1; return NULL; }
-                        }
+                        J_ENSURE(need);
                         if (cp < 0x80) { *w++ = (char)cp; }
                         else if (cp < 0x800)
                         {
@@ -175,16 +182,7 @@ static char* JParseString(JParser* p, size_t* outLen)
         }
         else
         {
-            if (len + 2 > cap) goto grow;
-            *w++ = c; len++;
-        }
-        continue;
-    grow:
-        {
-            char* nb = (char*)realloc(buf, cap * 2);
-            if (!nb) { free(buf); p->failed = 1; return NULL; }
-            w = nb + len;
-            buf = nb; cap *= 2;
+            J_ENSURE(2); *w++ = c; len++;
         }
     }
     *outLen = len;
