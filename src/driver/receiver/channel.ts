@@ -110,6 +110,13 @@ export type ReceiverHeartbeat = {
   readonly arch?: string;
   /** SHA-256 of the loaded executable, self-computed by the plug-in. */
   readonly buildSha256?: string;
+  /**
+   * The host After Effects pid the plug-in runs inside (#748), written
+   * by the plug-in as `getpid()`. The owned-instance watchdog uses it
+   * as launch-provenance proof: only a process that loaded the plug-in
+   * through this session's private channel can report it.
+   */
+  readonly pid?: number;
   readonly activatedAt?: number;
   readonly lastTick: number;
   readonly pollMs?: number;
@@ -748,7 +755,9 @@ export function readReceiverHeartbeat(root: string): ReceiverHeartbeat | null {
     (raw.buildSha256 !== undefined &&
       (typeof raw.buildSha256 !== "string" || !SHA256_RE.test(raw.buildSha256))) ||
     (raw.pluginVersion !== undefined && typeof raw.pluginVersion !== "string") ||
-    (raw.arch !== undefined && typeof raw.arch !== "string")
+    (raw.arch !== undefined && typeof raw.arch !== "string") ||
+    (raw.pid !== undefined &&
+      (typeof raw.pid !== "number" || !Number.isInteger(raw.pid) || raw.pid <= 0))
   ) {
     return null;
   }

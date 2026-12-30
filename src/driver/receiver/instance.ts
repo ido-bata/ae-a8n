@@ -197,6 +197,15 @@ export type TerminateOwnedReceiverInstanceOptions = {
   readonly termGraceMs?: number;
   /** How long to wait for the process to disappear after SIGKILL. */
   readonly killTimeoutMs?: number;
+  /**
+   * The identity the pid was attributed with (#748). When given, a
+   * process is "ours" only while pid + start time + executable all
+   * match — a recycled pid is reported gone, never signalled.
+   */
+  readonly expected?: {
+    readonly startedAt?: number;
+    readonly executable?: string;
+  };
 };
 
 export type TerminateOwnedReceiverInstanceResult = {
@@ -228,7 +237,28 @@ export async function terminateOwnedReceiverInstance(
   const termGraceMs = options.termGraceMs ?? 8_000;
   const killTimeoutMs = options.killTimeoutMs ?? 8_000;
 
-  const alive = () => processes().some((p) => p.pid === pid);
+  // #748: "alive" means the SAME process — pid reuse inside the grace
+  // windows must report the original as gone, never signal the
+  // recycler. Start times are compared at `ps` whole-second precision.
+  const alive = () => {
+    const found = processes().find((p) => p.pid === pid);
+    if (found === undefined) return false;
+    const expected = options.expected;
+    if (expected === undefined) return true;
+    if (
+      expected.startedAt !== undefined &&
+      Math.abs(found.startedAt - expected.startedAt) > 1_000
+    ) {
+      return false;
+    }
+    if (
+      expected.executable !== undefined &&
+      found.executable !== expected.executable
+    ) {
+      return false;
+    }
+    return true;
+  };
   if (!alive()) {
     return { pid, outcome: "already-gone" };
   }
