@@ -50,6 +50,7 @@ import { AeDriver } from "../../src/driver/core.js";
 import { ScriptNotSentError } from "../../src/driver/transport.js";
 import { InAeReceiverTransport } from "../../src/driver/receiver/transport.js";
 import {
+  defaultReceiverChannelDir,
   prepareReceiverChannel,
   readReceiverChannelMeta,
   readReceiverHeartbeat,
@@ -978,6 +979,93 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
       kind: "quarantined",
       id: "cv-1",
     });
+    await transport.disconnect();
+  });
+});
+
+/* ------------------------------------------- owned instance (#742) */
+
+describe("InAeReceiverTransport ownedInstance", () => {
+  const ownedProcess = {
+    pid: 424242,
+    startedAt: 1_000,
+    executable: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects",
+    bundle: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
+  };
+
+  it("refuses the default shared channel root", async () => {
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: defaultReceiverChannelDir(),
+      platform: "darwin",
+    });
+    await expect(transport.launch()).rejects.toThrow(HostUnavailableError);
+    await expect(transport.launch()).rejects.toThrow(/private channelDir/);
+  });
+
+  it("spawns the instance before binding, reports owned, and terminates on close", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const spawned: { channelDir?: string }[] = [];
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: (options) => {
+        spawned.push({ channelDir: options.channelDir });
+        return Promise.resolve(ownedProcess);
+      },
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome: "terminated" as const });
+      },
+    });
+    await transport.launch();
+
+    // The launcher was pointed at the prepared channel root.
+    expect(spawned).toEqual([{ channelDir: dir }]);
+    expect(transport.ownership().kind).toBe("owned");
+    expect(transport.ownedProcess()?.pid).toBe(424242);
+    expect(transport.hostPid()).toBe(424242);
+    expect(transport.attestation().pid).toBe(424242);
+
+    await transport.close();
+    expect(terminated).toEqual([424242]);
+    // After close the transport no longer claims the process.
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("terminates the spawned instance when launch fails", async () => {
+    const dir = channelDir();
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      heartbeatWaitMs: 60,
+      sleep: async () => {},
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome: "killed" as const });
+      },
+    });
+    // No receiver heartbeats → launch must fail and reclaim the instance.
+    await expect(transport.launch()).rejects.toThrow(/heartbeat/);
+    expect(terminated).toEqual([424242]);
+    expect(transport.ownership().kind).toBe("attached");
+  });
+
+  it("keeps attached ownership semantics without ownedInstance", async () => {
+    const { transport } = await heartbeatOnlyTransport(channelDir());
+    expect(transport.ownership().kind).toBe("attached");
+    expect(transport.ownedProcess()).toBeNull();
+    expect(transport.hostPid()).toBeNull();
     await transport.disconnect();
   });
 });
