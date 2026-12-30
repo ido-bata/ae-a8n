@@ -520,7 +520,7 @@ export class InAeReceiverTransport implements HostTransport {
       // #740: a previous owner may have left jobs whose host-side
       // completion was never proven. Verify each against the channel
       // records before this session is allowed to publish.
-      await this.#reconcileLedger();
+      this.#reconcileLedger();
     } catch (error) {
       this.#teardownChannel();
       if (this.#ownedProcess !== null) {
@@ -782,7 +782,10 @@ export class InAeReceiverTransport implements HostTransport {
     assertDispatchBudget(options);
     // Ledger first, job second (#740): an entry without a job file is
     // harmless (nothing was sent), a job without an entry would be
-    // invisible to the next launch's reconciliation.
+    // invisible to the next launch's reconciliation. The entry is bound
+    // to the owning process identity (#750) so a later reconcile can
+    // prove — never infer — that the generation ended.
+    const owner = this.#ownerIdentity();
     const ledgerEntry: ReceiverLedgerEntry = {
       v: 1,
       id: paths.id,
@@ -791,6 +794,9 @@ export class InAeReceiverTransport implements HostTransport {
       phase: "sent",
       recordedAt: Date.now(),
       resultPath: paths.resultPath,
+      ...(owner === null
+        ? {}
+        : { ownerPid: owner.pid, ownerStartedAt: owner.startedAt }),
     };
     upsertReceiverLedgerEntry(prepared.root, ledgerEntry);
     try {
@@ -875,6 +881,10 @@ export class InAeReceiverTransport implements HostTransport {
         phase,
         recordedAt: Date.now(),
         ...(kept === undefined ? {} : { resultPath: kept }),
+        ...(prior?.ownerPid === undefined ? {} : { ownerPid: prior.ownerPid }),
+        ...(prior?.ownerStartedAt === undefined
+          ? {}
+          : { ownerStartedAt: prior.ownerStartedAt }),
       });
     } catch {
       // The ledger is evidence, not a gate: a write failure must not
@@ -1090,34 +1100,62 @@ export class InAeReceiverTransport implements HostTransport {
   /* ------------------------------------------------ ledger reconcile */
 
   /**
-   * Instance ids currently answering THIS channel (#740). Sampled
-   * several times: a wedged generation stops ticking, and two live
-   * plug-ins flap state.json — the SET of instances seen is the proof.
-   * Only heartbeats naming the current channel count: a dead
-   * generation's last beat stays fresh for heartbeatStaleMs but names
-   * the rotated-away channel, while a still-live old generation
-   * re-reads channel.json and beats the new channel under its own
-   * instance — which is exactly the evidence that keeps an entry
-   * unresolved.
+   * The After Effects process this session's jobs belong to (#750):
+   * the owned instance when there is one, otherwise the pid the
+   * plug-in reports in its heartbeat (#748), with its census start
+   * time when the process list can prove it. Null when neither
+   * identity is available — the ledger entry then carries no owner
+   * binding and can never be resolved by generation loss.
    */
-  async #liveHeartbeatInstances(): Promise<ReadonlySet<string>> {
-    const instances = new Set<string>();
-    const prepared = this.#prepared;
-    if (prepared === null) return instances;
-    for (let i = 0; i < GENERATION_STABLE_SAMPLES; i++) {
-      const raw = readReceiverHeartbeat(prepared.root);
-      if (
-        raw !== null &&
-        heartbeatMatches(raw, prepared) &&
-        this.#now() - raw.lastTick <= this.#heartbeatStaleMs
-      ) {
-        instances.add(raw.instance);
-      }
-      if (i + 1 < GENERATION_STABLE_SAMPLES) {
-        await this.#sleep(GENERATION_SAMPLE_MS);
-      }
+  #ownerIdentity(): { readonly pid: number; readonly startedAt: number } | null {
+    const owned = this.#ownedProcess;
+    if (owned !== null) {
+      return { pid: owned.pid, startedAt: owned.startedAt };
     }
-    return instances;
+    const beat = this.#heartbeat();
+    if (beat === null || beat.pid === undefined) return null;
+    let startedAt = 0;
+    try {
+      startedAt =
+        (this.#processes ?? (() => psProcesses()))().find(
+          (p) => p.pid === beat.pid,
+        )?.startedAt ?? 0;
+    } catch {
+      startedAt = 0;
+    }
+    return { pid: beat.pid, startedAt };
+  }
+
+  /**
+   * Independent proof that the process which owned a ledger entry is
+   * gone (#750): the pid is absent from the census, or it was recycled
+   * (same pid, different start time). A live pid — including one whose
+   * plug-in heartbeat is frozen mid-job — is NOT gone. Entries without
+   * an owner binding, an unreadable census, or an unproven start time
+   * all fail closed.
+   */
+  #ownerProcessGone(entry: ReceiverLedgerEntry): boolean {
+    const pid = entry.ownerPid;
+    if (pid === undefined || !Number.isInteger(pid) || pid <= 0) {
+      return false;
+    }
+    let census: readonly HostProcess[];
+    try {
+      census = (this.#processes ?? (() => psProcesses()))();
+    } catch {
+      return false;
+    }
+    const found = census.find((p) => p.pid === pid);
+    if (found === undefined) return true;
+    const startedAt = entry.ownerStartedAt;
+    if (
+      typeof startedAt === "number" &&
+      Number.isFinite(startedAt) &&
+      startedAt > 0
+    ) {
+      return Math.abs(found.startedAt - startedAt) > 1_000;
+    }
+    return false;
   }
 
   /**
@@ -1144,22 +1182,23 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   /**
-   * One ledger entry is resolved only by independent evidence (#740):
+   * One ledger entry is resolved only by independent evidence (#740,
+   * owner-bound since #750):
    *
    *  - local evidence (#ledgerEntrySettled): a channel-bound terminal
    *    record for its id, or its validated result envelope;
    *  - a still-pending job file — the prepare that just ran rotated the
    *    credentials, so an unclaimed job can never execute; or
-   *  - generation loss: fresh heartbeats exist and none name the
-   *    entry's instance.
+   *  - owning-process loss (#ownerProcessGone): the pid + start time
+   *    the entry was bound to is dead or recycled in the census.
    *
-   * Anything else — claimed, unknown state, vanished records — stays
-   * unresolved while its instance may still be running the script.
+   * Heartbeat absence is NOT proof: a plug-in frozen inside a running
+   * job stops ticking while its process lives on, and a different
+   * instance's healthy heartbeat says nothing about the old owner.
+   * Anything unproven — claimed, unknown state, vanished records, a
+   * live or unidentifiable owner — stays unresolved.
    */
-  #ledgerEntryResolved(
-    entry: ReceiverLedgerEntry,
-    liveInstances: ReadonlySet<string>,
-  ): boolean {
+  #ledgerEntryResolved(entry: ReceiverLedgerEntry): boolean {
     if (this.#ledgerEntrySettled(entry)) return true;
     const prepared = this.#requirePrepared();
     const status = readReceiverJobStatus(prepared, entry.id);
@@ -1172,7 +1211,7 @@ export class InAeReceiverTransport implements HostTransport {
       jobPending = false;
     }
     if (bound === null && jobPending) return true;
-    return liveInstances.size > 0 && !liveInstances.has(entry.instance);
+    return this.#ownerProcessGone(entry);
   }
 
   /**
@@ -1206,14 +1245,13 @@ export class InAeReceiverTransport implements HostTransport {
    * entries are dropped; unresolved ones stay and fail the launch —
    * re-entry is refused until the owning generation is proven gone.
    */
-  async #reconcileLedger(): Promise<void> {
+  #reconcileLedger(): void {
     const prepared = this.#requirePrepared();
     const root = prepared.root;
     const ledger = readReceiverLedger(root);
     if (ledger.entries.length === 0) return;
-    const liveInstances = await this.#liveHeartbeatInstances();
     const unresolved = ledger.entries.filter(
-      (entry) => !this.#ledgerEntryResolved(entry, liveInstances),
+      (entry) => !this.#ledgerEntryResolved(entry),
     );
     // Drop resolved entries: rewrite the ledger with only what remains.
     const keptIds = new Set(unresolved.map((e) => `${e.channel}${e.id}`));
