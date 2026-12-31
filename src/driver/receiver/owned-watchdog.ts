@@ -45,10 +45,17 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { psProcesses, type HostProcess } from "../hosts/host-processes.js";
+import {
+  psProcesses,
+  windowsProcesses,
+  type HostProcess,
+} from "../hosts/host-processes.js";
 import { readReceiverChannelMeta, readReceiverHeartbeat } from "./channel.js";
 
-const POLL_MS = 500;
+// The win32 census is a synchronous PowerShell spawn (~1-2s), so a
+// 500ms poll would run it back-to-back; 2s keeps the same observation
+// cadence the async transport census uses (#761 CENSUS_CACHE_MS).
+const POLL_MS = process.platform === "win32" ? 2_000 : 500;
 const TERM_GRACE_MS = 8_000;
 const KILL_WAIT_MS = 8_000;
 /** Bound on waiting for owned-process proof after the owner is gone. */
@@ -91,6 +98,12 @@ export type OwnedProcessProof = {
   readonly pid: number;
   readonly startedAt: number;
   readonly executable: string;
+  /**
+   * Windows kernel creation identity (unix epoch µs, #730/#761). When
+   * present it is the exact-match proof — a recycled pid can never
+   * satisfy it — ahead of the startedAt tolerance.
+   */
+  readonly identity?: string;
 };
 
 /** `owned.json` — the transport's census-attributed spawn record. */
@@ -142,6 +155,7 @@ export function recordOwnedReceiverProcess(
     pid: owned.pid,
     startedAt: owned.startedAt,
     executable: owned.executable,
+    ...(owned.identity === undefined ? {} : { identity: owned.identity }),
   });
 }
 
@@ -160,7 +174,14 @@ function readOwnedProofFile(channelDir: string): OwnedProcessProof | null {
   ) {
     return null;
   }
-  return { pid: raw.pid, startedAt: raw.startedAt, executable: raw.executable };
+  return {
+    pid: raw.pid,
+    startedAt: raw.startedAt,
+    executable: raw.executable,
+    ...(typeof raw.identity === "string" && /^\d{10,20}$/.test(raw.identity)
+      ? { identity: raw.identity }
+      : {}),
+  };
 }
 
 function processStartMatches(
@@ -184,15 +205,32 @@ function identityAlive(
   proof: OwnedProcessProof,
 ): boolean {
   const found = processes.find((p) => p.pid === proof.pid);
-  return (
-    found !== undefined &&
-    found.executable === proof.executable &&
-    processStartMatches(found, proof.startedAt)
-  );
+  if (found === undefined || found.executable !== proof.executable) {
+    return false;
+  }
+  // Kernel creation identity is exact on Windows (#730): when the
+  // proof carries it, a census entry without it — or with a different
+  // one — is a different process, never "close enough".
+  if (proof.identity !== undefined) {
+    return found.identity !== undefined && found.identity === proof.identity;
+  }
+  return processStartMatches(found, proof.startedAt);
 }
 
 function isAfterEffectsProcess(p: HostProcess | undefined): boolean {
-  return p !== undefined && p.executable.includes("After Effects");
+  return (
+    p !== undefined &&
+    (p.executable.includes("After Effects") || /afterfx\.exe$/i.test(p.executable))
+  );
+}
+
+/**
+ * The host census for whichever platform this watchdog runs on. The
+ * detached helper inherits `process.platform` from the machine it was
+ * spawned on, so the choice needs no argv plumbing (#730).
+ */
+function hostProcesses(): HostProcess[] {
+  return process.platform === "win32" ? windowsProcesses() : psProcesses();
 }
 
 export type ProvenOwned =
@@ -234,6 +272,7 @@ export function resolveProvenOwned(
         pid: heartbeatPid,
         startedAt: found.startedAt,
         executable: found.executable,
+        ...(found.identity === undefined ? {} : { identity: found.identity }),
       },
     };
   }
@@ -286,7 +325,7 @@ export function terminateProvenOwned(
     readonly now?: () => number;
   } = {},
 ): WatchdogTermination {
-  const processes = options.processes ?? psProcesses;
+  const processes = options.processes ?? hostProcesses;
   const signal = options.signal ?? ((p: number, s: NodeJS.Signals) => process.kill(p, s));
   const nap = options.sleepSync ?? sleepSync;
   const now = options.now ?? Date.now;
@@ -325,7 +364,7 @@ function runWatchdog(
   ownerStartedAtMs: number,
   deadlineEpochMs: number,
 ): void {
-  const processes = () => psProcesses();
+  const processes = hostProcesses;
   const triggered = () =>
     Date.now() >= deadlineEpochMs || ownerGone(ownerPid, ownerStartedAtMs, processes());
 
@@ -412,7 +451,7 @@ export function startOwnedInstanceWatchdog(
   options: StartOwnedWatchdogOptions,
 ): OwnedWatchdog {
   const platform = options.platform ?? process.platform;
-  if (platform !== "darwin") {
+  if (platform !== "darwin" && platform !== "win32") {
     return { pid: undefined };
   }
   const deadlineMs = options.deadlineMs ?? 6 * 60 * 60 * 1000;
@@ -431,6 +470,7 @@ export function startOwnedInstanceWatchdog(
       const child = spawn(process.execPath, [s, ...a], {
         detached: true,
         stdio: "ignore",
+        windowsHide: true,
       });
       child.unref();
       return child;

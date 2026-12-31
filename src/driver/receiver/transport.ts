@@ -14,8 +14,9 @@
  * Attached delivery is implemented on macOS and Windows (#761);
  * `available()` is false elsewhere and `launch()` refuses with a
  * typed error rather than falling back to another transport. The
- * owned-instance route (`ownedInstance`) remains macOS-only — on
- * Windows `launch()` refuses it up front.
+ * owned-instance route (`ownedInstance`) runs on macOS (`open -n`)
+ * and Windows (kill-on-close Job Object, #730); elsewhere `launch()`
+ * refuses it up front.
  *
  * Delivery proof lives in the plug-in's per-request state record
  * (`outbox/<id>.state.json`): `claimed` means the script reached the
@@ -179,7 +180,7 @@ export type InAeReceiverTransportOptions = {
    * as `ownedProcess`; `close()` terminates it. Requires a private
    * `channelDir` — the default shared root is refused, because two live
    * plug-ins on one channel is exactly the contention this option
-   * exists to avoid. macOS-only in this release.
+   * exists to avoid. macOS (`open -n`) and Windows (Job Object) only.
    */
   readonly ownedInstance?: boolean;
   /** After Effects install override forwarded to the instance launcher. */
@@ -501,12 +502,16 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
-    if (this.#ownedInstance && this.#platform !== "darwin") {
-      // The owned route is `open -n` + census attribution, implemented
-      // for macOS only (#730/#721 own the Windows Job Object scope).
-      // Refuse before preparing a channel the owned path cannot use.
+    if (
+      this.#ownedInstance &&
+      this.#platform !== "darwin" &&
+      this.#platform !== "win32"
+    ) {
+      // The owned route is `open -n` + census attribution on macOS and
+      // a kill-on-close Job Object on Windows (#730). Refuse before
+      // preparing a channel the owned path cannot use.
       throw new HostUnavailableError(
-        `owned receiver instances are macOS-only in this release ` +
+        `owned receiver instances are implemented on macOS and Windows ` +
           `(platform ${this.#platform}); the attached route is unaffected`,
       );
     }
@@ -593,16 +598,24 @@ export class InAeReceiverTransport implements HostTransport {
             pid: this.#ownedProcess.pid,
             startedAt: this.#ownedProcess.startedAt,
             executable: this.#ownedProcess.executable,
+            ...(this.#ownedProcess.identity === undefined
+              ? {}
+              : { identity: this.#ownedProcess.identity }),
           });
         } catch {
           /* proof is best-effort; heartbeat pid remains */
         }
         // #746: bind the channel to the spawned process BEFORE the
         // heartbeat wait — until this write lands, channel.json names
-        // no target and the plug-in contract is inert.
+        // no target and the plug-in contract is inert. The kernel
+        // identity rides along on Windows so the plug-in's exact-match
+        // check (#761/#730) has something to compare.
         bindReceiverChannelTarget(this.#requirePrepared(), {
           pid: this.#ownedProcess.pid,
           startedAt: this.#ownedProcess.startedAt,
+          ...(this.#ownedProcess.identity === undefined
+            ? {}
+            : { identity: this.#ownedProcess.identity }),
         });
       } else {
         // #746: the attached route binds the channel to the ONE After
@@ -718,6 +731,9 @@ export class InAeReceiverTransport implements HostTransport {
             expected: {
               startedAt: this.#ownedProcess.startedAt,
               executable: this.#ownedProcess.executable,
+              ...(this.#ownedProcess.identity === undefined
+                ? {}
+                : { identity: this.#ownedProcess.identity }),
             },
           });
         } catch {
@@ -1163,6 +1179,7 @@ export class InAeReceiverTransport implements HostTransport {
         expected: {
           startedAt: owned.startedAt,
           executable: owned.executable,
+          ...(owned.identity === undefined ? {} : { identity: owned.identity }),
         },
       });
     } catch {
@@ -1768,6 +1785,7 @@ export class InAeReceiverTransport implements HostTransport {
         expected: {
           startedAt: owned.startedAt,
           executable: owned.executable,
+          ...(owned.identity === undefined ? {} : { identity: owned.identity }),
         },
       });
     }

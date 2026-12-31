@@ -1288,15 +1288,56 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     await expect(transport.launch()).rejects.toThrow(/undecidable image path/);
   });
 
-  it("refuses ownedInstance on win32", async () => {
+  it("runs the owned route on win32 through the job-object launcher (#730)", async () => {
     const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = win32Artifact(dir);
+    const OWNED_PID = 5150;
+    const receiver = startFakeReceiver(dir, "rowne da01", OWNED_PID);
+    runWin32Receiver(receiver);
+
+    const spawned: { channelDir?: string; installDir?: string }[] = [];
+    const terminated: { pid: number; identity?: string }[] = [];
     const transport = new InAeReceiverTransport({
       channelDir: dir,
       platform: "win32",
       arch: "x64",
+      aeInstallDir: installDir,
       ownedInstance: true,
+      pluginArtifact: manifestPath,
+      processes: () => win32Census(executable, OWNED_PID, WIN32_IDENTITY),
+      spawnInstance: (options) => {
+        spawned.push({
+          channelDir: options.channelDir,
+          installDir: options.installDir,
+        });
+        return Promise.resolve({
+          pid: OWNED_PID,
+          startedAt: 1_700_000_000_000,
+          executable,
+          identity: WIN32_IDENTITY,
+          bundle: executable,
+        });
+      },
+      terminateInstance: (pid, options) => {
+        terminated.push({ pid, identity: options.expected?.identity });
+        return Promise.resolve({ pid, outcome: "killed" as const });
+      },
+      startWatchdog: () => ({ pid: 1 }),
     });
-    await expect(transport.launch()).rejects.toThrow(/macOS-only/);
+    await transport.launch();
+    expect(spawned).toEqual([{ channelDir: dir, installDir }]);
+    expect(transport.ownership().kind).toBe("owned");
+    expect(transport.ownedProcess()?.pid).toBe(OWNED_PID);
+    expect(transport.ownedProcess()?.identity).toBe(WIN32_IDENTITY);
+    // The channel target carries the kernel identity for the plug-in's
+    // exact-match check (#761/#730).
+    const meta = JSON.parse(
+      readFileSync(join(dir, "channel.json"), "utf-8"),
+    ) as { target?: { identity?: string } };
+    expect(meta.target?.identity).toBe(WIN32_IDENTITY);
+    await transport.close();
+    expect(terminated).toEqual([{ pid: OWNED_PID, identity: WIN32_IDENTITY }]);
   });
 
   it("binds ledger owner identity and resolves only on exact identity loss", async () => {
