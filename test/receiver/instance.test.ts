@@ -6,12 +6,13 @@
  * starts a real After Effects.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
+import { canonicalWindowsPath } from "./windows-path.js";
 import type { MacSession } from "../../src/driver/runtime/mac-session.js";
 import type { OwnedJobHolder } from "../../src/driver/receiver/instance.js";
 import {
@@ -51,10 +52,10 @@ function aeProcess(pid: number, executable: string): HostProcess {
 
 /** A fake Windows install: `<dir>\Support Files\AfterFX.exe` must exist. */
 function fakeWindowsInstall(): { installDir: string; executable: string } {
-  // realpath expands DOS 8.3 segments (`RUNNER~1` under the CI runner's
+  // Canonicalize DOS 8.3 segments (`RUNNER~1` under the CI runner's
   // TEMP): an install spelling with one makes every install-scope
   // comparison undecidable by design (#332).
-  const installDir = realpathSync(tmpDir("a8n-owned-win-"));
+  const installDir = canonicalWindowsPath(tmpDir("a8n-owned-win-"));
   const support = join(installDir, "Support Files");
   mkdirSync(support, { recursive: true });
   const executable = join(support, "AfterFX.exe");
