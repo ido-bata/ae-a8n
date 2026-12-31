@@ -1309,7 +1309,9 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
       spawnInstance: (options) => {
         spawned.push({
           channelDir: options.channelDir,
-          installDir: options.installDir,
+          ...(options.installDir === undefined
+            ? {}
+            : { installDir: options.installDir }),
         });
         return Promise.resolve({
           pid: OWNED_PID,
@@ -1320,7 +1322,12 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
         });
       },
       terminateInstance: (pid, options) => {
-        terminated.push({ pid, identity: options.expected?.identity });
+        terminated.push({
+          pid,
+          ...(options?.expected?.identity === undefined
+            ? {}
+            : { identity: options.expected.identity }),
+        });
         return Promise.resolve({ pid, outcome: "killed" as const });
       },
       startWatchdog: () => ({ pid: 1 }),

@@ -159,7 +159,14 @@ public static class A8NJobHolder {
 
       var si = new STARTUPINFOW();
       si.cb = (uint)Marshal.SizeOf(typeof(STARTUPINFOW));
-      if (!CreateProcessW(exe, "\"" + exe + "\"", IntPtr.Zero, IntPtr.Zero, false,
+      // -noerr suppresses After Effects' own startup error UI — the
+      // Repair Options modal ("faulty plugins, scripts, extensions, or
+      // corrupt preferences… Continue / Start Safe Mode / …") that an
+      // unclean-exit relaunch raises before the plug-in loads. The owned
+      // instance is unattended and always starts a fresh untitled
+      // project, so suppressing it loses nothing — the same role
+      // -noerr plays in the macOS open --args launch (#744).
+      if (!CreateProcessW(exe, "\"" + exe + "\" -noerr", IntPtr.Zero, IntPtr.Zero, false,
             CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, envPtr, null, ref si, out pi))
         throw new Exception("CreateProcessW: " + LastError());
 
