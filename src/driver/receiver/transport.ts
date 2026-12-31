@@ -9,10 +9,13 @@
  * entry script writes the result envelope exactly as it does on the
  * script-invocation lane.
  *
- * This transport never launches After Effects and never owns a
- * process: the host is always "attached". It is macOS-only for now —
+ * This transport never launches After Effects on the attached route
+ * and never owns a process there: the host is always "attached".
+ * Attached delivery is implemented on macOS and Windows (#761);
  * `available()` is false elsewhere and `launch()` refuses with a
- * typed error rather than falling back to another transport.
+ * typed error rather than falling back to another transport. The
+ * owned-instance route (`ownedInstance`) remains macOS-only — on
+ * Windows `launch()` refuses it up front.
  *
  * Delivery proof lives in the plug-in's per-request state record
  * (`outbox/<id>.state.json`): `claimed` means the script reached the
@@ -40,7 +43,12 @@ import {
   type OwnedProcess,
   type PendingLaunch,
 } from "../transport.js";
-import { psProcesses, type HostProcess } from "../hosts/host-processes.js";
+import {
+  psProcesses,
+  windowsProcesses,
+  windowsSameInstall,
+  type HostProcess,
+} from "../hosts/host-processes.js";
 import { resolveInstall } from "../hosts/install-path.js";
 import type { MacSession } from "../runtime/mac-session.js";
 import {
@@ -66,6 +74,7 @@ import {
   readReceiverJobStatus,
   readReceiverLedger,
   receiverJobPath,
+  receiverRuntimePlatform,
   removeReceiverLedgerEntry,
   renewReceiverLease,
   releaseReceiverLease,
@@ -155,6 +164,8 @@ export type InAeReceiverTransportOptions = {
   readonly pluginArtifact?: string;
   /** Injected for tests. */
   readonly platform?: NodeJS.Platform;
+  /** Process arch override for tests (artifact attestation input). */
+  readonly arch?: string;
   readonly now?: () => number;
   readonly sleep?: Sleep;
   readonly heartbeatStaleMs?: number;
@@ -228,6 +239,7 @@ export class InAeReceiverTransport implements HostTransport {
   readonly verifiesDestination = true;
 
   readonly #platform: NodeJS.Platform;
+  readonly #arch: string;
   readonly #now: () => number;
   readonly #sleep: Sleep;
   readonly #heartbeatStaleMs: number;
@@ -281,6 +293,7 @@ export class InAeReceiverTransport implements HostTransport {
 
   constructor(options: InAeReceiverTransportOptions = {}) {
     this.#platform = options.platform ?? process.platform;
+    this.#arch = options.arch ?? process.arch;
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? defaultSleep;
     this.#heartbeatStaleMs = options.heartbeatStaleMs ?? HEARTBEAT_STALE_MS;
@@ -311,12 +324,22 @@ export class InAeReceiverTransport implements HostTransport {
   /* -------------------------------------------------------- channel */
 
   #requirePlatform(): void {
-    if (this.#platform !== "darwin") {
+    if (this.#platform !== "darwin" && this.#platform !== "win32") {
       throw new HostUnavailableError(
-        `the in-AE receiver plug-in is built for macOS only in this release ` +
+        `the in-AE receiver plug-in is built for macOS and Windows only ` +
           `(platform ${this.#platform}); there is no fallback transport`,
       );
     }
+  }
+
+  /**
+   * The process census for this platform (#761): `windowsProcesses()`
+   * on win32 (AfterFX.exe + kernel creation-time identity), `ps` on
+   * macOS. An injected `processes` seam wins on both.
+   */
+  #census(): readonly HostProcess[] {
+    return (this.#processes ??
+      (this.#platform === "win32" ? windowsProcesses : psProcesses))();
   }
 
   #requirePrepared(): PreparedReceiverChannel {
@@ -370,7 +393,9 @@ export class InAeReceiverTransport implements HostTransport {
   /* -------------------------------------------------------- launch */
 
   available(): Promise<boolean> {
-    return Promise.resolve(this.#platform === "darwin");
+    return Promise.resolve(
+      this.#platform === "darwin" || this.#platform === "win32",
+    );
   }
 
   /**
@@ -382,6 +407,15 @@ export class InAeReceiverTransport implements HostTransport {
     this.#requirePlatform();
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
+    }
+    if (this.#ownedInstance && this.#platform !== "darwin") {
+      // The owned route is `open -n` + census attribution, implemented
+      // for macOS only (#730/#721 own the Windows Job Object scope).
+      // Refuse before preparing a channel the owned path cannot use.
+      throw new HostUnavailableError(
+        `owned receiver instances are macOS-only in this release ` +
+          `(platform ${this.#platform}); the attached route is unaffected`,
+      );
     }
     let channelDir = this.#channelDir;
     if (this.#ownedInstance) {
@@ -418,9 +452,7 @@ export class InAeReceiverTransport implements HostTransport {
           let ownerStartedAt = 0;
           try {
             ownerStartedAt =
-              (this.#processes ?? (() => psProcesses()))().find(
-                (p) => p.pid === process.pid,
-              )?.startedAt ?? 0;
+              this.#census().find((p) => p.pid === process.pid)?.startedAt ?? 0;
           } catch {
             ownerStartedAt = 0;
           }
@@ -484,9 +516,16 @@ export class InAeReceiverTransport implements HostTransport {
             this.#platform,
             this.#aeInstallDir === undefined ? {} : { installDir: this.#aeInstallDir },
           );
-          candidates = (this.#processes ?? psProcesses)().filter(
-            (p) => p.executable === install.executable,
-          );
+          // Windows image paths are install-scoped, not literal-equal:
+          // `windowsSameInstall` answers true/false/null and null
+          // (undecidable spelling) still counts as a candidate — the
+          // same fail-closed rule the script-invocation lane uses.
+          const isTarget =
+            this.#platform === "win32"
+              ? (p: HostProcess) =>
+                  windowsSameInstall(p.executable, install.executable) !== false
+              : (p: HostProcess) => p.executable === install.executable;
+          candidates = this.#census().filter(isTarget);
         } catch {
           candidates = null;
         }
@@ -538,7 +577,7 @@ export class InAeReceiverTransport implements HostTransport {
       if (this.#ownedProcess !== null) {
         try {
           await this.#terminateInstance(this.#ownedProcess.pid, {
-            processes: this.#processes ?? (() => psProcesses()),
+            processes: () => this.#census(),
             expected: {
               startedAt: this.#ownedProcess.startedAt,
               executable: this.#ownedProcess.executable,
@@ -638,10 +677,20 @@ export class InAeReceiverTransport implements HostTransport {
       this.#artifact = readReceiverArtifactManifest(this.#pluginArtifact);
     }
     const manifest = this.#artifact;
-    if (manifest.os !== "darwin" || manifest.arch !== process.arch) {
+    // Canonical mapping (#761): the manifest speaks build vocabulary
+    // ("windows"/"x86_64"), this runtime speaks process vocabulary
+    // ("win32"/"x64") — receiverRuntimePlatform is the one table that
+    // translates, and anything outside it is unqualified.
+    const expected = receiverRuntimePlatform(this.#platform, this.#arch);
+    if (
+      expected === null ||
+      manifest.os !== expected.os ||
+      manifest.arch !== expected.arch
+    ) {
       throw new HostUnavailableError(
         `the receiver artifact targets ${manifest.os}/${manifest.arch}, ` +
-          `not ${process.platform}/${process.arch}: refusing to operate it`,
+          `not ${expected === null ? `${this.#platform}/${this.#arch} (unqualified)` : `${expected.os}/${expected.arch}`}: ` +
+          "refusing to operate it",
       );
     }
     if (
@@ -809,7 +858,13 @@ export class InAeReceiverTransport implements HostTransport {
       resultPath: paths.resultPath,
       ...(owner === null
         ? {}
-        : { ownerPid: owner.pid, ownerStartedAt: owner.startedAt }),
+        : {
+            ownerPid: owner.pid,
+            ownerStartedAt: owner.startedAt,
+            ...(owner.identity === undefined
+              ? {}
+              : { ownerIdentity: owner.identity }),
+          }),
     };
     upsertReceiverLedgerEntry(prepared.root, ledgerEntry);
     try {
@@ -898,6 +953,9 @@ export class InAeReceiverTransport implements HostTransport {
         ...(prior?.ownerStartedAt === undefined
           ? {}
           : { ownerStartedAt: prior.ownerStartedAt }),
+        ...(prior?.ownerIdentity === undefined
+          ? {}
+          : { ownerIdentity: prior.ownerIdentity }),
       });
     } catch {
       // The ledger is evidence, not a gate: a write failure must not
@@ -946,7 +1004,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#ownedProcess = null;
     try {
       await this.#terminateInstance(owned.pid, {
-        processes: this.#processes ?? (() => psProcesses()),
+        processes: () => this.#census(),
         expected: {
           startedAt: owned.startedAt,
           executable: owned.executable,
@@ -1168,23 +1226,28 @@ export class InAeReceiverTransport implements HostTransport {
    * identity is available — the ledger entry then carries no owner
    * binding and can never be resolved by generation loss.
    */
-  #ownerIdentity(): { readonly pid: number; readonly startedAt: number } | null {
+  #ownerIdentity(): {
+    readonly pid: number;
+    readonly startedAt: number;
+    readonly identity?: string;
+  } | null {
     const owned = this.#ownedProcess;
     if (owned !== null) {
       return { pid: owned.pid, startedAt: owned.startedAt };
     }
     const beat = this.#heartbeat();
     if (beat === null || beat.pid === undefined) return null;
-    let startedAt = 0;
+    let found: HostProcess | undefined;
     try {
-      startedAt =
-        (this.#processes ?? (() => psProcesses()))().find(
-          (p) => p.pid === beat.pid,
-        )?.startedAt ?? 0;
+      found = this.#census().find((p) => p.pid === beat.pid);
     } catch {
-      startedAt = 0;
+      found = undefined;
     }
-    return { pid: beat.pid, startedAt };
+    return {
+      pid: beat.pid,
+      startedAt: found?.startedAt ?? 0,
+      ...(found?.identity === undefined ? {} : { identity: found.identity }),
+    };
   }
 
   /**
@@ -1202,12 +1265,22 @@ export class InAeReceiverTransport implements HostTransport {
     }
     let census: readonly HostProcess[];
     try {
-      census = (this.#processes ?? (() => psProcesses()))();
+      census = this.#census();
     } catch {
       return false;
     }
     const found = census.find((p) => p.pid === pid);
     if (found === undefined) return true;
+    if (this.#platform === "win32") {
+      // Kernel creation-time identity (#761): `sameProcess`
+      // semantics — the exact ISO identity the census reported when
+      // the entry was bound. A missing identity on either side is
+      // unproven, never "close enough": fail closed.
+      if (entry.ownerIdentity === undefined || found.identity === undefined) {
+        return false;
+      }
+      return found.identity !== entry.ownerIdentity;
+    }
     const startedAt = entry.ownerStartedAt;
     if (
       typeof startedAt === "number" &&
@@ -1434,7 +1507,10 @@ export class InAeReceiverTransport implements HostTransport {
     return {
       pid: this.#ownedProcess?.pid ?? null,
       ownedProcess: this.#ownedProcess,
-      platform: this.#platform === "darwin" ? { os: "darwin", arch: process.arch } : null,
+      platform:
+        this.#platform === "darwin" || this.#platform === "win32"
+          ? { os: this.#platform, arch: this.#arch }
+          : null,
       executionMode: "local",
       sessionUid: typeof process.getuid === "function" ? process.getuid() : null,
       sessionAsid: null,
@@ -1530,7 +1606,7 @@ export class InAeReceiverTransport implements HostTransport {
       // "still-running" means the OS refused, which the caller's
       // process census will show.
       await this.#terminateInstance(owned.pid, {
-        processes: this.#processes ?? (() => psProcesses()),
+        processes: () => this.#census(),
         expected: {
           startedAt: owned.startedAt,
           executable: owned.executable,

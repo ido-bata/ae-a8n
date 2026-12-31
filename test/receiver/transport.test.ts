@@ -128,6 +128,15 @@ type FakeReceiver = {
   pump(execute?: boolean): number;
 };
 
+/**
+ * The arch vocabulary the plug-in build and the artifact manifest
+ * speak (#761): Node's `x64` is `x86_64` there, `arm64` is unchanged.
+ * The fake receiver reports this, never raw `process.arch`.
+ */
+function buildArch(): string {
+  return process.arch === "x64" ? "x86_64" : process.arch;
+}
+
 /** The artifact identity the fake plug-in reports and tests pin. */
 const TEST_PLUGIN_VERSION = "0.8.0";
 const TEST_BUILD_SHA = "ab".repeat(32);
@@ -137,7 +146,7 @@ function testArtifactManifest(overrides: Record<string, unknown> = {}): Record<s
     v: 1,
     name: "A8NReceiver",
     os: "darwin",
-    arch: process.arch,
+    arch: buildArch(),
     pluginVersion: TEST_PLUGIN_VERSION,
     buildId: "deadbeef",
     protocol: 1,
@@ -189,7 +198,7 @@ function startFakeReceiver(
       if (m === null || m.revoked === true) return;
       const identity = {
         pluginVersion: TEST_PLUGIN_VERSION,
-        arch: process.arch,
+        arch: buildArch(),
         buildSha256: TEST_BUILD_SHA,
         ...plugin,
       };
@@ -373,15 +382,17 @@ afterEach(() => {
 /* ------------------------------------------------------------- tests */
 
 describe("InAeReceiverTransport", () => {
-  it("is available on darwin and refuses other platforms", async () => {
+  it("is available on darwin and win32 and refuses other platforms", async () => {
     const dir = channelDir();
     prepareReceiverChannel(dir);
     const mac = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
     await expect(mac.available()).resolves.toBe(true);
+    const win = new InAeReceiverTransport({ channelDir: dir, platform: "win32" });
+    await expect(win.available()).resolves.toBe(true);
     const linux = new InAeReceiverTransport({ channelDir: dir, platform: "linux" });
     await expect(linux.available()).resolves.toBe(false);
     await expect(linux.launch()).rejects.toThrow(HostUnavailableError);
-    await expect(linux.launch()).rejects.toThrow(/macOS only/);
+    await expect(linux.launch()).rejects.toThrow(/macOS and Windows only/);
   });
 
   it("refuses launch when no receiver heartbeat arrives", async () => {
@@ -1090,6 +1101,198 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
       id: "cv-1",
     });
     await transport.disconnect();
+  });
+});
+
+/* ------------------------------------------- win32 attached route (#761) */
+
+describe("InAeReceiverTransport win32 attached route (#761)", () => {
+  const fastGrace = { expiryGraceMs: 0, inFlightDropGraceMs: 40 };
+
+  /** A fake AE install: `<dir>/Support Files/AfterFX.exe` must exist. */
+  function fakeWindowsInstall(): { installDir: string; executable: string } {
+    const installDir = tmpDir("a8n-win-ae-");
+    const support = join(installDir, "Support Files");
+    mkdirSync(support, { recursive: true });
+    const executable = join(support, "AfterFX.exe");
+    writeFileSync(executable, "");
+    return { installDir, executable };
+  }
+
+  function win32Census(executable: string, pid: number, identity?: string): HostProcess[] {
+    return [
+      {
+        pid,
+        startedAt: 1_700_000_000_000,
+        executable,
+        ...(identity === undefined ? {} : { identity }),
+      },
+    ];
+  }
+
+  it("launches and attests a windows artifact manifest", async () => {
+    const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    const receiver = startFakeReceiver(dir, "rfake-win", 5150);
+    // The Windows plug-in reports build-vocabulary arch ("x86_64").
+    const timer = setInterval(() => receiver.beat("26.5", { arch: "x86_64" }), 5);
+    timer.unref?.();
+    timers.push(timer);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes: () => win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).resolves.toBeUndefined();
+    expect(transport.boundInstance()).toBe("rfake-win");
+    expect(transport.attestation().platform).toEqual({ os: "win32", arch: "x64" });
+    expect(transport.attestation().receiverPlugin).toEqual({
+      pluginVersion: TEST_PLUGIN_VERSION,
+      buildSha256: TEST_BUILD_SHA,
+    });
+    await transport.disconnect();
+  });
+
+  it("refuses a darwin artifact manifest on win32", async () => {
+    const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest());
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes: () => win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).rejects.toThrow(/targets darwin\//);
+  });
+
+  it("scopes the census to the pinned install and refuses ambiguity", async () => {
+    const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const receiver = startFakeReceiver(dir);
+    runFakeReceiver(receiver);
+
+    // A second AfterFX.exe under a DIFFERENT install is not a candidate.
+    const foreign =
+      "D:\\Other\\Adobe After Effects 2025\\Support Files\\AfterFX.exe";
+    const scoped = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes: () => [
+        ...win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+        { pid: 6262, startedAt: 1_700_000_000_000, executable: foreign },
+      ],
+    });
+    await expect(scoped.launch()).resolves.toBeUndefined();
+    await scoped.disconnect();
+
+    // Two instances of the SAME install cannot be told apart — refuse.
+    const dir2 = channelDir();
+    const receiver2 = startFakeReceiver(dir2);
+    runFakeReceiver(receiver2);
+    const ambiguous = new InAeReceiverTransport({
+      channelDir: dir2,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes: () => [
+        ...win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+        { pid: 6262, startedAt: 1_700_000_000_000, executable, identity: "2026-01-01T00:00:01.0000000Z" },
+      ],
+    });
+    await expect(ambiguous.launch()).rejects.toThrow(/exactly one After Effects/);
+  });
+
+  it("refuses ownedInstance on win32", async () => {
+    const dir = channelDir();
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      ownedInstance: true,
+    });
+    await expect(transport.launch()).rejects.toThrow(/macOS-only/);
+  });
+
+  it("binds ledger owner identity and resolves only on exact identity loss", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const { installDir, executable } = fakeWindowsInstall();
+    const OWNER_PID = 424242;
+    const OWNER_IDENTITY = "2026-01-01T00:00:00.0000000Z";
+    let census: HostProcess[] = win32Census(executable, OWNER_PID, OWNER_IDENTITY);
+    const processes = () => census;
+    const receiver = startFakeReceiver(dir, "rfake0001", OWNER_PID);
+    const beatTimer = runFakeReceiver(receiver);
+    const t1 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes,
+      ...fastGrace,
+    });
+    await t1.launch();
+    const p = createEntryLayout(session, "win-ledger-wedge");
+    writeRequestFile(p, "win-ledger-wedge");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await t1.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+    await t1.disconnect();
+    expect(t1.closureVerdict()).toMatchObject({ kind: "unresolved" });
+    // The old receiver's heartbeat stops; its AE process stays in the census.
+    clearInterval(beatTimer);
+
+    // Same pid, SAME kernel identity: the owner is still alive even
+    // though the heartbeat stopped — re-entry stays refused.
+    const receiver2 = startFakeReceiver(dir, "rinstance-b", 555555);
+    runFakeReceiver(receiver2);
+    const t2 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes,
+    });
+    await expect(t2.launch()).rejects.toThrow(/unresolved job/);
+
+    // Same pid, identity missing from the census: unproven, still refused.
+    census = win32Census(executable, OWNER_PID);
+    const t2b = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes,
+    });
+    await expect(t2b.launch()).rejects.toThrow(/unresolved job/);
+
+    // Same pid, different kernel creation time: the pid was recycled —
+    // the original owner is provably gone and the entry resolves.
+    census = win32Census(executable, OWNER_PID, "2026-01-01T00:00:09.0000000Z");
+    const t3 = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes,
+    });
+    await expect(t3.launch()).resolves.toBeUndefined();
+    expect(t3.boundInstance()).toBe("rinstance-b");
+    expect(t3.closureVerdict()).toEqual({ kind: "clean" });
+    await t3.disconnect();
   });
 });
 

@@ -142,6 +142,40 @@ export type ReceiverArtifactManifest = {
 
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
+/**
+ * The canonical os/arch identity the receiver contract speaks (#761).
+ * The artifact manifest and the plug-in heartbeat use build
+ * vocabulary (`"windows"`, `"x86_64"`); the Node runtime uses process
+ * vocabulary (`"win32"`, `"x64"`). This table is the ONE mapping
+ * between them — `#assertArtifact`, `attestation()` and any future
+ * platform check must go through it rather than comparing raw
+ * strings. A platform/arch pair outside the table is unqualified:
+ * callers refuse rather than guess (Windows ARM64 has no measured
+ * plug-in, so nothing here declares it usable).
+ */
+export type ReceiverRuntimePlatform = {
+  readonly os: "darwin" | "windows";
+  readonly arch: "arm64" | "x86_64";
+};
+
+export function receiverRuntimePlatform(
+  platform: NodeJS.Platform,
+  arch: string,
+): ReceiverRuntimePlatform | null {
+  if (platform === "darwin") {
+    if (arch === "arm64") return { os: "darwin", arch: "arm64" };
+    if (arch === "x64") return { os: "darwin", arch: "x86_64" };
+    return null;
+  }
+  if (platform === "win32") {
+    // Only x86_64 has a measured Windows plug-in (#760); ARM64 has no
+    // build or real-host evidence, so it stays unqualified.
+    if (arch === "x64") return { os: "windows", arch: "x86_64" };
+    return null;
+  }
+  return null;
+}
+
 /** Read and validate an artifact manifest; throws on missing/malformed. */
 export function readReceiverArtifactManifest(path: string): ReceiverArtifactManifest {
   let raw: Record<string, unknown>;
@@ -494,6 +528,14 @@ export type ReceiverLedgerEntry = {
    */
   readonly ownerPid?: number;
   readonly ownerStartedAt?: number;
+  /**
+   * Windows: the census `identity` (kernel creation time, ISO 100 ns)
+   * the owner pid was bound with (#761). `startedAt` alone is ms-
+   * precision; the full identity is what `sameProcess` semantics
+   * compare, so a recycled pid is proven gone only on an exact
+   * mismatch — never on "close enough".
+   */
+  readonly ownerIdentity?: string;
 };
 
 export type ReceiverLedger = {
@@ -539,7 +581,8 @@ export function readReceiverLedger(root: string): ReceiverLedger {
           e.ownerPid <= 0)) ||
       (e.ownerStartedAt !== undefined &&
         (typeof e.ownerStartedAt !== "number" ||
-          !Number.isFinite(e.ownerStartedAt)))
+          !Number.isFinite(e.ownerStartedAt))) ||
+      (e.ownerIdentity !== undefined && typeof e.ownerIdentity !== "string")
     ) {
       throw new HostUnavailableError(`invalid receiver job ledger entry at ${path}`);
     }
@@ -554,6 +597,9 @@ export function readReceiverLedger(root: string): ReceiverLedger {
       ...(typeof e.ownerPid === "number" ? { ownerPid: e.ownerPid } : {}),
       ...(typeof e.ownerStartedAt === "number"
         ? { ownerStartedAt: e.ownerStartedAt }
+        : {}),
+      ...(typeof e.ownerIdentity === "string"
+        ? { ownerIdentity: e.ownerIdentity }
         : {}),
     });
   }

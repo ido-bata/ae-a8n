@@ -3,7 +3,7 @@
 - Ticket: [#728](https://github.com/ido-bata/ae-a8n/issues/728) — implementation; parent program [#675](https://github.com/ido-bata/ae-a8n/issues/675)
 - Decision: [ADR-0013](../docs/adr/ADR-0013.md)
 - Related: [#729](https://github.com/ido-bata/ae-a8n/issues/729) (packaging, target-scoped loading, mutual attestation), [#730](https://github.com/ido-bata/ae-a8n/issues/730) (stop/recovery deadlines, quarantine, requalification), ae-test [#207](https://github.com/ido-bata/ae-test/issues/207) (RouteGate closure)
-- Status: **verified on real host** (macOS AE 26.5.3x9, arm64). Real-host acceptance under #675 covers attached and owned one-shot launch, deadline UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue thread and `docs/evidence/`. Windows remains unimplemented.
+- Status: **verified on real host** (macOS AE 26.5.3x9, arm64). Real-host acceptance under #675 covers attached and owned one-shot launch, deadline UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue thread and `docs/evidence/`. Windows attached delivery is implemented (#761) but not yet verified on a real host.
 
 ## Problem
 
@@ -52,7 +52,7 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 |---|---|
 | macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/claim/execute **verified on real host** (AE 26.5.3x9) |
 | macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
-| Windows | not implemented — the job path is `#if !defined(_WIN32)`; `available()` is false off-darwin |
+| Windows `A8NReceiver.aex` | builds clean on MSVC (#760); attached transport route implemented (#761); real-host load/execution not yet verified |
 
 Managed placement (#729/#754): `receiver/install.sh` is the product procedure for the one approved shared location — `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/` on the operator Mac, the user-scope directory every AE 2026/2027 load scan reads.
 
@@ -65,7 +65,7 @@ receiver/install.sh uninstall  [--target-root <dir>]
 - `install` re-hashes the built binary against `A8NReceiver.artifact.json` before copying, refuses while any After Effects process is running (no update during a plug-in scan), and refuses to overwrite an existing `A8NReceiver.plugin` that is not provably ours — proof is the deployed binary's SHA-256 matching the incoming manifest or the `A8NReceiver.ae-a8n.json` marker recorded at install time. A known-ours bundle being replaced is preserved as `A8NReceiver.retained-<sha12>` (no `.plugin` suffix, so AE never scans it) for restore.
 - The marker and a copy of the manifest sit **next to** the bundle, never inside it — the signed bundle stays byte-identical to what `build.sh` produced.
 - `verify` is read-only: deployed binary SHA-256 vs the recorded manifest/marker, plus the ours-proof. `uninstall` removes the bundle, manifest, marker, and retained copies only when the deployed bytes are provably ours.
-- `--target-root` exists for tests/staging; the default is the approved MediaCore path. Other OS placements (Windows, uuu-win) are out of scope here.
+- `--target-root` exists for tests/staging; the default is the approved MediaCore path. Windows install (registry plug-in registration / MediaCore placement) is out of scope here.
 
 Done under #729/#754: `install.sh` manages the approved MediaCore placement (hash-attested install/verify/uninstall, foreign-bundle refusal, retained-copy preservation), deployed and `verify`-attested on the real host; the ae-test `transport:in-ae-receiver` route is `qualified` on the real-host evidence (ae-test #207/#210).
 
