@@ -153,6 +153,20 @@ run `2f5b1549d347f5066bdc21f2170a9173`、PID 79068、作成 FILETIME
 
 `node scripts/admission.mjs --win32-synthetic` は `RouteGate` の許可を発行しない単独の検査入口。必要なのは x64 Windows 10 1607 以降の標準構成、`C:\Windows` 配下の Windows PowerShell と `Add-Type`、Node、ビルド済み `dist/admission/jobwatchdog.js`。AE や GUI は不要。追加引数・任意コマンド・外部 PID を受け付けない。
 
+### 製品 owned 経路の synthetic fixture（#730、未資格）
+
+`scripts/windows/jobholder.mjs` は固定 fixture ではなく**製品の owned-instance 経路そのもの**を駆動する検証入口。`launchOwnedReceiverInstance`（job-holder spawn + census 帰属）、`recordOwnedReceiverProcess` + `startOwnedInstanceWatchdog`（detached 独立 watchdog）、`terminateOwnedReceiverInstance` をそのまま使い、payload だけを `scripts/windows/jobtarget.cs` から作る headless winexe（`<fixture>\Support Files\AfterFX.exe` の install 形状）に置き換える。`npm run build` 後に `node scripts/windows/jobholder.mjs`。RouteGate の許可は発行しない。
+
+2026-12-31、uuu-win（Windows 11 Home build 26300、Node 26.15.1）で全 5 scenario が合格。証跡 JSON は `.tmp/jobholder/evidence-*.json`。
+
+- `tree`: Job 内 parent→child→grandchild の 3 process を製品 terminate 経路で回収。main pid kill → holder 終了 → job close で全滅、残存ゼロまで 5,591 ms、outcome `killed`。
+- `ownerExit`: owner process 終了後 1,927 ms で残存ゼロ。回収経路は `job-close` — holder は non-detached spawn なので libuv の per-child Job Object が owner 終了時に tree 全体を畳む。detached watchdog は `gone` を観測して result marker なしで終了するのが正常。
+- `deadline`: owner 生存のまま watchdog deadline（4 s）で `terminated`、残存ゼロまで 10,067 ms。`watchdog-result.json` あり。
+- `escape`: `Win32_Process.Create` で作った escapee は job close を生き残る（Job Object の既知の境界）。census が残存 1 process を検出し `residualDetected` — 呼出側は clean reclaim を主張せず quarantine する設計どおり。escapee は fixture が明示 kill して後始末。
+- `nonInterference`: 実行前から存在した AfterFX.exe は全て同一 kernel identity で残存、fixture 残存ゼロ。この run では `preExistingAfterFx: 0`（ユーザー AE 非稼働）で、保護対象 AE への非干渉は未検証のまま。
+
+残る未検証: 実 AE payload での同経路（plug-in load・heartbeat・helper 帰属）、window/focus への非干渉、保護対象 AE が存在する状態での非干渉、`ae-bridge-real-host` route の資格化。
+
 独立した PowerShell owner が無名・非継承・breakaway 不許可の Job Object に `KILL_ON_JOB_CLOSE` を設定する。固定の PowerShell `Thread.Sleep(30000)` を `PROC_THREAD_ATTRIBUTE_JOB_LIST` で生成時に Job に入れ、停止状態で所属と PID・作成 FILETIME を確認する。期限監視の開始後にのみ再開する。
 
 旧版の `forcedMs` は `TerminateJobObject` の**直前**の経過時間を切り捨てた値。
