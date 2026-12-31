@@ -1431,6 +1431,21 @@ describe("InAeReceiverTransport ownedInstance", () => {
     bundle: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
   };
 
+  it("declares its configured ownership mode before launch", () => {
+    // Route admission reads this pre-launch: `ownership()` only reports
+    // the spawned process after launch, so it cannot pick the route.
+    expect(
+      new InAeReceiverTransport({ platform: "darwin" }).ownershipMode(),
+    ).toBe("attached");
+    expect(
+      new InAeReceiverTransport({
+        ownedInstance: true,
+        channelDir: channelDir(),
+        platform: "darwin",
+      }).ownershipMode(),
+    ).toBe("owned");
+  });
+
   it("refuses the default shared channel root", async () => {
     const transport = new InAeReceiverTransport({
       ownedInstance: true,

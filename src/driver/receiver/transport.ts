@@ -1639,6 +1639,18 @@ export class InAeReceiverTransport implements HostTransport {
 
   /* -------------------------------------------------------- HostTransport */
 
+  /**
+   * The ownership contract this transport was configured for, known
+   * before launch: "owned" when `ownedInstance` will spawn a dedicated
+   * After Effects, "attached" when it binds to an already-running one.
+   * Route admission reads this to pick the qualified route — it cannot
+   * be inferred from `ownership()`, which only reports the spawned
+   * process after launch (ae-test #207).
+   */
+  ownershipMode(): "attached" | "owned" {
+    return this.#ownedInstance ? "owned" : "attached";
+  }
+
   ownership(): HostOwnership {
     if (this.#ownedProcess !== null) {
       return {
