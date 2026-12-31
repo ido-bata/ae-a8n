@@ -1130,22 +1130,41 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     ];
   }
 
+  // Canonical kernel identity is unix epoch µs as a decimal string
+  // (#761): 2026-01-01T00:00:00Z = 1767225600 s → 1767225600000000 µs.
+  const WIN32_IDENTITY = "1767225600000000";
+  const WIN32_IDENTITY_ALT = "1767225609000000";
+
+  /** The mandatory product manifest + a beating plug-in for win32 tests. */
+  function win32Artifact(dir: string): string {
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    return manifestPath;
+  }
+
+  /** Beats with build-vocabulary arch ("x86_64") like the real plug-in. */
+  function runWin32Receiver(receiver: FakeReceiver): NodeJS.Timeout {
+    const timer = setInterval(() => {
+      receiver.beat("26.5", { arch: "x86_64" });
+      receiver.pump();
+    }, 5);
+    timer.unref?.();
+    timers.push(timer);
+    return timer;
+  }
+
   it("launches and attests a windows artifact manifest", async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
-    const manifestPath = join(dir, "A8NReceiver.artifact.json");
-    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    const manifestPath = win32Artifact(dir);
     const receiver = startFakeReceiver(dir, "rfake-win", 5150);
-    // The Windows plug-in reports build-vocabulary arch ("x86_64").
-    const timer = setInterval(() => receiver.beat("26.5", { arch: "x86_64" }), 5);
-    timer.unref?.();
-    timers.push(timer);
+    runWin32Receiver(receiver);
     const transport = new InAeReceiverTransport({
       channelDir: dir,
       platform: "win32",
       arch: "x64",
       aeInstallDir: installDir,
-      processes: () => win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+      processes: () => win32Census(executable, 5150, WIN32_IDENTITY),
       pluginArtifact: manifestPath,
     });
     await expect(transport.launch()).resolves.toBeUndefined();
@@ -1170,17 +1189,44 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
       platform: "win32",
       arch: "x64",
       aeInstallDir: installDir,
-      processes: () => win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+      processes: () => win32Census(executable, 5150, WIN32_IDENTITY),
       pluginArtifact: manifestPath,
     });
     await expect(transport.launch()).rejects.toThrow(/targets darwin\//);
   });
 
-  it("scopes the census to the pinned install and refuses ambiguity", async () => {
+  it("refuses win32 launch without the product manifest", async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
     const receiver = startFakeReceiver(dir);
-    runFakeReceiver(receiver);
+    runWin32Receiver(receiver);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes: () => win32Census(executable, 5150, WIN32_IDENTITY),
+    });
+    await expect(transport.launch()).rejects.toThrow(/pluginArtifact/);
+    expect(await transport.available()).toBe(true);
+  });
+
+  it("reports unavailable on an unqualified win32 arch", async () => {
+    const transport = new InAeReceiverTransport({
+      channelDir: channelDir(),
+      platform: "win32",
+      arch: "arm64",
+    });
+    expect(await transport.available()).toBe(false);
+    await expect(transport.launch()).rejects.toThrow(/no qualified build/);
+  });
+
+  it("scopes the census to the pinned install and refuses ambiguity", async () => {
+    const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = win32Artifact(dir);
+    const receiver = startFakeReceiver(dir);
+    runWin32Receiver(receiver);
 
     // A second AfterFX.exe under a DIFFERENT install is not a candidate.
     const foreign =
@@ -1191,28 +1237,55 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
       arch: "x64",
       aeInstallDir: installDir,
       processes: () => [
-        ...win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
+        ...win32Census(executable, 5150, WIN32_IDENTITY),
         { pid: 6262, startedAt: 1_700_000_000_000, executable: foreign },
       ],
+      pluginArtifact: manifestPath,
     });
     await expect(scoped.launch()).resolves.toBeUndefined();
     await scoped.disconnect();
 
-    // Two instances of the SAME install cannot be told apart — refuse.
+    // Two PROVEN same-install instances cannot be told apart — refuse.
     const dir2 = channelDir();
+    const manifestPath2 = win32Artifact(dir2);
     const receiver2 = startFakeReceiver(dir2);
-    runFakeReceiver(receiver2);
+    runWin32Receiver(receiver2);
     const ambiguous = new InAeReceiverTransport({
       channelDir: dir2,
       platform: "win32",
       arch: "x64",
       aeInstallDir: installDir,
       processes: () => [
-        ...win32Census(executable, 5150, "2026-01-01T00:00:00.0000000Z"),
-        { pid: 6262, startedAt: 1_700_000_000_000, executable, identity: "2026-01-01T00:00:01.0000000Z" },
+        ...win32Census(executable, 5150, WIN32_IDENTITY),
+        { pid: 6262, startedAt: 1_700_000_000_000, executable, identity: WIN32_IDENTITY_ALT },
       ],
+      pluginArtifact: manifestPath2,
     });
     await expect(ambiguous.launch()).rejects.toThrow(/exactly one After Effects/);
+  });
+
+  it("refuses to bind when an install-scoped candidate is undecidable", async () => {
+    const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = win32Artifact(dir);
+    const receiver = startFakeReceiver(dir);
+    runWin32Receiver(receiver);
+
+    // Windows will not reveal the image path (elevated process): the
+    // census entry cannot be proven same-install OR foreign, so the
+    // channel must refuse rather than attach to a guess (#761 audit).
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      aeInstallDir: installDir,
+      processes: () => [
+        ...win32Census(executable, 5150, WIN32_IDENTITY),
+        { pid: 6262, startedAt: 1_700_000_000_000, executable: "" },
+      ],
+      pluginArtifact: manifestPath,
+    });
+    await expect(transport.launch()).rejects.toThrow(/undecidable image path/);
   });
 
   it("refuses ownedInstance on win32", async () => {
@@ -1230,18 +1303,19 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = win32Artifact(dir);
     const OWNER_PID = 424242;
-    const OWNER_IDENTITY = "2026-01-01T00:00:00.0000000Z";
-    let census: HostProcess[] = win32Census(executable, OWNER_PID, OWNER_IDENTITY);
+    let census: HostProcess[] = win32Census(executable, OWNER_PID, WIN32_IDENTITY);
     const processes = () => census;
     const receiver = startFakeReceiver(dir, "rfake0001", OWNER_PID);
-    const beatTimer = runFakeReceiver(receiver);
+    const beatTimer = runWin32Receiver(receiver);
     const t1 = new InAeReceiverTransport({
       channelDir: dir,
       platform: "win32",
       arch: "x64",
       aeInstallDir: installDir,
       processes,
+      pluginArtifact: manifestPath,
       ...fastGrace,
     });
     await t1.launch();
@@ -1258,13 +1332,14 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     // Same pid, SAME kernel identity: the owner is still alive even
     // though the heartbeat stopped — re-entry stays refused.
     const receiver2 = startFakeReceiver(dir, "rinstance-b", 555555);
-    runFakeReceiver(receiver2);
+    runWin32Receiver(receiver2);
     const t2 = new InAeReceiverTransport({
       channelDir: dir,
       platform: "win32",
       arch: "x64",
       aeInstallDir: installDir,
       processes,
+      pluginArtifact: manifestPath,
     });
     await expect(t2.launch()).rejects.toThrow(/unresolved job/);
 
@@ -1276,18 +1351,20 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
       arch: "x64",
       aeInstallDir: installDir,
       processes,
+      pluginArtifact: manifestPath,
     });
     await expect(t2b.launch()).rejects.toThrow(/unresolved job/);
 
     // Same pid, different kernel creation time: the pid was recycled —
     // the original owner is provably gone and the entry resolves.
-    census = win32Census(executable, OWNER_PID, "2026-01-01T00:00:09.0000000Z");
+    census = win32Census(executable, OWNER_PID, WIN32_IDENTITY_ALT);
     const t3 = new InAeReceiverTransport({
       channelDir: dir,
       platform: "win32",
       arch: "x64",
       aeInstallDir: installDir,
       processes,
+      pluginArtifact: manifestPath,
     });
     await expect(t3.launch()).resolves.toBeUndefined();
     expect(t3.boundInstance()).toBe("rinstance-b");

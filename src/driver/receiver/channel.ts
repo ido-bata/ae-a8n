@@ -65,6 +65,15 @@ export type ReceiverChannelTarget = {
   readonly pid: number;
   /** Process start time, ms since the epoch (`ps` second resolution). */
   readonly startedAt: number;
+  /**
+   * Windows: the canonical kernel creation identity — unix epoch
+   * microseconds as a decimal string, exactly what
+   * `windowsProcesses().identity` reports and what the plug-in
+   * recomputes from `GetProcessTimes` (#761). When present the
+   * plug-in requires an exact match, which is stronger than the
+   * startedAt tolerance: a recycled pid can never satisfy it.
+   */
+  readonly identity?: string;
 };
 
 export type ReceiverChannelMeta = {
@@ -251,35 +260,87 @@ function privatePath(path: string, what: string, kind: "dir" | "file"): void {
   }
 }
 
+/**
+ * icacls verdict cache (#761 audit): the ACL of a path does not change
+ * between heartbeat polls, and every read of state.json/channel.json
+ * used to spawn icacls synchronously — a ~100 ms event-loop stall per
+ * poll that starves caller timers. Verdicts are cached per path; the
+ * plug-in independently re-verifies the same contract in C++ before
+ * every claim, so a bounded Node-side cache does not weaken the gate.
+ * Infrastructure failures (icacls missing/hung) cache briefly so a
+ * sick icacls cannot stall every read.
+ */
+const WINDOWS_ACL_CACHE_MS = 30_000;
+const WINDOWS_ACL_ERROR_CACHE_MS = 5_000;
+const WINDOWS_ACL_CACHE_MAX = 256;
+const windowsAclCache = new Map<
+  string,
+  { readonly ok: boolean; readonly detail?: string; readonly error?: string; readonly until: number }
+>();
+
+function cachedAclVerdict(
+  key: string,
+  compute: () => { ok: boolean; detail?: string },
+): { ok: boolean; detail?: string } {
+  const now = Date.now();
+  const hit = windowsAclCache.get(key);
+  if (hit !== undefined && hit.until > now) {
+    if (hit.error !== undefined) {
+      throw new HostUnavailableError(hit.error);
+    }
+    return { ok: hit.ok, ...(hit.detail === undefined ? {} : { detail: hit.detail }) };
+  }
+  let verdict: { ok: boolean; detail?: string };
+  try {
+    verdict = compute();
+  } catch (error) {
+    if (error instanceof HostUnavailableError) {
+      if (windowsAclCache.size >= WINDOWS_ACL_CACHE_MAX) windowsAclCache.clear();
+      windowsAclCache.set(key, {
+        ok: false,
+        error: error.message,
+        until: now + WINDOWS_ACL_ERROR_CACHE_MS,
+      });
+    }
+    throw error;
+  }
+  if (windowsAclCache.size >= WINDOWS_ACL_CACHE_MAX) windowsAclCache.clear();
+  windowsAclCache.set(key, { ...verdict, until: now + WINDOWS_ACL_CACHE_MS });
+  return verdict;
+}
+
 /** Same icacls verdicts the in-AE dispatcher channel uses (#127). */
 function checkWindowsAcl(path: string, file: boolean): void {
-  let output: string;
-  try {
-    output = execFileSync(icaclsCommand(path)[0] as string, [path], {
-      encoding: "utf-8",
-      timeout: 15_000,
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  } catch (error) {
-    throw new HostUnavailableError(
-      `cannot verify the Windows ACL of ${path}: ${errorMessage(error)}; ` +
-        "the receiver channel is refused rather than assumed private",
-    );
-  }
-  const entries = parseIcacls(output, path);
-  if (entries === null) {
-    throw new HostUnavailableError(`cannot parse the icacls output for ${path}`);
-  }
-  let username: string | null = null;
-  try {
-    username = userInfo().username;
-  } catch {
-    username = null;
-  }
-  const verdict = file
-    ? keyFileAclVerdict(entries, username, ownerQualifiers())
-    : channelAclVerdict(entries, username === null ? null : [username], ownerQualifiers());
+  const verdict = cachedAclVerdict(`${file ? "f" : "d"}:${path}`, () => {
+    let output: string;
+    try {
+      output = execFileSync(icaclsCommand(path)[0] as string, [path], {
+        encoding: "utf-8",
+        timeout: 15_000,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch (error) {
+      throw new HostUnavailableError(
+        `cannot verify the Windows ACL of ${path}: ${errorMessage(error)}; ` +
+          "the receiver channel is refused rather than assumed private",
+      );
+    }
+    const entries = parseIcacls(output, path);
+    if (entries === null) {
+      throw new HostUnavailableError(`cannot parse the icacls output for ${path}`);
+    }
+    let username: string | null = null;
+    try {
+      username = userInfo().username;
+    } catch {
+      username = null;
+    }
+    const v = file
+      ? keyFileAclVerdict(entries, username, ownerQualifiers())
+      : channelAclVerdict(entries, username === null ? null : [username], ownerQualifiers());
+    return v.ok ? { ok: true } : { ok: false, detail: v.detail };
+  });
   if (!verdict.ok) {
     throw new HostUnavailableError(`receiver channel refused: ${verdict.detail}`);
   }
@@ -344,7 +405,9 @@ function readChannelMeta(path: string): ReceiverChannelMeta | null {
       !Number.isInteger(target.pid) ||
       target.pid <= 0 ||
       typeof target.startedAt !== "number" ||
-      !Number.isFinite(target.startedAt)
+      !Number.isFinite(target.startedAt) ||
+      (target.identity !== undefined &&
+        (typeof target.identity !== "string" || !/^\d{10,20}$/.test(target.identity)))
     ) {
       throw new HostUnavailableError(`invalid receiver channel target at ${path}`);
     }
@@ -529,11 +592,11 @@ export type ReceiverLedgerEntry = {
   readonly ownerPid?: number;
   readonly ownerStartedAt?: number;
   /**
-   * Windows: the census `identity` (kernel creation time, ISO 100 ns)
-   * the owner pid was bound with (#761). `startedAt` alone is ms-
-   * precision; the full identity is what `sameProcess` semantics
-   * compare, so a recycled pid is proven gone only on an exact
-   * mismatch — never on "close enough".
+   * Windows: the census `identity` (kernel creation time, unix epoch
+   * microseconds as a decimal string — #761) the owner pid was bound
+   * with. `startedAt` alone is ms-precision; the full identity is what
+   * `sameProcess` semantics compare, so a recycled pid is proven gone
+   * only on an exact mismatch — never on "close enough".
    */
   readonly ownerIdentity?: string;
 };
@@ -582,7 +645,8 @@ export function readReceiverLedger(root: string): ReceiverLedger {
       (e.ownerStartedAt !== undefined &&
         (typeof e.ownerStartedAt !== "number" ||
           !Number.isFinite(e.ownerStartedAt))) ||
-      (e.ownerIdentity !== undefined && typeof e.ownerIdentity !== "string")
+      (e.ownerIdentity !== undefined &&
+        (typeof e.ownerIdentity !== "string" || !/^\d{10,20}$/.test(e.ownerIdentity)))
     ) {
       throw new HostUnavailableError(`invalid receiver job ledger entry at ${path}`);
     }
@@ -730,6 +794,12 @@ export function bindReceiverChannelTarget(
   if (!Number.isFinite(target.startedAt)) {
     throw new HostUnavailableError("invalid receiver channel target start time");
   }
+  if (
+    target.identity !== undefined &&
+    (typeof target.identity !== "string" || !/^\d{10,20}$/.test(target.identity))
+  ) {
+    throw new HostUnavailableError(`invalid receiver channel target identity: ${target.identity}`);
+  }
   const current = readChannelMeta(join(prepared.root, "channel.json"));
   if (
     current === null ||
@@ -748,7 +818,11 @@ export function bindReceiverChannelTarget(
     token: prepared.token,
     generation: prepared.generation,
     createdAt: current.createdAt,
-    target: { pid: target.pid, startedAt: target.startedAt },
+    target: {
+      pid: target.pid,
+      startedAt: target.startedAt,
+      ...(target.identity === undefined ? {} : { identity: target.identity }),
+    },
   };
   writePrivateFile(join(prepared.root, "channel.json"), JSON.stringify(meta));
 }

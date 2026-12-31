@@ -9,8 +9,11 @@
  * so existing import sites keep working.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { homedir } from "node:os";
+
+const execFileAsync = promisify(execFile);
 
 export type HostProcess = {
   readonly pid: number;
@@ -18,8 +21,12 @@ export type HostProcess = {
   readonly startedAt: number;
   readonly executable: string;
   /**
-   * Windows: the creation time exactly as the OS gave it (ISO, 100 ns). `startedAt`
-   * has lost everything below a millisecond, so identity is judged on this.
+   * Windows: the kernel creation-time identity — unix epoch
+   * microseconds as a decimal string (#761). `startedAt` has lost
+   * everything below a millisecond and CIM `CreationDate` below a
+   * microsecond; this is the lossless common denominator between the
+   * census and the plug-in's own `GetProcessTimes` reading, so
+   * identity is judged on exact equality of this string.
    */
   readonly identity?: string;
   /** Windows: the parent process id, to tell the `-r` launchers this process spawned from other instances. */
@@ -86,23 +93,46 @@ export function parsePsProcesses(text: string): HostProcess[] {
  * pid or creation time, or a duplicate pid throws, so the caller claims nothing
  * instead of reasoning from the part of a list it could read.
  */
-export function windowsProcesses(): HostProcess[] {
-  const script = [
-    "$ErrorActionPreference = 'Stop'",
-    "$list = @(Get-CimInstance Win32_Process -Filter \"Name='AfterFX.exe'\" | ForEach-Object {",
-    "  if ($null -eq $_.CreationDate) { throw 'process without a creation time' }",
-    "  [pscustomobject]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString('o'); path = [string]$_.ExecutablePath }",
-    "})",
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
-    "ConvertTo-Json -InputObject ([pscustomobject]@{ v = 1; processes = $list }) -Compress -Depth 4",
-  ].join("\n");
-  const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf-8",
-    timeout: 30_000,
+const WINDOWS_PROCESS_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$list = @(Get-CimInstance Win32_Process -Filter \"Name='AfterFX.exe'\" | ForEach-Object {",
+  "  if ($null -eq $_.CreationDate) { throw 'process without a creation time' }",
+  "  [pscustomobject]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString('o'); createdTicks = [string]$_.CreationDate.ToUniversalTime().Ticks; path = [string]$_.ExecutablePath }",
+  "})",
+  "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+  "ConvertTo-Json -InputObject ([pscustomobject]@{ v = 1; processes = $list }) -Compress -Depth 4",
+].join("\n");
+
+const WINDOWS_PROCESS_TIMEOUT_MS = 15_000;
+
+function windowsProcessSpawnOptions() {
+  return {
+    encoding: "utf-8" as const,
+    timeout: WINDOWS_PROCESS_TIMEOUT_MS,
     windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+    stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
+  };
+}
+
+export function windowsProcesses(): HostProcess[] {
+  const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_PROCESS_SCRIPT], windowsProcessSpawnOptions());
   return parseWindowsProcessList(out);
+}
+
+/**
+ * The same census through the async spawn (#761 audit): the receiver
+ * transport's steady-state paths must not park the caller's event
+ * loop on a synchronous PowerShell for up to the timeout. Same
+ * document, same validation, same failure semantics — a timeout or
+ * unparseable answer throws, so the caller claims nothing.
+ */
+export async function windowsProcessesAsync(): Promise<HostProcess[]> {
+  const { stdout } = await execFileAsync(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_PROCESS_SCRIPT],
+    windowsProcessSpawnOptions(),
+  );
+  return parseWindowsProcessList(stdout);
 }
 
 /** Validates `windowsProcesses`' document; exported for tests. Throws on anything doubtful. */
@@ -119,7 +149,7 @@ export function parseWindowsProcessList(text: string): HostProcess[] {
   }
   const seen = new Set<number>();
   return entries.map((entry: unknown) => {
-    const e = entry as { pid?: unknown; ppid?: unknown; started?: unknown; path?: unknown } | null;
+    const e = entry as { pid?: unknown; ppid?: unknown; started?: unknown; createdTicks?: unknown; path?: unknown } | null;
     if (e === null || typeof e !== "object") {
       throw new Error("process list entry is not an object");
     }
@@ -130,9 +160,9 @@ export function parseWindowsProcessList(text: string): HostProcess[] {
       throw new Error(`process list repeats pid ${e.pid}`);
     }
     seen.add(e.pid);
-    const identity = typeof e.started === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$/.test(e.started) ? e.started : null;
-    const startedAt = identity === null ? Number.NaN : Date.parse(identity);
-    if (identity === null || Number.isNaN(startedAt)) {
+    const iso = typeof e.started === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$/.test(e.started) ? e.started : null;
+    const startedAt = iso === null ? Number.NaN : Date.parse(iso);
+    if (iso === null || Number.isNaN(startedAt)) {
       throw new Error(`process list has no valid creation time for pid ${e.pid}: ${JSON.stringify(e.started)}`);
     }
     if (typeof e.path !== "string") {
@@ -141,8 +171,30 @@ export function parseWindowsProcessList(text: string): HostProcess[] {
     if (typeof e.ppid !== "number" || !Number.isInteger(e.ppid) || e.ppid < 0) {
       throw new Error(`process list has no valid parent pid for pid ${e.pid}: ${JSON.stringify(e.ppid)}`);
     }
+    // Canonical kernel creation identity (#761): unix epoch µs as a
+    // decimal string. CIM CreationDate is µs-aligned 100 ns ticks
+    // since 0001-01-01; GetProcessTimes on the plug-in side is exact
+    // 100 ns since 1601 — both floor to the same µs (measured on
+    // uuu-win: GetProcessTimes − CIM ∈ [0,9] ticks for every process).
+    // Ticks arrive as a string: 6.4e17 exceeds double's exact range.
+    const identity = windowsCreationIdentityUs(e.createdTicks, e.pid);
     return { pid: e.pid, startedAt, executable: e.path.trim(), identity, parentPid: e.ppid };
   });
+}
+
+/** .NET ticks (100 ns since 0001-01-01) → unix epoch µs decimal string. */
+function windowsCreationIdentityUs(createdTicks: unknown, pid: number): string {
+  if (typeof createdTicks !== "string" || !/^\d{10,25}$/.test(createdTicks)) {
+    throw new Error(`process list has no valid creation ticks for pid ${pid}: ${JSON.stringify(createdTicks)}`);
+  }
+  // 621355968000000000 ticks = 1970-01-01T00:00:00Z. BigInt keeps the
+  // subtraction exact; the quotient (~1.7e15) fits a double, but the
+  // string form is what callers compare — never re-parse loosely.
+  const unix100ns = BigInt(createdTicks) - 621355968000000000n;
+  if (unix100ns < 0n) {
+    throw new Error(`process list has a pre-epoch creation time for pid ${pid}`);
+  }
+  return (unix100ns / 10n).toString();
 }
 
 /**
