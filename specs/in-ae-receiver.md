@@ -54,7 +54,7 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 |---|---|
 | macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/claim/execute **verified on real host** (AE 26.5.3x9) |
 | macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
-| Windows `A8NReceiver.aex` | builds clean on MSVC (#760); attached transport route implemented (#761); installed via `receiver/install-windows.ps1` (#729) and **verified on real host** — owned-instance load, heartbeat attestation (`pluginArtifact`), round-trips, exception continuation, close/deadline reclaim, next-job success, and non-interference with a live AE 27.0 on uuu-win (evidence `scripts/windows/realhost.mjs`, `.tmp/realhost/evidence-*.json`) |
+| Windows `A8NReceiver.aex` | builds clean on MSVC (#760); attached transport route implemented (#761); installed via `receiver/install-windows.ps1` (#729) and **verified on real host** — owned-instance load, heartbeat attestation (`pluginArtifact`), round-trips, exception continuation, close/deadline reclaim, next-job success, and non-interference with a live AE 27.0 on uuu-win (evidence `scripts/windows/realhost.mjs`, `.tmp/realhost/evidence-*.json`); ae-test CLI `transport:in-ae-receiver` attached one-shot also passed on the real install (ae-test `release/1.4.0`, `examples/real-host/receiver.spec.mjs`) |
 
 Managed placement (#729/#754): `receiver/install.sh` is the product procedure for the one approved shared location — `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/` on the operator Mac, the user-scope directory every AE 2026/2027 load scan reads.
 

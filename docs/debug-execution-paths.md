@@ -181,13 +181,15 @@ run `2f5b1549d347f5066bdc21f2170a9173`、PID 79068、作成 FILETIME
 - 非干渉: 稼働中のユーザー AE 27.0（pid + kernel identity）は全 run で同一 identity のまま残存。所有側 residual ゼロ
 - launch 時間分布: 11,449 / 11,655 / 11,682 / 11,855 / 12,121 / 13,379 / 16,622 / 16,928 / 17,718 / 18,220 / 28,827 ms（cold start を含む）
 
+**ae-test CLI one-shot（attached route）**: ae-test `release/1.4.0` を `file:` 依存で本 worktree の build に繋ぎ、`examples/real-host/receiver.spec.mjs` を `node dist/cli.js --config examples/ae-test.receiver.config.json --transport in-ae-receiver --install-dir <AE2026> --receiver-plugin-artifact <760 build manifest>` で実行。事前に AfterFX.exe（AE 2026、`-noerr`）を手動 launch して plug-in を既定 channel root（`~/.ae-a8n/receiver`）で待機させ、CLI は attached で bind → `version()` round-trip 成功（launchMs 1,549 / body 95 ms / teardown ok / report `transport: "in-ae-receiver"`、AE 26.5.4x3）。run 後に起動した AE 2026 のみ正常終了させ、ユーザー AE 27.0 は不変。ae-test CLI は `ownedInstance` を公開しないため one-shot 証明は attached route で取得 — owned route の one-shot は `realhost.mjs` の公開 API 経路が担う。
+
 **発見と修正**: unclean 終了（watchdog kill・process kill）の次回 launch で AE が Repair Options modal（"faulty plugins, scripts, extensions, or corrupt preferences… Continue / Start Safe Mode / Manage Plugins"）を出し、plug-in load 前に停止して heartbeat timeout になることを実機で確認（modal は `#32770` + DroverLord 描画で UIA から文字を読めず、PrintWindow→OCR で同定）。macOS の `-noerr`（#744）と同じ役割として job-holder の `CreateProcessW` cmdline に `-noerr` を付与し、unclean kill → 即 relaunch の cycle で解消を実測（修正前は同条件で heartbeat timeout、修正後は 12 s で heartbeat）。`close()` の graceful quit 経路は維持。
 
 **プラットフォーム制約（実測）**: AfterFX.exe は install 単位で single-instance — 同一 install の 2 つ目の launch は既存 instance へ forward して即終了し、census 帰属が fail-closed で拒否する（job-holder pid が census に現れない）。別 version の AE 併存は問題ない（ユーザー AE 27.0 稼働下で 26.0 owned が正常動作）。したがって owned route は「同一 install の AE が 1 つも動いていない」ことが前提条件。
 
 **観測された一過性の停滞**: 15:24–15:52 JST 頃、owned 2026 が plugin scan 前（`Plugin Loading.log` 未更新）で 90 s 超停滞する期間があった。原因は未確定 — 同時間帯に停止した AE 群（stand-in・probe 残骸）が共有 Adobe リソースを握っていた可能性と、Repair Options modal の存在が重なって判別できなかった。全プロセス消滅後は再現せず。`ae-bridge-real-host` route の資格化判断では、この停滞の再現条件を切り分ける必要がある。
 
-残る未検証: `ae-test` CLI からの one-shot 完結（ae-test repo 未導入）、window/focus への非干渉の計測、helper 帰属の個別 census（Job close が tree 全体を畳むことは synthetic fixture で実証済み）、`ae-bridge-real-host` route の資格化。
+残る未検証: window/focus への非干渉の計測、helper 帰属の個別 census（Job close が tree 全体を畳むことは synthetic fixture で実証済み）、`ae-bridge-real-host` route の資格化。
 
 独立した PowerShell owner が無名・非継承・breakaway 不許可の Job Object に `KILL_ON_JOB_CLOSE` を設定する。固定の PowerShell `Thread.Sleep(30000)` を `PROC_THREAD_ATTRIBUTE_JOB_LIST` で生成時に Job に入れ、停止状態で所属と PID・作成 FILETIME を確認する。期限監視の開始後にのみ再開する。
 
