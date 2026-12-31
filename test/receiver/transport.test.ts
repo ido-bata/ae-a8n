@@ -25,6 +25,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -1111,7 +1112,10 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
 
   /** A fake AE install: `<dir>/Support Files/AfterFX.exe` must exist. */
   function fakeWindowsInstall(): { installDir: string; executable: string } {
-    const installDir = tmpDir("a8n-win-ae-");
+    // realpath expands DOS 8.3 segments (`RUNNER~1` under the CI runner's
+    // TEMP): an install spelling with one makes every install-scope
+    // comparison undecidable by design (#332).
+    const installDir = realpathSync(tmpDir("a8n-win-ae-"));
     const support = join(installDir, "Support Files");
     mkdirSync(support, { recursive: true });
     const executable = join(support, "AfterFX.exe");
