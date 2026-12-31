@@ -191,7 +191,9 @@ run `2f5b1549d347f5066bdc21f2170a9173`、PID 79068、作成 FILETIME
 
 **観測された一過性の停滞**: 15:24–15:52 JST 頃、owned 2026 が plugin scan 前（`Plugin Loading.log` 未更新）で 90 s 超停滞する期間があった。原因は未確定 — 同時間帯に停止した AE 群（stand-in・probe 残骸）が共有 Adobe リソースを握っていた可能性と、Repair Options modal の存在が重なって判別できなかった。全プロセス消滅後は再現せず。`ae-bridge-real-host` route の資格化判断では、この停滞の再現条件を切り分ける必要がある。
 
-残る未検証: window/focus への非干渉の計測、helper 帰属の個別 census（Job close が tree 全体を畳むことは synthetic fixture で実証済み）、`ae-bridge-real-host` route の資格化。
+**window/focus 非干渉**: `scripts/windows/focus-watch.ps1`（`GetForegroundWindow` を 400 ms 間隔で sampling）が owned launch→job→close の全期間（16:44:37–16:45:03 JST、evidence-2026-12-31T07-44-37 run と同時刻）を記録。foreground を保持したのは WindowsTerminal 134 sample・Code 5・vivaldi 3（いずれもユーザー自身のアプリ遷移）で、**AfterFX.exe は 1 度も foreground を取らなかった** — owned launch は focus を奪わない。証跡 `.tmp/realhost/foreground-samples.csv`。
+
+残る未検証: helper 帰属の個別 census（Job close が tree 全体を畳むことは synthetic fixture で実証済み）、`ae-bridge-real-host` route の資格化。
 
 独立した PowerShell owner が無名・非継承・breakaway 不許可の Job Object に `KILL_ON_JOB_CLOSE` を設定する。固定の PowerShell `Thread.Sleep(30000)` を `PROC_THREAD_ATTRIBUTE_JOB_LIST` で生成時に Job に入れ、停止状態で所属と PID・作成 FILETIME を確認する。期限監視の開始後にのみ再開する。
 
