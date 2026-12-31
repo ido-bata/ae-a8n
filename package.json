@@ -47,6 +47,7 @@
     "receiver/build.sh",
     "receiver/build-windows.ps1",
     "receiver/install.sh",
+    "receiver/install-windows.ps1",
     "receiver/PiPL.r",
     "receiver/plugin-Info.plist",
     "receiver/src"

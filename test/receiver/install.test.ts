@@ -83,7 +83,8 @@ const bundleBin = (root: string) =>
   join(root, "A8NReceiver.plugin", "Contents", "MacOS", "A8NReceiver");
 
 // install.sh is a POSIX sh managed installer for the macOS MediaCore
-// placement (#729) — no Windows equivalent exists to exercise.
+// placement (#729); the Windows counterpart is install-windows.ps1,
+// exercised in install-windows.test.ts.
 const posixOnly = describe.skipIf(process.platform === "win32");
 
 posixOnly("receiver install.sh (#754)", () => {

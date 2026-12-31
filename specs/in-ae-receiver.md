@@ -53,7 +53,7 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 |---|---|
 | macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/claim/execute **verified on real host** (AE 26.5.3x9) |
 | macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
-| Windows `A8NReceiver.aex` | builds clean on MSVC (#760); attached transport route implemented (#761); real-host load/execution not yet verified |
+| Windows `A8NReceiver.aex` | builds clean on MSVC (#760); attached transport route implemented (#761); installer `install-windows.ps1` managed install/verify/uninstall (#729); real-host load/execution not yet verified |
 
 Managed placement (#729/#754): `receiver/install.sh` is the product procedure for the one approved shared location — `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/` on the operator Mac, the user-scope directory every AE 2026/2027 load scan reads.
 
@@ -66,7 +66,9 @@ receiver/install.sh uninstall  [--target-root <dir>]
 - `install` re-hashes the built binary against `A8NReceiver.artifact.json` before copying, refuses while any After Effects process is running (no update during a plug-in scan), and refuses to overwrite an existing `A8NReceiver.plugin` that is not provably ours — proof is the deployed binary's SHA-256 matching the incoming manifest or the `A8NReceiver.ae-a8n.json` marker recorded at install time. A known-ours bundle being replaced is preserved as `A8NReceiver.retained-<sha12>` (no `.plugin` suffix, so AE never scans it) for restore.
 - The marker and a copy of the manifest sit **next to** the bundle, never inside it — the signed bundle stays byte-identical to what `build.sh` produced.
 - `verify` is read-only: deployed binary SHA-256 vs the recorded manifest/marker, plus the ours-proof. `uninstall` removes the bundle, manifest, marker, and retained copies only when the deployed bytes are provably ours.
-- `--target-root` exists for tests/staging; the default is the approved MediaCore path. Windows install (registry plug-in registration / MediaCore placement) is out of scope here.
+- `--target-root` exists for tests/staging; the default is the approved MediaCore path.
+
+Windows counterpart (#729): `receiver/install-windows.ps1 install|verify|uninstall <build-outdir> [-AeVersion <key>] [-TargetDir <dir>]` manages `A8NReceiver.aex` under each AE version's registry-declared `PluginInstallPath` (`HKLM\SOFTWARE\Adobe\After Effects\<ver>`). The shared MediaCore directory under Program Files is deliberately out of scope — it needs elevation and separate owner approval. The same contract holds: manifest/digest attestation before copy, AE-running refusal, ours-proof marker (`A8NReceiver.ae-a8n.json`) beside the binary, foreign-binary refusal, retained `A8NReceiver.retained-<sha12>` copies, and staged same-volume rename so AE never scans a partial file. `-TargetDir` is the test/staging seam; `A8N_INSTALL_SKIP_AE_CHECK=1` skips the census on hosts without one.
 
 Done under #729/#754: `install.sh` manages the approved MediaCore placement (hash-attested install/verify/uninstall, foreign-bundle refusal, retained-copy preservation), deployed and `verify`-attested on the real host; the ae-test `transport:in-ae-receiver` route is `qualified` on the real-host evidence (ae-test #207/#210).
 
@@ -93,5 +95,6 @@ Otherwise it returns false and the quarantine stands — re-entry is refused, ma
 | win32 proven-only census bind; undecidable/ambiguous refusal; manifest-mandatory + arch qualification; canonical unix-µs identity (CIM↔GetProcessTimes); async census with publish deadline recheck | automated test (`test/receiver/transport.test.ts`, `test/windows/agent/ownership.test.ts`); plug-in side implemented (#760) |
 | Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
 | install/verify/uninstall: hash attest, foreign-bundle refusal, update retention, missing/mismatch reports | automated test (`test/receiver/install.test.ts`, temp target roots) |
+| Windows install/verify/uninstall: same contract against temp target dirs, foreign-binary refusal, manifest os/hash refusal | automated test (`test/receiver/install-windows.test.ts`, win32) |
 | Session marker adopt/require enforced end-to-end | automated test (same path) |
 | Real AE load, idle-hook dispatch, `AEGP_ExecuteScript` execution, extension methods, deadline UNKNOWN, exactly-once, quarantine auto-stop, reclaim, next job | **verified on real host** — AE 26.5.3x9 arm64, #675 acceptance |
