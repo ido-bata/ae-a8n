@@ -25,7 +25,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -51,6 +50,7 @@ import { AeDriver } from "../../src/driver/core.js";
 import { ScriptNotSentError } from "../../src/driver/transport.js";
 import { InAeReceiverTransport } from "../../src/driver/receiver/transport.js";
 import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
+import { canonicalWindowsPath } from "./windows-path.js";
 import {
   defaultReceiverChannelDir,
   prepareReceiverChannel,
@@ -1112,10 +1112,10 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
 
   /** A fake AE install: `<dir>/Support Files/AfterFX.exe` must exist. */
   function fakeWindowsInstall(): { installDir: string; executable: string } {
-    // realpath expands DOS 8.3 segments (`RUNNER~1` under the CI runner's
+    // Canonicalize DOS 8.3 segments (`RUNNER~1` under the CI runner's
     // TEMP): an install spelling with one makes every install-scope
     // comparison undecidable by design (#332).
-    const installDir = realpathSync(tmpDir("a8n-win-ae-"));
+    const installDir = canonicalWindowsPath(tmpDir("a8n-win-ae-"));
     const support = join(installDir, "Support Files");
     mkdirSync(support, { recursive: true });
     const executable = join(support, "AfterFX.exe");
