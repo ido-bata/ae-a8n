@@ -1,0 +1,8 @@
+$ sh receiver/install.sh install /tmp/a8n-080-r2/plugin-out   # from the packed 0.8.0 tarball, AE fully quit
+installed A8NReceiver.plugin -> /Users/rebui/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore (sha256 124cd2a908361109dcd4ed345984c4c6d90b033eb90ffce1a9b65e0668d968b4)
+
+Pre-state: A8NReceiver.retained-0ac89eadc0f0 — a pre-#766 short-hash retained
+entry holding binary sha256 0ac89eadc0f05322… (provable under the
+prefix rule added by #768). The hardened install.sh proved it and pruned
+it during this install; post-state MediaCore holds only the bundle,
+manifest and marker (same-sha reinstall, no new retained entry).
