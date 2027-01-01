@@ -76,12 +76,13 @@ describe("startOwnedInstanceWatchdog", () => {
     expect(result.pid).toBeUndefined();
   });
 
-  it("spawns the detached helper with channel/owner/deadline args", () => {
+  it("spawns the detached helper with channel/owner/deadline args", async () => {
     const calls: { script: string; args: readonly string[] }[] = [];
     const now = 1_000_000;
     const result = startOwnedInstanceWatchdog({
       ...base,
       deadlineMs: 60_000,
+      readyTimeoutMs: 30,
       now: () => now,
       spawnWatchdog: (script, args) => {
         calls.push({ script, args });
@@ -97,9 +98,53 @@ describe("startOwnedInstanceWatchdog", () => {
     expect(args[2]).toBe("1111"); // owner pid
     expect(args[3]).toBe("1000"); // owner start time
     expect(args[4]).toBe(String(now + 60_000)); // deadline epoch
+    // #766: a returned pid is not proof — the arm must not report
+    // ready until the helper's own record lands.
+    expect(args[5]).toBe(""); // arm id (unset here)
+    await expect(result.ready).resolves.toBe(false);
   });
 
-  it("reports pid undefined when the spawn throws", () => {
+  it("reports ready only when the helper's readiness record lands (#766)", async () => {
+    const dir = channelDir();
+    const armId = "arm-test-1";
+    // Simulate the detached helper's first act: its readiness record,
+    // bound to this arm's nonce and its own pid.
+    const fake = startOwnedInstanceWatchdog({
+      ...base,
+      channelDir: dir,
+      armId,
+      spawnWatchdog: () => ({ pid: process.pid }) as ChildProcess,
+    });
+    // Before the record exists the arm is unconfirmed.
+    writeFileSync(
+      join(dir, "watchdog-ready.json"),
+      JSON.stringify({ v: 1, armId, pid: process.pid, at: Date.now() }),
+    );
+    chmodSync(join(dir, "watchdog-ready.json"), 0o600);
+    await expect(fake.ready).resolves.toBe(true);
+  });
+
+  it("never confirms a stale or foreign readiness record (#766)", async () => {
+    const dir = channelDir();
+    // A record from a different arm, and one naming a different pid,
+    // are both stale evidence — readiness stays false.
+    for (const record of [
+      { v: 1, armId: "other-arm", pid: 999999999 },
+      { v: 1, armId: "arm-x", pid: 999999998 },
+    ]) {
+      writeFileSync(join(dir, "watchdog-ready.json"), JSON.stringify(record));
+      const result = startOwnedInstanceWatchdog({
+        ...base,
+        channelDir: dir,
+        armId: "arm-x",
+        readyTimeoutMs: 30,
+        spawnWatchdog: () => ({ pid: 999999999 }) as ChildProcess,
+      });
+      await expect(result.ready).resolves.toBe(false);
+    }
+  });
+
+  it("reports pid undefined and ready false when the spawn throws", async () => {
     const result = startOwnedInstanceWatchdog({
       ...base,
       spawnWatchdog: () => {
@@ -107,6 +152,16 @@ describe("startOwnedInstanceWatchdog", () => {
       },
     });
     expect(result.pid).toBeUndefined();
+    await expect(result.ready).resolves.toBe(false);
+  });
+
+  it("reports pid undefined and ready false when the spawn yields no pid", async () => {
+    const result = startOwnedInstanceWatchdog({
+      ...base,
+      spawnWatchdog: () => undefined,
+    });
+    expect(result.pid).toBeUndefined();
+    await expect(result.ready).resolves.toBe(false);
   });
 
   it("defaults the backstop deadline to six hours", () => {

@@ -1073,6 +1073,58 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
     clearInterval(beatTimer);
   });
 
+  it("does not settle the ledger on a result envelope alone (#766)", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = runFakeReceiver(receiver);
+    const transport = new InAeReceiverTransport({
+      channelDir: dir,
+      platform: "darwin",
+      ...fastGrace,
+    });
+    await transport.launch();
+    const p = createEntryLayout(session, "ledger-envelope");
+    writeRequestFile(p, "ledger-envelope");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    // Claimed on the plug-in side but never executed: no result, no
+    // terminal record.
+    expect(receiver.pump(false)).toBe(1);
+
+    // The validated result envelope lands WITHOUT the terminal
+    // record — the session died between the two writes. The in-flight
+    // slot frees, but the ledger entry must NOT settle: host-side
+    // completion is still unproven.
+    writeJson(p.resultPath, { v: 1, id: "ledger-envelope", ok: true });
+    await waitFor(
+      () => transport.closureVerdict().kind === "unresolved",
+      "envelope-only job stays unresolved",
+    );
+    // And it is genuinely unresolved evidence, not a stale read.
+    expect(transport.closureVerdict()).toMatchObject({ kind: "unresolved" });
+
+    // Only the channel-bound terminal record settles the entry.
+    const channel = (
+      JSON.parse(readFileSync(join(dir, "channel.json"), "utf-8")) as {
+        channel: string;
+      }
+    ).channel;
+    writeJson(join(dir, "outbox", "ledger-envelope.state.json"), {
+      v: 1,
+      id: "ledger-envelope",
+      channel,
+      state: "done",
+      at: Date.now(),
+    });
+    await waitFor(
+      () => transport.closureVerdict().kind === "clean",
+      "terminal record settles the ledger",
+    );
+    await transport.disconnect();
+    clearInterval(beatTimer);
+  });
+
   it("reports in-flight and quarantined verdicts", async () => {
     const dir = channelDir();
     const session = sessionRoot();
@@ -1480,7 +1532,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
           ownerPid: options.ownerPid,
           ownerStartedAtMs: options.ownerStartedAtMs,
         });
-        return { pid: 777777 };
+        return { pid: 777777, ready: Promise.resolve(true) };
       },
     });
     await transport.launch();
@@ -1507,7 +1559,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
       spawnInstance: () => Promise.resolve(ownedProcess),
       terminateInstance: (pid) =>
         Promise.resolve({ pid, outcome: "terminated" as const }),
-      startWatchdog: () => ({ pid: 1 }),
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
     });
     await transport.launch();
     const proof = JSON.parse(
@@ -1544,7 +1596,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
           outcome: "terminated" as const,
         });
       },
-      startWatchdog: () => ({ pid: 1 }),
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
     });
     await transport.launch();
     await transport.close();
@@ -1593,7 +1645,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
         Promise.resolve({ pid, outcome: "terminated" as const }),
       startWatchdog: () => {
         watchdogCalls++;
-        return { pid: 1 };
+        return { pid: 1, ready: Promise.resolve(true) };
       },
     });
     await transport.launch();
@@ -1680,7 +1732,7 @@ describe("owned quarantine auto-stop (#752)", () => {
         terminated.push({ pid, expected: options?.expected });
         return Promise.resolve({ pid, outcome: "terminated" as const });
       },
-      startWatchdog: () => ({ pid: 1 }),
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
       ...fastGrace,
     });
     await transport.launch();
@@ -1774,5 +1826,233 @@ describe("owned quarantine auto-stop (#752)", () => {
     expect(terminated).toHaveLength(0);
     await transport.disconnect();
     expect(terminated).toHaveLength(0);
+  });
+
+  it("keeps ownership evidence and reports reclaim-failed when the owned stop cannot confirm termination (#766)", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+      ...fastGrace,
+    });
+    await transport.launch();
+    const p = createEntryLayout(session, "wedge-still");
+    writeRequestFile(p, "wedge-still");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    // The bounded stop window fires; the OS refuses to confirm.
+    await waitFor(
+      () => transport.closureVerdict().kind === "reclaim-failed",
+      "reclaim-failed verdict",
+      5_000,
+    );
+    // Evidence is retained, not cleared ahead of confirmation.
+    expect(transport.ownedProcess()?.pid).toBe(ownedProcess.pid);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+    // Relaunch refuses while the old instance may still be running.
+    await expect(transport.launch()).rejects.toThrow(/could not be reclaimed/);
+    await transport.disconnect();
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+  });
+
+  it("retains the owned process when disconnect cannot confirm termination (#766)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+    });
+    await transport.launch();
+    await transport.close();
+    expect(transport.ownedProcess()?.pid).toBe(ownedProcess.pid);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+    // Once the census proves the pid gone, the next launch proceeds.
+    const recovered = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+    });
+    await recovered.launch();
+    await recovered.close();
+  });
+
+  it("refuses a fresh owned launch while a reclaim-failed instance may still run (#766)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const first = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+    });
+    await first.launch();
+    await first.close();
+    // The reclaim was never confirmed: the verdict is evidence, and
+    // owned.json still names the possibly-live instance.
+    expect(first.closureVerdict()).toMatchObject({ kind: "reclaim-failed" });
+
+    // A NEW transport on the same channel must not treat that as
+    // success: while the census still proves the recorded pid live,
+    // launch refuses before arming a watchdog or spawning.
+    let spawned = 0;
+    const second = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      processes: () => [
+        {
+          pid: ownedProcess.pid,
+          startedAt: ownedProcess.startedAt,
+          executable: ownedProcess.executable,
+        },
+      ],
+      spawnInstance: () => {
+        spawned++;
+        return Promise.resolve(ownedProcess);
+      },
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+    });
+    await expect(second.launch()).rejects.toThrow(/still running/);
+    expect(spawned).toBe(0);
+
+    // Once the census proves the pid gone, the channel is usable again.
+    const third = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      processes: () => [],
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+    });
+    await third.launch();
+    await third.close();
+    clearInterval(beatTimer);
+  });
+
+  it("refuses to spawn when the orphan watchdog cannot be armed (#766)", async () => {
+    const dir = channelDir();
+    let spawned = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => {
+        spawned++;
+        return Promise.resolve(ownedProcess);
+      },
+      startWatchdog: () => {
+        throw new Error("watchdog spawn failed");
+      },
+    });
+    await expect(transport.launch()).rejects.toThrow(/watchdog/);
+    expect(spawned).toBe(0);
+  });
+
+  it("refuses to spawn when the watchdog never confirms it started (#766)", async () => {
+    const dir = channelDir();
+    // A pid without a readiness record is NOT a running reclaimer:
+    // exec can fail after spawn returns. Both unconfirmed shapes —
+    // no pid, and a pid whose ready promise resolves false — must
+    // leave After Effects unspawned.
+    // Pids far above every platform's pid_max can never name a real
+    // process, so the best-effort SIGKILL is a guaranteed no-op.
+    for (const watchdog of [
+      { pid: undefined, ready: Promise.resolve(false) },
+      { pid: 999999999, ready: Promise.resolve(false) },
+      { pid: 999999998, ready: Promise.reject(new Error("poll failed")) },
+    ]) {
+      let spawned = 0;
+      const transport = new InAeReceiverTransport({
+        ownedInstance: true,
+        channelDir: dir,
+        platform: "darwin",
+        spawnInstance: () => {
+          spawned++;
+          return Promise.resolve(ownedProcess);
+        },
+        startWatchdog: () => watchdog,
+      });
+      await expect(transport.launch()).rejects.toThrow(/did not confirm/);
+      expect(spawned).toBe(0);
+      await transport.disconnect();
+    }
+  });
+
+  it("reclaims the spawned instance and refuses delivery when the owned record cannot be written (#766)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    // owned.json as a directory: the proof write fails deterministically.
+    mkdirSync(join(dir, "owned.json"));
+
+    let spawned = 0;
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => {
+        spawned++;
+        return Promise.resolve(ownedProcess);
+      },
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome: "still-running" as const });
+      },
+    });
+    // No delivery on an instance no reclaimer can prove; the spawned
+    // process is reclaimed through the identity-bound path, and an
+    // unconfirmed reclaim keeps the evidence.
+    await expect(transport.launch()).rejects.toThrow(/could not record/);
+    expect(spawned).toBe(1);
+    expect(terminated).toEqual([ownedProcess.pid]);
+    expect(transport.ownedProcess()?.pid).toBe(ownedProcess.pid);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+    // The channel was never bound to the spawned pid.
+    expect(readReceiverChannelMeta(dir)?.target).toBeUndefined();
+    await transport.disconnect();
   });
 });
