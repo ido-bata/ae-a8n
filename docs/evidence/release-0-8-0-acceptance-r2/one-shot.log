@@ -1,0 +1,12 @@
++      0ms WARN: user AE pid 81151 not running — census stale
++      0ms launching owned instance…
++   8709ms owned pid: 64661 ownership: {"kind":"owned","evidence":"the session spawned a dedicated After Effects instance (pid 64661) for the receiver channel; the user's own After Effects processes were never targeted"}
++   8738ms ping: pong:26.5.3x9
++   8824ms mark: marked:50
++   9124ms marker lines: 1
++   9874ms closed in 749 ms
++   9874ms owned pid 64661 reclaimed +749ms after close
++   9874ms user AE alive: false
++   9874ms ledger: {"v":1,"entries":[]}
++   9874ms verdict: {"kind":"clean"}
++   9874ms DONE — ONE-SHOT-PASS
