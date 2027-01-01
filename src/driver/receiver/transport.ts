@@ -21,7 +21,7 @@
  * result never arrives is UNKNOWN, exactly like the dispatcher lane.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { basename, dirname, join } from "node:path";
@@ -50,6 +50,7 @@ import {
 } from "./instance.js";
 import {
   recordOwnedReceiverProcess,
+  resolveProvenOwned,
   startOwnedInstanceWatchdog,
   type OwnedWatchdog,
 } from "./owned-watchdog.js";
@@ -266,6 +267,15 @@ export class InAeReceiverTransport implements HostTransport {
   #channelRoot: string | null = null;
   #inFlight: { readonly id: string; readonly dropAt: number; readonly resultPath: string } | null = null;
   /**
+   * Jobs whose validated result envelope landed but whose
+   * channel-bound terminal record has not (#766): the ledger entry
+   * stays until the terminal record proves host-side completion —
+   * the envelope alone never settles it. The pump stays armed while
+   * any entry waits; a following job can add another waiter before
+   * the earlier terminal lands.
+   */
+  #awaitingTerminal: { readonly id: string; readonly channel: string }[] = [];
+  /**
    * Set when stopping the owned instance could not be confirmed
    * (#766): the process may still be running, so #ownedProcess is
    * retained as live evidence, the closure verdict reports
@@ -429,10 +439,40 @@ export class InAeReceiverTransport implements HostTransport {
     this.#boundInstance = null;
     this.#ownedProcess = null;
     this.#watchdog = null;
+    this.#awaitingTerminal = [];
     this.#startLeaseRenewal();
 
     try {
       if (this.#ownedInstance) {
+        // #766: a previous session's unconfirmed reclaim leaves
+        // owned.json (or the heartbeat pid) naming a possibly-live
+        // dedicated instance on this private channel. A new transport
+        // must not treat that as success and spawn a second After
+        // Effects onto the same channel — refuse while the proof
+        // still resolves live. "gone" (dead or pid-recycled) and
+        // "none" proceed normally.
+        // Census failure degrades the check to "unproven", never
+        // blocks the launch — the same contract the watchdog's owner
+        // check uses (#766).
+        let priorOwned: ReturnType<typeof resolveProvenOwned> = {
+          status: "none",
+        };
+        try {
+          priorOwned = resolveProvenOwned(
+            this.#prepared.root,
+            (this.#processes ?? (() => psProcesses()))(),
+          );
+        } catch {
+          priorOwned = { status: "none" };
+        }
+        if (priorOwned.status === "live") {
+          throw new HostUnavailableError(
+            `a previously owned After Effects instance (pid ` +
+              `${priorOwned.proof.pid}) is still running on this channel — ` +
+              "refusing to spawn a second dedicated instance; close it or " +
+              "let the orphan watchdog reclaim it first",
+          );
+        }
         // #748: arm the orphan watchdog BEFORE the spawn so a caller
         // that dies inside the spawn→attribute window still leaves a
         // reclaimer behind. The watchdog proves the owned pid from the
@@ -454,12 +494,15 @@ export class InAeReceiverTransport implements HostTransport {
           } catch {
             ownerStartedAt = 0;
           }
+          let watchdog: OwnedWatchdog;
+          const armId = randomUUID();
           try {
-            this.#watchdog = this.#startWatchdog({
+            watchdog = this.#startWatchdog({
               channelDir: this.#prepared.root,
               ownerPid: process.pid,
               ownerStartedAtMs: ownerStartedAt,
               platform: this.#platform,
+              armId,
               ...(this.#ownedWatchdog !== undefined &&
               typeof this.#ownedWatchdog === "object" &&
               this.#ownedWatchdog.deadlineMs !== undefined
@@ -476,6 +519,35 @@ export class InAeReceiverTransport implements HostTransport {
                 "refusing to spawn an After Effects instance no reclaimer watches",
             );
           }
+          this.#watchdog = watchdog;
+          // #766: a returned pid is not proof the helper runs — spawn
+          // can succeed while exec fails, and the helper can die before
+          // its first poll. The helper's own readiness record is the
+          // confirmation; an unconfirmed arm means NO reclaimer exists,
+          // so the launch refuses before After Effects is spawned.
+          let watchdogReady = false;
+          try {
+            watchdogReady =
+              watchdog.pid !== undefined && (await watchdog.ready);
+          } catch {
+            watchdogReady = false;
+          }
+          if (!watchdogReady) {
+            // Best-effort stop of the unconfirmed helper: it is our
+            // detached child with no owned proof to act on yet.
+            if (watchdog.pid !== undefined) {
+              try {
+                process.kill(watchdog.pid, "SIGKILL");
+              } catch {
+                /* already gone */
+              }
+            }
+            throw new HostUnavailableError(
+              "the owned-instance watchdog did not confirm it started " +
+                "(no readiness record); refusing to spawn an After " +
+                "Effects instance no reclaimer watches",
+            );
+          }
         }
         const spawnOptions = {
           channelDir: this.#prepared.root,
@@ -488,16 +560,22 @@ export class InAeReceiverTransport implements HostTransport {
         this.#ownedProcess = await this.#spawnInstance(spawnOptions);
         // #748: publish the attributed identity into the private
         // channel root so the watchdog can prove — and only prove —
-        // this pid. Best-effort: the heartbeat pid is the fallback
-        // proof once the plug-in loads.
+        // this pid. #766: the record is NOT best-effort — without it
+        // the detached reclaimer can never prove this instance, so a
+        // write failure refuses delivery here. The catch below reclaims
+        // the just-spawned process through the same identity-bound
+        // path, and an unconfirmed reclaim keeps the evidence.
         try {
           recordOwnedReceiverProcess(this.#prepared.root, {
             pid: this.#ownedProcess.pid,
             startedAt: this.#ownedProcess.startedAt,
             executable: this.#ownedProcess.executable,
           });
-        } catch {
-          /* proof is best-effort; heartbeat pid remains */
+        } catch (error) {
+          throw new HostUnavailableError(
+            `could not record the owned-instance identity: ${errorMessage(error)}; ` +
+              "refusing to deliver on an instance no reclaimer can prove",
+          );
         }
         // #746: bind the channel to the spawned process BEFORE the
         // heartbeat wait — until this write lands, channel.json names
@@ -642,6 +720,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
+    this.#awaitingTerminal = [];
     this.#quarantined = null;
     if (prepared === null) return;
     try {
@@ -1020,6 +1099,18 @@ export class InAeReceiverTransport implements HostTransport {
       this.#stopPump();
       return;
     }
+    // #766: a result envelope frees the in-flight slot but does NOT
+    // settle the ledger — only the channel-bound terminal record
+    // proves the host-side script returned. Sweep every waiter whose
+    // terminal record has now landed; the pump stays armed while any
+    // entry still waits.
+    this.#awaitingTerminal = this.#awaitingTerminal.filter((waiter) => {
+      if (this.#terminalRecord(waiter.id, waiter.channel)) {
+        this.#ledgerClear(waiter.id, waiter.channel);
+        return false;
+      }
+      return true;
+    });
     // Quarantine recovery (#730/#740): ONLY a channel-bound terminal
     // record proves the wedged script returned from ExecuteScript. A
     // result file alone is not enough — the plug-in writes the terminal
@@ -1031,24 +1122,31 @@ export class InAeReceiverTransport implements HostTransport {
         this.#quarantined = null;
         this.#cancelOwnedStop();
       }
-      if (this.#quarantined === null && this.#inFlight === null) {
+      if (
+        this.#quarantined === null &&
+        this.#inFlight === null &&
+        this.#awaitingTerminal.length === 0
+      ) {
         this.#stopPump();
       }
       return;
     }
     if (this.#inFlight === null) {
-      this.#stopPump();
+      if (this.#awaitingTerminal.length === 0) {
+        this.#stopPump();
+      }
       return;
     }
     const prepared = this.#prepared;
     const inFlight = this.#inFlight;
     // The validated result envelope means the entry script finished —
     // the driver resolves the moment it lands, which can precede the
-    // plug-in's terminal write by a pump interval.
+    // plug-in's terminal write by a pump interval. The slot frees
+    // now; the ledger entry stays until its terminal record lands
+    // (#766).
     if (this.#resultEnvelopeMatches(inFlight.resultPath, inFlight.id)) {
       this.#inFlight = null;
-      this.#ledgerClear(inFlight.id, prepared.channel);
-      this.#stopPump();
+      this.#awaitingTerminal.push({ id: inFlight.id, channel: prepared.channel });
       return;
     }
     const status = readReceiverJobStatus(prepared, inFlight.id);
@@ -1062,7 +1160,9 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#terminalRecord(inFlight.id, prepared.channel)) {
       this.#inFlight = null;
       this.#ledgerClear(inFlight.id, prepared.channel);
-      this.#stopPump();
+      if (this.#awaitingTerminal.length === 0) {
+        this.#stopPump();
+      }
       return;
     }
     if (this.#now() >= inFlight.dropAt) {
@@ -1276,25 +1376,22 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   /**
-   * Synchronous local evidence that a ledger entry is resolved (#740):
-   * a channel-bound terminal record, or its validated result
-   * envelope. Generation loss and the pending-job rule need the
-   * async reconcile path — they are NOT proven here.
+   * Synchronous local evidence that a ledger entry is resolved (#766):
+   * ONLY a channel-bound terminal record proves the host-side script
+   * returned — a result envelope alone does not, because the plug-in
+   * writes the terminal record after the script AND the envelope are
+   * done, and a session that died between the two leaves completion
+   * unproven. Generation loss and the pending-job rule need the async
+   * reconcile path — they are NOT proven here.
    */
   #ledgerEntrySettled(entry: ReceiverLedgerEntry): boolean {
     const prepared = this.#prepared;
     if (prepared === null) return false;
     const status = readReceiverJobStatus(prepared, entry.id);
-    if (
+    return (
       status !== null &&
       status.channel === entry.channel &&
       isReceiverJobTerminal(status.state)
-    ) {
-      return true;
-    }
-    return (
-      entry.resultPath !== undefined &&
-      this.#resultEnvelopeMatches(entry.resultPath, entry.id)
     );
   }
 
@@ -1303,7 +1400,7 @@ export class InAeReceiverTransport implements HostTransport {
    * owner-bound since #750):
    *
    *  - local evidence (#ledgerEntrySettled): a channel-bound terminal
-   *    record for its id, or its validated result envelope;
+   *    record for its id — never the result envelope alone (#766);
    *  - a still-pending job file — the prepare that just ran rotated the
    *    credentials, so an unclaimed job can never execute; or
    *  - owning-process loss (#ownerProcessGone): the pid + start time
@@ -1555,6 +1652,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
+    this.#awaitingTerminal = [];
     this.#quarantined = null;
     if (prepared === null) return;
     try {

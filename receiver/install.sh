@@ -29,8 +29,11 @@
 # refuses when the process census itself cannot run.
 #
 # A8N_INSTALL_SKIP_AE_CHECK=1 is a test hook honored ONLY together with
-# an explicit --target-root; against the default MediaCore destination
-# it is ignored and the census always runs (#766).
+# an explicit --target-root that resolves — after symlink and `..`
+# canonicalization — to a DIFFERENT directory than the approved
+# MediaCore destination. An empty, implicit, or aliased spelling of the
+# default path is the production destination and the census always
+# runs (#766).
 #
 # Exit codes: 0 ok, 2 usage, 3 refused, 4 verify failed.
 set -eu
@@ -69,6 +72,29 @@ json_sha() {
 refuse() {
   echo "install.sh: REFUSED: $1" >&2
   exit 3
+}
+
+# canon_path <path> — the physical (symlink-resolved) absolute path.
+# The final component may not exist yet; every existing ancestor is
+# resolved through `cd`/`pwd -P`, so `..`, `.`, and symlinked parents
+# all collapse to the same canonical spelling. Fails only when an
+# existing ancestor cannot be entered.
+canon_path() {
+  p=$1
+  case "$p" in
+    /*) ;;
+    *) p="$PWD/$p" ;;
+  esac
+  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+  if [ -d "$p" ]; then
+    CDPATH= cd "$p" 2>/dev/null && pwd -P
+    return
+  fi
+  parent=${p%/*}
+  base=${p##*/}
+  [ -z "$parent" ] && parent="/"
+  cparent=$(canon_path "$parent") || return 1
+  printf '%s/%s\n' "${cparent%/}" "$base"
 }
 
 # Argument parsing: command first, flags anywhere after.
@@ -110,13 +136,18 @@ fi
 # updating while loading, and #766 refuses when the census itself is
 # impossible rather than guessing "none".
 ae_census() {
-  # A8N_INSTALL_SKIP_AE_CHECK=1 is a test hook, honored only for an
-  # explicit --target-root (staging/tests). At the approved default
-  # destination it is inert (#766).
-  if [ "${A8N_INSTALL_SKIP_AE_CHECK:-}" = "1" ] && [ "$target_root_explicit" = "1" ]; then
-    return 1
-  fi
-  if [ "${A8N_INSTALL_SKIP_AE_CHECK:-}" = "1" ] && [ "$target_root_explicit" != "1" ]; then
+  # A8N_INSTALL_SKIP_AE_CHECK=1 is a test hook, honored only when the
+  # resolved target is provably NOT the approved default destination —
+  # an explicit --target-root that canonicalizes to the same directory
+  # (empty value, `..`, symlink, or trailing-slash alias) is the
+  # production placement and the census always runs (#766).
+  if [ "${A8N_INSTALL_SKIP_AE_CHECK:-}" = "1" ]; then
+    default_root="$HOME/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore"
+    tcanon=$(canon_path "$target_root") || tcanon="__canon_unresolved__"
+    dcanon=$(canon_path "$default_root") || dcanon="__canon_unresolved__"
+    if [ "$tcanon" != "$dcanon" ]; then
+      return 1
+    fi
     echo "install.sh: note: A8N_INSTALL_SKIP_AE_CHECK ignored — the census always runs at the default install destination" >&2
   fi
   command -v pgrep >/dev/null 2>&1 || return 2
@@ -172,6 +203,9 @@ ours_proof() {
 # and must be left untouched.
 retained_proof_sha() {
   local d="$1" base sha bin
+  # A symlinked retained entry is unproven even when its target would
+  # hash correctly — provenance must live in the directory itself.
+  [ -L "$d" ] && return 1
   base=${d##*/}
   case "$base" in
     "$RETAINED_PREFIX"*) ;;
@@ -194,14 +228,6 @@ retained_proof_sha() {
     "$sha"*) return 0 ;;
     *) return 1 ;;
   esac
-}
-
-# Each "$target_root/$RETAINED_PREFIX"* glob match that exists.
-for_each_retained() {
-  for d in "$target_root"/$RETAINED_PREFIX*; do
-    [ -e "$d" ] || [ -L "$d" ] || continue
-    "$@" "$d"
-  done
 }
 
 case "$cmd" in
@@ -244,8 +270,9 @@ case "$cmd" in
       [ -L "$target_root/$f" ] && refuse "existing $f at $target_root is a symbolic link — leaving everything untouched"
     done
     # Retained generations: every entry must prove itself before this
-    # run touches ANY of them; an unproven entry refuses the install
-    # with zero changes (#766).
+    # run touches ANY of them; an unproven entry (including a symlink,
+    # which retained_proof_sha refuses) refuses the install with zero
+    # changes (#766).
     unproven_retained=""
     for d in "$target_root"/$RETAINED_PREFIX*; do
       [ -e "$d" ] || [ -L "$d" ] || continue
@@ -259,6 +286,12 @@ case "$cmd" in
     placed_new=0 moved_old=0 removed_old=0
     retained_name=""
     install_done=0
+    # Which pre-existing sidecars were snapshotted, and which deployed
+    # sidecars this run actually replaced. Rollback touches a sidecar
+    # ONLY when installed_*=1 — a failure before the atomic rename must
+    # never delete a file this run did not create (#766).
+    had_manifest=0 had_marker=0
+    installed_manifest=0 installed_marker=0
 
     rollback_failed=0
     rollback() {
@@ -274,15 +307,22 @@ case "$cmd" in
       elif [ "$removed_old" = "1" ] && [ -d "$stage/prev-bundle/$BUNDLE" ]; then
         cp -R "$stage/prev-bundle/$BUNDLE" "$target_root/$BUNDLE" 2>/dev/null || rollback_failed=1
       fi
-      if [ -f "$stage/prev.$MANIFEST" ]; then
-        cp "$stage/prev.$MANIFEST" "$target_root/$MANIFEST" 2>/dev/null || rollback_failed=1
-      else
-        rm -f "$target_root/$MANIFEST" 2>/dev/null || rollback_failed=1
+      # Sidecars: only a file this run actually replaced is restored —
+      # from the snapshot when one existed, removed when none did. A
+      # sidecar never touched stays exactly as found.
+      if [ "$installed_manifest" = "1" ]; then
+        if [ "$had_manifest" = "1" ]; then
+          cp "$stage/prev.$MANIFEST" "$target_root/$MANIFEST" 2>/dev/null || rollback_failed=1
+        else
+          rm -f "$target_root/$MANIFEST" 2>/dev/null || rollback_failed=1
+        fi
       fi
-      if [ -f "$stage/prev.$MARKER" ]; then
-        cp "$stage/prev.$MARKER" "$target_root/$MARKER" 2>/dev/null || rollback_failed=1
-      else
-        rm -f "$target_root/$MARKER" 2>/dev/null || rollback_failed=1
+      if [ "$installed_marker" = "1" ]; then
+        if [ "$had_marker" = "1" ]; then
+          cp "$stage/prev.$MARKER" "$target_root/$MARKER" 2>/dev/null || rollback_failed=1
+        else
+          rm -f "$target_root/$MARKER" 2>/dev/null || rollback_failed=1
+        fi
       fi
       rm -f "$target_root"/.$MANIFEST.tmp-* "$target_root"/.$MARKER.tmp-* 2>/dev/null || rollback_failed=1
       if [ "$rollback_failed" = "1" ]; then
@@ -293,36 +333,57 @@ case "$cmd" in
       rc=$?
       if [ "$install_done" = "0" ] && [ "$rc" -ne 0 ] && [ -n "$stage" ]; then
         rollback
-        echo "install.sh: install failed — previous state restored where possible" >&2
+        if [ "$rollback_failed" = "1" ]; then
+          # Keep the staging dir: it holds the pre-install manifest,
+          # marker and bundle copy — the only recovery material left.
+          echo "install.sh: install failed and rollback is incomplete — recovery material kept at $stage" >&2
+        else
+          echo "install.sh: install failed — previous state restored where possible" >&2
+        fi
       fi
-      if [ -n "$stage" ]; then
+      if [ -n "$stage" ] && [ "$rollback_failed" = "0" ]; then
         rm -rf "$stage" 2>/dev/null || echo "install.sh: warning: could not remove staging dir $stage" >&2
       fi
       exit "$rc"
     }
     trap on_exit EXIT
 
+    # Every read/copy that can fail happens BEFORE the first target
+    # mutation: staging the new bytes, then snapshotting ALL rollback
+    # material (previous sidecars and a full copy of the current
+    # bundle). Any failure here leaves the deployed state untouched.
     cp -R "$src/$BUNDLE" "$stage/$BUNDLE" || refuse "cannot stage $BUNDLE into $target_root"
     cp "$src/$MANIFEST" "$stage/$MANIFEST" || refuse "cannot stage $MANIFEST into $target_root"
     ssha=$(sha256_file "$(bundle_binary "$stage")")
     [ "$ssha" = "$want" ] || refuse "staged bundle hash mismatch (manifest $want, staged $ssha)"
-    # Rollback material: previous manifest/marker, and a full copy of
-    # the current bundle for the case where it is replaced without a
-    # retained move (same-sha reinstall).
-    if [ -f "$target_root/$MANIFEST" ]; then cp "$target_root/$MANIFEST" "$stage/prev.$MANIFEST"; fi
-    if [ -f "$target_root/$MARKER" ]; then cp "$target_root/$MARKER" "$stage/prev.$MARKER"; fi
+    if [ -f "$target_root/$MANIFEST" ]; then
+      cp "$target_root/$MANIFEST" "$stage/prev.$MANIFEST" || refuse "cannot back up $MANIFEST"
+      had_manifest=1
+    fi
+    if [ -f "$target_root/$MARKER" ]; then
+      cp "$target_root/$MARKER" "$stage/prev.$MARKER" || refuse "cannot back up $MARKER"
+      had_marker=1
+    fi
     if [ "$bundle_present" -eq 1 ]; then
       mkdir -p "$stage/prev-bundle"
       cp -R "$target_root/$BUNDLE" "$stage/prev-bundle/$BUNDLE" || refuse "cannot back up the existing $BUNDLE"
     fi
 
-    # Prune proven retained generations (all verified above), then
-    # preserve the pre-update bundle under its content hash.
-    for_each_retained rm -rf
+    # Preserve the pre-update bundle under its content hash. When a
+    # proven retained entry already carries that hash the bytes are
+    # identical — removing the live bundle is enough and the retained
+    # copy stays as the previous generation. `mv` onto an existing
+    # directory would nest instead of rename, so the collision is
+    # handled explicitly (#766).
     if [ "$bundle_present" -eq 1 ] && [ -n "$cur" ] && [ "$cur" != "$want" ]; then
       retained_name="$RETAINED_PREFIX$cur"
-      mv "$target_root/$BUNDLE" "$target_root/$retained_name" || refuse "cannot retain the previous $BUNDLE"
-      moved_old=1
+      if [ -e "$target_root/$retained_name" ] || [ -L "$target_root/$retained_name" ]; then
+        rm -rf "$target_root/$BUNDLE" || refuse "cannot remove the existing $BUNDLE"
+        removed_old=1
+      else
+        mv "$target_root/$BUNDLE" "$target_root/$retained_name" || refuse "cannot retain the previous $BUNDLE"
+        moved_old=1
+      fi
     elif [ "$bundle_present" -eq 1 ]; then
       rm -rf "$target_root/$BUNDLE" || refuse "cannot remove the existing $BUNDLE"
       removed_old=1
@@ -334,6 +395,7 @@ case "$cmd" in
     # reader never sees a half-written file.
     cp "$stage/$MANIFEST" "$target_root/.$MANIFEST.tmp-$$" && mv "$target_root/.$MANIFEST.tmp-$$" "$target_root/$MANIFEST" \
       || refuse "cannot install $MANIFEST"
+    installed_manifest=1
     # The marker is the manifest plus install provenance; it lives next
     # to the bundle so the signed bundle stays byte-identical.
     if command -v node >/dev/null 2>&1; then
@@ -345,6 +407,7 @@ case "$cmd" in
       cp "$stage/$MANIFEST" "$target_root/.$MARKER.tmp-$$" && mv "$target_root/.$MARKER.tmp-$$" "$target_root/$MARKER" \
         || refuse "cannot install $MARKER"
     fi
+    installed_marker=1
 
     # Post-install attestation: deployed binary, manifest and marker
     # must all name the same artifact hash.
@@ -353,6 +416,25 @@ case "$cmd" in
     [ "$(json_sha "$target_root/$MANIFEST")" = "$want" ] || refuse "installed $MANIFEST does not attest sha256 $want"
     [ "$(json_sha "$target_root/$MARKER")" = "$want" ] || refuse "installed $MARKER does not attest sha256 $want"
 
+    # Retained pruning runs ONLY after the new deployment is fully
+    # attested: a proven old generation is deleted once the replacement
+    # is verified, never before — so no failure path can strand the
+    # rollback without its retained material (#766). The just-created
+    # previous generation (retained_name) always survives; a same-sha
+    # reinstall keeps no new generation and prunes all proven entries,
+    # matching the pre-#766 contract. A prune failure is reported but
+    # does not undo a verified install — leftovers are proven ours and
+    # the next install prunes them again.
+    for d in "$target_root"/$RETAINED_PREFIX*; do
+      [ -e "$d" ] || [ -L "$d" ] || continue
+      if [ -n "$retained_name" ] && [ "${d##*/}" = "$retained_name" ]; then
+        continue
+      fi
+      if retained_proof_sha "$d"; then
+        rm -rf "$d" || echo "install.sh: warning: could not prune proven retained entry $d" >&2
+      fi
+    done
+
     install_done=1
     echo "installed $BUNDLE -> $target_root (sha256 $got)"
     ;;
@@ -360,6 +442,16 @@ case "$cmd" in
   verify)
     [ -d "$target_root/$BUNDLE" ] || { echo "verify: MISSING $target_root/$BUNDLE"; exit 4; }
     [ ! -L "$target_root/$BUNDLE" ] || { echo "verify: FOREIGN $BUNDLE is a symbolic link"; exit 4; }
+    # Sidecars must be regular files, never links or other node types —
+    # the same unproven-state refusal install applies (#766).
+    for f in "$MANIFEST" "$MARKER"; do
+      if [ -L "$target_root/$f" ]; then
+        echo "verify: FOREIGN $f is a symbolic link"; exit 4
+      fi
+      if [ -e "$target_root/$f" ] && [ ! -f "$target_root/$f" ]; then
+        echo "verify: FOREIGN $f is not a regular file"; exit 4
+      fi
+    done
     cur=$(installed_binary_sha)
     [ -n "$cur" ] || { echo "verify: MISSING binary in $target_root/$BUNDLE"; exit 4; }
     # Every present attestation must agree with the deployed bytes —
@@ -398,10 +490,28 @@ case "$cmd" in
     cur=$(installed_binary_sha)
     [ -n "$cur" ] || refuse "nothing installed at $target_root/$BUNDLE"
     want=""
-    for f in "$target_root/$MANIFEST" "$target_root/$MARKER"; do
-      if [ -f "$f" ]; then want=$(json_sha "$f"); [ -n "$want" ] && break; fi
+    # Sidecars must be regular files and mutually consistent — the
+    # same verdict install and verify apply (#766). A foreign,
+    # unreadable, or disagreeing attestation refuses the whole
+    # uninstall rather than deleting on partial evidence.
+    for f in "$MANIFEST" "$MARKER"; do
+      [ -L "$target_root/$f" ] && refuse "existing $f at $target_root is a symbolic link — leaving everything untouched"
+      if [ -e "$target_root/$f" ] && [ ! -f "$target_root/$f" ]; then
+        refuse "existing $f at $target_root is not a regular file — leaving everything untouched"
+      fi
     done
-    if [ -z "$want" ] || ! ours_proof "$cur" "$want"; then
+    for f in "$target_root/$MANIFEST" "$target_root/$MARKER"; do
+      [ -f "$f" ] || continue
+      fsha=$(json_sha "$f")
+      [ -n "$fsha" ] || refuse "$f has no executableSha256 — leaving everything untouched"
+      if [ -z "$want" ]; then
+        want=$fsha
+      elif [ "$fsha" != "$want" ]; then
+        refuse "$f attests $fsha but the deployment attests $want — inconsistent sidecars, leaving everything untouched"
+      fi
+    done
+    [ -z "$want" ] && refuse "no manifest or marker attests the deployment — leaving everything untouched"
+    if ! ours_proof "$cur" "$want"; then
       refuse "deployed bundle (sha256 $cur) is not provably ours — leaving it untouched"
     fi
     rm -rf "$target_root/$BUNDLE"
