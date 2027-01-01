@@ -6,17 +6,10 @@
  * exercised on the real host.
  */
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { spawn, type ChildProcess } from "node:child_process";
-import { EventEmitter } from "node:events";
+import type { ChildProcess } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("node:child_process", async (original) => ({
-  ...await original<object>(),
-  spawn: vi.fn(),
-}));
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   recordOwnedReceiverProcess,
@@ -39,7 +32,6 @@ function channelDir(): string {
 }
 afterEach(() => {
   while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
-  vi.mocked(spawn).mockReset();
 });
 
 const base: StartOwnedWatchdogOptions = {
@@ -70,42 +62,19 @@ function writeHeartbeat(root: string, pid: number): void {
 }
 
 describe("startOwnedInstanceWatchdog", () => {
-  function fakeChild() {
-    const child = Object.assign(new EventEmitter(), {
-      pid: 123,
-      stdout: new PassThrough(),
-      unref: vi.fn(),
+  it("arms on Windows and confirms readiness through the channel record (#730/#766)", async () => {
+    const dir = channelDir();
+    const watchdog = startOwnedInstanceWatchdog({
+      ...base,
+      channelDir: dir,
+      platform: "win32",
+      readyTimeoutMs: 30,
+      spawnWatchdog: () => ({ pid: 123 }) as ChildProcess,
     });
-    vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-    return child;
-  }
-
-  it("waits for the exact Windows readiness line", async () => {
-    const child = fakeChild();
-    const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
     expect(watchdog.pid).toBe(123);
-    expect(watchdog.ready).toBeDefined();
     expect(Number.isFinite(watchdog.armedAtMonoMs)).toBe(true);
-    child.stdout.write("A8N_WATCHDOG_");
-    child.stdout.write("READY\n");
-    await expect(watchdog.ready).resolves.toBeUndefined();
-    expect(child.stdout.destroyed).toBe(true);
-  });
-
-  it("rejects an invalid Windows readiness line", async () => {
-    const child = fakeChild();
-    const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
-    const rejected = expect(watchdog.ready).rejects.toThrow(/invalid watchdog readiness/);
-    child.stdout.write("not ready\n");
-    await rejected;
-  });
-
-  it("rejects when the Windows watchdog exits before readiness", async () => {
-    const child = fakeChild();
-    const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
-    const rejected = expect(watchdog.ready).rejects.toThrow(/exited before readiness/);
-    child.emit("exit", 1, null);
-    await rejected;
+    // No readiness record lands → the arm stays unconfirmed.
+    await expect(watchdog.ready).resolves.toBe(false);
   });
 
   it("does nothing off macOS", () => {
@@ -122,12 +91,13 @@ describe("startOwnedInstanceWatchdog", () => {
     expect(result.pid).toBeUndefined();
   });
 
-  it("spawns the detached helper with channel/owner/deadline args", () => {
+  it("spawns the detached helper with channel/owner/deadline args", async () => {
     const calls: { script: string; args: readonly string[] }[] = [];
     const now = 1_000_000;
     const result = startOwnedInstanceWatchdog({
       ...base,
       deadlineMs: 60_000,
+      readyTimeoutMs: 30,
       now: () => now,
       spawnWatchdog: (script, args) => {
         calls.push({ script, args });
@@ -143,9 +113,53 @@ describe("startOwnedInstanceWatchdog", () => {
     expect(args[2]).toBe("1111"); // owner pid
     expect(args[3]).toBe("1000"); // owner start time
     expect(args[4]).toBe(String(now + 60_000)); // deadline epoch
+    // #766: a returned pid is not proof — the arm must not report
+    // ready until the helper's own record lands.
+    expect(args[5]).toBe(""); // arm id (unset here)
+    await expect(result.ready).resolves.toBe(false);
   });
 
-  it("reports pid undefined when the spawn throws", () => {
+  it("reports ready only when the helper's readiness record lands (#766)", async () => {
+    const dir = channelDir();
+    const armId = "arm-test-1";
+    // Simulate the detached helper's first act: its readiness record,
+    // bound to this arm's nonce and its own pid.
+    const fake = startOwnedInstanceWatchdog({
+      ...base,
+      channelDir: dir,
+      armId,
+      spawnWatchdog: () => ({ pid: process.pid }) as ChildProcess,
+    });
+    // Before the record exists the arm is unconfirmed.
+    writeFileSync(
+      join(dir, "watchdog-ready.json"),
+      JSON.stringify({ v: 1, armId, pid: process.pid, at: Date.now() }),
+    );
+    chmodSync(join(dir, "watchdog-ready.json"), 0o600);
+    await expect(fake.ready).resolves.toBe(true);
+  });
+
+  it("never confirms a stale or foreign readiness record (#766)", async () => {
+    const dir = channelDir();
+    // A record from a different arm, and one naming a different pid,
+    // are both stale evidence — readiness stays false.
+    for (const record of [
+      { v: 1, armId: "other-arm", pid: 999999999 },
+      { v: 1, armId: "arm-x", pid: 999999998 },
+    ]) {
+      writeFileSync(join(dir, "watchdog-ready.json"), JSON.stringify(record));
+      const result = startOwnedInstanceWatchdog({
+        ...base,
+        channelDir: dir,
+        armId: "arm-x",
+        readyTimeoutMs: 30,
+        spawnWatchdog: () => ({ pid: 999999999 }) as ChildProcess,
+      });
+      await expect(result.ready).resolves.toBe(false);
+    }
+  });
+
+  it("reports pid undefined and ready false when the spawn throws", async () => {
     const result = startOwnedInstanceWatchdog({
       ...base,
       spawnWatchdog: () => {
@@ -153,6 +167,16 @@ describe("startOwnedInstanceWatchdog", () => {
       },
     });
     expect(result.pid).toBeUndefined();
+    await expect(result.ready).resolves.toBe(false);
+  });
+
+  it("reports pid undefined and ready false when the spawn yields no pid", async () => {
+    const result = startOwnedInstanceWatchdog({
+      ...base,
+      spawnWatchdog: () => undefined,
+    });
+    expect(result.pid).toBeUndefined();
+    await expect(result.ready).resolves.toBe(false);
   });
 
   it("defaults the backstop deadline to six hours", () => {

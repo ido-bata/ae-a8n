@@ -30,7 +30,9 @@
    census can prove (whole seconds from `ps lstart`, or the Windows
    creation time the Node census reports); the plug-in's own start
    time comes from the kernel with sub-second resolution, so identity
-   is judged within this window. */
+   is judged within this window. Windows additionally carries
+   `target.identity` — the canonical unix-µs creation time — which is
+   compared exactly when present (#761). */
 #define RX_TARGET_START_TOLERANCE_MS 2000
 #define RX_LOG_SUBSYSTEM "ae-a8n"
 #define RX_LOG_EVENT "receiver"
@@ -210,6 +212,34 @@ static long long SelfStartTimeMs(void)
     ft.HighPart = created.dwHighDateTime;
     return (long long)(ft.QuadPart / 10000ULL) - 11644473600000LL;
 }
+
+/* This process's canonical creation identity: unix epoch
+   microseconds as a decimal string — the same value the Node census
+   derives from CIM CreationDate ticks (`windowsCreationIdentityUs`,
+   #761). GetProcessTimes is the same kernel record CIM reads, and
+   measured on uuu-win the two floor to the same µs. Exact string
+   equality is the identity proof: a recycled pid can never satisfy
+   it. Returns 0 when the OS will not say — callers fail closed. */
+static int SelfCreationIdentityUs(char* out, size_t cap)
+{
+    FILETIME created, exited, kernel, user;
+    ULARGE_INTEGER ft;
+    unsigned long long unix100ns;
+    int n;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited,
+                         &kernel, &user))
+    {
+        return 0;
+    }
+    ft.LowPart = created.dwLowDateTime;
+    ft.HighPart = created.dwHighDateTime;
+    /* FILETIME counts 100 ns since 1601-01-01; 116444736000000000 of
+       those units is the unix epoch. Integer division floors to µs,
+       matching the Node side's BigInt quotient exactly. */
+    unix100ns = ft.QuadPart - 116444736000000000ULL;
+    n = snprintf(out, cap, "%llu", unix100ns / 10ULL);
+    return n > 0 && (size_t)n < cap;
+}
 #else
 static const char* HomeDir(void)
 {
@@ -384,15 +414,43 @@ static int PollChannelJson(struct AEGP_UtilitySuite6* utilP)
             JFree(doc);
             return 0;
         }
-        selfStart = SelfStartTimeMs();
-        if (selfStart < 0 ||
-            (selfStart > (long long)tstart->num
-                 ? selfStart - (long long)tstart->num
-                 : (long long)tstart->num - selfStart) >
-                RX_TARGET_START_TOLERANCE_MS)
+        /* Canonical identity (#761): when channel.json carries
+           `target.identity` the match is exact — the unix-µs
+           creation time the Node census read from CIM and this
+           process recomputes from GetProcessTimes. A present-but-
+           mismatched identity is a different process generation
+           (recycled pid) and stays inert — it must NOT fall back to
+           the startedAt tolerance. An absent identity keeps the
+           tolerance for channels written by older Node sides. */
+        int identityDecided = 0;
+#ifdef _WIN32
         {
-            JFree(doc);
-            return 0;
+            char want[48];
+            char selfId[48];
+            if (RxJStr(target, "identity", want, sizeof(want)))
+            {
+                identityDecided = 1;
+                if (!SelfCreationIdentityUs(selfId, sizeof(selfId)) ||
+                    strcmp(want, selfId) != 0)
+                {
+                    JFree(doc);
+                    return 0;
+                }
+            }
+        }
+#endif
+        if (!identityDecided)
+        {
+            selfStart = SelfStartTimeMs();
+            if (selfStart < 0 ||
+                (selfStart > (long long)tstart->num
+                     ? selfStart - (long long)tstart->num
+                     : (long long)tstart->num - selfStart) >
+                    RX_TARGET_START_TOLERANCE_MS)
+            {
+                JFree(doc);
+                return 0;
+            }
         }
     }
     (void)generation; /* generation is Node-side bookkeeping; the token already rotates per launch */

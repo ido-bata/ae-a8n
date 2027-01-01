@@ -25,7 +25,7 @@
  * result never arrives is UNKNOWN, exactly like the dispatcher lane.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { basename, dirname, join } from "node:path";
@@ -59,6 +59,7 @@ import {
 } from "./instance.js";
 import {
   recordOwnedReceiverProcess,
+  resolveProvenOwned,
   startOwnedInstanceWatchdog,
   type OwnedWatchdog,
 } from "./owned-watchdog.js";
@@ -149,6 +150,11 @@ export type ReceiverClosureVerdict =
   | { readonly kind: "clean" }
   | { readonly kind: "in-flight"; readonly id: string }
   | { readonly kind: "quarantined"; readonly id: string; readonly reason: string }
+  | {
+      readonly kind: "reclaim-failed";
+      readonly pid: number | null;
+      readonly reason: string;
+    }
   | {
       readonly kind: "unresolved";
       readonly entries: readonly Pick<
@@ -291,17 +297,26 @@ export class InAeReceiverTransport implements HostTransport {
   #prepared: PreparedReceiverChannel | null = null;
   #boundInstance: string | null = null;
   #closed = false;
-  /**
-   * Set when an owned-instance launch failed after the spawn was
-   * attempted (#730 audit): the session refuses re-entry — a transport
-   * whose owned host's fate is unproven must not silently launch again.
-   * `close()` still runs so the retained ownership evidence gets its
-   * reclaim attempt.
-   */
-  #invokeRefused = false;
   /** Channel root survives disconnect so the ledger stays reachable. */
   #channelRoot: string | null = null;
   #inFlight: { readonly id: string; readonly dropAt: number; readonly resultPath: string } | null = null;
+  /**
+   * Jobs whose validated result envelope landed but whose
+   * channel-bound terminal record has not (#766): the ledger entry
+   * stays until the terminal record proves host-side completion —
+   * the envelope alone never settles it. The pump stays armed while
+   * any entry waits; a following job can add another waiter before
+   * the earlier terminal lands.
+   */
+  #awaitingTerminal: { readonly id: string; readonly channel: string }[] = [];
+  /**
+   * Set when stopping the owned instance could not be confirmed
+   * (#766): the process may still be running, so #ownedProcess is
+   * retained as live evidence, the closure verdict reports
+   * reclaim-failed, and the next owned launch refuses until the
+   * census proves the pid gone or a terminate succeeds.
+   */
+  #ownedReclaimFailed: string | null = null;
   /**
    * Set when an in-flight job outlived its recovery grace without a
    * terminal record (#730/#740). While set, `invoke` refuses: a script
@@ -510,14 +525,6 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
-    if (this.#invokeRefused) {
-      throw new HostUnavailableError(
-        "the in-AE receiver transport refused re-entry: a previous " +
-          "owned-instance launch failed and the owned process's fate " +
-          "was not proven reclaimed — close() and inspect " +
-          "ownedProcess() before retrying in a new session",
-      );
-    }
     if (
       this.#ownedInstance &&
       this.#platform !== "darwin" &&
@@ -543,6 +550,23 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#platform === "win32" && this.#ownedInstance && this.#ownedWatchdog === false) {
       throw new HostUnavailableError("Windows owned receiver instances require the watchdog");
     }
+    if (this.#ownedProcess !== null && this.#ownedReclaimFailed !== null) {
+      // #766: a previous reclaim could not be confirmed — the owned
+      // After Effects may still be running. Prove it gone (or stop it
+      // now) before spawning another dedicated instance; otherwise the
+      // failure evidence would be silently dropped here.
+      const failure = await this.#reclaimOwned(this.#ownedProcess);
+      if (failure !== null) {
+        throw new HostUnavailableError(
+          `the previously owned After Effects instance (pid ` +
+            `${this.#ownedProcess.pid}) could not be reclaimed: ${failure}. ` +
+            "Refusing to launch while it may still be running — verify the " +
+            "process census and retry",
+        );
+      }
+      this.#ownedProcess = null;
+      this.#ownedReclaimFailed = null;
+    }
     let channelDir = this.#channelDir;
     if (this.#ownedInstance) {
       if (channelDir !== undefined && resolvePath(channelDir) === resolvePath(defaultReceiverChannelDir())) {
@@ -559,10 +583,40 @@ export class InAeReceiverTransport implements HostTransport {
     this.#boundInstance = null;
     this.#ownedProcess = null;
     this.#watchdog = null;
+    this.#awaitingTerminal = [];
     this.#startLeaseRenewal();
 
     try {
       if (this.#ownedInstance) {
+        // #766: a previous session's unconfirmed reclaim leaves
+        // owned.json (or the heartbeat pid) naming a possibly-live
+        // dedicated instance on this private channel. A new transport
+        // must not treat that as success and spawn a second After
+        // Effects onto the same channel — refuse while the proof
+        // still resolves live. "gone" (dead or pid-recycled) and
+        // "none" proceed normally.
+        // Census failure degrades the check to "unproven", never
+        // blocks the launch — the same contract the watchdog's owner
+        // check uses (#766).
+        let priorOwned: ReturnType<typeof resolveProvenOwned> = {
+          status: "none",
+        };
+        try {
+          priorOwned = resolveProvenOwned(
+            this.#prepared.root,
+            (this.#processes ?? (() => psProcesses()))(),
+          );
+        } catch {
+          priorOwned = { status: "none" };
+        }
+        if (priorOwned.status === "live") {
+          throw new HostUnavailableError(
+            `a previously owned After Effects instance (pid ` +
+              `${priorOwned.proof.pid}) is still running on this channel — ` +
+              "refusing to spawn a second dedicated instance; close it or " +
+              "let the orphan watchdog reclaim it first",
+          );
+        }
         // #748: arm the orphan watchdog BEFORE the spawn so a caller
         // that dies inside the spawn→attribute window still leaves a
         // reclaimer behind. The watchdog proves the owned pid from the
@@ -583,37 +637,60 @@ export class InAeReceiverTransport implements HostTransport {
           } catch {
             ownerStartedAt = 0;
           }
-          let armed: OwnedWatchdog;
+          let watchdog: OwnedWatchdog;
+          const armId = randomUUID();
           try {
-            armed = this.#startWatchdog({
+            watchdog = this.#startWatchdog({
               channelDir: this.#prepared.root,
               ownerPid: process.pid,
               ownerStartedAtMs: ownerStartedAt,
               platform: this.#platform,
+              armId,
               ...(this.#ownedWatchdog !== undefined &&
               typeof this.#ownedWatchdog === "object" &&
               this.#ownedWatchdog.deadlineMs !== undefined
                 ? { deadlineMs: this.#ownedWatchdog.deadlineMs }
                 : {}),
             });
-            if (armed.ready !== undefined) await armed.ready;
+          } catch (error) {
+            // #766: arming is a precondition, not best-effort — `open -n`
+            // starts AE outside this process's children, so a spawn with
+            // no reclaimer behind it can leak an After Effects process
+            // the moment the caller dies. Refuse the launch instead.
+            throw new HostUnavailableError(
+              `could not arm the owned-instance watchdog: ${errorMessage(error)}; ` +
+                "refusing to spawn an After Effects instance no reclaimer watches",
+            );
+          }
+          this.#watchdog = watchdog;
+          // #766: a returned pid is not proof the helper runs — spawn
+          // can succeed while exec fails, and the helper can die before
+          // its first poll. The helper's own readiness record is the
+          // confirmation; an unconfirmed arm means NO reclaimer exists,
+          // so the launch refuses before After Effects is spawned.
+          let watchdogReady = false;
+          try {
+            watchdogReady =
+              watchdog.pid !== undefined && (await watchdog.ready);
           } catch {
+            watchdogReady = false;
+          }
+          if (!watchdogReady) {
+            // Best-effort stop of the unconfirmed helper: it is our
+            // detached child with no owned proof to act on yet.
+            if (watchdog.pid !== undefined) {
+              try {
+                process.kill(watchdog.pid, "SIGKILL");
+              } catch {
+                /* already gone */
+              }
+            }
             throw new HostUnavailableError(
-              "the owned-instance watchdog failed to arm — refusing to " +
-                "spawn an After Effects instance nothing can reclaim",
+              "the owned-instance watchdog did not confirm it started " +
+                "(no readiness record); refusing to spawn an After " +
+                "Effects instance no reclaimer watches",
             );
           }
-          if (armed.pid === undefined) {
-            // #730 audit: a watchdog that never started leaves the owned
-            // instance reclaimable only by this session's own close() —
-            // an owner that dies mid-session would leak it. Refuse the
-            // spawn rather than run unguarded.
-            throw new HostUnavailableError(
-              "the owned-instance watchdog reported no helper pid — " +
-                "refusing to spawn an unguarded After Effects instance",
-            );
-          }
-          this.#watchdog = armed;
         }
         const spawnOptions = {
           channelDir: this.#prepared.root,
@@ -629,8 +706,11 @@ export class InAeReceiverTransport implements HostTransport {
         this.#ownedProcess = await this.#spawnInstance(spawnOptions);
         // #748: publish the attributed identity into the private
         // channel root so the watchdog can prove — and only prove —
-        // this pid. Windows requires job proof; macOS can fall back to
-        // the heartbeat pid once the plug-in loads.
+        // this pid. #766: the record is NOT best-effort — without it
+        // the detached reclaimer can never prove this instance, so a
+        // write failure refuses delivery here. The catch below reclaims
+        // the just-spawned process through the same identity-bound
+        // path, and an unconfirmed reclaim keeps the evidence.
         try {
           recordOwnedReceiverProcess(this.#prepared.root, {
             pid: this.#ownedProcess.pid,
@@ -646,11 +726,11 @@ export class InAeReceiverTransport implements HostTransport {
               ? {}
               : { jobBirthFileTime: this.#ownedProcess.jobBirthFileTime }),
           });
-        } catch {
-          if (this.#platform === "win32") {
-            throw new HostUnavailableError("failed to record the Windows owned-instance job proof");
-          }
-          /* heartbeat pid remains the macOS fallback */
+        } catch (error) {
+          throw new HostUnavailableError(
+            `could not record the owned-instance identity: ${errorMessage(error)}; ` +
+              "refusing to deliver on an instance no reclaimer can prove",
+          );
         }
         // #746: bind the channel to the spawned process BEFORE the
         // heartbeat wait — until this write lands, channel.json names
@@ -772,26 +852,17 @@ export class InAeReceiverTransport implements HostTransport {
     } catch (error) {
       this.#teardownChannel();
       if (this.#ownedProcess !== null) {
-        // #730 audit: the terminate outcome decides whether the owned
-        // reference may be dropped. A proven reclaim clears it; an
-        // unproven one RETAINS #ownedProcess as the ownership evidence
-        // close() (or the still-armed watchdog) needs for a later
-        // attempt — and refuses re-entry via #invokeRefused.
-        let reclaimed = false;
-        try {
-          const result = await this.#terminateInstance(this.#ownedProcess.pid, {
-            processes: () => this.#census(),
-            expected: this.#ownedExpected(this.#ownedProcess),
-          });
-          reclaimed =
-            result.outcome === "terminated" ||
-            result.outcome === "killed" ||
-            result.outcome === "already-gone";
-        } catch {
-          reclaimed = false;
+        // #766: the spawn already failed, but a lingering process is
+        // only "handled" once termination is confirmed — an
+        // unconfirmed outcome keeps #ownedProcess as evidence and is
+        // retried/refused by the next launch.
+        const owned = this.#ownedProcess;
+        const failure = await this.#reclaimOwned(owned);
+        if (failure === null) {
+          this.#ownedProcess = null;
+        } else {
+          this.#ownedReclaimFailed = failure;
         }
-        if (reclaimed) this.#ownedProcess = null;
-        this.#invokeRefused = true;
       }
       throw error;
     }
@@ -814,6 +885,30 @@ export class InAeReceiverTransport implements HostTransport {
         ? {}
         : { jobBirthFileTime: owned.jobBirthFileTime }),
     };
+  }
+
+  /**
+   * Identity-bound terminate of the owned instance (#766). Returns
+   * null when the census proves the process gone ("already-gone",
+   * "terminated", "killed"); otherwise a reason string — "still-
+   * running" is an outcome, not an error to swallow, and a thrown
+   * terminate is equally unconfirmed. The expected payload carries the
+   * full #730 proof (job name + birth FILETIME on Windows) so the
+   * job-object reclaim path can bind the kill to the recorded
+   * generation, never a recycled pid.
+   */
+  async #reclaimOwned(owned: OwnedProcess): Promise<string | null> {
+    try {
+      const result = await this.#terminateInstance(owned.pid, {
+        processes: () => this.#census(),
+        expected: this.#ownedExpected(owned),
+      });
+      return result.outcome === "still-running"
+        ? `pid ${owned.pid} is still running after SIGTERM and SIGKILL`
+        : null;
+    } catch (error) {
+      return `terminate failed: ${errorMessage(error)}`;
+    }
   }
 
   #startLeaseRenewal(): void {
@@ -845,6 +940,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
+    this.#awaitingTerminal = [];
     this.#quarantined = null;
     if (prepared === null) return;
     try {
@@ -974,15 +1070,6 @@ export class InAeReceiverTransport implements HostTransport {
     assertDispatchBudget(options);
     if (this.#closed) {
       throw new Error("in-AE receiver transport is closed");
-    }
-    if (this.#invokeRefused) {
-      // #730 audit: after an unproven owned-launch failure the session
-      // must not publish — the host it would talk to may not be the
-      // one it proved.
-      throw new ScriptNotSentError(
-        "the in-AE receiver transport refused re-entry after an " +
-          "unproven owned-instance failure; the request was not sent",
-      );
     }
     if (this.#quarantined !== null) {
       // A late result may have landed since the last pump; check before
@@ -1251,25 +1338,17 @@ export class InAeReceiverTransport implements HostTransport {
   async #stopOwnedForQuarantine(): Promise<void> {
     const owned = this.#ownedProcess;
     if (owned === null) return;
-    // #730 audit: evaluate the outcome before dropping the reference.
-    // Only a proven reclaim clears #ownedProcess; still-running or an
-    // errored terminate RETAINS it — the ownership evidence close()
-    // needs for the final attempt — and the session stays quarantined
-    // either way.
-    let reclaimed = false;
-    try {
-      const result = await this.#terminateInstance(owned.pid, {
-        processes: () => this.#census(),
-        expected: this.#ownedExpected(owned),
-      });
-      reclaimed =
-        result.outcome === "terminated" ||
-        result.outcome === "killed" ||
-        result.outcome === "already-gone";
-    } catch {
-      reclaimed = false;
+    // #766: clear the in-memory owner ONLY on confirmed reclamation.
+    // A "still-running" outcome or a thrown terminate keeps
+    // #ownedProcess as evidence and surfaces through closureVerdict()
+    // as reclaim-failed instead of being swallowed here.
+    const failure = await this.#reclaimOwned(owned);
+    if (failure === null) {
+      this.#ownedProcess = null;
+      this.#ownedReclaimFailed = null;
+    } else {
+      this.#ownedReclaimFailed = failure;
     }
-    if (reclaimed) this.#ownedProcess = null;
   }
 
   #pumpOnce(): void {
@@ -1278,6 +1357,18 @@ export class InAeReceiverTransport implements HostTransport {
       this.#stopPump();
       return;
     }
+    // #766: a result envelope frees the in-flight slot but does NOT
+    // settle the ledger — only the channel-bound terminal record
+    // proves the host-side script returned. Sweep every waiter whose
+    // terminal record has now landed; the pump stays armed while any
+    // entry still waits.
+    this.#awaitingTerminal = this.#awaitingTerminal.filter((waiter) => {
+      if (this.#terminalRecord(waiter.id, waiter.channel)) {
+        this.#ledgerClear(waiter.id, waiter.channel);
+        return false;
+      }
+      return true;
+    });
     // Quarantine recovery (#730/#740): ONLY a channel-bound terminal
     // record proves the wedged script returned from ExecuteScript. A
     // result file alone is not enough — the plug-in writes the terminal
@@ -1289,24 +1380,31 @@ export class InAeReceiverTransport implements HostTransport {
         this.#quarantined = null;
         this.#cancelOwnedStop();
       }
-      if (this.#quarantined === null && this.#inFlight === null) {
+      if (
+        this.#quarantined === null &&
+        this.#inFlight === null &&
+        this.#awaitingTerminal.length === 0
+      ) {
         this.#stopPump();
       }
       return;
     }
     if (this.#inFlight === null) {
-      this.#stopPump();
+      if (this.#awaitingTerminal.length === 0) {
+        this.#stopPump();
+      }
       return;
     }
     const prepared = this.#prepared;
     const inFlight = this.#inFlight;
     // The validated result envelope means the entry script finished —
     // the driver resolves the moment it lands, which can precede the
-    // plug-in's terminal write by a pump interval.
+    // plug-in's terminal write by a pump interval. The slot frees
+    // now; the ledger entry stays until its terminal record lands
+    // (#766).
     if (this.#resultEnvelopeMatches(inFlight.resultPath, inFlight.id)) {
       this.#inFlight = null;
-      this.#ledgerClear(inFlight.id, prepared.channel);
-      this.#stopPump();
+      this.#awaitingTerminal.push({ id: inFlight.id, channel: prepared.channel });
       return;
     }
     const status = readReceiverJobStatus(prepared, inFlight.id);
@@ -1320,7 +1418,9 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#terminalRecord(inFlight.id, prepared.channel)) {
       this.#inFlight = null;
       this.#ledgerClear(inFlight.id, prepared.channel);
-      this.#stopPump();
+      if (this.#awaitingTerminal.length === 0) {
+        this.#stopPump();
+      }
       return;
     }
     if (this.#now() >= inFlight.dropAt) {
@@ -1551,25 +1651,22 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   /**
-   * Synchronous local evidence that a ledger entry is resolved (#740):
-   * a channel-bound terminal record, or its validated result
-   * envelope. Generation loss and the pending-job rule need the
-   * async reconcile path — they are NOT proven here.
+   * Synchronous local evidence that a ledger entry is resolved (#766):
+   * ONLY a channel-bound terminal record proves the host-side script
+   * returned — a result envelope alone does not, because the plug-in
+   * writes the terminal record after the script AND the envelope are
+   * done, and a session that died between the two leaves completion
+   * unproven. Generation loss and the pending-job rule need the async
+   * reconcile path — they are NOT proven here.
    */
   #ledgerEntrySettled(entry: ReceiverLedgerEntry): boolean {
     const prepared = this.#prepared;
     if (prepared === null) return false;
     const status = readReceiverJobStatus(prepared, entry.id);
-    if (
+    return (
       status !== null &&
       status.channel === entry.channel &&
       isReceiverJobTerminal(status.state)
-    ) {
-      return true;
-    }
-    return (
-      entry.resultPath !== undefined &&
-      this.#resultEnvelopeMatches(entry.resultPath, entry.id)
     );
   }
 
@@ -1578,7 +1675,7 @@ export class InAeReceiverTransport implements HostTransport {
    * owner-bound since #750):
    *
    *  - local evidence (#ledgerEntrySettled): a channel-bound terminal
-   *    record for its id, or its validated result envelope;
+   *    record for its id — never the result envelope alone (#766);
    *  - a still-pending job file — the prepare that just ran rotated the
    *    credentials, so an unclaimed job can never execute; or
    *  - owning-process loss (#ownerProcessGone): the pid + start time
@@ -1684,6 +1781,16 @@ export class InAeReceiverTransport implements HostTransport {
       // verdict reports what is genuinely unproven, not bookkeeping
       // that has simply not been pumped yet.
       this.#settleLedgerOnce();
+    }
+    if (this.#ownedReclaimFailed !== null) {
+      // #766: the owned instance's reclamation was never confirmed —
+      // a possibly-live After Effects outranks every other verdict,
+      // including an unresolved quarantine inside it.
+      return {
+        kind: "reclaim-failed",
+        pid: this.#ownedProcess?.pid ?? null,
+        reason: this.#ownedReclaimFailed,
+      };
     }
     if (this.#quarantined !== null) {
       return {
@@ -1835,6 +1942,7 @@ export class InAeReceiverTransport implements HostTransport {
     this.#prepared = null;
     this.#boundInstance = null;
     this.#inFlight = null;
+    this.#awaitingTerminal = [];
     this.#quarantined = null;
     if (prepared !== null) {
       try {
@@ -1870,43 +1978,24 @@ export class InAeReceiverTransport implements HostTransport {
     // exactly the case where the channel was torn down but the owned
     // process may still be alive.
     const owned = this.#ownedProcess;
+    this.#watchdog = null;
     if (owned !== null) {
       // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
       // SIGKILL — or, with job evidence, an atomic TerminateJobObject.
       // A graceful `app.quit` already sent by the driver leaves this an
       // "already-gone" no-op; a quit that never landed or a wedged
       // instance is terminated here so close never leaks an After
-      // Effects process. #730 audit: the outcome is now EVALUATED —
-      // only a proven reclaim drops the reference; still-running or an
-      // errored terminate retains #ownedProcess as ownership evidence
-      // (still visible via ownedProcess()) and close() refuses to
-      // report success.
-      let outcome = "error";
-      try {
-        outcome = (
-          await this.#terminateInstance(owned.pid, {
-            processes: () => this.#census(),
-            expected: this.#ownedExpected(owned),
-          })
-        ).outcome;
-      } catch {
-        outcome = "error";
-      }
-      if (
-        outcome === "terminated" ||
-        outcome === "killed" ||
-        outcome === "already-gone"
-      ) {
+      // Effects process. #766: the outcome is evidence, not an error
+      // to swallow — "still-running" keeps #ownedProcess and is
+      // reported by closureVerdict() as reclaim-failed, and the next
+      // launch refuses until the census proves the pid gone.
+      const failure = await this.#reclaimOwned(owned);
+      if (failure === null) {
         this.#ownedProcess = null;
+        this.#ownedReclaimFailed = null;
       } else {
-        throw new HostUnavailableError(
-          `the owned receiver instance (pid ${owned.pid}) was not ` +
-            `provably reclaimed during close (outcome: ${outcome}) — ` +
-            "the ownership evidence is retained in ownedProcess() and " +
-            "the process census must be checked before assuming it exited",
-        );
+        this.#ownedReclaimFailed = failure;
       }
     }
-    this.#watchdog = null;
   }
 }

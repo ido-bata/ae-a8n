@@ -80,7 +80,13 @@ export type OwnedWatchdog = {
   readonly armedAtMonoMs?: number;
   /** The detached helper's pid, when the spawn succeeded. */
   readonly pid: number | undefined;
-  readonly ready?: Promise<void>;
+  /**
+   * Resolves true only when the helper proves it is running: it wrote
+   * its readiness record into the channel root (#766). A spawned pid
+   * alone is not proof — exec can fail after spawn returns — so the
+   * transport must await this before launching After Effects.
+   */
+  readonly ready: Promise<boolean>;
 };
 
 export type StartOwnedWatchdogOptions = {
@@ -93,8 +99,15 @@ export type StartOwnedWatchdogOptions = {
    * or omitted degrades the owner check to bare liveness.
    */
   readonly ownerStartedAtMs?: number;
+  /**
+   * Per-arm nonce echoed into the helper's readiness record, so a
+   * stale file from an earlier arm can never satisfy this arm.
+   */
+  readonly armId?: string;
   /** Backstop: stop watching and reclaim after this many ms. */
   readonly deadlineMs?: number;
+  /** How long to wait for the helper's readiness record. */
+  readonly readyTimeoutMs?: number;
   readonly platform?: NodeJS.Platform;
   /** Test seam: replaces the detached helper spawn. */
   readonly spawnWatchdog?: (
@@ -131,6 +144,16 @@ const OWNED_PROOF_FILE = "owned.json";
 const QUARANTINE_FILE = "watchdog-quarantine.json";
 /** Outcome record written after any reclaim attempt. */
 const RESULT_FILE = "watchdog-result.json";
+/**
+ * Written by the helper as its first act (#766): proof the detached
+ * process actually started, bound to this arm's nonce and pid. The
+ * transport refuses to spawn After Effects until it observes this
+ * record — a spawned-but-dead helper watches nothing.
+ */
+const READY_FILE = "watchdog-ready.json";
+/** Upper bound on helper start confirmation before the launch refuses. */
+const READY_TIMEOUT_MS = 15_000;
+const READY_POLL_MS = 50;
 
 function pidAlive(pid: number): boolean {
   try {
@@ -461,7 +484,22 @@ function runWatchdog(
   ownerPid: number,
   ownerStartedAtMs: number,
   deadlineEpochMs: number,
+  armId: string,
 ): void {
+  // First act: prove this helper is actually running. The record binds
+  // the arm nonce and this process's pid so the arming side can tell a
+  // live helper from a stale file or a different process (#766).
+  try {
+    writePrivateJson(join(channelDir, READY_FILE), {
+      v: 1,
+      armId,
+      pid: process.pid,
+      ownerPid,
+      at: Date.now(),
+    });
+  } catch {
+    /* readiness is best-effort; the arming side times out honestly */
+  }
   const processes = hostProcesses;
   const triggered = () =>
     Date.now() >= deadlineEpochMs || ownerGone(ownerPid, ownerStartedAtMs, processes());
@@ -537,6 +575,7 @@ if (invokedAsScript) {
   const ownerPid = Number(process.argv[4]);
   const ownerStartedAtMs = Number(process.argv[5]);
   const deadlineEpochMs = Number(process.argv[6]);
+  const armId = process.argv[7] ?? "";
   if (
     channelDir === undefined ||
     channelDir.length === 0 ||
@@ -548,72 +587,62 @@ if (invokedAsScript) {
   ) {
     process.exit(2);
   }
-  if (process.platform === "win32") {
-    if (Date.now() >= deadlineEpochMs) process.exit(2);
-    process.stdout.write("A8N_WATCHDOG_READY\n", () => {
-      runWatchdog(channelDir, ownerPid, ownerStartedAtMs, deadlineEpochMs);
-      process.exit(0);
-    });
-  } else {
-    runWatchdog(channelDir, ownerPid, ownerStartedAtMs, deadlineEpochMs);
-    process.exit(0);
-  }
+  runWatchdog(channelDir, ownerPid, ownerStartedAtMs, deadlineEpochMs, armId);
+  process.exit(0);
 }
 
-function watchdogReady(child: ChildProcess): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const stdout = child.stdout;
-    if (stdout === null) {
-      reject(new Error("watchdog has no readiness pipe"));
-      return;
-    }
-    let buffer = "";
-    const timer = setTimeout(() => finish(new Error("watchdog readiness timed out")), 10_000);
-    timer.unref();
-    const onError = (error: Error) => finish(error);
-    const onExit = () => finish(new Error("watchdog exited before readiness"));
-    const onData = (chunk: string) => {
-      buffer += chunk;
-      if (buffer.length > 4096) {
-        finish(new Error("watchdog readiness output exceeded limit"));
+/**
+ * Poll the channel root for THIS arm's readiness record. Resolves
+ * false on timeout or when the spawned pid dies before proving
+ * itself; timers are unref'd so an unawaited `ready` never holds the
+ * caller's process open.
+ */
+function confirmWatchdogReady(options: {
+  readonly channelDir: string;
+  readonly armId: string | undefined;
+  readonly pid: number;
+  readonly timeoutMs: number;
+}): Promise<boolean> {
+  const deadline = Date.now() + options.timeoutMs;
+  return new Promise((resolve) => {
+    const poll = (): void => {
+      const raw = readJson(join(options.channelDir, READY_FILE));
+      if (
+        raw !== null &&
+        raw.v === 1 &&
+        raw.pid === options.pid &&
+        (options.armId === undefined || raw.armId === options.armId)
+      ) {
+        resolve(true);
         return;
       }
-      const end = buffer.indexOf("\n");
-      if (end !== -1) {
-        finish(buffer.slice(0, end) === "A8N_WATCHDOG_READY"
-          ? undefined
-          : new Error("invalid watchdog readiness output"));
+      if (!pidAlive(options.pid) || Date.now() >= deadline) {
+        resolve(false);
+        return;
       }
+      const timer = setTimeout(poll, READY_POLL_MS);
+      timer.unref?.();
     };
-    function finish(error?: Error): void {
-      clearTimeout(timer);
-      child.off("error", onError);
-      child.off("exit", onExit);
-      stdout?.off("data", onData);
-      stdout?.destroy();
-      if (error === undefined) resolve();
-      else reject(error);
-    }
-    stdout.setEncoding("utf8");
-    stdout.on("data", onData);
-    child.once("error", onError);
-    child.once("exit", onExit);
+    poll();
   });
 }
 
 /**
  * Spawns the detached watchdog for an owned instance. Best-effort: a
- * spawn failure is reported through `pid === undefined`, never thrown —
- * the transport's own close path still reclaims the instance. Arm it
- * BEFORE the spawn so a caller that dies inside the spawn→attribute
- * window still leaves a reclaimer behind.
+ * spawn failure is reported through `pid === undefined` and
+ * `ready === false`, never thrown — but `pid` alone is NOT proof the
+ * helper runs; callers must await `ready`, which resolves only when
+ * the helper writes its readiness record into the channel root.
+ * Arm it BEFORE the spawn so a caller that dies inside the
+ * spawn→attribute window still leaves a reclaimer behind.
  */
 export function startOwnedInstanceWatchdog(
   options: StartOwnedWatchdogOptions,
 ): OwnedWatchdog {
+  const notStarted = { pid: undefined, ready: Promise.resolve(false) };
   const platform = options.platform ?? process.platform;
   if (platform !== "darwin" && platform !== "win32") {
-    return { pid: undefined };
+    return notStarted;
   }
   const deadlineMs = options.deadlineMs ?? 6 * 60 * 60 * 1000;
   const armedAtMonoMs = performance.now();
@@ -625,26 +654,37 @@ export function startOwnedInstanceWatchdog(
     String(options.ownerPid),
     String(Math.floor(options.ownerStartedAtMs ?? 0)),
     String(Math.floor(deadlineEpochMs)),
+    options.armId ?? "",
   ];
   const spawnWatchdog =
     options.spawnWatchdog ??
     ((s: string, a: readonly string[]) => {
       const child = spawn(process.execPath, [s, ...a], {
         detached: true,
-        stdio: platform === "win32" ? ["ignore", "pipe", "ignore"] : "ignore",
+        stdio: "ignore",
         windowsHide: true,
       });
       child.once("error", () => {});
       child.unref();
       return child;
     });
+  let pid: number | undefined;
   try {
-    const child = spawnWatchdog(script, args);
-    if (child !== undefined && platform === "win32" && options.spawnWatchdog === undefined) {
-      return { pid: child.pid, ready: watchdogReady(child), armedAtMonoMs };
-    }
-    return { pid: child?.pid };
+    pid = spawnWatchdog(script, args)?.pid;
   } catch {
-    return { pid: undefined };
+    return notStarted;
   }
+  if (pid === undefined) {
+    return notStarted;
+  }
+  return {
+    pid,
+    armedAtMonoMs,
+    ready: confirmWatchdogReady({
+      channelDir: options.channelDir,
+      armId: options.armId,
+      pid,
+      timeoutMs: options.readyTimeoutMs ?? READY_TIMEOUT_MS,
+    }),
+  };
 }
