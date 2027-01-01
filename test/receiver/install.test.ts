@@ -379,4 +379,204 @@ posixOnly("receiver install.sh (#754)", () => {
     });
     expect(result.stderr).toContain("A8N_INSTALL_SKIP_AE_CHECK ignored");
   });
+
+  it("refuses the skip hook when --target-root aliases the default destination (#766)", () => {
+    const root = tmp();
+    const home = join(root, "home");
+    const mediaCore = join(
+      home,
+      "Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore",
+    );
+    mkdirSync(mediaCore, { recursive: true });
+    // A pgrep shim that reports an After Effects process running, so a
+    // honored skip would be the difference between exit 0 and refusal.
+    const shimDir = tmp();
+    const pgrep = join(shimDir, "pgrep");
+    writeFileSync(pgrep, "#!/bin/sh\nexit 0\n");
+    chmodSync(pgrep, 0o755);
+    const alias = join(root, "mediaCore-alias");
+    symlinkSync(mediaCore, alias);
+
+    const b = makeBuild("alias-target");
+    const spellings = [
+      alias, // symlink to the default dir
+      `${mediaCore}/.`, // dot alias
+      `${mediaCore}/../MediaCore`, // dot-dot alias
+      "", // explicit empty value resolves to the default
+    ];
+    for (const target of spellings) {
+      const r = spawnSync(
+        "sh",
+        [SCRIPT, "install", b.dir, "--target-root", target],
+        {
+          encoding: "utf-8",
+          env: {
+            ...process.env,
+            HOME: home,
+            A8N_INSTALL_SKIP_AE_CHECK: "1",
+            PATH: `${shimDir}:${process.env.PATH}`,
+          },
+        },
+      );
+      expect(r.status).toBe(3);
+      expect(r.stderr).toContain("After Effects process is running");
+    }
+    // Nothing was placed at the production destination.
+    expect(existsSync(join(mediaCore, "A8NReceiver.plugin"))).toBe(false);
+    expect(existsSync(join(mediaCore, "A8NReceiver.ae-a8n.json"))).toBe(false);
+  });
+
+  it("leaves the previous deployment fully intact when staging fails (#766)", () => {
+    const root = tmp();
+    const target = join(root, "MediaCore");
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+    expect(run(["install", b1.dir, "--target-root", target]).status).toBe(0);
+
+    // A cp shim that fails only on the staged-bundle destination —
+    // the first cp the install performs. Every other cp delegates.
+    const shimDir = tmp();
+    const cp = join(shimDir, "cp");
+    writeFileSync(
+      cp,
+      [
+        "#!/bin/sh",
+        'last=""',
+        'for a in "$@"; do last=$a; done',
+        'case "$last" in',
+        "  *.A8NReceiver.staging.*/A8NReceiver.plugin) exit 1 ;;",
+        "esac",
+        'exec /bin/cp "$@"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(cp, 0o755);
+
+    const r = run(["install", b2.dir, "--target-root", target], {
+      PATH: `${shimDir}:${process.env.PATH}`,
+    });
+    expect(r.status).toBe(3);
+    // The previous deployment is untouched: bundle bytes, manifest and
+    // marker all still attest b1 — the rollback must not delete
+    // sidecars it never replaced.
+    expect(sha256(readFileSync(bundleBin(target)))).toBe(b1.sha);
+    const manifest = JSON.parse(
+      readFileSync(join(target, "A8NReceiver.artifact.json"), "utf-8"),
+    ) as { executableSha256?: string };
+    expect(manifest.executableSha256).toBe(b1.sha);
+    const marker = JSON.parse(
+      readFileSync(join(target, "A8NReceiver.ae-a8n.json"), "utf-8"),
+    ) as { executableSha256?: string };
+    expect(marker.executableSha256).toBe(b1.sha);
+    expect(run(["verify", "--target-root", target]).status).toBe(0);
+  });
+
+  it("restores the previous bundle and retained generations when marker install fails (#766)", () => {
+    const root = tmp();
+    const target = join(root, "MediaCore");
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+    const b3 = makeBuild("three");
+    expect(run(["install", b1.dir, "--target-root", target]).status).toBe(0);
+    expect(run(["install", b2.dir, "--target-root", target]).status).toBe(0);
+    const retainedB1 = `A8NReceiver.retained-${b1.sha}`;
+    expect(existsSync(join(target, retainedB1))).toBe(true);
+
+    // A node shim that fails the marker-generation step — after the
+    // bundle swap and the manifest rename have already happened.
+    const shimDir = tmp();
+    const node = join(shimDir, "node");
+    writeFileSync(node, "#!/bin/sh\nexit 1\n");
+    chmodSync(node, 0o755);
+
+    const r = run(["install", b3.dir, "--target-root", target], {
+      PATH: `${shimDir}:${process.env.PATH}`,
+    });
+    expect(r.status).toBe(3);
+    // Full pre-install state: b2 bundle, b2 sidecars, AND the retained
+    // b1 generation that existed before this run.
+    expect(sha256(readFileSync(bundleBin(target)))).toBe(b2.sha);
+    const manifest = JSON.parse(
+      readFileSync(join(target, "A8NReceiver.artifact.json"), "utf-8"),
+    ) as { executableSha256?: string };
+    expect(manifest.executableSha256).toBe(b2.sha);
+    const marker = JSON.parse(
+      readFileSync(join(target, "A8NReceiver.ae-a8n.json"), "utf-8"),
+    ) as { executableSha256?: string };
+    expect(marker.executableSha256).toBe(b2.sha);
+    expect(existsSync(join(target, retainedB1))).toBe(true);
+    expect(run(["verify", "--target-root", target]).status).toBe(0);
+  });
+
+  it("keeps recovery material when rollback itself fails (#766)", () => {
+    const root = tmp();
+    const target = join(root, "MediaCore");
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+    expect(run(["install", b1.dir, "--target-root", target]).status).toBe(0);
+
+    // An mv shim that fails both directions of the bundle swap: the
+    // staged bundle into place AND the retained bundle back — so the
+    // rollback cannot finish and must preserve its material.
+    const shimDir = tmp();
+    const mv = join(shimDir, "mv");
+    writeFileSync(
+      mv,
+      [
+        "#!/bin/sh",
+        'case "$2" in',
+        "  */A8NReceiver.plugin)",
+        '    case "$1" in',
+        "      *.A8NReceiver.staging.*|*A8NReceiver.retained-*) exit 1 ;;",
+        "    esac ;;",
+        "esac",
+        'exec /bin/mv "$@"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(mv, 0o755);
+
+    const r = run(["install", b2.dir, "--target-root", target], {
+      PATH: `${shimDir}:${process.env.PATH}`,
+    });
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain("recovery material kept");
+    // The staging dir survives with the pre-install snapshots inside.
+    const stages = readdirSync(target).filter((f) =>
+      f.startsWith(".A8NReceiver.staging."),
+    );
+    expect(stages).toHaveLength(1);
+    const stageDir = join(target, stages[0]!);
+    expect(existsSync(join(stageDir, "prev.A8NReceiver.artifact.json"))).toBe(true);
+    expect(
+      existsSync(join(stageDir, "prev.A8NReceiver.ae-a8n.json")),
+    ).toBe(true);
+    expect(existsSync(join(stageDir, "prev-bundle", "A8NReceiver.plugin"))).toBe(true);
+  });
+
+  it("refuses verify and uninstall on inconsistent sidecars (#766)", () => {
+    const root = tmp();
+    const target = join(root, "MediaCore");
+    const b1 = makeBuild("one");
+    expect(run(["install", b1.dir, "--target-root", target]).status).toBe(0);
+
+    // Tamper the marker so it attests a different artifact than the
+    // manifest and the deployed bytes.
+    writeFileSync(
+      join(target, "A8NReceiver.ae-a8n.json"),
+      JSON.stringify({ v: 1, executableSha256: "f".repeat(64) }),
+    );
+
+    const v = run(["verify", "--target-root", target]);
+    expect(v.status).toBe(4);
+    expect(v.stdout).toContain("MISMATCH");
+
+    const u = run(["uninstall", "--target-root", target]);
+    expect(u.status).toBe(3);
+    expect(u.stderr).toContain("inconsistent sidecars");
+    // Nothing was deleted on partial evidence.
+    expect(existsSync(bundleBin(target))).toBe(true);
+    expect(existsSync(join(target, "A8NReceiver.artifact.json"))).toBe(true);
+    expect(existsSync(join(target, "A8NReceiver.ae-a8n.json"))).toBe(true);
+  });
 });
