@@ -5,7 +5,7 @@
  * no registry discovery, no Program Files.
  *
  * Audit coverage (#729 supervision): census failure refuses, the
- * test stubs are seam-scoped, -TargetDir cannot aim at official
+ * legacy bypass flags are ignored, -TargetDir cannot aim at official
  * placement, reparse points refuse, the trio is replaced atomically
  * with rollback, foreign/unknown files are never touched, and
  * uninstall deletes only name+content-proven artifacts.
@@ -44,6 +44,10 @@ afterEach(() => {
   while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
 });
 
+it("keeps the Windows installer ASCII-only", () => {
+  expect(readFileSync(SCRIPT).every((byte) => byte < 128)).toBe(true);
+});
+
 function sha256(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
 }
@@ -75,12 +79,47 @@ function run(
   args: string[],
   envExtra: Record<string, string> = {},
 ): { status: number | null; stdout: string; stderr: string } {
+  const script = join(tmp(), "installer.ps1");
+  const source = readFileSync(SCRIPT, "utf8");
+  const fixture = source.replace(
+    /^\$AE_REG_ROOT = .*$/m,
+    () =>
+      `$AE_REG_ROOT = '${envExtra.A8N_INSTALL_REG_ROOT ?? "HKCU:\\Software\\A8NMissingFixture"}'`,
+  );
+  expect(fixture).not.toBe(source);
+  const mocked = fixture.replace(
+    /^\$ErrorActionPreference = 'Stop'/m,
+    () => String.raw`$script:calls = 0
+function Get-CimInstance {
+  $script:calls++
+  if ($env:A8N_INSTALL_CENSUS_FAIL -eq '1') { throw 'fixture census failed' }
+  if ($env:A8N_TEST_RUNNING -eq '1' -or ($env:A8N_TEST_RUNNING -eq 'late' -and $script:calls -gt 1)) { return 1 }
+}
+function Remove-Item {
+  param([string]$LiteralPath, [switch]$Force, [switch]$Recurse)
+  if ($env:A8N_TEST_PARTIAL_CLEANUP -eq '1' -and $Recurse -and $LiteralPath -like '*.a8n-rollback-*') {
+    Microsoft.PowerShell.Management\Remove-Item -LiteralPath (Join-Path $LiteralPath 'A8NReceiver.aex') -Force
+    throw 'fixture partial cleanup'
+  }
+  Microsoft.PowerShell.Management\Remove-Item @PSBoundParameters
+}
+$ErrorActionPreference = 'Stop'`,
+  );
+  expect(mocked).not.toBe(fixture);
+  writeFileSync(script, mocked);
   const result = spawnSync(
     "powershell.exe",
-    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", SCRIPT, ...args],
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, ...args],
     {
       encoding: "utf-8",
-      env: { ...process.env, A8N_INSTALL_SKIP_AE_CHECK: "1", ...envExtra },
+      windowsHide: true,
+      env: {
+        ...process.env,
+        ...envExtra,
+        PSModulePath: join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "Modules"),
+        A8N_INSTALL_SKIP_AE_CHECK: "1",
+        A8N_INSTALL_REG_ROOT: "HKCU:\\Software\\A8NMissingFixture",
+      },
       timeout: 60_000,
     },
   );
@@ -214,7 +253,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
       join(badOs, "A8NReceiver.artifact.json"),
       JSON.stringify({
         v: 1, name: "A8NReceiver", os: "darwin", arch: "arm64",
-        pluginVersion: "0.8.0", protocol: 1,
+        pluginVersion: "0.8.0", buildId: "bad-os", protocol: 1,
         executableSha256: sha256("x"), builtAt: Date.now(),
       }),
     );
@@ -227,7 +266,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
       join(badHash, "A8NReceiver.artifact.json"),
       JSON.stringify({
         v: 1, name: "A8NReceiver", os: "windows", arch: "x86_64",
-        pluginVersion: "0.8.0", protocol: 1,
+        pluginVersion: "0.8.0", buildId: "bad-hash", protocol: 1,
         executableSha256: sha256("other-bytes"), builtAt: Date.now(),
       }),
     );
@@ -253,6 +292,36 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     );
     expect(run(["install", dir, "-TargetDir", target]).status).toBe(3);
     expect(existsSync(pluginBin(target))).toBe(false);
+  }, INSTALL_TIMEOUT);
+
+  it.each([
+    ["v", 2],
+    ["protocol", "1"],
+    ["pluginVersion", "bogus"],
+    ["buildId", "  "],
+    ["name", "a8nreceiver"],
+    ["os", "Windows"],
+    ["arch", "X86_64"],
+  ])("refuses invalid manifest %s", (field, value) => {
+    const target = tmp();
+    const build = makeBuild("invalid");
+    const path = join(build.dir, manifestName);
+    const manifest = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+    manifest[field] = value;
+    writeFileSync(path, JSON.stringify(manifest));
+    expectStatus(run(["install", build.dir, "-TargetDir", target]), 3);
+    expect(readdirSync(target)).toHaveLength(0);
+  }, INSTALL_TIMEOUT);
+
+  it("accepts a semantic version with prerelease and build metadata", () => {
+    const target = tmp();
+    const build = makeBuild("semver");
+    const path = join(build.dir, manifestName);
+    const manifest = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+    manifest.pluginVersion = "1.2.3-rc.1+build.5";
+    writeFileSync(path, JSON.stringify(manifest));
+    expectStatus(run(["install", build.dir, "-TargetDir", target]), 0);
+    expectStatus(run(["verify", "-TargetDir", target]), 0);
   }, INSTALL_TIMEOUT);
 
   it("refuses when the AE census fails and leaves the target untouched", () => {
@@ -281,6 +350,26 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     expect(u.status).toBe(3);
   }, INSTALL_TIMEOUT);
 
+  it("refuses a running AE even with the legacy census bypass set", () => {
+    const target = tmp();
+    const r = run(["install", makeBuild("one").dir, "-TargetDir", target], {
+      A8N_TEST_RUNNING: "1",
+    });
+    expectStatus(r, 3);
+    expect(r.stderr).toContain("is running");
+    expect(readdirSync(target)).toHaveLength(0);
+  }, INSTALL_TIMEOUT);
+
+  it("refuses when AE starts after preflight", () => {
+    const target = tmp();
+    const r = run(["install", makeBuild("one").dir, "-TargetDir", target], {
+      A8N_TEST_RUNNING: "late",
+    });
+    expectStatus(r, 3);
+    expect(r.stderr).toContain("started during install");
+    expect(readdirSync(target)).toHaveLength(0);
+  }, INSTALL_TIMEOUT);
+
   it("refuses -TargetDir inside an official PluginInstallPath", () => {
     const root = tmp();
     const official = join(root, "official-plug-ins");
@@ -289,12 +378,14 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     // Fake registry root (HKCU, writable without elevation) declares
     // $official as the PluginInstallPath for a fake AE version. reg.exe
     // wants the ROOTDKEY form; PowerShell wants the HKCU: drive form.
-    const regKey = "HKCU\\Software\\A8NInstallTest";
-    const psRoot = "HKCU:\\Software\\A8NInstallTest";
-    spawnSync("reg.exe", [
+    const suffix = sha256(root);
+    const regKey = "HKCU\\Software\\A8NInstallTest" + suffix;
+    const psRoot = "HKCU:\\Software\\A8NInstallTest" + suffix;
+    const added = spawnSync("reg.exe", [
       "add", `${regKey}\\26.5`, "/v", "PluginInstallPath",
       "/t", "REG_SZ", "/d", official, "/f",
     ]);
+    expect(added.status).toBe(0);
     try {
       const b1 = makeBuild("one");
       const r = run(["install", b1.dir, "-TargetDir", nested], {
@@ -302,6 +393,11 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
       });
       expectStatus(r, 3);
       expect(r.stderr).toContain("official PluginInstallPath");
+      const filtered = run(["install", b1.dir, "-TargetDir", nested, "-AeVersion", "99.0"], {
+        A8N_INSTALL_REG_ROOT: psRoot,
+      });
+      expectStatus(filtered, 3);
+      expect(filtered.stderr).toContain("official PluginInstallPath");
       expect(readdirSync(nested)).toHaveLength(0);
       // The seam itself still works outside official placement.
       const elsewhere = join(root, "elsewhere");
@@ -363,6 +459,52 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     }
   }, INSTALL_TIMEOUT);
 
+  it("removes only newly published files when a first install fails", () => {
+    const target = tmp();
+    const build = makeBuild("one");
+    for (const point of ["after-manifest", "after-marker", "post-aex"]) {
+      const r = run(["install", build.dir, "-TargetDir", target], {
+        A8N_INSTALL_FAIL_AFTER: point,
+      });
+      expectStatus(r, 3);
+      expect(r.stderr).toContain("rolled back");
+      expect(readdirSync(target)).toHaveLength(0);
+    }
+  }, INSTALL_TIMEOUT);
+
+  it("preserves the live binary if cleanup removes a rollback backup", () => {
+    const target = tmp();
+    const first = makeBuild("one");
+    const second = makeBuild("two");
+    expectStatus(run(["install", first.dir, "-TargetDir", target]), 0);
+    const r = run(["install", second.dir, "-TargetDir", target], {
+      A8N_TEST_PARTIAL_CLEANUP: "1",
+    });
+    expectStatus(r, 3);
+    expect(r.stderr).toContain("rollback or cleanup failed");
+    expect(sha256(readFileSync(pluginBin(target)))).toBe(second.sha);
+    expectStatus(run(["verify", "-TargetDir", target]), 0);
+    const retained = retainedBins(target);
+    expect(retained).toHaveLength(1);
+    expect(sha256(readFileSync(join(target, retained[0]!)))).toBe(first.sha);
+    expect(readdirSync(target).some((name) => name.startsWith(".a8n-rollback-"))).toBe(true);
+  }, INSTALL_TIMEOUT);
+
+  it("rolls back failed restore without changing any existing files", () => {
+    const target = tmp();
+    expectStatus(run(["install", makeBuild("one").dir, "-TargetDir", target]), 0);
+    expectStatus(run(["install", makeBuild("two").dir, "-TargetDir", target]), 0);
+    const snapshot = () =>
+      readdirSync(target).sort().map((name) => [name, sha256(readFileSync(join(target, name)))]);
+    const before = snapshot();
+    for (const point of ["after-manifest", "after-marker", "post-aex"]) {
+      const r = run(["restore", "-TargetDir", target], { A8N_INSTALL_FAIL_AFTER: point });
+      expectStatus(r, 3);
+      expect(r.stderr).toContain("rolled back");
+      expect(snapshot()).toEqual(before);
+    }
+  }, INSTALL_TIMEOUT);
+
   it("refuses on foreign or inconsistent sidecars and preserves them", () => {
     const root = tmp();
     const target = join(root, "Plug-ins");
@@ -400,6 +542,42 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     const r = run(["verify", "-TargetDir", target]);
     expectStatus(r, 4);
     expect(r.stdout).toContain("INCOMPLETE");
+    const before = trioHashes(target);
+    expectStatus(run(["install", b1.dir, "-TargetDir", target]), 3);
+    expect(trioHashes(target)).toEqual(before);
+    expectStatus(run(["uninstall", "-TargetDir", target]), 3);
+    expect(trioHashes(target)).toEqual(before);
+  }, INSTALL_TIMEOUT);
+
+  it.each([null, "1", 0])("refuses an invalid marker timestamp %s", (installedAt) => {
+    const target = tmp();
+    const build = makeBuild("one");
+    expectStatus(run(["install", build.dir, "-TargetDir", target]), 0);
+    const path = join(target, markerName);
+    const marker = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+    marker.installedAt = installedAt;
+    writeFileSync(path, JSON.stringify(marker));
+    const before = trioHashes(target);
+    expectStatus(run(["uninstall", "-TargetDir", target]), 3);
+    expect(trioHashes(target)).toEqual(before);
+  }, INSTALL_TIMEOUT);
+
+  it("preflights retained sidecar reparse points before uninstall", () => {
+    const target = tmp();
+    const other = tmp();
+    const build = makeBuild("one");
+    expectStatus(run(["install", build.dir, "-TargetDir", target]), 0);
+    const link = join(target, "A8NReceiver.retained-test.ae-a8n.json");
+    const mk = spawnSync("cmd.exe", ["/c", "mklink", "/J", link, other], {
+      encoding: "utf-8",
+    });
+    expect(mk.status, mk.stderr).toBe(0);
+    const before = trioHashes(target);
+    const r = run(["uninstall", "-TargetDir", target]);
+    expectStatus(r, 3);
+    expect(r.stderr).toContain("reparse");
+    expect(trioHashes(target)).toEqual(before);
+    expect(readdirSync(other)).toHaveLength(0);
   }, INSTALL_TIMEOUT);
 
   it("uninstall never deletes unproven sidecar or retained files", () => {

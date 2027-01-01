@@ -178,6 +178,7 @@ describe("terminateProvenOwned", () => {
   it("SIGTERMs a verified identity and reports terminated", () => {
     const signals: [number, string][] = [];
     let alive = true;
+    let tick = 0;
     const proof: OwnedProcessProof = {
       pid: 4242,
       startedAt: 10_000,
@@ -190,7 +191,7 @@ describe("terminateProvenOwned", () => {
         alive = false;
       },
       sleepSync: () => {},
-      now: () => 0,
+      now: () => (tick += 9_000),
     });
     expect(outcome).toBe("terminated");
     expect(signals).toEqual([[4242, "SIGTERM"]]);
