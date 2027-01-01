@@ -110,7 +110,7 @@ affected.
 ## Release-only integration gate
 
 `main` accepts only the current release train's PR. The canonical train is
-the repository variable `RELEASE_TRAIN` (currently `release-0-8-0`), not a
+the repository variable `RELEASE_TRAIN` (currently `release-0-9-0`), not a
 branch-name pattern — a spoofed `release-*` head fails the gate.
 
 `.github/workflows/release-gate.yml` runs on `pull_request_target`, so the
