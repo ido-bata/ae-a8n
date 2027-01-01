@@ -85,6 +85,7 @@ describe("startOwnedInstanceWatchdog", () => {
     const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
     expect(watchdog.pid).toBe(123);
     expect(watchdog.ready).toBeDefined();
+    expect(Number.isFinite(watchdog.armedAtMonoMs)).toBe(true);
     child.stdout.write("A8N_WATCHDOG_");
     child.stdout.write("READY\n");
     await expect(watchdog.ready).resolves.toBeUndefined();

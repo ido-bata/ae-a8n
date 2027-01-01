@@ -19,6 +19,7 @@
  *     by receiver/install-windows.ps1 (verify passes).
  *   - `npm run build` done in this worktree.
  *
+ *   - Pin A8N_ACCEPTANCE_INSTALL_DIR to the approved target install.
  * Usage:
  *   node scripts/windows/realhost.mjs [--deadline-ms 600000] [--jobs 2]
  *
@@ -26,8 +27,7 @@
  * `.tmp/realhost/evidence-<utc>.json` and stdout.
  */
 
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -37,7 +37,8 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(SCRIPT_DIR, "..", "..");
 const OUT_ROOT = join(PACKAGE_ROOT, ".tmp", "realhost");
 
-const AE_INSTALL_DIR = "C:\\Users\\rebui\\app\\Adobe After Effects 2026";
+const AE_INSTALL_DIR = process.env.A8N_ACCEPTANCE_INSTALL_DIR;
+if (!AE_INSTALL_DIR) throw new Error("pin A8N_ACCEPTANCE_INSTALL_DIR before acceptance");
 const AE_EXE = join(AE_INSTALL_DIR, "Support Files", "AfterFX.exe");
 const PLUGIN_ARTIFACT = join(
   PACKAGE_ROOT,
@@ -48,6 +49,9 @@ const PLUGIN_ARTIFACT = join(
 const RECLAIM_TIMEOUT_MS = 120_000;
 
 const args = process.argv.slice(2);
+if (args.includes("--standin") || args.includes("--standin-install")) {
+  throw new Error("unmanaged stand-ins are unsupported; use the synthetic job fixture");
+}
 const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i === -1 ? fallback : args[i + 1];
@@ -57,13 +61,9 @@ const JOBS = Number(opt("jobs", "2"));
 // --deadline-probe: after launch, do NOT close — let the owned watchdog
 // deadline fire and prove independent reclaim of the real AE tree.
 const DEADLINE_PROBE = args.includes("--deadline-probe");
-// --standin: run a plain (non-job) AfterFX.exe as a "pre-existing AE"
-// and prove the owned route never touches it. Defaults to the target
-// install; --standin-install <dir> picks another install's AfterFX.exe
-// (e.g. the user's own version).
-const STANDIN = args.includes("--standin");
-const STANDIN_INSTALL = opt("standin-install", AE_INSTALL_DIR);
-const STANDIN_EXE = join(STANDIN_INSTALL, "Support Files", "AfterFX.exe");
+if (!Number.isSafeInteger(JOBS) || JOBS < 1 || !Number.isSafeInteger(DEADLINE_MS) || DEADLINE_MS < 1) {
+  throw new Error("jobs and deadline-ms must be positive integers");
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,57 +81,59 @@ const { windowsProcessesAsync, windowsSameInstall } = await load(
 
 async function aeProcs() {
   const all = await windowsProcessesAsync();
-  return all.filter((p) => windowsSameInstall(p.executable, AE_EXE) === true);
+  return all.filter((p) => windowsSameInstall(p.executable, AE_EXE) !== false);
 }
 
-async function standinProcs() {
-  const all = await windowsProcessesAsync();
-  return all.filter(
-    (p) => windowsSameInstall(p.executable, STANDIN_EXE) === true,
-  );
-}
 
 async function allAe() {
   return windowsProcessesAsync();
 }
 
 async function waitGone(timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
     if ((await aeProcs()).length === 0) return true;
     await sleep(1000);
   }
   return false;
 }
 
+function absent(pid) {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return error.code === "ESRCH";
+  }
+}
+
 function makeTransport(jobIndex) {
   const channelDir = join(OUT_ROOT, `chan-job${jobIndex}-${Date.now()}`);
   mkdirSync(channelDir, { recursive: true });
-  return new InAeReceiverTransport({
+  const transport = new InAeReceiverTransport({
     channelDir,
     ownedInstance: true,
     aeInstallDir: AE_INSTALL_DIR,
     pluginArtifact: PLUGIN_ARTIFACT,
     ownedWatchdog: { deadlineMs: DEADLINE_MS },
   });
+  return { transport, channelDir };
 }
 
 async function runJob(evidence, index) {
   // Monotonic clock for every elapsed measurement: Date.now() can step
   // and would corrupt the deadline-bound proof (#730 audit).
   const mono0 = performance.now();
-  const t0 = Date.now();
-  const transport = makeTransport(index);
+  const { transport, channelDir } = makeTransport(index);
   const ae = await AfterEffects.launch({
     transport,
     timeoutMs: 180_000,
   });
-  const launchMs = Date.now() - t0;
-  const launchMonoMs = performance.now() - mono0;
+  const launchMs = performance.now() - mono0;
   const info = ae.info();
-  const t1 = Date.now();
+  const t1 = performance.now();
   const version = await ae.version();
-  const roundTripMs = Date.now() - t1;
+  const roundTripMs = performance.now() - t1;
   const project = await ae.project();
   const projectInfo =
     typeof project.info === "function" ? await project.info() : null;
@@ -149,28 +151,43 @@ async function runJob(evidence, index) {
   const afterError = await ae.version();
 
   const owned = transport.ownedProcess?.() ?? null;
-  const closeT0 = Date.now();
+  const watchdog = transport.ownedWatchdog();
+  const root = (await aeProcs()).find((p) => p.pid === owned?.pid && p.identity === owned?.identity);
+  if (!root?.parentPid || !root.identity || !watchdog?.pid || !Number.isFinite(watchdog.armedAtMonoMs)) {
+    await ae.close();
+    throw new Error("missing attributed root, holder, or watchdog evidence");
+  }
+  const closeT0 = performance.now();
   let probeReclaimMs = null;
+  let result = null;
+  const resultPath = join(channelDir, "watchdog-result.json");
   if (DEADLINE_PROBE) {
-    // Do NOT close: the armed watchdog's deadline is the only reclaimer.
-    // Poll until the owned tree is actually gone and stamp WHEN it
-    // happened on the monotonic clock — the evidence must show the
-    // reclaim landed at the deadline, not merely that it happened.
-    const probeDeadline = performance.now() + DEADLINE_MS + 180_000;
+    // Observe before close: disappearance without a matching watchdog
+    // result could just be a crash. Timestamp the observation, not the kill.
+    const probeDeadline = watchdog.armedAtMonoMs + DEADLINE_MS + RECLAIM_TIMEOUT_MS;
     while (performance.now() < probeDeadline) {
-      if ((await aeProcs()).length === 0) {
-        probeReclaimMs = Math.round(
-          performance.now() - mono0 - launchMonoMs,
-        );
+      if (existsSync(resultPath) && absent(root.parentPid) && absent(watchdog.pid) &&
+          (await aeProcs()).length === 0) {
+        result = JSON.parse(readFileSync(resultPath, "utf8"));
+        probeReclaimMs = performance.now() - watchdog.armedAtMonoMs;
         break;
       }
-      await sleep(2_000);
+      await sleep(250);
     }
-  } else {
-    await ae.close();
   }
-  const closeMs = Date.now() - closeT0;
-  const gone = await waitGone(RECLAIM_TIMEOUT_MS);
+  const closeStart = performance.now();
+  await ae.close();
+  const closeMs = performance.now() - closeStart;
+  const limit = closeStart + RECLAIM_TIMEOUT_MS;
+  while (performance.now() < limit && (!absent(root.parentPid) || !absent(watchdog.pid))) {
+    await sleep(250);
+  }
+  const residual = await aeProcs();
+  const holderGone = absent(root.parentPid);
+  const watchdogGone = absent(watchdog.pid);
+  const leaseGone = !existsSync(join(channelDir, "lease.json"));
+  const quarantined = existsSync(join(channelDir, "watchdog-quarantine.json"));
+  const gone = !residual.length && holderGone && watchdogGone && leaseGone && !quarantined;
   evidence[`job${index}`] = {
     launchMs,
     aeVersion: info.version,
@@ -182,17 +199,26 @@ async function runJob(evidence, index) {
     versionAfterError: afterError,
     deadlineProbe: DEADLINE_PROBE,
     deadlineMs: DEADLINE_MS,
-    // Elapsed monotonic ms from watchdog-arm (launch return) until the
-    // owned tree was observed gone; null when the probe never saw it.
+    observationFromLaunchMs: performance.now() - mono0,
+    probeStartFromArmMs: closeT0 - watchdog.armedAtMonoMs,
     probeReclaimMs,
+    watchdogResult: result,
+    holderPid: root.parentPid,
+    watchdogPid: watchdog.pid,
+    holderGone, watchdogGone, leaseGone, quarantined,
     ownedPid: owned?.pid ?? null,
     ownedIdentity: owned?.identity ?? null,
     closeMs,
-    residualZero: gone,
-    residualAfterClose: (await aeProcs()).map((p) => p.pid),
+    observedResourcesCleared: gone,
+    residualAfterClose: residual.map((p) => p.pid),
   };
+  if (DEADLINE_PROBE && (result?.pid !== root.pid || result?.outcome !== "terminated" ||
+      probeReclaimMs === null || probeReclaimMs < DEADLINE_MS ||
+      probeReclaimMs > DEADLINE_MS + RECLAIM_TIMEOUT_MS)) {
+    throw new Error(`job${index}: independent deadline reclaim not proven`);
+  }
   if (!gone) {
-    throw new Error(`job${index}: owned AfterFX.exe still present after close`);
+    throw new Error(`job${index}: observed resources not cleared after close`);
   }
 }
 
@@ -212,7 +238,7 @@ async function main() {
   mkdirSync(OUT_ROOT, { recursive: true });
 
   const evidence = {
-    schemaVersion: "1.0",
+    schemaVersion: "2.0",
     fixture: "realhost-owned-receiver",
     host: hostname(),
     platform: process.platform,
@@ -227,35 +253,6 @@ async function main() {
   };
   const failures = [];
 
-  // Optional stand-in "user AE": a plain AfterFX.exe outside every job,
-  // with no receiver channel env — the plug-in stays inert. It plays the
-  // role of a pre-existing instance the owned route must never disturb.
-  let standin = null;
-  if (STANDIN) {
-    if (!existsSync(STANDIN_EXE)) {
-      console.error(`precondition failed: no stand-in AfterFX.exe at ${STANDIN_EXE}`);
-      process.exit(2);
-    }
-    standin = spawn(STANDIN_EXE, [], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: false,
-    });
-    standin.unref();
-    evidence.standin = { pid: standin.pid ?? null };
-    // Wait for the census to see it, then let it settle.
-    const settleDeadline = Date.now() + 120_000;
-    while (Date.now() < settleDeadline) {
-      const found = (await standinProcs()).find((p) => p.pid === standin.pid);
-      if (found !== undefined) {
-        evidence.standin.identity = found.identity ?? null;
-        evidence.standin.startedAt = found.startedAt ?? null;
-        break;
-      }
-      await sleep(1000);
-    }
-    await sleep(20_000);
-  }
 
   const beforeAll = await allAe();
   const beforeTarget = await aeProcs();
@@ -275,58 +272,24 @@ async function main() {
       // A failed job may leave an owned instance: try one bounded reclaim
       // before declaring, so evidence records the true residual.
       await waitGone(RECLAIM_TIMEOUT_MS);
+      break;
     }
   }
 
-  // Stand-in survival: same pid, same kernel identity, still running.
-  if (standin !== null) {
-    const now = await standinProcs();
-    const me = now.find((p) => p.pid === standin.pid);
-    const expectedIdentity = evidence.standin.identity;
-    evidence.standInSurvival = {
-      alive: me !== undefined,
-      identitySame:
-        me !== undefined &&
-        (expectedIdentity === null || me.identity === expectedIdentity),
-      identity: me?.identity ?? null,
-    };
-    if (!evidence.standInSurvival.alive || !evidence.standInSurvival.identitySame) {
-      failures.push("standInSurvival");
-    }
-    // Reclaim our own stand-in: it is a test process we spawned.
-    try {
-      process.kill(standin.pid);
-    } catch {
-      /* already gone */
-    }
-    const goneDeadline = Date.now() + RECLAIM_TIMEOUT_MS;
-    let standinGone = false;
-    while (Date.now() < goneDeadline) {
-      if (!(await standinProcs()).some((p) => p.pid === standin.pid)) {
-        standinGone = true;
-        break;
-      }
-      await sleep(1000);
-    }
-    evidence.standInSurvival.reclaimed = standinGone;
-    if (!standinGone) failures.push("standInReclaim");
-  }
 
   const afterAll = await allAe();
   const beforeKey = new Map(
     beforeAll.map((p) => [`${p.pid}:${p.identity ?? ""}`, p]),
   );
-  const standinPid = standin?.pid ?? -1;
   const lost = beforeAll.filter((p) => {
-    if (p.pid === standinPid) return false; // reclaimed intentionally above
     const now = afterAll.find((q) => q.pid === p.pid);
     return (
       now === undefined ||
-      (p.identity !== undefined && now.identity !== p.identity)
+      p.identity === undefined || now.identity !== p.identity
     );
   });
   const targetLeft = afterAll.filter(
-    (p) => windowsSameInstall(p.executable, AE_EXE) === true,
+    (p) => windowsSameInstall(p.executable, AE_EXE) !== false,
   );
   evidence.nonInterference = {
     preExistingAfterFx: beforeKey.size,

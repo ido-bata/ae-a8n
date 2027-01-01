@@ -43,6 +43,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -76,6 +77,7 @@ const sleepSync = (ms: number): void => {
 };
 
 export type OwnedWatchdog = {
+  readonly armedAtMonoMs?: number;
   /** The detached helper's pid, when the spawn succeeded. */
   readonly pid: number | undefined;
   readonly ready?: Promise<void>;
@@ -614,6 +616,7 @@ export function startOwnedInstanceWatchdog(
     return { pid: undefined };
   }
   const deadlineMs = options.deadlineMs ?? 6 * 60 * 60 * 1000;
+  const armedAtMonoMs = performance.now();
   const deadlineEpochMs = (options.now ?? Date.now)() + deadlineMs;
   const script = fileURLToPath(import.meta.url);
   const args = [
@@ -638,7 +641,7 @@ export function startOwnedInstanceWatchdog(
   try {
     const child = spawnWatchdog(script, args);
     if (child !== undefined && platform === "win32" && options.spawnWatchdog === undefined) {
-      return { pid: child.pid, ready: watchdogReady(child) };
+      return { pid: child.pid, ready: watchdogReady(child), armedAtMonoMs };
     }
     return { pid: child?.pid };
   } catch {
