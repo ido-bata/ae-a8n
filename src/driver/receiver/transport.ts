@@ -451,10 +451,20 @@ export class InAeReceiverTransport implements HostTransport {
         // Effects onto the same channel — refuse while the proof
         // still resolves live. "gone" (dead or pid-recycled) and
         // "none" proceed normally.
-        const priorOwned = resolveProvenOwned(
-          this.#prepared.root,
-          (this.#processes ?? (() => psProcesses()))(),
-        );
+        // Census failure degrades the check to "unproven", never
+        // blocks the launch — the same contract the watchdog's owner
+        // check uses (#766).
+        let priorOwned: ReturnType<typeof resolveProvenOwned> = {
+          status: "none",
+        };
+        try {
+          priorOwned = resolveProvenOwned(
+            this.#prepared.root,
+            (this.#processes ?? (() => psProcesses()))(),
+          );
+        } catch {
+          priorOwned = { status: "none" };
+        }
         if (priorOwned.status === "live") {
           throw new HostUnavailableError(
             `a previously owned After Effects instance (pid ` +
