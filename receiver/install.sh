@@ -178,7 +178,10 @@ retained_proof_sha() {
     *) return 1 ;;
   esac
   sha=${base#"$RETAINED_PREFIX"}
-  [ "${#sha}" -eq 64 ] || return 1
+  # The name carries a prefix of the binary's SHA-256: 64 hex under the
+  # current scheme, 12 hex under the pre-#766 short form still present
+  # on upgraded machines. Anything shorter is not proof.
+  [ "${#sha}" -ge 12 ] && [ "${#sha}" -le 64 ] || return 1
   case "$sha" in
     *[!0-9a-f]*) return 1 ;;
   esac
@@ -187,7 +190,10 @@ retained_proof_sha() {
   bin="$d/Contents/MacOS/$NAME"
   [ -f "$bin" ] || return 1
   [ -L "$bin" ] && return 1
-  [ "$(sha256_file "$bin")" = "$sha" ]
+  case "$(sha256_file "$bin")" in
+    "$sha"*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 # Each "$target_root/$RETAINED_PREFIX"* glob match that exists.
