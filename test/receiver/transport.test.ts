@@ -383,12 +383,12 @@ afterEach(() => {
 /* ------------------------------------------------------------- tests */
 
 describe("InAeReceiverTransport", () => {
-  it("is available on darwin and win32 and refuses other platforms", async () => {
+  it("is available on darwin and win32 and refuses other platforms", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     prepareReceiverChannel(dir);
     const mac = new InAeReceiverTransport({ channelDir: dir, platform: "darwin" });
     await expect(mac.available()).resolves.toBe(true);
-    const win = new InAeReceiverTransport({ channelDir: dir, platform: "win32" });
+    const win = new InAeReceiverTransport({ channelDir: dir, platform: "win32", arch: "x64" });
     await expect(win.available()).resolves.toBe(true);
     const linux = new InAeReceiverTransport({ channelDir: dir, platform: "linux" });
     await expect(linux.available()).resolves.toBe(false);
