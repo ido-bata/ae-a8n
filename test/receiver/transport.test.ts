@@ -1491,4 +1491,102 @@ describe("owned quarantine auto-stop (#752)", () => {
     await transport.disconnect();
     expect(terminated).toHaveLength(0);
   });
+
+  it("keeps ownership evidence and reports reclaim-failed when the owned stop cannot confirm termination (#766)", async () => {
+    const dir = channelDir();
+    const session = sessionRoot();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+      ...fastGrace,
+    });
+    await transport.launch();
+    const p = createEntryLayout(session, "wedge-still");
+    writeRequestFile(p, "wedge-still");
+    writeFileSync(p.entryPath, "x", "utf-8");
+    await transport.invoke(p.entryPath, { deadline: performance.now() + 500 });
+    expect(receiver.pump(false)).toBe(1);
+
+    await waitFor(() => transport.quarantine() !== null, "quarantine", 5_000);
+    // The bounded stop window fires; the OS refuses to confirm.
+    await waitFor(
+      () => transport.closureVerdict().kind === "reclaim-failed",
+      "reclaim-failed verdict",
+      5_000,
+    );
+    // Evidence is retained, not cleared ahead of confirmation.
+    expect(transport.ownedProcess()?.pid).toBe(ownedProcess.pid);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+    // Relaunch refuses while the old instance may still be running.
+    await expect(transport.launch()).rejects.toThrow(/could not be reclaimed/);
+    await transport.disconnect();
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+  });
+
+  it("retains the owned process when disconnect cannot confirm termination (#766)", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+    });
+    await transport.launch();
+    await transport.close();
+    expect(transport.ownedProcess()?.pid).toBe(ownedProcess.pid);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: ownedProcess.pid,
+    });
+    // Once the census proves the pid gone, the next launch proceeds.
+    const recovered = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+    });
+    await recovered.launch();
+    await recovered.close();
+  });
+
+  it("refuses to spawn when the orphan watchdog cannot be armed (#766)", async () => {
+    const dir = channelDir();
+    let spawned = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => {
+        spawned++;
+        return Promise.resolve(ownedProcess);
+      },
+      startWatchdog: () => {
+        throw new Error("watchdog spawn failed");
+      },
+    });
+    await expect(transport.launch()).rejects.toThrow(/watchdog/);
+    expect(spawned).toBe(0);
+  });
 });
