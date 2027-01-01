@@ -118,6 +118,9 @@ function makeTransport(jobIndex) {
 }
 
 async function runJob(evidence, index) {
+  // Monotonic clock for every elapsed measurement: Date.now() can step
+  // and would corrupt the deadline-bound proof (#730 audit).
+  const mono0 = performance.now();
   const t0 = Date.now();
   const transport = makeTransport(index);
   const ae = await AfterEffects.launch({
@@ -125,6 +128,7 @@ async function runJob(evidence, index) {
     timeoutMs: 180_000,
   });
   const launchMs = Date.now() - t0;
+  const launchMonoMs = performance.now() - mono0;
   const info = ae.info();
   const t1 = Date.now();
   const version = await ae.version();
@@ -147,9 +151,22 @@ async function runJob(evidence, index) {
 
   const owned = transport.ownedProcess?.() ?? null;
   const closeT0 = Date.now();
+  let probeReclaimMs = null;
   if (DEADLINE_PROBE) {
-    // Let the watchdog deadline fire; the session dies with the host.
-    await sleep(DEADLINE_MS + 45_000);
+    // Do NOT close: the armed watchdog's deadline is the only reclaimer.
+    // Poll until the owned tree is actually gone and stamp WHEN it
+    // happened on the monotonic clock — the evidence must show the
+    // reclaim landed at the deadline, not merely that it happened.
+    const probeDeadline = performance.now() + DEADLINE_MS + 180_000;
+    while (performance.now() < probeDeadline) {
+      if ((await aeProcs()).length === 0) {
+        probeReclaimMs = Math.round(
+          performance.now() - mono0 - launchMonoMs,
+        );
+        break;
+      }
+      await sleep(2_000);
+    }
   } else {
     await ae.close();
   }
@@ -165,6 +182,10 @@ async function runJob(evidence, index) {
     exceptionThrew,
     versionAfterError: afterError,
     deadlineProbe: DEADLINE_PROBE,
+    deadlineMs: DEADLINE_MS,
+    // Elapsed monotonic ms from watchdog-arm (launch return) until the
+    // owned tree was observed gone; null when the probe never saw it.
+    probeReclaimMs,
     ownedPid: owned?.pid ?? null,
     ownedIdentity: owned?.identity ?? null,
     closeMs,

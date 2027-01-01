@@ -291,6 +291,14 @@ export class InAeReceiverTransport implements HostTransport {
   #prepared: PreparedReceiverChannel | null = null;
   #boundInstance: string | null = null;
   #closed = false;
+  /**
+   * Set when an owned-instance launch failed after the spawn was
+   * attempted (#730 audit): the session refuses re-entry — a transport
+   * whose owned host's fate is unproven must not silently launch again.
+   * `close()` still runs so the retained ownership evidence gets its
+   * reclaim attempt.
+   */
+  #invokeRefused = false;
   /** Channel root survives disconnect so the ledger stays reachable. */
   #channelRoot: string | null = null;
   #inFlight: { readonly id: string; readonly dropAt: number; readonly resultPath: string } | null = null;
@@ -502,6 +510,14 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
+    if (this.#invokeRefused) {
+      throw new HostUnavailableError(
+        "the in-AE receiver transport refused re-entry: a previous " +
+          "owned-instance launch failed and the owned process's fate " +
+          "was not proven reclaimed — close() and inspect " +
+          "ownedProcess() before retrying in a new session",
+      );
+    }
     if (
       this.#ownedInstance &&
       this.#platform !== "darwin" &&
@@ -564,8 +580,9 @@ export class InAeReceiverTransport implements HostTransport {
           } catch {
             ownerStartedAt = 0;
           }
+          let armed: OwnedWatchdog;
           try {
-            this.#watchdog = this.#startWatchdog({
+            armed = this.#startWatchdog({
               channelDir: this.#prepared.root,
               ownerPid: process.pid,
               ownerStartedAtMs: ownerStartedAt,
@@ -577,8 +594,22 @@ export class InAeReceiverTransport implements HostTransport {
                 : {}),
             });
           } catch {
-            this.#watchdog = null;
+            throw new HostUnavailableError(
+              "the owned-instance watchdog failed to arm — refusing to " +
+                "spawn an After Effects instance nothing can reclaim",
+            );
           }
+          if (armed.pid === undefined) {
+            // #730 audit: a watchdog that never started leaves the owned
+            // instance reclaimable only by this session's own close() —
+            // an owner that dies mid-session would leak it. Refuse the
+            // spawn rather than run unguarded.
+            throw new HostUnavailableError(
+              "the owned-instance watchdog reported no helper pid — " +
+                "refusing to spawn an unguarded After Effects instance",
+            );
+          }
+          this.#watchdog = armed;
         }
         const spawnOptions = {
           channelDir: this.#prepared.root,
@@ -601,6 +632,12 @@ export class InAeReceiverTransport implements HostTransport {
             ...(this.#ownedProcess.identity === undefined
               ? {}
               : { identity: this.#ownedProcess.identity }),
+            ...(this.#ownedProcess.jobName === undefined
+              ? {}
+              : { jobName: this.#ownedProcess.jobName }),
+            ...(this.#ownedProcess.jobBirthFileTime === undefined
+              ? {}
+              : { jobBirthFileTime: this.#ownedProcess.jobBirthFileTime }),
           });
         } catch {
           /* proof is best-effort; heartbeat pid remains */
@@ -725,25 +762,48 @@ export class InAeReceiverTransport implements HostTransport {
     } catch (error) {
       this.#teardownChannel();
       if (this.#ownedProcess !== null) {
+        // #730 audit: the terminate outcome decides whether the owned
+        // reference may be dropped. A proven reclaim clears it; an
+        // unproven one RETAINS #ownedProcess as the ownership evidence
+        // close() (or the still-armed watchdog) needs for a later
+        // attempt — and refuses re-entry via #invokeRefused.
+        let reclaimed = false;
         try {
-          await this.#terminateInstance(this.#ownedProcess.pid, {
+          const result = await this.#terminateInstance(this.#ownedProcess.pid, {
             processes: () => this.#census(),
-            expected: {
-              startedAt: this.#ownedProcess.startedAt,
-              executable: this.#ownedProcess.executable,
-              ...(this.#ownedProcess.identity === undefined
-                ? {}
-                : { identity: this.#ownedProcess.identity }),
-            },
+            expected: this.#ownedExpected(this.#ownedProcess),
           });
+          reclaimed =
+            result.outcome === "terminated" ||
+            result.outcome === "killed" ||
+            result.outcome === "already-gone";
         } catch {
-          // Best effort: the spawn already failed; a lingering process is
-          // reported by the caller's process census, not silently leaked.
+          reclaimed = false;
         }
-        this.#ownedProcess = null;
+        if (reclaimed) this.#ownedProcess = null;
+        this.#invokeRefused = true;
       }
       throw error;
     }
+  }
+
+  /** The full identity proof a terminate call re-verifies before signalling. */
+  #ownedExpected(owned: OwnedProcess): {
+    startedAt: number;
+    executable: string;
+    identity?: string;
+    jobName?: string;
+    jobBirthFileTime?: string;
+  } {
+    return {
+      startedAt: owned.startedAt,
+      executable: owned.executable,
+      ...(owned.identity === undefined ? {} : { identity: owned.identity }),
+      ...(owned.jobName === undefined ? {} : { jobName: owned.jobName }),
+      ...(owned.jobBirthFileTime === undefined
+        ? {}
+        : { jobBirthFileTime: owned.jobBirthFileTime }),
+    };
   }
 
   #startLeaseRenewal(): void {
@@ -904,6 +964,15 @@ export class InAeReceiverTransport implements HostTransport {
     assertDispatchBudget(options);
     if (this.#closed) {
       throw new Error("in-AE receiver transport is closed");
+    }
+    if (this.#invokeRefused) {
+      // #730 audit: after an unproven owned-launch failure the session
+      // must not publish — the host it would talk to may not be the
+      // one it proved.
+      throw new ScriptNotSentError(
+        "the in-AE receiver transport refused re-entry after an " +
+          "unproven owned-instance failure; the request was not sent",
+      );
     }
     if (this.#quarantined !== null) {
       // A late result may have landed since the last pump; check before
@@ -1172,21 +1241,25 @@ export class InAeReceiverTransport implements HostTransport {
   async #stopOwnedForQuarantine(): Promise<void> {
     const owned = this.#ownedProcess;
     if (owned === null) return;
-    this.#ownedProcess = null;
+    // #730 audit: evaluate the outcome before dropping the reference.
+    // Only a proven reclaim clears #ownedProcess; still-running or an
+    // errored terminate RETAINS it — the ownership evidence close()
+    // needs for the final attempt — and the session stays quarantined
+    // either way.
+    let reclaimed = false;
     try {
-      await this.#terminateInstance(owned.pid, {
+      const result = await this.#terminateInstance(owned.pid, {
         processes: () => this.#census(),
-        expected: {
-          startedAt: owned.startedAt,
-          executable: owned.executable,
-          ...(owned.identity === undefined ? {} : { identity: owned.identity }),
-        },
+        expected: this.#ownedExpected(owned),
       });
+      reclaimed =
+        result.outcome === "terminated" ||
+        result.outcome === "killed" ||
+        result.outcome === "already-gone";
     } catch {
-      // Best effort, same contract as disconnect(): a process the OS
-      // refuses to stop is visible in the caller's census, and the
-      // ledger entry stays bound to it either way.
+      reclaimed = false;
     }
+    if (reclaimed) this.#ownedProcess = null;
   }
 
   #pumpOnce(): void {
@@ -1753,53 +1826,77 @@ export class InAeReceiverTransport implements HostTransport {
     this.#boundInstance = null;
     this.#inFlight = null;
     this.#quarantined = null;
-    if (prepared === null) return;
-    try {
-      revokeReceiverChannel(prepared);
-    } catch {
-      // Revocation is best-effort here: a missing channel.json already
-      // means the plug-in claims nothing, and the CAS inside
-      // revokeReceiverChannel means a newer owner's channel is never
-      // clobbered by this stale close.
-    }
-    releaseReceiverLease(prepared);
-    // Wait for the heartbeat to go stale so a caller that proceeds
-    // immediately does not race a plug-in that has not polled yet.
-    const deadline = this.#now() + this.#revokeGraceMs;
-    let lastTick = -1;
-    let stablePolls = 0;
-    while (this.#now() < deadline) {
-      const beat = readReceiverHeartbeat(root ?? prepared.root);
-      const tick =
-        beat !== null && heartbeatMatches(beat, prepared) ? beat.lastTick : -1;
-      if (tick === lastTick) {
-        stablePolls++;
-        if (stablePolls >= 3) break;
-      } else {
-        stablePolls = 0;
-        lastTick = tick;
+    if (prepared !== null) {
+      try {
+        revokeReceiverChannel(prepared);
+      } catch {
+        // Revocation is best-effort here: a missing channel.json already
+        // means the plug-in claims nothing, and the CAS inside
+        // revokeReceiverChannel means a newer owner's channel is never
+        // clobbered by this stale close.
       }
-      await this.#sleep(100);
+      releaseReceiverLease(prepared);
+      // Wait for the heartbeat to go stale so a caller that proceeds
+      // immediately does not race a plug-in that has not polled yet.
+      const deadline = this.#now() + this.#revokeGraceMs;
+      let lastTick = -1;
+      let stablePolls = 0;
+      while (this.#now() < deadline) {
+        const beat = readReceiverHeartbeat(root ?? prepared.root);
+        const tick =
+          beat !== null && heartbeatMatches(beat, prepared) ? beat.lastTick : -1;
+        if (tick === lastTick) {
+          stablePolls++;
+          if (stablePolls >= 3) break;
+        } else {
+          stablePolls = 0;
+          lastTick = tick;
+        }
+        await this.#sleep(100);
+      }
     }
+    // The owned reclaim runs even when #prepared is already gone — the
+    // retained-evidence path after a failed launch (#730 audit) is
+    // exactly the case where the channel was torn down but the owned
+    // process may still be alive.
     const owned = this.#ownedProcess;
-    this.#ownedProcess = null;
     this.#watchdog = null;
     if (owned !== null) {
       // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
-      // SIGKILL. A graceful `app.quit` already sent by the driver leaves
-      // this an "already-gone" no-op; a quit that never landed or a
-      // wedged instance is terminated here so close never leaks an
-      // After Effects process. The outcome is evidence, not an error —
-      // "still-running" means the OS refused, which the caller's
-      // process census will show.
-      await this.#terminateInstance(owned.pid, {
-        processes: () => this.#census(),
-        expected: {
-          startedAt: owned.startedAt,
-          executable: owned.executable,
-          ...(owned.identity === undefined ? {} : { identity: owned.identity }),
-        },
-      });
+      // SIGKILL — or, with job evidence, an atomic TerminateJobObject.
+      // A graceful `app.quit` already sent by the driver leaves this an
+      // "already-gone" no-op; a quit that never landed or a wedged
+      // instance is terminated here so close never leaks an After
+      // Effects process. #730 audit: the outcome is now EVALUATED —
+      // only a proven reclaim drops the reference; still-running or an
+      // errored terminate retains #ownedProcess as ownership evidence
+      // (still visible via ownedProcess()) and close() refuses to
+      // report success.
+      let outcome = "error";
+      try {
+        outcome = (
+          await this.#terminateInstance(owned.pid, {
+            processes: () => this.#census(),
+            expected: this.#ownedExpected(owned),
+          })
+        ).outcome;
+      } catch {
+        outcome = "error";
+      }
+      if (
+        outcome === "terminated" ||
+        outcome === "killed" ||
+        outcome === "already-gone"
+      ) {
+        this.#ownedProcess = null;
+      } else {
+        throw new HostUnavailableError(
+          `the owned receiver instance (pid ${owned.pid}) was not ` +
+            `provably reclaimed during close (outcome: ${outcome}) — ` +
+            "the ownership evidence is retained in ownedProcess() and " +
+            "the process census must be checked before assuming it exited",
+        );
+      }
     }
   }
 }

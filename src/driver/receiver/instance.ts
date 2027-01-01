@@ -34,12 +34,20 @@ import {
   type HostProcess,
 } from "../hosts/host-processes.js";
 import { readGuiSession, startInSession, type MacSession } from "../runtime/mac-session.js";
+import { HostUnavailableError } from "../core.js";
 import type { OwnedProcess } from "../transport.js";
 import {
+  JOB_CONTROL_ENV_BIRTH,
+  JOB_CONTROL_ENV_NAME,
+  JOB_CONTROL_ENV_PID,
+  JOB_CONTROL_OUTCOME_PREFIX,
+  JOB_HOLDER_BIRTH_PREFIX,
   JOB_HOLDER_ENV_CHANNEL_DIR,
   JOB_HOLDER_ENV_EXE,
   JOB_HOLDER_ERROR_PREFIX,
+  JOB_HOLDER_JOB_PREFIX,
   JOB_HOLDER_PID_PREFIX,
+  windowsJobControlEncodedCommand,
   windowsJobHolderEncodedCommand,
 } from "./job-holder.js";
 
@@ -55,13 +63,27 @@ export type OwnedReceiverInstance = OwnedProcess & {
 };
 
 /**
+ * What the Windows job holder proves at birth (#730): the AfterFX.exe
+ * pid from `CreateProcessW`, the kernel creation FILETIME, and the
+ * named Job Object the process was born into. All three together —
+ * never a bare pid — are the ownership evidence later reclaims bind.
+ */
+export type OwnedJobReport = {
+  readonly pid: number;
+  /** Win32 FILETIME creation stamp (100 ns since 1601) as decimal text. */
+  readonly birthFileTime?: string;
+  /** Named Job Object (`A8NJob-<guid>`) the process was born into. */
+  readonly jobName?: string;
+};
+
+/**
  * The handle a Windows job-holder spawn gives the launcher (#730):
- * the holder's pid report plus a kill that closes the job — job close
- * is what reaps the whole owned tree.
+ * the holder's birth report plus a kill that closes the job — job
+ * close is what reaps the whole owned tree.
  */
 export type OwnedJobHolder = {
-  /** Resolves with the AfterFX.exe pid once the holder reports it. */
-  readonly pid: Promise<number>;
+  /** Resolves with the birth report once the holder prints it. */
+  readonly report: Promise<OwnedJobReport>;
   /** Kill the holder process; its exit closes the job object. */
   kill(): void;
 };
@@ -243,20 +265,36 @@ function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJob
     },
   );
   let buffered = "";
-  let report: ((pid: number) => void) | null = null;
+  let report: ((r: OwnedJobReport) => void) | null = null;
   let fail: ((error: Error) => void) | null = null;
-  const pidPromise = new Promise<number>((resolve, reject) => {
+  const reportPromise = new Promise<OwnedJobReport>((resolve, reject) => {
     report = resolve;
     fail = reject;
   });
   // The race below always subscribes; this guards the kill-on-timeout
   // path where the holder's late exit would otherwise be unhandled.
-  pidPromise.catch(() => {});
+  reportPromise.catch(() => {});
   const settle = (error: Error) => {
     const f = fail;
     report = null;
     fail = null;
     f?.(error);
+  };
+  // The birth report is complete only when pid + job name + birth
+  // FILETIME have all arrived — a partial report is never authority.
+  let seenPid = 0;
+  let seenJob: string | undefined;
+  let seenBirth: string | undefined;
+  const maybeResolve = () => {
+    if (report === null || seenPid <= 0 || seenJob === undefined) return;
+    const r = report;
+    report = null;
+    fail = null;
+    r({
+      pid: seenPid,
+      ...(seenBirth === undefined ? {} : { birthFileTime: seenBirth }),
+      jobName: seenJob,
+    });
   };
   child.stdout?.setEncoding("utf8");
   child.stdout?.on("data", (chunk: string) => {
@@ -268,11 +306,12 @@ function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJob
       buffered = buffered.slice(nl + 1);
       if (line.startsWith(JOB_HOLDER_PID_PREFIX)) {
         const pid = Number(line.slice(JOB_HOLDER_PID_PREFIX.length));
-        const r = report;
-        report = null;
-        fail = null;
-        if (Number.isInteger(pid) && pid > 0) r?.(pid);
+        if (Number.isInteger(pid) && pid > 0) seenPid = pid;
         else settle(new Error(`job holder reported an invalid pid: ${line}`));
+      } else if (line.startsWith(JOB_HOLDER_JOB_PREFIX)) {
+        seenJob = line.slice(JOB_HOLDER_JOB_PREFIX.length);
+      } else if (line.startsWith(JOB_HOLDER_BIRTH_PREFIX)) {
+        seenBirth = line.slice(JOB_HOLDER_BIRTH_PREFIX.length);
       } else if (line.startsWith(JOB_HOLDER_ERROR_PREFIX)) {
         settle(
           new Error(
@@ -280,16 +319,17 @@ function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJob
           ),
         );
       }
+      maybeResolve();
     }
   });
   child.on("error", (error) => settle(error));
   child.on("exit", (code) => {
-    if (code !== 0) {
-      settle(new Error(`the Windows job holder exited with code ${code ?? "signal"}`));
-    }
+    // A holder that exits before completing the birth report failed —
+    // even on code 0 the report was never proven.
+    settle(new Error(`the Windows job holder exited with code ${code ?? "signal"} before reporting`));
   });
   return {
-    pid: pidPromise,
+    report: reportPromise,
     kill: () => {
       try {
         child.kill();
@@ -320,17 +360,38 @@ async function launchWindowsOwnedReceiverInstance(
   const census = async (): Promise<readonly HostProcess[]> =>
     options.processes !== undefined ? options.processes() : windowsProcessesAsync();
 
+  // Same-install exclusivity BEFORE the spawn (#730 audit): AfterFX.exe
+  // is single-instance per install — if this install already runs, a
+  // second launch would hand off to the user's instance and the "owned"
+  // process would never exist. Refusing here is the zero-spawn
+  // guarantee: no holder, no job, no process is created. Candidates
+  // are scoped exactly like the attach census — undecidable paths are
+  // candidates, never ignored.
+  const existing = await census();
+  const conflicting = existing.find(
+    (p) =>
+      windowsSameInstall(p.executable, install.executable) !== false,
+  );
+  if (conflicting !== undefined) {
+    throw new HostUnavailableError(
+      `an After Effects process from this install is already running ` +
+        `(pid ${conflicting.pid}) — the owned instance cannot start a ` +
+        `second instance of the same install; close it or use the ` +
+        `attached route`,
+    );
+  }
+
   const holder = spawnJobHolder(install.executable, options.channelDir);
-  let reportedPid: number;
+  let report: OwnedJobReport;
   let timer: NodeJS.Timeout | undefined;
   try {
-    reportedPid = await Promise.race([
-      holder.pid,
+    report = await Promise.race([
+      holder.report,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
           reject(
             new Error(
-              `the Windows job holder reported no AfterFX.exe pid within ` +
+              `the Windows job holder reported no birth report within ` +
                 `${spawnTimeoutMs}ms — the owned instance was not started`,
             ),
           );
@@ -346,6 +407,7 @@ async function launchWindowsOwnedReceiverInstance(
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+  const reportedPid = report.pid;
 
   const confirmDeadline = now() + Math.min(spawnTimeoutMs, 15_000);
   for (;;) {
@@ -358,6 +420,26 @@ async function launchWindowsOwnedReceiverInstance(
             `a different install's image (${found.executable})`,
         );
       }
+      // Birth-identity binding: when the holder printed the kernel
+      // creation FILETIME and the census carries the same clock's unix
+      // µs identity, they must agree exactly — a recycled pid can never
+      // satisfy both. A census row without identity degrades to the
+      // pid+install evidence (same as before); identity mismatch is a
+      // hard refusal, never a fallback.
+      if (
+        report.birthFileTime !== undefined &&
+        found.identity !== undefined
+      ) {
+        const expectedIdentity = windowsFileTimeToUnixUs(report.birthFileTime);
+        if (expectedIdentity === null || found.identity !== expectedIdentity) {
+          holder.kill();
+          throw new Error(
+            `the job holder's birth identity does not match the census ` +
+              `identity for pid ${reportedPid} — the pid was recycled ` +
+              `between birth and census; refusing to attribute`,
+          );
+        }
+      }
       return {
         pid: found.pid,
         startedAt: found.startedAt,
@@ -365,6 +447,10 @@ async function launchWindowsOwnedReceiverInstance(
         executable:
           found.executable === "" ? install.executable : found.executable,
         bundle: install.executable,
+        ...(report.jobName === undefined ? {} : { jobName: report.jobName }),
+        ...(report.birthFileTime === undefined
+          ? {}
+          : { jobBirthFileTime: report.birthFileTime }),
       };
     }
     if (now() >= confirmDeadline) {
@@ -377,6 +463,19 @@ async function launchWindowsOwnedReceiverInstance(
     }
     await sleep(250);
   }
+}
+
+/**
+ * Win32 FILETIME (100 ns since 1601-01-01) → the census's unix-epoch
+ * microseconds identity string. FILETIME values exceed 2^53, so the
+ * conversion is BigInt-exact; null means the stamp was not a number.
+ */
+function windowsFileTimeToUnixUs(fileTime: string): string | null {
+  if (!/^\d{1,20}$/.test(fileTime)) return null;
+  const us =
+    (BigInt(fileTime) - 116_444_736_000_000_000n) / 10n;
+  if (us < 0n) return null;
+  return us.toString();
 }
 
 /** A private channel root for an owned instance under the user's ae-a8n dir. */
@@ -410,8 +509,34 @@ export type TerminateOwnedReceiverInstanceOptions = {
     readonly startedAt?: number;
     readonly executable?: string;
     readonly identity?: string;
+    /**
+     * Windows job-object evidence (#730): when the owned process was
+     * born into a named Job Object, reclaim opens THAT job and
+     * terminates it — the kill is atomic across the whole tree and the
+     * target is a kernel object, never a bare pid that could recycle.
+     */
+    readonly jobName?: string;
+    readonly jobBirthFileTime?: string;
   };
+  /**
+   * Test seam for the job-control helper (#730). The default spawns the
+   * PowerShell `windowsJobControlEncodedCommand` one-shot; tests inject
+   * a stub to prove the binding without a real job object.
+   */
+  readonly jobCtl?: (request: {
+    readonly jobName: string;
+    readonly pid: number;
+    readonly birthFileTime?: string;
+  }) => Promise<JobControlOutcome>;
 };
+
+/** Outcome vocabulary of the Windows job-control helper. */
+export type JobControlOutcome =
+  | "already-gone"
+  | "terminated"
+  | "still-running"
+  | "identity-lost"
+  | `error:${string}`;
 
 export type TerminateOwnedReceiverInstanceResult = {
   readonly pid: number;
@@ -496,15 +621,80 @@ export async function terminateOwnedReceiverInstance(
 }
 
 /**
- * Windows owned-instance termination (#730). There is no graceful
- * signal equivalent to SIGTERM — `process.kill` on win32 is
- * TerminateProcess — so the contract is a single hard kill of the
- * MAIN pid, then the Job Object does the rest: the holder's wait on
- * that process returns, the holder exits, its job handle — the last
- * one — closes, and `KILL_ON_JOB_CLOSE` terminates every child the
- * owned instance spawned. Terminating the holder instead would skip
- * the census identity proof entirely, so the main pid stays the
- * signal target and the job stays the tree guarantee.
+ * The default job-control channel (#730): one `powershell.exe
+ * -EncodedCommand` invocation that opens the named job, re-verifies a
+ * member's birth FILETIME, then `TerminateJobObject`s. The helper is a
+ * fixed script — the job name/pid/birth ride its environment, so no
+ * caller-controlled text ever reaches the command line.
+ */
+async function defaultWindowsJobCtl(request: {
+  readonly jobName: string;
+  readonly pid: number;
+  readonly birthFileTime?: string;
+}): Promise<JobControlOutcome> {
+  const child = spawn(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-EncodedCommand", windowsJobControlEncodedCommand()],
+    {
+      env: {
+        ...process.env,
+        [JOB_CONTROL_ENV_NAME]: request.jobName,
+        [JOB_CONTROL_ENV_PID]: String(request.pid),
+        [JOB_CONTROL_ENV_BIRTH]: request.birthFileTime ?? "",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    },
+  );
+  let buffered = "";
+  const outcome = await new Promise<JobControlOutcome>((resolve) => {
+    const finish = (value: JobControlOutcome) => resolve(value);
+    child.stdout?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk: string) => {
+      buffered += chunk;
+      for (;;) {
+        const nl = buffered.indexOf("\n");
+        if (nl < 0) return;
+        const line = buffered.slice(0, nl).trim();
+        buffered = buffered.slice(nl + 1);
+        if (line.startsWith(JOB_CONTROL_OUTCOME_PREFIX)) {
+          const value = line.slice(JOB_CONTROL_OUTCOME_PREFIX.length);
+          if (
+            value === "already-gone" ||
+            value === "terminated" ||
+            value === "still-running" ||
+            value === "identity-lost" ||
+            value.startsWith("error:")
+          ) {
+            finish(value as JobControlOutcome);
+          } else {
+            finish(`error:unrecognized job-control outcome ${JSON.stringify(value)}`);
+          }
+        }
+      }
+    });
+    child.on("error", (error) => finish(`error:${error.message}`));
+    child.on("exit", () => {
+      // No outcome line means the helper never answered — refuse to
+      // guess; the caller treats this as an unproven reclaim.
+      finish(`error:job-control helper exited without an outcome`);
+    });
+  });
+  return outcome;
+}
+
+/**
+ * Windows owned-instance termination (#730). When the birth report
+ * named a Job Object, reclaim binds that kernel object — see the
+ * job-object branch inside. Otherwise (proofs that predate job
+ * evidence) there is no graceful signal equivalent to SIGTERM —
+ * `process.kill` on win32 is TerminateProcess — so the contract is a
+ * single hard kill of the MAIN pid, then the Job Object does the rest:
+ * the holder's wait on that process returns, the holder exits, its job
+ * handle — the last one — closes, and `KILL_ON_JOB_CLOSE` terminates
+ * every child the owned instance spawned. Terminating the holder
+ * instead would skip the census identity proof entirely, so the main
+ * pid stays the signal target and the job stays the tree guarantee.
  *
  * Identity is stricter than the macOS path: when `expected.identity`
  * (kernel creation time, unix epoch µs) is known, a census entry must
@@ -522,6 +712,30 @@ async function terminateWindowsOwnedReceiverInstance(
   const sleep = options.sleep ?? defaultSleep;
   const killTimeoutMs = options.killTimeoutMs ?? 8_000;
   const expected = options.expected;
+
+  // Job-object reclaim (#730): when the birth report named the job the
+  // owned process was born into, termination binds THAT kernel object —
+  // `TerminateJobObject` is atomic across the whole tree and the member
+  // identity check inside the helper refuses a recycled pid. The bare
+  // `signal(pid)` path below remains only for proofs that predate job
+  // evidence.
+  if (expected?.jobName !== undefined) {
+    const jobCtl = options.jobCtl ?? defaultWindowsJobCtl;
+    const outcome = await jobCtl({
+      jobName: expected.jobName,
+      pid,
+      ...(expected.jobBirthFileTime === undefined
+        ? {}
+        : { birthFileTime: expected.jobBirthFileTime }),
+    });
+    if (outcome === "already-gone") return { pid, outcome: "already-gone" };
+    if (outcome === "terminated") return { pid, outcome: "terminated" };
+    // identity-lost / still-running / helper errors all mean the owned
+    // tree was NOT provably reclaimed — report still-running so the
+    // caller retains the ownership evidence and refuses success.
+    return { pid, outcome: "still-running" };
+  }
+
 
   // The transport's `processes` seam may be its stale-cache census
   // reader (#761), which throws on win32 without a fresh observation.

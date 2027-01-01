@@ -12,15 +12,19 @@
  * (`Add-Type`, .NET Framework — ships with Windows PowerShell 5.1, no
  * download). The helper:
  *
- *  1. creates a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`,
+ *  1. creates a NAMED Job Object (`A8NJob-<guid>`) with
+ *     `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`,
  *  2. starts AfterFX.exe with `CreateProcessW` in `CREATE_SUSPENDED`
- *     state and an explicit environment block carrying
- *     `AE_A8N_RECEIVER_CHANNEL` — the plug-in's channel root,
- *  3. assigns the suspended process to the job BEFORE its first
- *     instruction runs, so no child can ever exist outside the job
- *     (job members' children join the job; breakaway is not allowed),
- *  4. resumes the main thread, prints `A8N_PID=<pid>` for the caller's
- *     census attribution, then waits on the process handle.
+ *     state and `PROC_THREAD_ATTRIBUTE_JOB_LIST` naming that job —
+ *     membership is part of process CREATION, so there is no window in
+ *     which a suspended, unowned AfterFX.exe exists (the pattern proven
+ *     in scripts/job-boundary.cs),
+ *  3. verifies `IsProcessInJob` before the first instruction runs —
+ *     birth membership is proven, not assumed,
+ *  4. resumes the main thread, then prints `A8N_PID`, `A8N_JOB` and
+ *     `A8N_BIRTH` (the kernel creation FILETIME) so the caller binds
+ *     pid + birth identity + job name — never a bare pid,
+ *  5. waits on the process handle.
  *
  * Job lifetime IS the reclaim contract: the job object dies when its
  * last handle closes, and `KILL_ON_JOB_CLOSE` then terminates every
@@ -28,24 +32,35 @@
  * keeps the only handle and exits when AE exits, so a normal quit also
  * reaps stragglers. If the holder itself dies (crash, kill), the same
  * close fires — a dead holder can never leave an owned AE behind.
- * Terminating the owned pid therefore only has to kill the main
- * process: the holder's wait returns, it exits, the job closes, and
- * the tree is reaped by the OS.
+ * Because the job is NAMED, a later reclaimer can open the same job
+ * object by name and `TerminateJobObject` it — an atomic tree kill
+ * that cannot hit a recycled pid.
  *
  * The script travels as `-EncodedCommand` (Base64 UTF-16LE): the
  * command line has a ~32k char limit and quoting a here-string through
  * `cmd`/Node would be fragile. Parameters ride the holder's own
  * environment instead — nothing is interpolated into the script text.
+ * `windowsJobControlEncodedCommand` is the matching one-shot control
+ * channel: open the named job, re-verify member identity, terminate.
  */
 
 /** Environment variables the holder script reads (set on the spawn). */
 export const JOB_HOLDER_ENV_EXE = "A8N_JOB_AE_EXE";
 export const JOB_HOLDER_ENV_CHANNEL_DIR = "A8N_JOB_CHANNEL_DIR";
 
-/** Line the holder prints once the suspended process is assigned+resumed. */
+/** Lines the holder prints once the suspended process is born+resumed. */
 export const JOB_HOLDER_PID_PREFIX = "A8N_PID=";
-/** Line the holder prints instead of a pid when setup fails. */
+export const JOB_HOLDER_JOB_PREFIX = "A8N_JOB=";
+export const JOB_HOLDER_BIRTH_PREFIX = "A8N_BIRTH=";
+/** Line the holder prints instead of a report when setup fails. */
 export const JOB_HOLDER_ERROR_PREFIX = "A8N_ERROR=";
+/** Outcome line the job-control helper prints. */
+export const JOB_CONTROL_OUTCOME_PREFIX = "A8N_JOB_OUTCOME=";
+
+/** Environment variables the job-control script reads. */
+export const JOB_CONTROL_ENV_NAME = "A8N_JOBCTL_NAME";
+export const JOB_CONTROL_ENV_PID = "A8N_JOBCTL_PID";
+export const JOB_CONTROL_ENV_BIRTH = "A8N_JOBCTL_BIRTH";
 
 const JOB_HOLDER_PS1 = String.raw`$ErrorActionPreference = 'Stop'
 $code = @'
@@ -57,9 +72,11 @@ using System.Text;
 public static class A8NJobHolder {
   const uint CREATE_SUSPENDED = 0x00000004;
   const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
+  const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
   const int JobObjectExtendedLimitInformation = 9;
   const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000;
   const uint INFINITE = 0xFFFFFFFF;
+  static readonly IntPtr JobListAttribute = new IntPtr(0x0002000d); // PROC_THREAD_ATTRIBUTE_JOB_LIST
 
   [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
   static extern IntPtr CreateJobObjectW(IntPtr lpJobAttributes, string lpName);
@@ -69,10 +86,20 @@ public static class A8NJobHolder {
 
   [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
   static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta,
-    bool inherit, uint flags, IntPtr env, string cwd, ref STARTUPINFOW si, out PROCESS_INFORMATION pi);
+    bool inherit, uint flags, IntPtr env, string cwd, ref STARTUPINFOEX si, out PROCESS_INFORMATION pi);
 
   [DllImport("kernel32.dll", SetLastError = true)]
-  static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+  static extern bool IsProcessInJob(IntPtr hProcess, IntPtr hJob, out bool result);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool UpdateProcThreadAttribute(IntPtr list, int flags, IntPtr key, IntPtr value,
+    IntPtr size, IntPtr previous, IntPtr returned);
+
+  [DllImport("kernel32.dll")]
+  static extern void DeleteProcThreadAttributeList(IntPtr list);
 
   [DllImport("kernel32.dll", SetLastError = true)]
   static extern uint ResumeThread(IntPtr hThread);
@@ -86,13 +113,17 @@ public static class A8NJobHolder {
   [DllImport("kernel32.dll", SetLastError = true)]
   static extern bool TerminateProcess(IntPtr hProcess, uint code);
 
-  [StructLayout(LayoutKind.Sequential)]
-  struct STARTUPINFOW {
-    public uint cb;
-    public IntPtr lpReserved, lpDesktop, lpTitle;
-    public uint dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
-    public ushort wShowWindow, cbReserved2;
-    public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool GetProcessTimes(IntPtr hProcess, out long created, out long exited,
+    out long kernel, out long user);
+
+  // Win64 layout: STARTUPINFOW is 104 bytes; the attribute-list pointer
+  // follows it at offset 104 (total 112). x86 layouts differ — the
+  // qualified Windows route is x64 only.
+  [StructLayout(LayoutKind.Explicit, Size = 112)]
+  struct STARTUPINFOEX {
+    [FieldOffset(0)] public uint cb;
+    [FieldOffset(104)] public IntPtr lpAttributeList;
   }
 
   [StructLayout(LayoutKind.Sequential)]
@@ -129,10 +160,18 @@ public static class A8NJobHolder {
   }
 
   public static int Run(string exe, string channelDir) {
+    if (IntPtr.Size != 8) {
+      Console.Out.WriteLine("A8N_ERROR=the owned-instance job holder requires 64-bit Windows");
+      Console.Out.Flush();
+      return 1;
+    }
     IntPtr job = IntPtr.Zero, envPtr = IntPtr.Zero, infoPtr = IntPtr.Zero;
+    IntPtr attrList = IntPtr.Zero, attrValue = IntPtr.Zero;
+    bool attrInit = false;
     PROCESS_INFORMATION pi = new PROCESS_INFORMATION();
+    string jobName = "A8NJob-" + Guid.NewGuid().ToString("N");
     try {
-      job = CreateJobObjectW(IntPtr.Zero, null);
+      job = CreateJobObjectW(IntPtr.Zero, jobName);
       if (job == IntPtr.Zero) throw new Exception("CreateJobObjectW: " + LastError());
 
       var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
@@ -157,8 +196,24 @@ public static class A8NJobHolder {
       envPtr = Marshal.AllocHGlobal(envBytes.Length);
       Marshal.Copy(envBytes, 0, envPtr, envBytes.Length);
 
-      var si = new STARTUPINFOW();
-      si.cb = (uint)Marshal.SizeOf(typeof(STARTUPINFOW));
+      // PROC_THREAD_ATTRIBUTE_JOB_LIST: the child is assigned to the
+      // job BY CreateProcessW — no suspended-unowned window exists even
+      // if this holder dies between creation and assignment.
+      IntPtr attrSize = IntPtr.Zero;
+      InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attrSize);
+      if (attrSize.ToInt64() <= 0) throw new Exception("InitializeProcThreadAttributeList sizing: " + LastError());
+      attrList = Marshal.AllocHGlobal(attrSize);
+      attrValue = Marshal.AllocHGlobal(IntPtr.Size);
+      Marshal.WriteIntPtr(attrValue, job);
+      attrInit = InitializeProcThreadAttributeList(attrList, 1, 0, ref attrSize);
+      if (!attrInit) throw new Exception("InitializeProcThreadAttributeList: " + LastError());
+      if (!UpdateProcThreadAttribute(attrList, 0, JobListAttribute, attrValue,
+            new IntPtr(IntPtr.Size), IntPtr.Zero, IntPtr.Zero))
+        throw new Exception("UpdateProcThreadAttribute(JOB_LIST): " + LastError());
+
+      var si = new STARTUPINFOEX();
+      si.cb = (uint)Marshal.SizeOf(typeof(STARTUPINFOEX));
+      si.lpAttributeList = attrList;
       // -noerr suppresses After Effects' own startup error UI — the
       // Repair Options modal ("faulty plugins, scripts, extensions, or
       // corrupt preferences… Continue / Start Safe Mode / …") that an
@@ -167,19 +222,28 @@ public static class A8NJobHolder {
       // project, so suppressing it loses nothing — the same role
       // -noerr plays in the macOS open --args launch (#744).
       if (!CreateProcessW(exe, "\"" + exe + "\" -noerr", IntPtr.Zero, IntPtr.Zero, false,
-            CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, envPtr, null, ref si, out pi))
+            CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT,
+            envPtr, null, ref si, out pi))
         throw new Exception("CreateProcessW: " + LastError());
 
-      if (!AssignProcessToJobObject(job, pi.hProcess)) {
+      // Birth membership is proven before the first instruction runs.
+      bool member;
+      if (!IsProcessInJob(pi.hProcess, job, out member) || !member) {
         string err = LastError();
         TerminateProcess(pi.hProcess, 1);
-        throw new Exception("AssignProcessToJobObject: " + err);
+        throw new Exception("IsProcessInJob (birth membership): " + err);
       }
+      long created, exited, kernel, user;
+      if (!GetProcessTimes(pi.hProcess, out created, out exited, out kernel, out user))
+        throw new Exception("GetProcessTimes: " + LastError());
+
       ResumeThread(pi.hThread);
       CloseHandle(pi.hThread);
       pi.hThread = IntPtr.Zero;
 
       Console.Out.WriteLine("A8N_PID=" + pi.dwProcessId);
+      Console.Out.WriteLine("A8N_JOB=" + jobName);
+      Console.Out.WriteLine("A8N_BIRTH=" + created);
       Console.Out.Flush();
 
       WaitForSingleObject(pi.hProcess, INFINITE);
@@ -189,6 +253,9 @@ public static class A8NJobHolder {
       Console.Out.Flush();
       return 1;
     } finally {
+      if (attrInit) DeleteProcThreadAttributeList(attrList);
+      if (attrValue != IntPtr.Zero) Marshal.FreeHGlobal(attrValue);
+      if (attrList != IntPtr.Zero) Marshal.FreeHGlobal(attrList);
       if (pi.hThread != IntPtr.Zero) CloseHandle(pi.hThread);
       if (pi.hProcess != IntPtr.Zero) CloseHandle(pi.hProcess);
       if (envPtr != IntPtr.Zero) Marshal.FreeHGlobal(envPtr);
@@ -208,6 +275,177 @@ try {
 `;
 
 /**
+ * One-shot job-control payload: opens the named job, re-verifies that
+ * the reported pid is a live member whose kernel creation time matches
+ * the birth FILETIME the holder printed, then `TerminateJobObject`s —
+ * the whole owned tree dies atomically and a recycled pid can never be
+ * the signal target. Prints `A8N_JOB_OUTCOME=<outcome>`.
+ */
+const JOB_CONTROL_PS1 = String.raw`$ErrorActionPreference = 'Stop'
+$code = @'
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public static class A8NJobControl {
+  const uint JOB_OBJECT_QUERY = 0x0004;
+  const uint JOB_OBJECT_TERMINATE = 0x0008;
+  const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+  const int JobObjectBasicAccountingInformation = 1;
+  const int JobObjectBasicProcessIdListInformation = 3;
+  const uint TERMINATE_CODE = 0x636;
+
+  [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+  static extern IntPtr OpenJobObjectW(uint access, bool inherit, string name);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool QueryInformationJobObject(IntPtr hJob, int cls, IntPtr info, int len, out int returned);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool TerminateJobObject(IntPtr hJob, uint code);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool GetProcessTimes(IntPtr hProcess, out long created, out long exited,
+    out long kernel, out long user);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool CloseHandle(IntPtr h);
+
+  [DllImport("kernel32.dll")]
+  static extern void Sleep(uint ms);
+
+  static string LastError() {
+    return new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message;
+  }
+
+  static int ActiveCount(IntPtr job) {
+    // JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: TotalUserTime(8)+
+    // TotalKernelTime(8)+ThisPeriodTotalUserTime(8)+
+    // ThisPeriodTotalKernelTime(8)+TotalPageFaultCount(4)+
+    // TotalProcesses(4)+ActiveProcesses(4)+TotalTerminatedProcesses(4)
+    IntPtr buf = Marshal.AllocHGlobal(48);
+    try {
+      int returned;
+      if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, buf, 48, out returned))
+        throw new Exception("QueryInformationJobObject(accounting): " + LastError());
+      return Marshal.ReadInt32(buf, 40);
+    } finally { Marshal.FreeHGlobal(buf); }
+  }
+
+  static uint[] MemberPids(IntPtr job) {
+    IntPtr buf = Marshal.AllocHGlobal(4100);
+    try {
+      int returned;
+      if (!QueryInformationJobObject(job, JobObjectBasicProcessIdListInformation, buf, 4100, out returned))
+        throw new Exception("QueryInformationJobObject(pids): " + LastError());
+      int assigned = Marshal.ReadInt32(buf, 0);
+      int count = Marshal.ReadInt32(buf, 4);
+      if (count < 0 || count > assigned || count > 512) return new uint[0];
+      var pids = new uint[count];
+      for (int i = 0; i < count; i++) pids[i] = (uint)Marshal.ReadInt32(buf, 8 + 4 * i);
+      return pids;
+    } finally { Marshal.FreeHGlobal(buf); }
+  }
+
+  static bool MemberIdentityMatches(IntPtr job, uint pid, long birthFileTime) {
+    // Open each member and compare kernel creation time — a recycled
+    // pid inside the job can never satisfy the birth stamp.
+    foreach (uint memberPid in MemberPids(job)) {
+      IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, memberPid);
+      if (h == IntPtr.Zero) continue;
+      try {
+        long created, exited, kernel, user;
+        if (GetProcessTimes(h, out created, out exited, out kernel, out user) &&
+            created == birthFileTime) {
+          return true;
+        }
+      } finally { CloseHandle(h); }
+    }
+    return false;
+  }
+
+  public static int Run(string name, uint pid, string birthFileTime) {
+    IntPtr job = IntPtr.Zero;
+    try {
+      job = OpenJobObjectW(JOB_OBJECT_QUERY | JOB_OBJECT_TERMINATE, false, name);
+      if (job == IntPtr.Zero) {
+        // The job object is gone — its last handle closed, which under
+        // KILL_ON_JOB_CLOSE already reaped every member.
+        Console.Out.WriteLine("A8N_JOB_OUTCOME=already-gone");
+        Console.Out.Flush();
+        return 0;
+      }
+      if (ActiveCount(job) == 0) {
+        Console.Out.WriteLine("A8N_JOB_OUTCOME=already-gone");
+        Console.Out.Flush();
+        return 0;
+      }
+      long birth = 0;
+      bool hasBirth = birthFileTime.Length > 0 && Int64.TryParse(birthFileTime, out birth);
+      // Identity re-verification: the job must still contain a member
+      // born at the reported FILETIME. Without a birth stamp we can only
+      // prove the pid is a member — pid reuse inside a private named
+      // job is still bounded by the GUID name, but we refuse to fire
+      // blind when the stronger proof was available and is absent.
+      if (hasBirth) {
+        if (!MemberIdentityMatches(job, pid, birth)) {
+          Console.Out.WriteLine("A8N_JOB_OUTCOME=identity-lost");
+          Console.Out.Flush();
+          return 0;
+        }
+      } else {
+        bool pidIsMember = false;
+        foreach (uint memberPid in MemberPids(job)) {
+          if (memberPid == pid) { pidIsMember = true; break; }
+        }
+        if (!pidIsMember) {
+          Console.Out.WriteLine("A8N_JOB_OUTCOME=identity-lost");
+          Console.Out.Flush();
+          return 0;
+        }
+      }
+      if (!TerminateJobObject(job, TERMINATE_CODE))
+        throw new Exception("TerminateJobObject: " + LastError());
+      // The kill is atomic; poll the accounting until the census is 0.
+      var deadline = Environment.TickCount + 8000;
+      while (Environment.TickCount < deadline) {
+        if (ActiveCount(job) == 0) {
+          Console.Out.WriteLine("A8N_JOB_OUTCOME=terminated");
+          Console.Out.Flush();
+          return 0;
+        }
+        Sleep(100);
+      }
+      Console.Out.WriteLine("A8N_JOB_OUTCOME=still-running");
+      Console.Out.Flush();
+      return 0;
+    } catch (Exception ex) {
+      Console.Out.WriteLine("A8N_JOB_OUTCOME=error:" + ex.Message);
+      Console.Out.Flush();
+      return 1;
+    } finally {
+      if (job != IntPtr.Zero) CloseHandle(job);
+    }
+  }
+}
+'@
+try {
+  Add-Type -TypeDefinition $code
+  $name = $env:A8N_JOBCTL_NAME
+  $pidNum = [uint32]::Parse($env:A8N_JOBCTL_PID)
+  $birth = $env:A8N_JOBCTL_BIRTH
+  if ([string]::IsNullOrEmpty($birth)) { $birth = '' }
+  exit ([A8NJobControl]::Run($name, $pidNum, $birth))
+} catch {
+  [Console]::Out.WriteLine("A8N_JOB_OUTCOME=error:" + $_.Exception.Message)
+  exit 1
+}
+`;
+
+/**
  * The `-EncodedCommand` payload for `powershell.exe`. UTF-16LE Base64 is
  * the only encoding Windows PowerShell accepts for this flag; the
  * caller passes the executable and channel root through the holder's
@@ -215,4 +453,9 @@ try {
  */
 export function windowsJobHolderEncodedCommand(): string {
   return Buffer.from(JOB_HOLDER_PS1, "utf16le").toString("base64");
+}
+
+/** The `-EncodedCommand` payload for the one-shot job-control helper. */
+export function windowsJobControlEncodedCommand(): string {
+  return Buffer.from(JOB_CONTROL_PS1, "utf16le").toString("base64");
 }

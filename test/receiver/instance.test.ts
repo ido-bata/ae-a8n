@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
 import { canonicalWindowsPath } from "./windows-path.js";
 import type { MacSession } from "../../src/driver/runtime/mac-session.js";
-import type { OwnedJobHolder } from "../../src/driver/receiver/instance.js";
+import type { OwnedJobHolder, OwnedJobReport } from "../../src/driver/receiver/instance.js";
 import {
   launchOwnedReceiverInstance,
   ownedInstanceOpenArgs,
@@ -69,7 +69,9 @@ function winProcess(pid: number, executable: string, identity = WIN_IDENTITY): H
   return { pid, startedAt: 1_700_000_000_000, executable, identity };
 }
 
-function fakeJobHolder(pid: number | Error): {
+function fakeJobHolder(
+  report: number | OwnedJobReport | Error,
+): {
   holder: OwnedJobHolder;
   killed: () => boolean;
 } {
@@ -77,10 +79,12 @@ function fakeJobHolder(pid: number | Error): {
   return {
     killed: () => killed,
     holder: {
-      pid:
-        pid instanceof Error
-          ? Promise.reject(pid)
-          : Promise.resolve(pid),
+      report:
+        report instanceof Error
+          ? Promise.reject(report)
+          : Promise.resolve(
+              typeof report === "number" ? { pid: report } : report,
+            ),
       kill: () => {
         killed = true;
       },
@@ -319,6 +323,124 @@ describe("launchOwnedReceiverInstance win32 Job Object route (#730)", () => {
     ).rejects.toThrow(/never appeared in the process census/);
     expect(killed()).toBe(true);
   });
+
+  it("refuses before spawning when the same install already runs (zero-spawn)", async () => {
+    const { installDir, executable } = fakeWindowsInstall();
+    let spawns = 0;
+    const { holder } = fakeJobHolder(4242);
+    await expect(
+      launchOwnedReceiverInstance({
+        channelDir: "/tmp/channel",
+        installDir,
+        platform: "win32",
+        // The user's own instance of THIS install is already up.
+        processes: () => [winProcess(111, executable)],
+        spawnJobHolder: () => {
+          spawns++;
+          return holder;
+        },
+        sleep: async () => {},
+      }),
+    ).rejects.toThrow(/already running/);
+    // Zero-spawn proof: no holder, no job, no process was created.
+    expect(spawns).toBe(0);
+  });
+
+  it("refuses before spawning on an undecidable same-install candidate", async () => {
+    const { installDir } = fakeWindowsInstall();
+    let spawns = 0;
+    const { holder } = fakeJobHolder(4242);
+    await expect(
+      launchOwnedReceiverInstance({
+        channelDir: "/tmp/channel",
+        installDir,
+        platform: "win32",
+        // Empty ExecutablePath → windowsSameInstall is undecidable;
+        // fail-closed means it still blocks the spawn.
+        processes: () => [winProcess(111, "")],
+        spawnJobHolder: () => {
+          spawns++;
+          return holder;
+        },
+        sleep: async () => {},
+      }),
+    ).rejects.toThrow(/already running/);
+    expect(spawns).toBe(0);
+  });
+
+  it("still launches when only a DIFFERENT install's AE is running", async () => {
+    const { installDir, executable } = fakeWindowsInstall();
+    const { holder } = fakeJobHolder(4242);
+    let procs: HostProcess[] = [
+      winProcess(111, "D:/Other AE/Support Files/AfterFX.exe"),
+    ];
+    const owned = await launchOwnedReceiverInstance({
+      channelDir: "/tmp/channel",
+      installDir,
+      platform: "win32",
+      processes: () => procs,
+      spawnJobHolder: () => {
+        procs = [...procs, winProcess(4242, executable)];
+        return holder;
+      },
+      sleep: async () => {},
+    });
+    expect(owned.pid).toBe(4242);
+  });
+
+  it("binds the birth FILETIME + job name into the owned proof", async () => {
+    const { installDir, executable } = fakeWindowsInstall();
+    // WIN_IDENTITY '1767225600000000' unix-µs ↔ FILETIME
+    // 134116992000000000 (µs*10 + 1601→1970 offset, exact).
+    const birthFileTime = "134116992000000000";
+    const { holder } = fakeJobHolder({
+      pid: 4242,
+      birthFileTime,
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+    });
+    let procs: HostProcess[] = [];
+    const owned = await launchOwnedReceiverInstance({
+      channelDir: "/tmp/channel",
+      installDir,
+      platform: "win32",
+      processes: () => procs,
+      spawnJobHolder: () => {
+        procs = [winProcess(4242, executable)];
+        return holder;
+      },
+      sleep: async () => {},
+    });
+    expect(owned.jobName).toBe("A8NJob-0123456789abcdef0123456789abcdef");
+    expect(owned.jobBirthFileTime).toBe(birthFileTime);
+    expect(owned.identity).toBe(WIN_IDENTITY);
+  });
+
+  it("refuses when the birth FILETIME contradicts the census identity", async () => {
+    const { installDir, executable } = fakeWindowsInstall();
+    const { holder, killed } = fakeJobHolder({
+      pid: 4242,
+      // A FILETIME that converts to a DIFFERENT unix-µs identity (the
+      // floor division needs a ≥10-tick gap) — the pid was recycled
+      // between birth and census.
+      birthFileTime: "134116992000000010",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+    });
+    let procs: HostProcess[] = [];
+    await expect(
+      launchOwnedReceiverInstance({
+        channelDir: "/tmp/channel",
+        installDir,
+        platform: "win32",
+        processes: () => procs,
+        spawnJobHolder: () => {
+          procs = [winProcess(4242, executable)];
+          return holder;
+        },
+        sleep: async () => {},
+      }),
+    ).rejects.toThrow(/birth identity does not match/);
+    expect(killed()).toBe(true);
+  });
 });
 
 describe("terminateOwnedReceiverInstance win32 (#730)", () => {
@@ -381,5 +503,59 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
     });
     expect(signals).toEqual(["SIGKILL"]);
     expect(result.outcome).toBe("killed");
+  });
+
+  it("binds the named Job Object instead of signalling a bare pid", async () => {
+    const signals: NodeJS.Signals[] = [];
+    const requests: { jobName: string; pid: number; birthFileTime?: string }[] = [];
+    const result = await terminateOwnedReceiverInstance(1234, {
+      platform: "win32",
+      processes: () => [winProcess(1234, executable)],
+      signal: (_pid, sig) => {
+        signals.push(sig);
+      },
+      jobCtl: (req) => {
+        requests.push(req);
+        return Promise.resolve("terminated" as const);
+      },
+      expected: {
+        startedAt: 1_700_000_000_000,
+        executable,
+        identity: WIN_IDENTITY,
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        jobBirthFileTime: "134116992000000000",
+      },
+      sleep: async () => {},
+    });
+    // The kill target is the kernel job object — the pid is evidence
+    // for the helper's member check, never a signal destination.
+    expect(signals).toEqual([]);
+    expect(requests).toEqual([
+      {
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        pid: 1234,
+        birthFileTime: "134116992000000000",
+      },
+    ]);
+    expect(result.outcome).toBe("terminated");
+  });
+
+  it("reports still-running when the job helper cannot prove reclaim", async () => {
+    const signals: NodeJS.Signals[] = [];
+    const result = await terminateOwnedReceiverInstance(1234, {
+      platform: "win32",
+      processes: () => [winProcess(1234, executable)],
+      signal: (_pid, sig) => {
+        signals.push(sig);
+      },
+      jobCtl: () => Promise.resolve("identity-lost" as const),
+      expected: {
+        executable,
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      },
+      sleep: async () => {},
+    });
+    expect(signals).toEqual([]);
+    expect(result.outcome).toBe("still-running");
   });
 });

@@ -221,6 +221,14 @@ export type OwnedProcess = {
   readonly startedAt: number;
   readonly identity?: string | undefined;
   readonly executable: string;
+  /**
+   * Windows owned-instance job evidence (#730): the named Job Object the
+   * host was born into and its kernel creation FILETIME. When present,
+   * reclaim binds the job object itself — an atomic tree kill that a
+   * recycled pid can never satisfy — instead of signalling the bare pid.
+   */
+  readonly jobName?: string | undefined;
+  readonly jobBirthFileTime?: string | undefined;
 };
 
 /**

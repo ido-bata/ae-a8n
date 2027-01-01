@@ -1518,6 +1518,135 @@ describe("InAeReceiverTransport ownedInstance", () => {
     expect(transport.ownership().kind).toBe("attached");
   });
 
+  it("refuses the spawn when the watchdog cannot arm (#730 audit)", async () => {
+    const dir = channelDir();
+    let spawns = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => {
+        spawns++;
+        return Promise.resolve(ownedProcess);
+      },
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+      startWatchdog: () => ({ pid: undefined }),
+    });
+    // A watchdog that reported no helper pid leaves the instance
+    // reclaimable only by this session — an unguarded spawn is refused
+    // before spawnInstance is ever called (zero-spawn).
+    await expect(transport.launch()).rejects.toThrow(/watchdog/);
+    expect(spawns).toBe(0);
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("retains owned evidence and refuses re-entry when launch-time reclaim is unproven", async () => {
+    const dir = channelDir();
+    let outcome: "still-running" | "terminated" = "still-running";
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      heartbeatWaitMs: 60,
+      sleep: async () => {},
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome });
+      },
+      startWatchdog: () => ({ pid: 1 }),
+    });
+    // No receiver heartbeats → launch fails; the terminate reports
+    // still-running so the owned reference must NOT be dropped.
+    await expect(transport.launch()).rejects.toThrow(/heartbeat/);
+    expect(terminated).toEqual([424242]);
+    expect(transport.ownedProcess()?.pid).toBe(424242);
+    // Re-entry is refused on both paths until the evidence is resolved.
+    await expect(transport.launch()).rejects.toThrow(/refused re-entry/);
+    await expect(transport.invoke("x.js")).rejects.toThrow(/refused re-entry/);
+    // close() retries the reclaim; a proven outcome clears the evidence.
+    outcome = "terminated";
+    await transport.close();
+    expect(terminated).toEqual([424242, 424242]);
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("close() refuses success when the owned terminate stays unproven", async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+      startWatchdog: () => ({ pid: 1 }),
+    });
+    await transport.launch();
+    // The OS refused the reclaim: close() must not report success, and
+    // the ownership evidence stays visible for the caller/watchdog.
+    await expect(transport.close()).rejects.toThrow(/not provably reclaimed/);
+    expect(transport.ownedProcess()?.pid).toBe(424242);
+  });
+
+  it("carries job-object evidence into owned.json and the terminate proof (#730)", async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => {
+      receiver.beat("26.5", { arch: "x86_64" });
+      receiver.pump();
+    }, 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const jobOwned = {
+      ...ownedProcess,
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    };
+    const termExpected: Record<string, unknown>[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      processes: () => [],
+      spawnInstance: () => Promise.resolve(jobOwned),
+      terminateInstance: (_pid, options) => {
+        termExpected.push({ ...(options?.expected ?? {}) });
+        return Promise.resolve({
+          pid: jobOwned.pid,
+          outcome: "terminated" as const,
+        });
+      },
+      startWatchdog: () => ({ pid: 1 }),
+      pluginArtifact: manifestPath,
+    });
+    await transport.launch();
+    const proof = JSON.parse(
+      readFileSync(join(dir, "owned.json"), "utf-8"),
+    ) as Record<string, unknown>;
+    expect(proof).toMatchObject({
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    });
+    await transport.close();
+    // The reclaim binds the job object — never the bare pid.
+    expect(termExpected[0]).toMatchObject({
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    });
+  });
+
   it("arms the orphan watchdog on the real spawn path contract (#744)", async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);

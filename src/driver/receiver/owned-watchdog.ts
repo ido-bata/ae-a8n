@@ -40,7 +40,7 @@
  * of exporting the library.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +50,12 @@ import {
   windowsProcesses,
   type HostProcess,
 } from "../hosts/host-processes.js";
+import {
+  JOB_CONTROL_ENV_BIRTH,
+  JOB_CONTROL_ENV_NAME,
+  JOB_CONTROL_ENV_PID,
+  windowsJobControlEncodedCommand,
+} from "./job-holder.js";
 import { readReceiverChannelMeta, readReceiverHeartbeat } from "./channel.js";
 
 // The win32 census is a synchronous PowerShell spawn (~1-2s), so a
@@ -104,6 +110,14 @@ export type OwnedProcessProof = {
    * satisfy it — ahead of the startedAt tolerance.
    */
   readonly identity?: string;
+  /**
+   * Windows job-object evidence (#730): the named Job Object the owned
+   * process was born into and its kernel creation FILETIME. When both
+   * are recorded, reclaim binds the job — an atomic tree kill verified
+   * against the birth stamp — instead of signalling a bare pid.
+   */
+  readonly jobName?: string;
+  readonly jobBirthFileTime?: string;
 };
 
 /** `owned.json` — the transport's census-attributed spawn record. */
@@ -156,6 +170,10 @@ export function recordOwnedReceiverProcess(
     startedAt: owned.startedAt,
     executable: owned.executable,
     ...(owned.identity === undefined ? {} : { identity: owned.identity }),
+    ...(owned.jobName === undefined ? {} : { jobName: owned.jobName }),
+    ...(owned.jobBirthFileTime === undefined
+      ? {}
+      : { jobBirthFileTime: owned.jobBirthFileTime }),
   });
 }
 
@@ -180,6 +198,12 @@ function readOwnedProofFile(channelDir: string): OwnedProcessProof | null {
     executable: raw.executable,
     ...(typeof raw.identity === "string" && /^\d{10,20}$/.test(raw.identity)
       ? { identity: raw.identity }
+      : {}),
+    ...(typeof raw.jobName === "string" && /^A8NJob-[0-9a-f]{32}$/.test(raw.jobName)
+      ? { jobName: raw.jobName }
+      : {}),
+    ...(typeof raw.jobBirthFileTime === "string" && /^\d{10,20}$/.test(raw.jobBirthFileTime)
+      ? { jobBirthFileTime: raw.jobBirthFileTime }
       : {}),
   };
 }
@@ -312,9 +336,54 @@ export type WatchdogTermination =
   | "still-running";
 
 /**
- * SIGTERM → bounded grace → SIGKILL, re-verifying the FULL identity
- * (pid + start time + executable) before every signal. A pid that was
- * recycled mid-grace is never signalled.
+ * Synchronous job-control for the watchdog reclaim path (#730): the
+ * watchdog loop is single-threaded (`sleepSync`), so the helper is a
+ * `spawnSync` one-shot — open the named job, re-verify a member's birth
+ * FILETIME, `TerminateJobObject`. The outcome line maps onto the same
+ * vocabulary as the signal path; anything unproven stays "still-running"
+ * so the caller never claims a reclaim it cannot show.
+ */
+function terminateProvenOwnedJobSync(
+  proof: OwnedProcessProof,
+): WatchdogTermination {
+  const result = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-EncodedCommand",
+      windowsJobControlEncodedCommand(),
+    ],
+    {
+      env: {
+        ...process.env,
+        [JOB_CONTROL_ENV_NAME]: proof.jobName ?? "",
+        [JOB_CONTROL_ENV_PID]: String(proof.pid),
+        [JOB_CONTROL_ENV_BIRTH]: proof.jobBirthFileTime ?? "",
+      },
+      encoding: "utf8",
+      timeout: 30_000,
+      windowsHide: true,
+    },
+  );
+  const match = /A8N_JOB_OUTCOME=([^\r\n]+)/.exec(result.stdout ?? "");
+  const value = match?.[1];
+  if (value === "already-gone") return "already-gone";
+  if (value === "terminated") return "terminated";
+  if (value === "still-running") return "still-running";
+  if (value === "identity-lost") return "identity-lost";
+  // Helper crash, timeout, or an unrecognized outcome: the owned tree
+  // was NOT provably reclaimed.
+  return "still-running";
+}
+
+/**
+ * Reclaim the proven owned process. With Windows job evidence the kill
+ * binds the named Job Object — the helper re-verifies a member's birth
+ * FILETIME, so a recycled pid can never be signalled because the signal
+ * never names a pid at all. Otherwise SIGTERM → bounded grace → SIGKILL,
+ * re-verifying the FULL identity (pid + start time + executable) before
+ * every signal; a pid recycled mid-grace is never signalled.
  */
 export function terminateProvenOwned(
   proof: OwnedProcessProof,
@@ -323,8 +392,19 @@ export function terminateProvenOwned(
     readonly signal?: (pid: number, signal: NodeJS.Signals) => void;
     readonly sleepSync?: (ms: number) => void;
     readonly now?: () => number;
+    readonly platform?: NodeJS.Platform;
+    /** Test seam for the Windows job-control helper. */
+    readonly jobCtlSync?: (proof: OwnedProcessProof) => WatchdogTermination;
   } = {},
 ): WatchdogTermination {
+  const platform = options.platform ?? process.platform;
+  // Job-object reclaim (#730): with job evidence the kill target is the
+  // named kernel object, verified against the birth FILETIME inside the
+  // helper — a recycled pid can never be signalled because the signal
+  // never names a pid at all.
+  if (platform === "win32" && proof.jobName !== undefined) {
+    return (options.jobCtlSync ?? terminateProvenOwnedJobSync)(proof);
+  }
   const processes = options.processes ?? hostProcesses;
   const signal = options.signal ?? ((p: number, s: NodeJS.Signals) => process.kill(p, s));
   const nap = options.sleepSync ?? sleepSync;

@@ -155,6 +155,27 @@ describe("recordOwnedReceiverProcess + resolveProvenOwned", () => {
     ).toEqual({ status: "gone" });
   });
 
+  it("round-trips job-object evidence through owned.json (#730)", () => {
+    const dir = channelDir();
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "C:\\AE\\Support Files\\AfterFX.exe",
+      identity: "1767225600000000",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    };
+    recordOwnedReceiverProcess(dir, proof);
+    const proven = resolveProvenOwned(dir, [
+      { ...proc(4242, 10_500, proof.executable), identity: "1767225600000000" },
+    ]);
+    expect(proven.status).toBe("live");
+    if (proven.status === "live") {
+      expect(proven.proof.jobName).toBe(proof.jobName);
+      expect(proven.proof.jobBirthFileTime).toBe(proof.jobBirthFileTime);
+    }
+  });
+
   it("falls back to the heartbeat pid proof when owned.json is absent", () => {
     const dir = channelDir();
     writeHeartbeat(dir, 5555);
@@ -232,6 +253,53 @@ describe("terminateProvenOwned", () => {
       },
     );
     expect(outcome).toBe("already-gone");
+    expect(signals).toEqual([]);
+  });
+
+  it("binds the named Job Object on win32 — the pid is never signalled (#730)", () => {
+    const signals: [number, string][] = [];
+    const jobCalls: OwnedProcessProof[] = [];
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "C:\\AE\\Support Files\\AfterFX.exe",
+      identity: "1767225600000000",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    };
+    const outcome = terminateProvenOwned(proof, {
+      platform: "win32",
+      // Even a live census entry must not be signalled: with job
+      // evidence the kill target is the kernel object.
+      processes: () => [proc(4242, 10_000, proof.executable)],
+      signal: (pid, sig) => signals.push([pid, sig]),
+      jobCtlSync: (p) => {
+        jobCalls.push(p);
+        return "terminated";
+      },
+    });
+    expect(outcome).toBe("terminated");
+    expect(signals).toEqual([]);
+    expect(jobCalls).toEqual([proof]);
+  });
+
+  it("reports identity-lost without ever falling back to a bare-pid signal", () => {
+    const signals: [number, string][] = [];
+    const outcome = terminateProvenOwned(
+      {
+        pid: 4242,
+        startedAt: 10_000,
+        executable: "C:\\AE\\Support Files\\AfterFX.exe",
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      },
+      {
+        platform: "win32",
+        processes: () => [proc(4242, 10_000)],
+        signal: (pid, sig) => signals.push([pid, sig]),
+        jobCtlSync: () => "identity-lost",
+      },
+    );
+    expect(outcome).toBe("identity-lost");
     expect(signals).toEqual([]);
   });
 });
