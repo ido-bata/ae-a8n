@@ -131,6 +131,11 @@ export type ReceiverClosureVerdict =
   | { readonly kind: "in-flight"; readonly id: string }
   | { readonly kind: "quarantined"; readonly id: string; readonly reason: string }
   | {
+      readonly kind: "reclaim-failed";
+      readonly pid: number | null;
+      readonly reason: string;
+    }
+  | {
       readonly kind: "unresolved";
       readonly entries: readonly Pick<
         ReceiverLedgerEntry,
@@ -261,6 +266,14 @@ export class InAeReceiverTransport implements HostTransport {
   #channelRoot: string | null = null;
   #inFlight: { readonly id: string; readonly dropAt: number; readonly resultPath: string } | null = null;
   /**
+   * Set when stopping the owned instance could not be confirmed
+   * (#766): the process may still be running, so #ownedProcess is
+   * retained as live evidence, the closure verdict reports
+   * reclaim-failed, and the next owned launch refuses until the
+   * census proves the pid gone or a terminate succeeds.
+   */
+  #ownedReclaimFailed: string | null = null;
+  /**
    * Set when an in-flight job outlived its recovery grace without a
    * terminal record (#730/#740). While set, `invoke` refuses: a script
    * that may still be running inside AE must never overlap the next
@@ -383,6 +396,23 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
+    if (this.#ownedProcess !== null && this.#ownedReclaimFailed !== null) {
+      // #766: a previous reclaim could not be confirmed — the owned
+      // After Effects may still be running. Prove it gone (or stop it
+      // now) before spawning another dedicated instance; otherwise the
+      // failure evidence would be silently dropped here.
+      const failure = await this.#reclaimOwned(this.#ownedProcess);
+      if (failure !== null) {
+        throw new HostUnavailableError(
+          `the previously owned After Effects instance (pid ` +
+            `${this.#ownedProcess.pid}) could not be reclaimed: ${failure}. ` +
+            "Refusing to launch while it may still be running — verify the " +
+            "process census and retry",
+        );
+      }
+      this.#ownedProcess = null;
+      this.#ownedReclaimFailed = null;
+    }
     let channelDir = this.#channelDir;
     if (this.#ownedInstance) {
       if (channelDir !== undefined && resolvePath(channelDir) === resolvePath(defaultReceiverChannelDir())) {
@@ -436,8 +466,15 @@ export class InAeReceiverTransport implements HostTransport {
                 ? { deadlineMs: this.#ownedWatchdog.deadlineMs }
                 : {}),
             });
-          } catch {
-            this.#watchdog = null;
+          } catch (error) {
+            // #766: arming is a precondition, not best-effort — `open -n`
+            // starts AE outside this process's children, so a spawn with
+            // no reclaimer behind it can leak an After Effects process
+            // the moment the caller dies. Refuse the launch instead.
+            throw new HostUnavailableError(
+              `could not arm the owned-instance watchdog: ${errorMessage(error)}; ` +
+                "refusing to spawn an After Effects instance no reclaimer watches",
+            );
           }
         }
         const spawnOptions = {
@@ -536,21 +573,43 @@ export class InAeReceiverTransport implements HostTransport {
     } catch (error) {
       this.#teardownChannel();
       if (this.#ownedProcess !== null) {
-        try {
-          await this.#terminateInstance(this.#ownedProcess.pid, {
-            processes: this.#processes ?? (() => psProcesses()),
-            expected: {
-              startedAt: this.#ownedProcess.startedAt,
-              executable: this.#ownedProcess.executable,
-            },
-          });
-        } catch {
-          // Best effort: the spawn already failed; a lingering process is
-          // reported by the caller's process census, not silently leaked.
+        // #766: the spawn already failed, but a lingering process is
+        // only "handled" once termination is confirmed — an
+        // unconfirmed outcome keeps #ownedProcess as evidence and is
+        // retried/refused by the next launch.
+        const owned = this.#ownedProcess;
+        const failure = await this.#reclaimOwned(owned);
+        if (failure === null) {
+          this.#ownedProcess = null;
+        } else {
+          this.#ownedReclaimFailed = failure;
         }
-        this.#ownedProcess = null;
       }
       throw error;
+    }
+  }
+
+  /**
+   * Identity-bound terminate of the owned instance (#766). Returns
+   * null when the census proves the process gone ("already-gone",
+   * "terminated", "killed"); otherwise a reason string — "still-
+   * running" is an outcome, not an error to swallow, and a thrown
+   * terminate is equally unconfirmed.
+   */
+  async #reclaimOwned(owned: OwnedProcess): Promise<string | null> {
+    try {
+      const result = await this.#terminateInstance(owned.pid, {
+        processes: this.#processes ?? (() => psProcesses()),
+        expected: {
+          startedAt: owned.startedAt,
+          executable: owned.executable,
+        },
+      });
+      return result.outcome === "still-running"
+        ? `pid ${owned.pid} is still running after SIGTERM and SIGKILL`
+        : null;
+    } catch (error) {
+      return `terminate failed: ${errorMessage(error)}`;
     }
   }
 
@@ -943,19 +1002,16 @@ export class InAeReceiverTransport implements HostTransport {
   async #stopOwnedForQuarantine(): Promise<void> {
     const owned = this.#ownedProcess;
     if (owned === null) return;
-    this.#ownedProcess = null;
-    try {
-      await this.#terminateInstance(owned.pid, {
-        processes: this.#processes ?? (() => psProcesses()),
-        expected: {
-          startedAt: owned.startedAt,
-          executable: owned.executable,
-        },
-      });
-    } catch {
-      // Best effort, same contract as disconnect(): a process the OS
-      // refuses to stop is visible in the caller's census, and the
-      // ledger entry stays bound to it either way.
+    // #766: clear the in-memory owner ONLY on confirmed reclamation.
+    // A "still-running" outcome or a thrown terminate keeps
+    // #ownedProcess as evidence and surfaces through closureVerdict()
+    // as reclaim-failed instead of being swallowed here.
+    const failure = await this.#reclaimOwned(owned);
+    if (failure === null) {
+      this.#ownedProcess = null;
+      this.#ownedReclaimFailed = null;
+    } else {
+      this.#ownedReclaimFailed = failure;
     }
   }
 
@@ -1354,6 +1410,16 @@ export class InAeReceiverTransport implements HostTransport {
       // that has simply not been pumped yet.
       this.#settleLedgerOnce();
     }
+    if (this.#ownedReclaimFailed !== null) {
+      // #766: the owned instance's reclamation was never confirmed —
+      // a possibly-live After Effects outranks every other verdict,
+      // including an unresolved quarantine inside it.
+      return {
+        kind: "reclaim-failed",
+        pid: this.#ownedProcess?.pid ?? null,
+        reason: this.#ownedReclaimFailed,
+      };
+    }
     if (this.#quarantined !== null) {
       return {
         kind: "quarantined",
@@ -1519,23 +1585,23 @@ export class InAeReceiverTransport implements HostTransport {
       await this.#sleep(100);
     }
     const owned = this.#ownedProcess;
-    this.#ownedProcess = null;
     this.#watchdog = null;
     if (owned !== null) {
       // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
       // SIGKILL. A graceful `app.quit` already sent by the driver leaves
       // this an "already-gone" no-op; a quit that never landed or a
       // wedged instance is terminated here so close never leaks an
-      // After Effects process. The outcome is evidence, not an error —
-      // "still-running" means the OS refused, which the caller's
-      // process census will show.
-      await this.#terminateInstance(owned.pid, {
-        processes: this.#processes ?? (() => psProcesses()),
-        expected: {
-          startedAt: owned.startedAt,
-          executable: owned.executable,
-        },
-      });
+      // After Effects process. #766: the outcome is evidence, not an
+      // error to swallow — "still-running" keeps #ownedProcess and is
+      // reported by closureVerdict() as reclaim-failed, and the next
+      // launch refuses until the census proves the pid gone.
+      const failure = await this.#reclaimOwned(owned);
+      if (failure === null) {
+        this.#ownedProcess = null;
+        this.#ownedReclaimFailed = null;
+      } else {
+        this.#ownedReclaimFailed = failure;
+      }
     }
   }
 }
