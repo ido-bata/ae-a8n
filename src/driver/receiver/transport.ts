@@ -14,8 +14,9 @@
  * Attached delivery is implemented on macOS and Windows (#761);
  * `available()` is false elsewhere and `launch()` refuses with a
  * typed error rather than falling back to another transport. The
- * owned-instance route (`ownedInstance`) remains macOS-only — on
- * Windows `launch()` refuses it up front.
+ * owned-instance route (`ownedInstance`) runs on macOS (`open -n`)
+ * and Windows (kill-on-close Job Object, #730); elsewhere `launch()`
+ * refuses it up front.
  *
  * Delivery proof lives in the plug-in's per-request state record
  * (`outbox/<id>.state.json`): `claimed` means the script reached the
@@ -185,7 +186,7 @@ export type InAeReceiverTransportOptions = {
    * as `ownedProcess`; `close()` terminates it. Requires a private
    * `channelDir` — the default shared root is refused, because two live
    * plug-ins on one channel is exactly the contention this option
-   * exists to avoid. macOS-only in this release.
+   * exists to avoid. macOS (`open -n`) and Windows (Job Object) only.
    */
   readonly ownedInstance?: boolean;
   /** After Effects install override forwarded to the instance launcher. */
@@ -524,12 +525,16 @@ export class InAeReceiverTransport implements HostTransport {
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
     }
-    if (this.#ownedInstance && this.#platform !== "darwin") {
-      // The owned route is `open -n` + census attribution, implemented
-      // for macOS only (#730/#721 own the Windows Job Object scope).
-      // Refuse before preparing a channel the owned path cannot use.
+    if (
+      this.#ownedInstance &&
+      this.#platform !== "darwin" &&
+      this.#platform !== "win32"
+    ) {
+      // The owned route is `open -n` + census attribution on macOS and
+      // a kill-on-close Job Object on Windows (#730). Refuse before
+      // preparing a channel the owned path cannot use.
       throw new HostUnavailableError(
-        `owned receiver instances are macOS-only in this release ` +
+        `owned receiver instances are implemented on macOS and Windows ` +
           `(platform ${this.#platform}); the attached route is unaffected`,
       );
     }
@@ -541,6 +546,9 @@ export class InAeReceiverTransport implements HostTransport {
           "(the A8NReceiver.artifact.json manifest the installer records); " +
           "there is no fallback transport",
       );
+    }
+    if (this.#platform === "win32" && this.#ownedInstance && this.#ownedWatchdog === false) {
+      throw new HostUnavailableError("Windows owned receiver instances require the watchdog");
     }
     if (this.#ownedProcess !== null && this.#ownedReclaimFailed !== null) {
       // #766: a previous reclaim could not be confirmed — the owned
@@ -691,6 +699,9 @@ export class InAeReceiverTransport implements HostTransport {
             ? {}
             : { session: this.#guiSession() }),
           ...(this.#processes === undefined ? {} : { processes: this.#processes }),
+          ...(this.#platform === "win32" && this.#watchdog?.pid !== undefined
+            ? { watchdogPid: this.#watchdog.pid }
+            : {}),
         };
         this.#ownedProcess = await this.#spawnInstance(spawnOptions);
         // #748: publish the attributed identity into the private
@@ -705,6 +716,15 @@ export class InAeReceiverTransport implements HostTransport {
             pid: this.#ownedProcess.pid,
             startedAt: this.#ownedProcess.startedAt,
             executable: this.#ownedProcess.executable,
+            ...(this.#ownedProcess.identity === undefined
+              ? {}
+              : { identity: this.#ownedProcess.identity }),
+            ...(this.#ownedProcess.jobName === undefined
+              ? {}
+              : { jobName: this.#ownedProcess.jobName }),
+            ...(this.#ownedProcess.jobBirthFileTime === undefined
+              ? {}
+              : { jobBirthFileTime: this.#ownedProcess.jobBirthFileTime }),
           });
         } catch (error) {
           throw new HostUnavailableError(
@@ -714,10 +734,15 @@ export class InAeReceiverTransport implements HostTransport {
         }
         // #746: bind the channel to the spawned process BEFORE the
         // heartbeat wait — until this write lands, channel.json names
-        // no target and the plug-in contract is inert.
+        // no target and the plug-in contract is inert. The kernel
+        // identity rides along on Windows so the plug-in's exact-match
+        // check (#761/#730) has something to compare.
         bindReceiverChannelTarget(this.#requirePrepared(), {
           pid: this.#ownedProcess.pid,
           startedAt: this.#ownedProcess.startedAt,
+          ...(this.#ownedProcess.identity === undefined
+            ? {}
+            : { identity: this.#ownedProcess.identity }),
         });
       } else {
         // #746: the attached route binds the channel to the ONE After
@@ -843,21 +868,40 @@ export class InAeReceiverTransport implements HostTransport {
     }
   }
 
+  /** The full identity proof a terminate call re-verifies before signalling. */
+  #ownedExpected(owned: OwnedProcess): {
+    startedAt: number;
+    executable: string;
+    identity?: string;
+    jobName?: string;
+    jobBirthFileTime?: string;
+  } {
+    return {
+      startedAt: owned.startedAt,
+      executable: owned.executable,
+      ...(owned.identity === undefined ? {} : { identity: owned.identity }),
+      ...(owned.jobName === undefined ? {} : { jobName: owned.jobName }),
+      ...(owned.jobBirthFileTime === undefined
+        ? {}
+        : { jobBirthFileTime: owned.jobBirthFileTime }),
+    };
+  }
+
   /**
    * Identity-bound terminate of the owned instance (#766). Returns
    * null when the census proves the process gone ("already-gone",
    * "terminated", "killed"); otherwise a reason string — "still-
    * running" is an outcome, not an error to swallow, and a thrown
-   * terminate is equally unconfirmed.
+   * terminate is equally unconfirmed. The expected payload carries the
+   * full #730 proof (job name + birth FILETIME on Windows) so the
+   * job-object reclaim path can bind the kill to the recorded
+   * generation, never a recycled pid.
    */
   async #reclaimOwned(owned: OwnedProcess): Promise<string | null> {
     try {
       const result = await this.#terminateInstance(owned.pid, {
-        processes: this.#processes ?? (() => psProcesses()),
-        expected: {
-          startedAt: owned.startedAt,
-          executable: owned.executable,
-        },
+        processes: () => this.#census(),
+        expected: this.#ownedExpected(owned),
       });
       return result.outcome === "still-running"
         ? `pid ${owned.pid} is still running after SIGTERM and SIGKILL`
@@ -1785,6 +1829,18 @@ export class InAeReceiverTransport implements HostTransport {
 
   /* -------------------------------------------------------- HostTransport */
 
+  /**
+   * The ownership contract this transport was configured for, known
+   * before launch: "owned" when `ownedInstance` will spawn a dedicated
+   * After Effects, "attached" when it binds to an already-running one.
+   * Route admission reads this to pick the qualified route — it cannot
+   * be inferred from `ownership()`, which only reports the spawned
+   * process after launch (ae-test #207).
+   */
+  ownershipMode(): "attached" | "owned" {
+    return this.#ownedInstance ? "owned" : "attached";
+  }
+
   ownership(): HostOwnership {
     if (this.#ownedProcess !== null) {
       return {
@@ -1888,43 +1944,49 @@ export class InAeReceiverTransport implements HostTransport {
     this.#inFlight = null;
     this.#awaitingTerminal = [];
     this.#quarantined = null;
-    if (prepared === null) return;
-    try {
-      revokeReceiverChannel(prepared);
-    } catch {
-      // Revocation is best-effort here: a missing channel.json already
-      // means the plug-in claims nothing, and the CAS inside
-      // revokeReceiverChannel means a newer owner's channel is never
-      // clobbered by this stale close.
-    }
-    releaseReceiverLease(prepared);
-    // Wait for the heartbeat to go stale so a caller that proceeds
-    // immediately does not race a plug-in that has not polled yet.
-    const deadline = this.#now() + this.#revokeGraceMs;
-    let lastTick = -1;
-    let stablePolls = 0;
-    while (this.#now() < deadline) {
-      const beat = readReceiverHeartbeat(root ?? prepared.root);
-      const tick =
-        beat !== null && heartbeatMatches(beat, prepared) ? beat.lastTick : -1;
-      if (tick === lastTick) {
-        stablePolls++;
-        if (stablePolls >= 3) break;
-      } else {
-        stablePolls = 0;
-        lastTick = tick;
+    if (prepared !== null) {
+      try {
+        revokeReceiverChannel(prepared);
+      } catch {
+        // Revocation is best-effort here: a missing channel.json already
+        // means the plug-in claims nothing, and the CAS inside
+        // revokeReceiverChannel means a newer owner's channel is never
+        // clobbered by this stale close.
       }
-      await this.#sleep(100);
+      releaseReceiverLease(prepared);
+      // Wait for the heartbeat to go stale so a caller that proceeds
+      // immediately does not race a plug-in that has not polled yet.
+      const deadline = this.#now() + this.#revokeGraceMs;
+      let lastTick = -1;
+      let stablePolls = 0;
+      while (this.#now() < deadline) {
+        const beat = readReceiverHeartbeat(root ?? prepared.root);
+        const tick =
+          beat !== null && heartbeatMatches(beat, prepared) ? beat.lastTick : -1;
+        if (tick === lastTick) {
+          stablePolls++;
+          if (stablePolls >= 3) break;
+        } else {
+          stablePolls = 0;
+          lastTick = tick;
+        }
+        await this.#sleep(100);
+      }
     }
+    // The owned reclaim runs even when #prepared is already gone — the
+    // retained-evidence path after a failed launch (#730 audit) is
+    // exactly the case where the channel was torn down but the owned
+    // process may still be alive.
     const owned = this.#ownedProcess;
     this.#watchdog = null;
     if (owned !== null) {
       // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
-      // SIGKILL. A graceful `app.quit` already sent by the driver leaves
-      // this an "already-gone" no-op; a quit that never landed or a
-      // wedged instance is terminated here so close never leaks an
-      // After Effects process. #766: the outcome is evidence, not an
-      // error to swallow — "still-running" keeps #ownedProcess and is
+      // SIGKILL — or, with job evidence, an atomic TerminateJobObject.
+      // A graceful `app.quit` already sent by the driver leaves this an
+      // "already-gone" no-op; a quit that never landed or a wedged
+      // instance is terminated here so close never leaks an After
+      // Effects process. #766: the outcome is evidence, not an error
+      // to swallow — "still-running" keeps #ownedProcess and is
       // reported by closureVerdict() as reclaim-failed, and the next
       // launch refuses until the census proves the pid gone.
       const failure = await this.#reclaimOwned(owned);

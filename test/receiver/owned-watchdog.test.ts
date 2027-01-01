@@ -6,10 +6,10 @@
  * exercised on the real host.
  */
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type { ChildProcess } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ChildProcess } from "node:child_process";
 
 import {
   recordOwnedReceiverProcess,
@@ -62,6 +62,21 @@ function writeHeartbeat(root: string, pid: number): void {
 }
 
 describe("startOwnedInstanceWatchdog", () => {
+  it("arms on Windows and confirms readiness through the channel record (#730/#766)", async () => {
+    const dir = channelDir();
+    const watchdog = startOwnedInstanceWatchdog({
+      ...base,
+      channelDir: dir,
+      platform: "win32",
+      readyTimeoutMs: 30,
+      spawnWatchdog: () => ({ pid: 123 }) as ChildProcess,
+    });
+    expect(watchdog.pid).toBe(123);
+    expect(Number.isFinite(watchdog.armedAtMonoMs)).toBe(true);
+    // No readiness record lands → the arm stays unconfirmed.
+    await expect(watchdog.ready).resolves.toBe(false);
+  });
+
   it("does nothing off macOS", () => {
     let spawned = 0;
     const result = startOwnedInstanceWatchdog({
@@ -210,6 +225,27 @@ describe("recordOwnedReceiverProcess + resolveProvenOwned", () => {
     ).toEqual({ status: "gone" });
   });
 
+  it("round-trips job-object evidence through owned.json (#730)", () => {
+    const dir = channelDir();
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "C:\\AE\\Support Files\\AfterFX.exe",
+      identity: "1767225600000000",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    };
+    recordOwnedReceiverProcess(dir, proof);
+    const proven = resolveProvenOwned(dir, [
+      { ...proc(4242, 10_500, proof.executable), identity: "1767225600000000" },
+    ]);
+    expect(proven.status).toBe("live");
+    if (proven.status === "live") {
+      expect(proven.proof.jobName).toBe(proof.jobName);
+      expect(proven.proof.jobBirthFileTime).toBe(proof.jobBirthFileTime);
+    }
+  });
+
   it("falls back to the heartbeat pid proof when owned.json is absent", () => {
     const dir = channelDir();
     writeHeartbeat(dir, 5555);
@@ -240,6 +276,7 @@ describe("terminateProvenOwned", () => {
       executable: AE_EXE,
     };
     const outcome = terminateProvenOwned(proof, {
+      platform: "darwin",
       processes: () => (alive ? [proc(4242, 10_000)] : []),
       signal: (pid, sig) => {
         signals.push([pid, sig]);
@@ -263,6 +300,7 @@ describe("terminateProvenOwned", () => {
     };
     let tick = 0;
     const outcome = terminateProvenOwned(proof, {
+      platform: "darwin",
       processes: () => census,
       signal: (pid, sig) => {
         signals.push([pid, sig]);
@@ -283,11 +321,123 @@ describe("terminateProvenOwned", () => {
     const outcome = terminateProvenOwned(
       { pid: 4242, startedAt: 10_000, executable: AE_EXE },
       {
+        platform: "darwin",
         processes: () => [proc(4242, 55_000)],
         signal: (pid, sig) => signals.push([pid, sig]),
       },
     );
     expect(outcome).toBe("already-gone");
     expect(signals).toEqual([]);
+  });
+
+  it("binds the named Job Object on win32 — the pid is never signalled (#730)", () => {
+    const signals: [number, string][] = [];
+    const jobCalls: OwnedProcessProof[] = [];
+    const proof: OwnedProcessProof = {
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "C:\\AE\\Support Files\\AfterFX.exe",
+      identity: "1767225600000000",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    };
+    const outcome = terminateProvenOwned(proof, {
+      platform: "win32",
+      // Even a live census entry must not be signalled: with job
+      // evidence the kill target is the kernel object.
+      processes: () => [],
+      signal: (pid, sig) => signals.push([pid, sig]),
+      jobCtlSync: (p) => {
+        jobCalls.push(p);
+        return "terminated";
+      },
+    });
+    expect(outcome).toBe("terminated");
+    expect(signals).toEqual([]);
+    expect(jobCalls).toEqual([proof]);
+  });
+
+  it("accepts already-gone only after an empty fresh census", () => {
+    const outcome = terminateProvenOwned({
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "C:\\AE\\Support Files\\AfterFX.exe",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    }, {
+      platform: "win32",
+      processes: () => [],
+      jobCtlSync: () => "already-gone",
+    });
+    expect(outcome).toBe("already-gone");
+  });
+
+  it("refuses successful job control without an expected executable", () => {
+    const outcome = terminateProvenOwned({
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    }, {
+      platform: "win32",
+      processes: () => [],
+      jobCtlSync: () => "terminated",
+    });
+    expect(outcome).toBe("still-running");
+  });
+
+  it.each([
+    ["terminated", "same-install residual"],
+    ["terminated", "unknown image"],
+    ["terminated", "census failure"],
+    ["already-gone", "same-install residual"],
+    ["already-gone", "unknown image"],
+    ["already-gone", "census failure"],
+  ] as const)(
+    "does not claim Windows watchdog %s with %s",
+    (jobOutcome, scenario) => {
+      const signals: [number, string][] = [];
+      const proof: OwnedProcessProof = {
+        pid: 4242,
+        startedAt: 10_000,
+        executable: "C:\\AE\\Support Files\\AfterFX.exe",
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        jobBirthFileTime: "134116992000000000",
+      };
+      const outcome = terminateProvenOwned(proof, {
+        platform: "win32",
+        processes: () => {
+          if (scenario === "census failure") throw new Error("census unavailable");
+          return [proc(9999, 10_000, scenario === "unknown image" ? "" : proof.executable)];
+        },
+        signal: (pid, sig) => signals.push([pid, sig]),
+        jobCtlSync: () => jobOutcome,
+      });
+      expect(outcome).toBe("still-running");
+      expect(signals).toEqual([]);
+    },
+  );
+
+  it("reports identity-lost without ever falling back to a bare-pid signal", () => {
+    const signals: [number, string][] = [];
+    let calls = 0;
+    const outcome = terminateProvenOwned(
+      {
+        pid: 4242,
+        startedAt: 10_000,
+        executable: "C:\\AE\\Support Files\\AfterFX.exe",
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      },
+      {
+        platform: "win32",
+        processes: () => [proc(4242, 10_000)],
+        signal: (pid, sig) => signals.push([pid, sig]),
+        jobCtlSync: () => { calls++; return "terminated"; },
+      },
+    );
+    expect(outcome).toBe("identity-lost");
+    expect(signals).toEqual([]);
+    expect(calls).toBe(0);
   });
 });

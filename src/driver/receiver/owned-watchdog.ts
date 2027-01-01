@@ -40,15 +40,31 @@
  * of exporting the library.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
-import { psProcesses, type HostProcess } from "../hosts/host-processes.js";
+import {
+  psProcesses,
+  windowsProcesses,
+  windowsSameInstall,
+  type HostProcess,
+} from "../hosts/host-processes.js";
+import {
+  JOB_CONTROL_ENV_BIRTH,
+  JOB_CONTROL_ENV_NAME,
+  JOB_CONTROL_ENV_PID,
+  validJobProof,
+  windowsJobControlEncodedCommand,
+} from "./job-holder.js";
 import { readReceiverChannelMeta, readReceiverHeartbeat } from "./channel.js";
 
-const POLL_MS = 500;
+// The win32 census is a synchronous PowerShell spawn (~1-2s), so a
+// 500ms poll would run it back-to-back; 2s keeps the same observation
+// cadence the async transport census uses (#761 CENSUS_CACHE_MS).
+const POLL_MS = process.platform === "win32" ? 2_000 : 500;
 const TERM_GRACE_MS = 8_000;
 const KILL_WAIT_MS = 8_000;
 /** Bound on waiting for owned-process proof after the owner is gone. */
@@ -61,6 +77,7 @@ const sleepSync = (ms: number): void => {
 };
 
 export type OwnedWatchdog = {
+  readonly armedAtMonoMs?: number;
   /** The detached helper's pid, when the spawn succeeded. */
   readonly pid: number | undefined;
   /**
@@ -105,6 +122,20 @@ export type OwnedProcessProof = {
   readonly pid: number;
   readonly startedAt: number;
   readonly executable: string;
+  /**
+   * Windows kernel creation identity (unix epoch µs, #730/#761). When
+   * present it is the exact-match proof — a recycled pid can never
+   * satisfy it — ahead of the startedAt tolerance.
+   */
+  readonly identity?: string;
+  /**
+   * Windows job-object evidence (#730): the named Job Object the owned
+   * process was born into and its kernel creation FILETIME. When both
+   * are recorded, reclaim binds the job — an atomic tree kill verified
+   * against the birth stamp — instead of signalling a bare pid.
+   */
+  readonly jobName?: string;
+  readonly jobBirthFileTime?: string;
 };
 
 /** `owned.json` — the transport's census-attributed spawn record. */
@@ -166,6 +197,11 @@ export function recordOwnedReceiverProcess(
     pid: owned.pid,
     startedAt: owned.startedAt,
     executable: owned.executable,
+    ...(owned.identity === undefined ? {} : { identity: owned.identity }),
+    ...(owned.jobName === undefined ? {} : { jobName: owned.jobName }),
+    ...(owned.jobBirthFileTime === undefined
+      ? {}
+      : { jobBirthFileTime: owned.jobBirthFileTime }),
   });
 }
 
@@ -184,7 +220,20 @@ function readOwnedProofFile(channelDir: string): OwnedProcessProof | null {
   ) {
     return null;
   }
-  return { pid: raw.pid, startedAt: raw.startedAt, executable: raw.executable };
+  return {
+    pid: raw.pid,
+    startedAt: raw.startedAt,
+    executable: raw.executable,
+    ...(typeof raw.identity === "string" && /^\d{10,20}$/.test(raw.identity)
+      ? { identity: raw.identity }
+      : {}),
+    ...(typeof raw.jobName === "string" && /^A8NJob-[0-9a-f]{32}$/.test(raw.jobName)
+      ? { jobName: raw.jobName }
+      : {}),
+    ...(typeof raw.jobBirthFileTime === "string" && /^\d{10,20}$/.test(raw.jobBirthFileTime)
+      ? { jobBirthFileTime: raw.jobBirthFileTime }
+      : {}),
+  };
 }
 
 function processStartMatches(
@@ -208,15 +257,32 @@ function identityAlive(
   proof: OwnedProcessProof,
 ): boolean {
   const found = processes.find((p) => p.pid === proof.pid);
-  return (
-    found !== undefined &&
-    found.executable === proof.executable &&
-    processStartMatches(found, proof.startedAt)
-  );
+  if (found === undefined || found.executable !== proof.executable) {
+    return false;
+  }
+  // Kernel creation identity is exact on Windows (#730): when the
+  // proof carries it, a census entry without it — or with a different
+  // one — is a different process, never "close enough".
+  if (proof.identity !== undefined) {
+    return found.identity !== undefined && found.identity === proof.identity;
+  }
+  return processStartMatches(found, proof.startedAt);
 }
 
 function isAfterEffectsProcess(p: HostProcess | undefined): boolean {
-  return p !== undefined && p.executable.includes("After Effects");
+  return (
+    p !== undefined &&
+    (p.executable.includes("After Effects") || /afterfx\.exe$/i.test(p.executable))
+  );
+}
+
+/**
+ * The host census for whichever platform this watchdog runs on. The
+ * detached helper inherits `process.platform` from the machine it was
+ * spawned on, so the choice needs no argv plumbing (#730).
+ */
+function hostProcesses(): HostProcess[] {
+  return process.platform === "win32" ? windowsProcesses() : psProcesses();
 }
 
 export type ProvenOwned =
@@ -258,6 +324,7 @@ export function resolveProvenOwned(
         pid: heartbeatPid,
         startedAt: found.startedAt,
         executable: found.executable,
+        ...(found.identity === undefined ? {} : { identity: found.identity }),
       },
     };
   }
@@ -297,9 +364,53 @@ export type WatchdogTermination =
   | "still-running";
 
 /**
- * SIGTERM → bounded grace → SIGKILL, re-verifying the FULL identity
- * (pid + start time + executable) before every signal. A pid that was
- * recycled mid-grace is never signalled.
+ * Synchronous job-control for the watchdog reclaim path (#730): the
+ * watchdog loop is single-threaded (`sleepSync`), so the helper is a
+ * `spawnSync` one-shot — open the named job, re-verify a member's birth
+ * FILETIME, `TerminateJobObject`. The outcome line maps onto the same
+ * vocabulary as the signal path; anything unproven stays "still-running"
+ * so the caller never claims a reclaim it cannot show.
+ */
+function terminateProvenOwnedJobSync(
+  proof: OwnedProcessProof,
+): WatchdogTermination {
+  const result = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-EncodedCommand",
+      windowsJobControlEncodedCommand(),
+    ],
+    {
+      env: {
+        ...process.env,
+        [JOB_CONTROL_ENV_NAME]: proof.jobName ?? "",
+        [JOB_CONTROL_ENV_PID]: String(proof.pid),
+        [JOB_CONTROL_ENV_BIRTH]: proof.jobBirthFileTime ?? "",
+      },
+      encoding: "utf8",
+      timeout: 30_000,
+      windowsHide: true,
+    },
+  );
+  if (result.status !== 0) return "still-running";
+  const match = /A8N_JOB_OUTCOME=([^\r\n]+)/.exec(result.stdout ?? "");
+  const value = match?.[1];
+  if (value === "already-gone") return "already-gone";
+  if (value === "terminated") return "terminated";
+  if (value === "still-running") return "still-running";
+  if (value === "identity-lost") return "identity-lost";
+  // Helper crash, timeout, or an unrecognized outcome: the owned tree
+  // was NOT provably reclaimed.
+  return "still-running";
+}
+
+/**
+ * Reclaim the proven owned process. Windows requires job and birth
+ * evidence; macOS uses SIGTERM → bounded grace → SIGKILL,
+ * re-verifying the FULL identity (pid + start time + executable) before
+ * every signal; a pid recycled mid-grace is never signalled.
  */
 export function terminateProvenOwned(
   proof: OwnedProcessProof,
@@ -308,9 +419,34 @@ export function terminateProvenOwned(
     readonly signal?: (pid: number, signal: NodeJS.Signals) => void;
     readonly sleepSync?: (ms: number) => void;
     readonly now?: () => number;
+    readonly platform?: NodeJS.Platform;
+    /** Test seam for the Windows job-control helper. */
+    readonly jobCtlSync?: (proof: OwnedProcessProof) => WatchdogTermination;
   } = {},
 ): WatchdogTermination {
-  const processes = options.processes ?? psProcesses;
+  const platform = options.platform ?? process.platform;
+  // Job-object reclaim (#730): with job evidence the kill target is the
+  // named kernel object, verified against the birth FILETIME inside the
+  // helper — a recycled pid can never be signalled because the signal
+  // never names a pid at all.
+  if (platform === "win32") {
+    if (!validJobProof(proof.jobName, proof.jobBirthFileTime)) return "identity-lost";
+    const outcome = (options.jobCtlSync ?? terminateProvenOwnedJobSync)(proof);
+    if (outcome !== "terminated" && outcome !== "already-gone") return outcome;
+    if (!proof.executable) return "still-running";
+    try {
+      const rows = options.jobCtlSync && options.processes
+        ? options.processes()
+        : windowsProcesses();
+      if (rows.some((p) => windowsSameInstall(p.executable, proof.executable) !== false)) {
+        return "still-running";
+      }
+    } catch {
+      return "still-running";
+    }
+    return outcome;
+  }
+  const processes = options.processes ?? hostProcesses;
   const signal = options.signal ?? ((p: number, s: NodeJS.Signals) => process.kill(p, s));
   const nap = options.sleepSync ?? sleepSync;
   const now = options.now ?? Date.now;
@@ -364,7 +500,7 @@ function runWatchdog(
   } catch {
     /* readiness is best-effort; the arming side times out honestly */
   }
-  const processes = () => psProcesses();
+  const processes = hostProcesses;
   const triggered = () =>
     Date.now() >= deadlineEpochMs || ownerGone(ownerPid, ownerStartedAtMs, processes());
 
@@ -394,6 +530,20 @@ function runWatchdog(
         });
       } catch {
         /* marker is best-effort */
+      }
+      if (outcome !== "terminated" && outcome !== "killed" && outcome !== "already-gone") {
+        try {
+          writePrivateJson(join(channelDir, QUARANTINE_FILE), {
+            v: 1,
+            reason: "reclaim-unproven",
+            outcome,
+            pid: proven.proof.pid,
+            ownerPid,
+            at: Date.now(),
+          });
+        } catch {
+          /* marker is best-effort */
+        }
       }
       return;
     }
@@ -444,8 +594,11 @@ if (invokedAsScript) {
 /**
  * Poll the channel root for THIS arm's readiness record. Resolves
  * false on timeout or when the spawned pid dies before proving
- * itself; timers are unref'd so an unawaited `ready` never holds the
- * caller's process open.
+ * itself. The poll timer stays ref'd: the detached helper is unref'd
+ * too, so an unref'd wait would leave a standalone caller (one whose
+ * only pending work is `await ready`) with an empty event loop —
+ * Node would exit with an unsettled top-level await before the record
+ * could land. The wait is bounded by `timeoutMs` either way.
  */
 function confirmWatchdogReady(options: {
   readonly channelDir: string;
@@ -470,8 +623,7 @@ function confirmWatchdogReady(options: {
         resolve(false);
         return;
       }
-      const timer = setTimeout(poll, READY_POLL_MS);
-      timer.unref?.();
+      setTimeout(poll, READY_POLL_MS);
     };
     poll();
   });
@@ -491,10 +643,11 @@ export function startOwnedInstanceWatchdog(
 ): OwnedWatchdog {
   const notStarted = { pid: undefined, ready: Promise.resolve(false) };
   const platform = options.platform ?? process.platform;
-  if (platform !== "darwin") {
+  if (platform !== "darwin" && platform !== "win32") {
     return notStarted;
   }
   const deadlineMs = options.deadlineMs ?? 6 * 60 * 60 * 1000;
+  const armedAtMonoMs = performance.now();
   const deadlineEpochMs = (options.now ?? Date.now)() + deadlineMs;
   const script = fileURLToPath(import.meta.url);
   const args = [
@@ -511,7 +664,9 @@ export function startOwnedInstanceWatchdog(
       const child = spawn(process.execPath, [s, ...a], {
         detached: true,
         stdio: "ignore",
+        windowsHide: true,
       });
+      child.once("error", () => {});
       child.unref();
       return child;
     });
@@ -526,6 +681,7 @@ export function startOwnedInstanceWatchdog(
   }
   return {
     pid,
+    armedAtMonoMs,
     ready: confirmWatchdogReady({
       channelDir: options.channelDir,
       armId: options.armId,
@@ -534,4 +690,3 @@ export function startOwnedInstanceWatchdog(
     }),
   };
 }
-

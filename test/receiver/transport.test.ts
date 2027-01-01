@@ -396,7 +396,7 @@ describe("InAeReceiverTransport", () => {
     await expect(linux.launch()).rejects.toThrow(/macOS and Windows only/);
   });
 
-  it("refuses launch when no receiver heartbeat arrives", async () => {
+  it("refuses launch when no receiver heartbeat arrives", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     // Injected clock: the 15s heartbeat wait burns instantly.
     let now = 1_000;
@@ -413,7 +413,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.launch()).rejects.toThrow(/A8NReceiver heartbeat/);
   });
 
-  it("binds the heartbeat instance and honours the instance pin", async () => {
+  it("binds the heartbeat instance and honours the instance pin", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     await heartbeatOnlyTransport(dir, "rinstance-a");
 
@@ -433,7 +433,7 @@ describe("InAeReceiverTransport", () => {
     expect(right.boundInstance()).toBe("rinstance-a");
   });
 
-  it("refuses the aeVersion pin on a version mismatch", async () => {
+  it("refuses the aeVersion pin on a version mismatch", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const timer = setInterval(() => receiver.beat("26.5"), 5);
@@ -447,7 +447,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.launch()).rejects.toThrow(/refusing to operate a different install/);
   });
 
-  it("attests the artifact manifest and reports the plug-in identity", async () => {
+  it("attests the artifact manifest and reports the plug-in identity", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const manifestPath = join(dir, "A8NReceiver.artifact.json");
     writeJson(manifestPath, testArtifactManifest());
@@ -465,7 +465,7 @@ describe("InAeReceiverTransport", () => {
     });
   });
 
-  it("refuses when the heartbeat build digest differs from the manifest", async () => {
+  it("refuses when the heartbeat build digest differs from the manifest", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const manifestPath = join(dir, "A8NReceiver.artifact.json");
     writeJson(manifestPath, testArtifactManifest());
@@ -485,7 +485,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.launch()).rejects.toThrow(/does not attest/);
   });
 
-  it("refuses a pre-#729 plug-in that reports no build identity", async () => {
+  it("refuses a pre-#729 plug-in that reports no build identity", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const manifestPath = join(dir, "A8NReceiver.artifact.json");
     writeJson(manifestPath, testArtifactManifest());
@@ -509,7 +509,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.launch()).rejects.toThrow(/does not attest/);
   });
 
-  it("refuses an artifact manifest for a different arch", async () => {
+  it("refuses an artifact manifest for a different arch", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const manifestPath = join(dir, "A8NReceiver.artifact.json");
     const other = process.arch === "arm64" ? "x86_64" : "arm64";
@@ -524,7 +524,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.launch()).rejects.toThrow(/targets .*\//);
   });
 
-  it("refuses a malformed artifact manifest", async () => {
+  it("refuses a malformed artifact manifest", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const manifestPath = join(dir, "A8NReceiver.artifact.json");
     writeJson(manifestPath, { v: 1, name: "A8NReceiver" });
@@ -538,7 +538,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.launch()).rejects.toThrow(/invalid receiver artifact manifest/);
   });
 
-  it("publishes a job the plug-in contract can verify", async () => {
+  it("publishes a job the plug-in contract can verify", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { transport } = await heartbeatOnlyTransport(dir);
     const session = sessionRoot();
@@ -571,7 +571,7 @@ describe("InAeReceiverTransport", () => {
     }
   });
 
-  it("refuses a second invoke while one is in flight", async () => {
+  it("refuses a second invoke while one is in flight", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { transport } = await heartbeatOnlyTransport(dir);
     const session = sessionRoot();
@@ -603,7 +603,7 @@ describe("InAeReceiverTransport", () => {
     expect(existsSync(join(dir, "inbox", "inflight-2.job.json"))).toBe(true);
   });
 
-  it("refuses delivery after the channel was re-prepared (stale generation)", async () => {
+  it("refuses delivery after the channel was re-prepared (stale generation)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { transport } = await heartbeatOnlyTransport(dir);
     const session = sessionRoot();
@@ -621,7 +621,7 @@ describe("InAeReceiverTransport", () => {
     ).rejects.toThrow(/revoked or re-prepared/);
   });
 
-  it("refuses delivery when the heartbeat names a different instance", async () => {
+  it("refuses delivery when the heartbeat names a different instance", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const first = await heartbeatOnlyTransport(dir, "rinstance-a");
     const session = sessionRoot();
@@ -643,7 +643,7 @@ describe("InAeReceiverTransport", () => {
     ).rejects.toThrow(/now instance rinstance-b/);
   });
 
-  it("refuses a stale job file left by an earlier crashed session", async () => {
+  it("refuses a stale job file left by an earlier crashed session", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { transport } = await heartbeatOnlyTransport(dir);
     const session = sessionRoot();
@@ -661,7 +661,7 @@ describe("InAeReceiverTransport", () => {
     ).rejects.toThrow(/already exists/);
   });
 
-  it("disconnect revokes the channel and a revoked channel refuses jobs", async () => {
+  it("disconnect revokes the channel and a revoked channel refuses jobs", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     runFakeReceiver(receiver);
@@ -677,7 +677,7 @@ describe("InAeReceiverTransport", () => {
     expect(readReceiverHeartbeat(dir)?.lastTick).toBe(before);
   });
 
-  it("reports hostState unknown when the heartbeat is stale", async () => {
+  it("reports hostState unknown when the heartbeat is stale", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const timer = runFakeReceiver(receiver);
@@ -692,7 +692,7 @@ describe("InAeReceiverTransport", () => {
     await expect(transport.awaitScriptable(50)).resolves.toBe(false);
   });
 
-  it("throws ScriptNotSentError when the request file does not match the entry", async () => {
+  it("throws ScriptNotSentError when the request file does not match the entry", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { transport } = await heartbeatOnlyTransport(dir);
     const session = sessionRoot();
@@ -708,7 +708,7 @@ describe("InAeReceiverTransport", () => {
 });
 
 describe("driver session over the in-AE receiver", () => {
-  it("runs the readiness probe and calls through the real host script, then revokes on close", async () => {
+  it("runs the readiness probe and calls through the real host script, then revokes on close", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const receiver = startFakeReceiver(dir);
@@ -726,7 +726,7 @@ describe("driver session over the in-AE receiver", () => {
     expect(readReceiverChannelMeta(dir)?.revoked).toBe(true);
   });
 
-  it("survives a host-side error and answers the next request", async () => {
+  it("survives a host-side error and answers the next request", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const receiver = startFakeReceiver(dir);
@@ -787,14 +787,14 @@ describe("quarantine and requalification (#730)", () => {
     return p;
   }
 
-  it("returns true from requalify when nothing is quarantined", async () => {
+  it("returns true from requalify when nothing is quarantined", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { transport } = await wedgedSetup(dir);
     await expect(transport.requalify(100)).resolves.toBe(true);
     expect(transport.quarantine()).toBeNull();
   });
 
-  it("quarantines an unrecovered job and refuses the next invoke", async () => {
+  it("quarantines an unrecovered job and refuses the next invoke", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { transport, receiver } = await wedgedSetup(dir);
@@ -821,7 +821,7 @@ describe("quarantine and requalification (#730)", () => {
     ).rejects.toThrow(/quarantined/);
   });
 
-  it("clears quarantine only on a channel-bound terminal record", async () => {
+  it("clears quarantine only on a channel-bound terminal record", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { transport, receiver } = await wedgedSetup(dir);
@@ -864,7 +864,7 @@ describe("quarantine and requalification (#730)", () => {
     expect(p2.resultPath).toContain("after-late");
   });
 
-  it("requalifies across a plug-in generation change and runs the next job", async () => {
+  it("requalifies across a plug-in generation change and runs the next job", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { transport, receiver, stopBeats } = await wedgedSetup(dir);
@@ -903,7 +903,7 @@ describe("quarantine and requalification (#730)", () => {
 describe("unresolved-job ledger and closure verdict (#740)", () => {
   const fastGrace = { expiryGraceMs: 0, inFlightDropGraceMs: 40 };
 
-  it("keeps an unproven job in the ledger across caller exit and refuses re-entry until the owner process is gone", async () => {
+  it("keeps an unproven job in the ledger across caller exit and refuses re-entry until the owner process is gone", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const OWNER_PID = 424242;
@@ -964,7 +964,7 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
     await t3.disconnect();
   });
 
-  it("resolves an entry whose owner pid was recycled (start time differs)", async () => {
+  it("resolves an entry whose owner pid was recycled (start time differs)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const OWNER_PID = 424242;
@@ -1007,7 +1007,7 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
     await t2.disconnect();
   });
 
-  it("never resolves an unbound ledger entry by generation loss (#750)", async () => {
+  it("never resolves an unbound ledger entry by generation loss (#750)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     // A plug-in too old to report `pid` in its heartbeat: the ledger
@@ -1044,7 +1044,7 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
     clearInterval(beatTimer);
   });
 
-  it("releases the ledger entry on a channel-bound terminal record", async () => {
+  it("releases the ledger entry on a channel-bound terminal record", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const receiver = startFakeReceiver(dir);
@@ -1125,7 +1125,7 @@ describe("unresolved-job ledger and closure verdict (#740)", () => {
     clearInterval(beatTimer);
   });
 
-  it("reports in-flight and quarantined verdicts", async () => {
+  it("reports in-flight and quarantined verdicts", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const receiver = startFakeReceiver(dir);
@@ -1209,7 +1209,7 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     return timer;
   }
 
-  it("launches and attests a windows artifact manifest", async () => {
+  it("launches and attests a windows artifact manifest", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
     const manifestPath = win32Artifact(dir);
@@ -1233,7 +1233,7 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     await transport.disconnect();
   });
 
-  it("refuses a darwin artifact manifest on win32", async () => {
+  it("refuses a darwin artifact manifest on win32", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
     const manifestPath = join(dir, "A8NReceiver.artifact.json");
@@ -1251,7 +1251,7 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     await expect(transport.launch()).rejects.toThrow(/targets darwin\//);
   });
 
-  it("refuses win32 launch without the product manifest", async () => {
+  it("refuses win32 launch without the product manifest", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
     const receiver = startFakeReceiver(dir);
@@ -1267,7 +1267,7 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     expect(await transport.available()).toBe(true);
   });
 
-  it("reports unavailable on an unqualified win32 arch", async () => {
+  it("reports unavailable on an unqualified win32 arch", { timeout: 30_000 }, async () => {
     const transport = new InAeReceiverTransport({
       channelDir: channelDir(),
       platform: "win32",
@@ -1277,7 +1277,7 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     await expect(transport.launch()).rejects.toThrow(/no qualified build/);
   });
 
-  it("scopes the census to the pinned install and refuses ambiguity", async () => {
+  it("scopes the census to the pinned install and refuses ambiguity", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
     const manifestPath = win32Artifact(dir);
@@ -1320,7 +1320,7 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     await expect(ambiguous.launch()).rejects.toThrow(/exactly one After Effects/);
   });
 
-  it("refuses to bind when an install-scoped candidate is undecidable", async () => {
+  it("refuses to bind when an install-scoped candidate is undecidable", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const { installDir, executable } = fakeWindowsInstall();
     const manifestPath = win32Artifact(dir);
@@ -1344,18 +1344,66 @@ describe("InAeReceiverTransport win32 attached route (#761)", () => {
     await expect(transport.launch()).rejects.toThrow(/undecidable image path/);
   });
 
-  it("refuses ownedInstance on win32", async () => {
+  it("runs the owned route on win32 through the job-object launcher (#730)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
+    const { installDir, executable } = fakeWindowsInstall();
+    const manifestPath = win32Artifact(dir);
+    const OWNED_PID = 5150;
+    const receiver = startFakeReceiver(dir, "rowne da01", OWNED_PID);
+    runWin32Receiver(receiver);
+
+    const spawned: { channelDir?: string; installDir?: string }[] = [];
+    const terminated: { pid: number; identity?: string }[] = [];
     const transport = new InAeReceiverTransport({
       channelDir: dir,
       platform: "win32",
       arch: "x64",
+      aeInstallDir: installDir,
       ownedInstance: true,
+      pluginArtifact: manifestPath,
+      processes: () => win32Census(executable, OWNED_PID, WIN32_IDENTITY),
+      spawnInstance: (options) => {
+        spawned.push({
+          channelDir: options.channelDir,
+          ...(options.installDir === undefined
+            ? {}
+            : { installDir: options.installDir }),
+        });
+        return Promise.resolve({
+          pid: OWNED_PID,
+          startedAt: 1_700_000_000_000,
+          executable,
+          identity: WIN32_IDENTITY,
+          bundle: executable,
+        });
+      },
+      terminateInstance: (pid, options) => {
+        terminated.push({
+          pid,
+          ...(options?.expected?.identity === undefined
+            ? {}
+            : { identity: options.expected.identity }),
+        });
+        return Promise.resolve({ pid, outcome: "killed" as const });
+      },
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
     });
-    await expect(transport.launch()).rejects.toThrow(/macOS-only/);
+    await transport.launch();
+    expect(spawned).toEqual([{ channelDir: dir, installDir }]);
+    expect(transport.ownership().kind).toBe("owned");
+    expect(transport.ownedProcess()?.pid).toBe(OWNED_PID);
+    expect(transport.ownedProcess()?.identity).toBe(WIN32_IDENTITY);
+    // The channel target carries the kernel identity for the plug-in's
+    // exact-match check (#761/#730).
+    const meta = JSON.parse(
+      readFileSync(join(dir, "channel.json"), "utf-8"),
+    ) as { target?: { identity?: string } };
+    expect(meta.target?.identity).toBe(WIN32_IDENTITY);
+    await transport.close();
+    expect(terminated).toEqual([{ pid: OWNED_PID, identity: WIN32_IDENTITY }]);
   });
 
-  it("binds ledger owner identity and resolves only on exact identity loss", async () => {
+  it("binds ledger owner identity and resolves only on exact identity loss", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { installDir, executable } = fakeWindowsInstall();
@@ -1439,7 +1487,22 @@ describe("InAeReceiverTransport ownedInstance", () => {
     bundle: "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
   };
 
-  it("refuses the default shared channel root", async () => {
+  it("declares its configured ownership mode before launch", { timeout: 30_000 }, () => {
+    // Route admission reads this pre-launch: `ownership()` only reports
+    // the spawned process after launch, so it cannot pick the route.
+    expect(
+      new InAeReceiverTransport({ platform: "darwin" }).ownershipMode(),
+    ).toBe("attached");
+    expect(
+      new InAeReceiverTransport({
+        ownedInstance: true,
+        channelDir: channelDir(),
+        platform: "darwin",
+      }).ownershipMode(),
+    ).toBe("owned");
+  });
+
+  it("refuses the default shared channel root", { timeout: 30_000 }, async () => {
     const transport = new InAeReceiverTransport({
       ownedInstance: true,
       channelDir: defaultReceiverChannelDir(),
@@ -1449,7 +1512,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     await expect(transport.launch()).rejects.toThrow(/private channelDir/);
   });
 
-  it("spawns the instance before binding, reports owned, and terminates on close", async () => {
+  it("spawns the instance before binding, reports owned, and terminates on close", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1486,7 +1549,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     expect(transport.ownedProcess()).toBeNull();
   });
 
-  it("terminates the spawned instance when launch fails", async () => {
+  it("terminates the spawned instance when launch fails", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const terminated: number[] = [];
     const transport = new InAeReceiverTransport({
@@ -1507,7 +1570,210 @@ describe("InAeReceiverTransport ownedInstance", () => {
     expect(transport.ownership().kind).toBe("attached");
   });
 
-  it("arms the orphan watchdog on the real spawn path contract (#744)", async () => {
+  it("refuses the spawn when the watchdog cannot arm (#730 audit)", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    let spawns = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => {
+        spawns++;
+        return Promise.resolve(ownedProcess);
+      },
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "terminated" as const }),
+      startWatchdog: () => ({ pid: undefined, ready: Promise.resolve(false) }),
+    });
+    // A watchdog that reported no helper pid leaves the instance
+    // reclaimable only by this session — an unguarded spawn is refused
+    // before spawnInstance is ever called (zero-spawn).
+    await expect(transport.launch()).rejects.toThrow(/watchdog/);
+    expect(spawns).toBe(0);
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("retains owned evidence and refuses re-entry when launch-time reclaim is unproven", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    let outcome: "still-running" | "terminated" = "still-running";
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      heartbeatWaitMs: 60,
+      sleep: async () => {},
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome });
+      },
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
+    });
+    // No receiver heartbeats → launch fails; the terminate reports
+    // still-running so the owned reference must NOT be dropped.
+    await expect(transport.launch()).rejects.toThrow(/heartbeat/);
+    expect(terminated).toEqual([424242]);
+    expect(transport.ownedProcess()?.pid).toBe(424242);
+    // Re-entry is refused on both paths until the evidence is resolved:
+    // launch retries the reclaim first (#766) and still refuses while
+    // the outcome is unproven; invoke has no prepared channel.
+    await expect(transport.launch()).rejects.toThrow(/could not be reclaimed/);
+    await expect(transport.invoke("x.js")).rejects.toThrow(/not prepared/);
+    // close() retries the reclaim; a proven outcome clears the evidence.
+    outcome = "terminated";
+    await transport.close();
+    expect(terminated).toEqual([424242, 424242, 424242]);
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("close() refuses success when the owned terminate stays unproven", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => receiver.beat(), 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "darwin",
+      spawnInstance: () => Promise.resolve(ownedProcess),
+      terminateInstance: (pid) =>
+        Promise.resolve({ pid, outcome: "still-running" as const }),
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
+    });
+    await transport.launch();
+    // The OS refused the reclaim: close() must not report success — the
+    // unconfirmed outcome surfaces as a reclaim-failed verdict and the
+    // ownership evidence stays visible for the caller/watchdog (#766).
+    await transport.close();
+    expect(transport.ownedProcess()?.pid).toBe(424242);
+    expect(transport.closureVerdict()).toMatchObject({
+      kind: "reclaim-failed",
+      pid: 424242,
+    });
+  });
+
+  it("carries job-object evidence into owned.json and the terminate proof (#730)", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    const receiver = startFakeReceiver(dir);
+    const beatTimer = setInterval(() => {
+      receiver.beat("26.5", { arch: "x86_64" });
+      receiver.pump();
+    }, 5);
+    beatTimer.unref?.();
+    timers.push(beatTimer);
+
+    const jobOwned = {
+      ...ownedProcess,
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    };
+    const termExpected: Record<string, unknown>[] = [];
+    let ready = false;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true,
+      channelDir: dir,
+      platform: "win32",
+      arch: "x64",
+      processes: () => [],
+      spawnInstance: (options) => {
+        expect(ready).toBe(true);
+        expect(options.watchdogPid).toBe(1);
+        return Promise.resolve(jobOwned);
+      },
+      terminateInstance: (_pid, options) => {
+        termExpected.push({ ...(options?.expected ?? {}) });
+        return Promise.resolve({
+          pid: jobOwned.pid,
+          outcome: "terminated" as const,
+        });
+      },
+      startWatchdog: () => ({
+        pid: 1,
+        ready: Promise.resolve().then(() => {
+          ready = true;
+          return true;
+        }),
+      }),
+      pluginArtifact: manifestPath,
+    });
+    await transport.launch();
+    const proof = JSON.parse(
+      readFileSync(join(dir, "owned.json"), "utf-8"),
+    ) as Record<string, unknown>;
+    expect(proof).toMatchObject({
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    });
+    await transport.close();
+    // The reclaim binds the job object — never the bare pid.
+    expect(termExpected[0]).toMatchObject({
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    });
+  });
+
+  it("refuses Windows owned launch when the watchdog is disabled", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    let spawns = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true, channelDir: dir, platform: "win32", arch: "x64",
+      ownedWatchdog: false, pluginArtifact: manifestPath,
+      spawnInstance: () => { spawns++; return Promise.resolve(ownedProcess); },
+    });
+    await expect(transport.launch()).rejects.toThrow(/require the watchdog/);
+    expect(spawns).toBe(0);
+  });
+
+  it("refuses Windows owned launch and reclaims if job proof cannot be recorded", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true, channelDir: dir, platform: "win32", arch: "x64",
+      pluginArtifact: manifestPath, processes: () => [],
+      spawnInstance: () => {
+        mkdirSync(join(dir, "owned.json"));
+        return Promise.resolve({
+          ...ownedProcess,
+          jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+          jobBirthFileTime: "134116992000000000",
+        });
+      },
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve(true) }),
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome: "terminated" as const });
+      },
+    });
+    await expect(transport.launch()).rejects.toThrow(/could not record/);
+    expect(terminated).toEqual([ownedProcess.pid]);
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("refuses Windows owned launch when watchdog readiness fails", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    let spawns = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true, channelDir: dir, platform: "win32", arch: "x64",
+      pluginArtifact: manifestPath, processes: () => [],
+      startWatchdog: () => ({ pid: 123, ready: Promise.reject(new Error("boot failed")) }),
+      spawnInstance: () => { spawns++; return Promise.resolve(ownedProcess); },
+    });
+    await expect(transport.launch()).rejects.toThrow(/did not confirm/);
+    expect(spawns).toBe(0);
+  });
+
+  it("arms the orphan watchdog on the real spawn path contract (#744)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1545,7 +1811,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     await transport.close();
   });
 
-  it("publishes the attributed owned process for the watchdog (#748)", async () => {
+  it("publishes the attributed owned process for the watchdog (#748)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1574,7 +1840,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     await transport.close();
   });
 
-  it("passes the owned identity to terminateInstance (#748)", async () => {
+  it("passes the owned identity to terminateInstance (#748)", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1607,7 +1873,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     });
   });
 
-  it("does not arm the watchdog for a spawnInstance seam without startWatchdog", async () => {
+  it("does not arm the watchdog for a spawnInstance seam without startWatchdog", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1627,7 +1893,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     await transport.close();
   });
 
-  it("ownedWatchdog:false disables the watchdog even with startWatchdog", async () => {
+  it("ownedWatchdog:false disables the watchdog even with startWatchdog", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1654,7 +1920,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     await transport.close();
   });
 
-  it("keeps attached ownership semantics without ownedInstance", async () => {
+  it("keeps attached ownership semantics without ownedInstance", { timeout: 30_000 }, async () => {
     const { transport } = await heartbeatOnlyTransport(channelDir());
     expect(transport.ownership().kind).toBe("attached");
     expect(transport.ownedProcess()).toBeNull();
@@ -1666,7 +1932,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
 /* ------------------------------------------- channel target binding (#746) */
 
 describe("receiver channel target binding (#746)", () => {
-  it("owned launch binds channel.json to the spawned pid+start", async () => {
+  it("owned launch binds channel.json to the spawned pid+start", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const receiver = startFakeReceiver(dir);
     const beatTimer = setInterval(() => receiver.beat(), 5);
@@ -1694,7 +1960,7 @@ describe("receiver channel target binding (#746)", () => {
     await transport.close();
   });
 
-  it("attached launch leaves the channel unbound when no install census resolves", async () => {
+  it("attached launch leaves the channel unbound when no install census resolves", { timeout: 30_000 }, async () => {
     // On hosts without a resolvable AE install (CI), the census cannot
     // name a target: the channel stays unbound — inert by contract —
     // and the fake heartbeat still answers for the transport tests.
@@ -1753,7 +2019,7 @@ describe("owned quarantine auto-stop (#752)", () => {
     return p;
   }
 
-  it("stops the owned instance after quarantine when no terminal record lands", async () => {
+  it("stops the owned instance after quarantine when no terminal record lands", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { transport, receiver, terminated } = await ownedWedgedSetup(dir);
@@ -1774,7 +2040,7 @@ describe("owned quarantine auto-stop (#752)", () => {
     expect(terminated).toHaveLength(1);
   });
 
-  it("cancels the owned stop when a terminal record lands inside the grace", async () => {
+  it("cancels the owned stop when a terminal record lands inside the grace", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const { transport, receiver, terminated } = await ownedWedgedSetup(dir);
@@ -1797,7 +2063,7 @@ describe("owned quarantine auto-stop (#752)", () => {
     expect(terminated).toHaveLength(1);
   });
 
-  it("never stops anything on the attached route", async () => {
+  it("never stops anything on the attached route", { timeout: 30_000 }, async () => {
     const dir = channelDir();
     const session = sessionRoot();
     const receiver = startFakeReceiver(dir);

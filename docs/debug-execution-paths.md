@@ -153,6 +153,52 @@ run `2f5b1549d347f5066bdc21f2170a9173`、PID 79068、作成 FILETIME
 
 `node scripts/admission.mjs --win32-synthetic` は `RouteGate` の許可を発行しない単独の検査入口。必要なのは x64 Windows 10 1607 以降の標準構成、`C:\Windows` 配下の Windows PowerShell と `Add-Type`、Node、ビルド済み `dist/admission/jobwatchdog.js`。AE や GUI は不要。追加引数・任意コマンド・外部 PID を受け付けない。
 
+### 製品 owned 経路の synthetic fixture（#730、未資格）
+
+`scripts/windows/jobholder.mjs` は固定 fixture ではなく**製品の owned-instance 経路そのもの**を駆動する検証入口。`launchOwnedReceiverInstance`（job-holder spawn + census 帰属）、`recordOwnedReceiverProcess` + `startOwnedInstanceWatchdog`（detached 独立 watchdog）、`terminateOwnedReceiverInstance` をそのまま使い、payload だけを `scripts/windows/jobtarget.cs` から作る headless winexe（`<fixture>\Support Files\AfterFX.exe` の install 形状）に置き換える。`npm run build` 後に `node scripts/windows/jobholder.mjs`。RouteGate の許可は発行しない。
+
+現行の負例では WMI を使わず、Job 外で同じインストールの合成プロセスを起動する。製品が残存を検出して `still-running` を返し、外部プロセスを停止しないことを確認する。以下は旧版の記録であり、現行候補の全資源回収を証明するものではない。
+
+2026-12-31、uuu-win（Windows 11 Home build 26300、Node 26.15.1）で全 5 scenario が合格。証跡 JSON は `.tmp/jobholder/evidence-*.json`。
+
+- `tree`: Job 内 parent→child→grandchild の 3 process を製品 terminate 経路で回収。main pid kill → holder 終了 → job close で全滅、残存ゼロまで 5,591 ms、outcome `killed`。
+- `ownerExit`: owner process 終了後 1,927 ms で残存ゼロ。回収経路は `job-close` — holder は non-detached spawn なので libuv の per-child Job Object が owner 終了時に tree 全体を畳む。detached watchdog は `gone` を観測して result marker なしで終了するのが正常。
+- `deadline`: owner 生存のまま watchdog deadline（4 s）で `terminated`、残存ゼロまで 10,067 ms。`watchdog-result.json` あり。
+- `escape`: `Win32_Process.Create` で作った escapee は job close を生き残る（Job Object の既知の境界）。census が残存 1 process を検出し `residualDetected` — 呼出側は clean reclaim を主張せず quarantine する設計どおり。escapee は fixture が明示 kill して後始末。
+- `nonInterference`: 実行前から存在した AfterFX.exe は全て同一 kernel identity で残存、fixture 残存ゼロ。この run では `preExistingAfterFx: 0`（ユーザー AE 非稼働）で、保護対象 AE への非干渉は未検証のまま。
+
+残る未検証: 実 AE payload での同経路（plug-in load・heartbeat・helper 帰属）、window/focus への非干渉、保護対象 AE が存在する状態での非干渉、`ae-bridge-real-host` route の資格化。
+
+### 製品 owned 経路の実 AE 検証（#729 install + #730 owned + #761 transport、2026-12-31 uuu-win）
+
+`scripts/windows/realhost.mjs` は公開 API 経路そのまま — `AfterEffects.launch({ transport: InAeReceiverTransport({ ownedInstance: true, aeInstallDir, pluginArtifact, ownedWatchdog }) })` — で実 AfterFX.exe を駆動する。`A8NReceiver.aex`（build `de33395`、sha256 `1fc6b614…`）は `receiver/install-windows.ps1 install -AeVersion 26.0` で AE 2026 の `PluginInstallPath` のみに導入し、`verify` で manifest 一致を確認済み。ユーザーの AE 27.0 には未導入・未接触。
+
+実測（AE 26.5.4x3、ユーザーの AE 27.0.1 が Session 1 で稼働中のまま実施）:
+
+- launch 11–29 s（cold 28 s、warm 11–17 s）、heartbeat attestation は `pluginArtifact` で build 同一性を強制、`version()`/`project()` round-trip 56–180 ms
+- 例外後継続: 存在しない `.aep` の `openProject` が host error を返した後も `version()` が応答（job1/job2 両方）
+- `close()` 回収: residual zero、650–2,500 ms
+- watchdog deadline: 120 s / 60 s deadline で所有 AE を kill、residual zero（独立 reclaim 実証）
+- 期限後の次 job: unclean kill 直後の relaunch も成功（下記 `-noerr` 修正後）
+- 非干渉: 稼働中のユーザー AE 27.0（pid + kernel identity）は全 run で同一 identity のまま残存。所有側 residual ゼロ
+- launch 時間分布: 11,449 / 11,655 / 11,682 / 11,855 / 12,121 / 13,379 / 16,622 / 16,928 / 17,718 / 18,220 / 28,827 ms（cold start を含む）
+
+**非再送（in-flight loss、独立 oracle）**: `scripts/windows/nonresend.mjs` は extension method `a8nmarker.run`（`ae-a8n extension build` 製 host script、`authorization.extensionMethods` で grant）が marker file に `RUN <tag>` を書いてから `$.sleep(60s)` する構成で、session A が `timeoutMs: 8s` で呼ぶ。job は claim され marker を書いた後 sleep 中に quarantine auto-stop（`inFlightDropGraceMs: 3s` / `ownedStopGraceMs: 2s` に短縮した test hook）で owned AE ごと kill される。session B の新規 owned launch で `job2` が完了するまでの全過程で marker は `job1` ×1・`job2` ×1 — kill された job の再実行は一度も起きない（PASS、evidence-nonresend-*.json）。caller deadline超過の call は `did not answer ... within 8000ms` で reject、reclaim は caller 操作なしの独立経路。
+
+**ae-test CLI one-shot（attached route）**: ae-test `release/1.4.0` を `file:` 依存で本 worktree の build に繋ぎ、`examples/real-host/receiver.spec.mjs` を `node dist/cli.js --config examples/ae-test.receiver.config.json --transport in-ae-receiver --install-dir <AE2026> --receiver-plugin-artifact <760 build manifest>` で実行。事前に AfterFX.exe（AE 2026、`-noerr`）を手動 launch して plug-in を既定 channel root（`~/.ae-a8n/receiver`）で待機させ、CLI は attached で bind → `version()` round-trip 成功（launchMs 1,549 / body 95 ms / teardown ok / report `transport: "in-ae-receiver"`、AE 26.5.4x3）。run 後に起動した AE 2026 のみ正常終了させ、ユーザー AE 27.0 は不変。ae-test CLI は `ownedInstance` を公開しないため one-shot 証明は attached route で取得 — owned route の one-shot は `realhost.mjs` の公開 API 経路が担う。
+
+**ae-test CLI lifecycle spec（attached route）**: `examples/real-host/verify.spec.mjs`（`ae-test.receiververify.config.json`、host script は本 worktree の `extension build` 製 `verify-host.jsx`）を同構成で実行し **1 passed**（9,979 ms）。extension round-trip（`aeverify.ping`）、例外→回復（`aeverify.fail` 後に ping が同一 pong を返す）、deadline 内 UNKNOWN 返却（`aeverify.sleep 3000ms` を `timeoutMs: 800` で呼び budget 内 reject）、wedged job の late result 着地後の次 job 成功まで、通常 CLI から実機成立。証跡 ae-test #207 コメント。
+
+**発見と修正**: unclean 終了（watchdog kill・process kill）の次回 launch で AE が Repair Options modal（"faulty plugins, scripts, extensions, or corrupt preferences… Continue / Start Safe Mode / Manage Plugins"）を出し、plug-in load 前に停止して heartbeat timeout になることを実機で確認（modal は `#32770` + DroverLord 描画で UIA から文字を読めず、PrintWindow→OCR で同定）。macOS の `-noerr`（#744）と同じ役割として job-holder の `CreateProcessW` cmdline に `-noerr` を付与し、unclean kill → 即 relaunch の cycle で解消を実測（修正前は同条件で heartbeat timeout、修正後は 12 s で heartbeat）。`close()` の graceful quit 経路は維持。
+
+**プラットフォーム制約（実測）**: AfterFX.exe は install 単位で single-instance — 同一 install の 2 つ目の launch は既存 instance へ forward して即終了し、census 帰属が fail-closed で拒否する（job-holder pid が census に現れない）。別 version の AE 併存は問題ない（ユーザー AE 27.0 稼働下で 26.0 owned が正常動作）。したがって owned route は「同一 install の AE が 1 つも動いていない」ことが前提条件。
+
+**観測された一過性の停滞**: 15:24–15:52 JST 頃、owned 2026 が plugin scan 前（`Plugin Loading.log` 未更新）で 90 s 超停滞する期間があった。原因は未確定 — 同時間帯に停止した AE 群（stand-in・probe 残骸）が共有 Adobe リソースを握っていた可能性と、Repair Options modal の存在が重なって判別できなかった。全プロセス消滅後は再現せず。`ae-bridge-real-host` route の資格化判断では、この停滞の再現条件を切り分ける必要がある。
+
+**window/focus 非干渉**: `scripts/windows/focus-watch.ps1`（`GetForegroundWindow` を 400 ms 間隔で sampling）が owned launch→job→close の全期間（16:44:37–16:45:03 JST、evidence-2026-12-31T07-44-37 run と同時刻）を記録。foreground を保持したのは WindowsTerminal 134 sample・Code 5・vivaldi 3（いずれもユーザー自身のアプリ遷移）で、**AfterFX.exe は 1 度も foreground を取らなかった** — owned launch は focus を奪わない。証跡 `.tmp/realhost/foreground-samples.csv`。
+
+残る未検証: helper 帰属の個別 census（Job close が tree 全体を畳むことは synthetic fixture で実証済み）、`ae-bridge-real-host` route の資格化。
+
 独立した PowerShell owner が無名・非継承・breakaway 不許可の Job Object に `KILL_ON_JOB_CLOSE` を設定する。固定の PowerShell `Thread.Sleep(30000)` を `PROC_THREAD_ATTRIBUTE_JOB_LIST` で生成時に Job に入れ、停止状態で所属と PID・作成 FILETIME を確認する。期限監視の開始後にのみ再開する。
 
 旧版の `forcedMs` は `TerminateJobObject` の**直前**の経過時間を切り捨てた値。
