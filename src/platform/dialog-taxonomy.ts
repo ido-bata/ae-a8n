@@ -1,5 +1,5 @@
 /**
- * Dialog taxonomy v2 (#284, specs/gui-supervision/spec.md §Blocking taxonomy).
+ * Dialog taxonomy v2 (#284, specs/gui-supervision.md §Blocking taxonomy).
  *
  * This module is the single registry of After Effects dialog classes. Every
  * entry carries four things the older scattered lists did not:
@@ -175,6 +175,19 @@ function scriptErrorFields(window: DialogWindow): Record<string, string | number
   };
 }
 
+function isDiskCacheCapacityNotice(window: DialogWindow): boolean {
+  const body = window.texts.join(" ").replace(/\s+/gu, " ");
+  const text = `${window.title} ${body}`;
+  if (/\b(?:ENOSPC|EDQUOT|disk[ -]full)\b/iu.test(text) ||
+      /(?:(?:failed|unable) to |cannot |could not )(?:write|save)|(?:write|writing|save|saving) (?:has |had )?failed|(?:write|writing|save) (?:error|failure)/iu.test(text) ||
+      /書き込み(?:に失敗|エラー)|書き込めません|保存(?:に失敗|できませんでした)/u.test(text)) {
+    return false;
+  }
+  return /\bdisk[ -]cache usage is high\s*(?:[.!?]|$)/iu.test(body) ||
+    /\bdrive (?:that )?(?:contains|containing) (?:the )?disk[ -]cache folder (?:does not have|doesn't have|has insufficient|has no) (?:enough )?free space\b[^.!?]*(?:specified|configured|preferences)/iu.test(body) ||
+    /ディスクキャッシュフォルダーが存在するドライブには、\s*環境設定で指定されている容量をすべて保存できるだけの空き容量がありません/u.test(body);
+}
+
 /**
  * The registry. Order is match precedence: the first entry whose `matches`
  * accepts a window names it, so specific classes precede broader ones.
@@ -193,14 +206,14 @@ function scriptErrorFields(window: DialogWindow): Record<string, string | number
  *       time … [Cancel]" progress window)
  *     - after-effects-crash-repair — Windows 26.5x89
  *       (docs/windows-verification.md) and macOS 26.5.3 2026-11-15
- *       (src/driver/recovery.ts UNPRESSABLE evidence, G0 2026-11-16)
+ *       (src/driver/recover/recovery.ts UNPRESSABLE evidence, G0 2026-11-16)
  *     - after-effects-crash-recovery-project — macOS 26.5.3 2026-11-15
  *     - after-effects-startup-directory-warning — macOS 26.5.3 2026-11-15
  *     - script-file-network-permission — macOS 26.5.3, G0 probe
  *       2026-11-16 (docs/evidence/g0-startup-2026-11-16) plus the measured
  *       preference gate in docs/offstage-macos.md
  *     - adobe-sign-in — macOS, the Creative Cloud sign-in window text was
- *       observed in the AX listing (src/driver/gui-recovery.ts) and the AE
+ *       observed in the AX listing (src/driver/recover/gui-recovery.ts) and the AE
  *       launch sign-in modal is documented in docs/offstage-macos.md
  *     - after-effects-scripting-component-missing — macOS AE 27.0.0
  *       2026-11-16 (docs/evidence/g0-startup-2026-11-16) and the Windows
@@ -433,7 +446,7 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       platform: "macOS",
       aeVersion: "26.5.3",
       observedAt: "2026-11-15",
-      source: "src/driver/recovery.ts UNPRESSABLE_DIALOG_CLASSES (measured 2026-11-15, AE 26.5.3)",
+      source: "src/driver/recover/recovery.ts UNPRESSABLE_DIALOG_CLASSES (measured 2026-11-15, AE 26.5.3)",
       detail:
         "Observed on a real host alongside the crash-repair options and AppDirs warnings; " +
         "each offers choices that are a human's decision and none has a measured safe button.",
@@ -455,7 +468,7 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       aeVersion: "26.5x89 / 26.5.3",
       observedAt: "2026-11-15",
       source:
-        "docs/windows-verification.md (Windows) + src/driver/recovery.ts UNPRESSABLE_DIALOG_CLASSES / docs/evidence/g0-startup-2026-11-16 (macOS)",
+        "docs/windows-verification.md (Windows) + src/driver/recover/recovery.ts UNPRESSABLE_DIALOG_CLASSES / docs/evidence/g0-startup-2026-11-16 (macOS)",
       detail:
         "Windows: an unclean exit makes the next start show Crash Repair Options. macOS: the " +
         "クラッシュ修復 options dialog was observed 2026-11-15 on AE 26.5.3. Reported and never pressed.",
@@ -464,6 +477,31 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       /クラッシュ修復|crash[ -]?repair|repair options|crash[ -]?recovery|recover unsaved/iu.test(
         windowText(window),
       ),
+  },
+  {
+    name: "after-effects-disk-cache-warning",
+    tier: "report-only",
+    code: null,
+    button: null,
+    pressPolicy:
+      "AE's disk-cache notice is an informational warning, not a decision: it is " +
+      "reported only when the body names a disk-cache capacity notice. A title " +
+      "or a cache reference alone is not enough. The class presses nothing, " +
+      "and actual disk-full stays a write/launch " +
+      "diagnostic rather than a dialog answer (#693)",
+    evidence: {
+      level: "policy",
+      platform: "macOS",
+      aeVersion: null,
+      observedAt: null,
+      source:
+        "issue #682 U4 title record; issue #722 comment 8190303942 (manual transcription from a separate saved PNG)",
+      detail:
+        "The #682 record supplies only the title 警告. The separate #722 PNG " +
+        "supplies capacity-warning wording, not a captured AX tree or a verified " +
+        "target or delivery route. That evidence supports reporting only.",
+    },
+    matches: isDiskCacheCapacityNotice,
   },
   {
     name: "after-effects-startup-directory-warning",
@@ -478,7 +516,7 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       platform: "macOS",
       aeVersion: "26.5.3",
       observedAt: "2026-11-15",
-      source: "src/driver/recovery.ts UNPRESSABLE_DIALOG_CLASSES (measured 2026-11-15, AE 26.5.3)",
+      source: "src/driver/recover/recovery.ts UNPRESSABLE_DIALOG_CLASSES (measured 2026-11-15, AE 26.5.3)",
       detail:
         "Observed on a real host at launch; the window text names AppDirs/Required Dir. Its " +
         "choices are a human's decision.",
@@ -524,7 +562,7 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       platform: null,
       aeVersion: null,
       observedAt: null,
-      source: "policy (specs/gui-supervision/spec.md §Blocking taxonomy)",
+      source: "policy (specs/gui-supervision.md §Blocking taxonomy)",
       detail:
         "No unsaved-changes dialog window has been captured on a real host in this repo's " +
         "evidence — the API-level UnsavedChangesError refusal is measured (docs/sessions.md), " +
@@ -551,7 +589,7 @@ export const DIALOG_TAXONOMY: readonly DialogClassSpec[] = [
       aeVersion: null,
       observedAt: null,
       source:
-        "src/driver/gui-recovery.ts AX listing (Creative Cloud sign-in window text) + docs/offstage-macos.md (AE launch sign-in modal)",
+        "src/driver/recover/gui-recovery.ts AX listing (Creative Cloud sign-in window text) + docs/offstage-macos.md (AE launch sign-in modal)",
       detail:
         "The sign-in window's own text was observed in a real AX listing " +
         "('Adobe Creative Cloud にサインインしてください'), and the AE start-up sign-in modal " +

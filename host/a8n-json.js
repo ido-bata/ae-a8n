@@ -307,5 +307,8 @@ var A8NJson = (function () {
 
 // The completion value, so `$.evalFile` returns the codec. A real AE scopes an
 // included file's `var`s to the calling function, so the caller cannot look
-// `A8NJson` up on the global object.
-A8NJson;
+// `A8NJson` up on the global object. The IIFE keeps the expression a call —
+// a bare identifier statement is dead code to the linters.
+(function () {
+  return A8NJson;
+})();

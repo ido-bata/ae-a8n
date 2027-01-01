@@ -1,6 +1,6 @@
 /**
  * File-dialog classification (#365,
- * `specs/workspace-editing/spec.md` §3 Slice W3).
+ * `specs/workspace-editing.md` §3 Slice W3).
  *
  * A native file picker is recognised by *shape plus declared titles*:
  *
@@ -23,8 +23,8 @@ import {
   isBlockingWindow,
   isPidAttributedWindow,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
-import { isHumanOnlyWindow } from "../driver/recovery.js";
+} from "../driver/recover/gui-recovery.js";
+import { isHumanOnlyWindow } from "../driver/recover/recovery.js";
 import type { FileDialogTitles } from "./types.js";
 
 export type FileDialogMatch =

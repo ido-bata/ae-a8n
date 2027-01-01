@@ -68,7 +68,8 @@ export const GUI_MUTATION_OPS: ReadonlyMap<string, EffectScope> = new Map([
   ["record.stop", "session"],
   // Render queue mutation via the GUI path.
   ["renderQueue.addViaMenu", "session"],
-  // Timeline selection/navigation/scrub write view+selection state.
+  // Timeline calibration/scrub/selection/navigation write view+selection state.
+  ["timeline.calibrateRuler", "session"],
   ["timeline.navigateToKeyframe", "session"],
   ["timeline.scrub", "session"],
   ["timeline.selectRow", "session"],

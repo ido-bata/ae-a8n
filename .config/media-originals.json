@@ -1,0 +1,2196 @@
+{
+ "version": 1,
+ "commit": "9b640b0edc25a710f794a408daf3999a534e4762",
+ "note": "Original evidence media kept in Git history only. Restore: git show <commit>:<path> in a full-history checkout, verify sha256, write to the same relative path. Shallow clones/offline/missing blobs are unverified.",
+ "files": [
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_725.png",
+   "blob": "c8c3c5f6df23c6122ba53d080d5a6e5cb94094c6",
+   "size": 21438,
+   "sha256": "c08c705a35014c140ff5730a4e59486e38860f806fe9108ee839c7cb2c34251b",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_728.png",
+   "blob": "f694c84c69e882b8034cd37063d897b36bc53aae",
+   "size": 24071,
+   "sha256": "3804becb0fdcc72b917ed65706639d2aa8cc2dc6e6bc8210470f54f0c119b1bd",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_729.png",
+   "blob": "73767a917c2723643332fa58c74cbf98f634c825",
+   "size": 22210,
+   "sha256": "b9a1ce6bf80c5e2f6702e98ab0be624a5710ebc2f966c9cdb562b4ce253dc2a1",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_730.png",
+   "blob": "338da77ec93181570bfd02d073225be49503e7dd",
+   "size": 27026,
+   "sha256": "bb6445adf6e625cc8db48f95276553a2f9a14f6163e1ecbc8eb1b5a230584d6a",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_731.png",
+   "blob": "3ee23f75d6e8dd806630d58e194240c8615b47ad",
+   "size": 24851,
+   "sha256": "d7d98a0b86a75288bfb2a7672e2bb7fa45bd030ff9f393d91fefcd7a6f854bc5",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_732.png",
+   "blob": "1822e2662a23c527a1873e44268351c43ae39449",
+   "size": 1168676,
+   "sha256": "26d7c4e73197c1d4e2448604339b99531456854165a84feaecc23bde8a99970e",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_733.png",
+   "blob": "7067df2f9185cdcbd9a5162b399b9efa74c81353",
+   "size": 182421,
+   "sha256": "611e6e4b9c641801051acacc8319364d0bebcf30d70aabf15c715a6669277c78",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/a05-leftover/captures/dialog-census_739.png",
+   "blob": "a08bfaadaeac810b189586e2753f91690f2d9b37",
+   "size": 125636,
+   "sha256": "4616d28728c949f6c904f57c5fe2143f898d700bf0011b842d1276a932fd5b06",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/481-quit-modal/captures/a05-leftover/gui-state.json",
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/bottomright-zoom.png",
+   "blob": "dd3baacab998cdec5687b7e7db8ee122986923d7",
+   "size": 66982,
+   "sha256": "aa835cee9115c9bc64d82b4c1412912eab13331f18438cf55ea28ff7dfc4c917",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/button-crop.png",
+   "blob": "27f33c5fde52a2cd07ccb7297730cd62a818f4f1",
+   "size": 76336,
+   "sha256": "6634c2d01c85dc36d70b23a9ba0fb5c840a317fc5a3466625717cd7525df8c35",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/buttons-zoom.png",
+   "blob": "4b83d84605daef74428fe252f7747400be7d8498",
+   "size": 231444,
+   "sha256": "9d1e3139e54326e555e9c8c263ec4bc8c0ee19f56ca866c70fd14e03f51bbffb",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/crop0.png",
+   "blob": "63db5e42030a958bb9f329ac52bbbc1a6b572018",
+   "size": 60495,
+   "sha256": "f8c52d3e524028f3aa4c755e68fdee9ebac9e5a02b1c72239b91ba4d8f19c46a",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/crop1.png",
+   "blob": "2d6c7e915410fd167600f460119fe24f587953a3",
+   "size": 55004,
+   "sha256": "5c24adc9d35deca2a341c7ebab1155c81e36421012088051a5d156549b8b2bb2",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/crop2.png",
+   "blob": "4dba62331d206dde3e5930231e6974a73d121144",
+   "size": 50330,
+   "sha256": "9997d092679fd6d6ff6439fee2bd7f70af232cfe57ae6bc75ecf97738c778c32",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/481-quit-modal/captures/probe2-live/dialog-1021.png",
+   "blob": "e6bec629c13327f70665190665ab433e1a2023b6",
+   "size": 194272,
+   "sha256": "178b837dd75c0fe04c85a6e509e9fd59e840e5c554325af8b37e4539e11008e9",
+   "category": "modal-diagnostic",
+   "run": "481-quit-modal",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/ime-realhost-2026-11-28/scriptui-edittext-ja.png",
+   "blob": "7c2aeffe68c871188f5a0dcc8caf5dec29a13f61",
+   "size": 39556,
+   "sha256": "0e55f78e6866b11fbfc8dc39f87e7cf62d87a3b1216523506d258a54049b0a76",
+   "category": "ime-capture",
+   "run": "ime-realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/ime-realhost-2026-11-28/README.md"
+   ]
+  },
+  {
+   "path": "docs/evidence/modal-rearm/blocked-reference/c5-modal-windows/w13489.png",
+   "blob": "acdbe7912768adf3b81bbbdb9ef45bc461bc0b23",
+   "size": 341663,
+   "sha256": "ef0f2910ed0eaeeb63dd308080ca845f1be1bde1efea5689effb39836183a2c6",
+   "category": "modal-diagnostic",
+   "run": "modal-rearm",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/modal-rearm/blocked-reference/c5-modal-windows/w13497.png",
+   "blob": "01944e127110d313e8f236bfedd702d062099de4",
+   "size": 115038,
+   "sha256": "08d6c0f20b4a050607d6a2fbdecc6db0453509e1faf8c7f9b2db8c06dd2c1549",
+   "category": "modal-diagnostic",
+   "run": "modal-rearm",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-after.png",
+   "blob": "468194c656e12604130210b0de5ba2be67b38dfe",
+   "size": 803834,
+   "sha256": "6f973f49029bc3a0b00b6abeddff693daf2464b9955efd02abce3880e177fc98",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-poc.md",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan1.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan2.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json",
+    "scripts/poc/drag/drop.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/f-final.png",
+   "blob": "ddbbf8851cf0b8209584b41847c52ef9ea2ccbf2",
+   "size": 1920477,
+   "sha256": "96e87e3b6d9f4812bbf83f6315dbdbaad362ba38ca0b85ab8af0f4f23cb2598f",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/files3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/f0-layout.png",
+   "blob": "ab73351cdc62102c01a1322c6a6cb4a75d7d876a",
+   "size": 1862403,
+   "sha256": "cfea5724b08e85072cea104d70423358c826e6f7160e39a2f3bab162bc7a3d1b",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/files3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/f1-after-fileurl-nodwell.png",
+   "blob": "353b0622a2465ccaa60271d722ab935f48c03752",
+   "size": 1919545,
+   "sha256": "3ee5369984f5d23e2ef46df64f45fec247d723c7882b71e30099270685bf7962",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/files3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/f3-after-fileurl-dwell.png",
+   "blob": "52cc4245cc622934a1a02ad33336b2e51dca34aa",
+   "size": 1920334,
+   "sha256": "e688d35cc1891d5a686e2fa09cd82de97209eb5fdfe90f4327fbb72ac7850ca1",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/files3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/f4-after-legacy-dwell.png",
+   "blob": "138a14cb5608287233d8ac515c1d5203f6d625ae",
+   "size": 1919825,
+   "sha256": "48ffabad3ff444345cac433512796d62fb578ea2aebd47b2957894006629fe1d",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/files3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/m1-layout.png",
+   "blob": "70dd4784206499155d3741c0d903be40dd93d27d",
+   "size": 1703344,
+   "sha256": "d3641abd3fdf7eab3b371830cb38dee09b7fc7c78d9528f3425a2dd826709e29",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/main10.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/main6.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/m2-after-proj1.png",
+   "blob": "c8cb15f0f99ebe8024b4d89550b41a93a1747711",
+   "size": 1780710,
+   "sha256": "c39183dbba39363b1937a4e47ca94e56ae2effe3a991d3c3b6bc203f0710d6af",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/main10.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/main6.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/m5-after-tl2.png",
+   "blob": "03799d1bb0a1c8ca01d8a2b7b1cc9e0d8e0bfc91",
+   "size": 1801231,
+   "sha256": "0b49848cd4307b7d130436952c062725a23f2c396e623e43cfc2aa7b333f9980",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/main10.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-alt-411/window-5506-after-filedrop.png",
+   "blob": "7cb04b94ee5bc8025ed643b4c5793f087a512766",
+   "size": 1575097,
+   "sha256": "48357425d1c21e81df64c10ca671f9a559e2bfc6fd1912a7b3586933eea8e36b",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-alt-411/drag-alt-411.md"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/drag-before.png",
+   "blob": "ea748d49566ec8f5fcc3652fc8e0020de81a7707",
+   "size": 804322,
+   "sha256": "c94e136049357095e6d7c2aa7e2a678c903603cd61db9526518f57e00df074b7",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-poc.md",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan1.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan2.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json",
+    "scripts/poc/drag/drop.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1849.png",
+   "blob": "78adc2fb6f6388474a98f61fbe3a19c505c32918",
+   "size": 1167694,
+   "sha256": "7a457f573e288a2b568febd1406253ac9fdd4603d6b588bb480f82adc580e718",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-poc.md",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1850.png",
+   "blob": "08eef0bfcd53d81f84bbccd8d1d34892b685ed02",
+   "size": 182392,
+   "sha256": "88a9286b5198db78d228b364a746851887e80ee4a816bfe30ecc903e09395253",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1851.png",
+   "blob": "92cc370db40da38c2949b0e98b715bf15fb92a75",
+   "size": 126420,
+   "sha256": "7e24e4761fc9927ebcdff2c3dd8a2e45ba8ab329945482ad3db9003dc7bc1a52",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1852.png",
+   "blob": "dc0dd6409207d737b3f8d2dafcb23d378c29fb92",
+   "size": 66915,
+   "sha256": "3539ae0db2396ab178f303f69a01fb14d1ec9f533d9d7be56067f53118836009",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1853.png",
+   "blob": "e895952cea08b573e51e09d57c49fd857742fcbc",
+   "size": 65942,
+   "sha256": "ced5b83c40504143e62a9ae155aa8c558ff7bf368dced39a54296f75ce182cf4",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1854.png",
+   "blob": "619ed951c47791d205379b9c3dec312cda8b555a",
+   "size": 65856,
+   "sha256": "f06ce48ca366afde9bad5b3e4baed0ff0d8f6506139e597115c2a60cb05732c0",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1855.png",
+   "blob": "520fdcf7a8670fce226c4fe1fce65365f47c5385",
+   "size": 66999,
+   "sha256": "7579133d9d5449f97b9b0ed5ed3b8f5ab2358eb52a6ebdc2a52fd57996646c7b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1856.png",
+   "blob": "1e6de35861498ea864dee8fa36e23d3843fd0e76",
+   "size": 121229,
+   "sha256": "5967ca3a6093cf9f6a8e30b192d5f8775f8b2469d37620bc375698775c46ece8",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1857.png",
+   "blob": "ee23f6c707abfe2597728ee31433f6ff4d69a519",
+   "size": 65947,
+   "sha256": "1dc9a9782ce56bee4c5f01cd4984493a15b38f2ef163212bb7c988da6332e5bb",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1858.png",
+   "blob": "8d8b7647addaa08dc5a1a5d8806373323ecca7cb",
+   "size": 66910,
+   "sha256": "5fefae01f3bcac9250fcbbdef596cf12170e8b160d945828f08f9e63d819e77b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1859.png",
+   "blob": "8fedae6938eb92aa91d49011a50039fcd8f2c943",
+   "size": 66824,
+   "sha256": "b95d4e08edc29c061cf801ebec6d9bd42ff4efeb49913b9f11d8da309e84b6ba",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1860.png",
+   "blob": "30b9698b1adbcbf8abc1c92d59541d46351c6ac4",
+   "size": 66031,
+   "sha256": "9a1f181e58fb90923123c95667defba21e51faf8afff7118210eb806c53f9e9b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-probe2.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1876.png",
+   "blob": "daa898d5dc48106208d68f642fcbcfa5a4b9eaa5",
+   "size": 1169350,
+   "sha256": "7864776ade2be362673cf3bbb86d72f2589cffa3db0705f41e90a0668c5117e8",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1877.png",
+   "blob": "08eef0bfcd53d81f84bbccd8d1d34892b685ed02",
+   "size": 182392,
+   "sha256": "88a9286b5198db78d228b364a746851887e80ee4a816bfe30ecc903e09395253",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1878.png",
+   "blob": "4394c32f7026efc3c90380378b782fc3c8d78b0d",
+   "size": 126483,
+   "sha256": "f62f37b012081d6cf1d8ff5452a45dc53284a61fa499c9cfe97e79db829ceebe",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1879.png",
+   "blob": "dc0dd6409207d737b3f8d2dafcb23d378c29fb92",
+   "size": 66915,
+   "sha256": "3539ae0db2396ab178f303f69a01fb14d1ec9f533d9d7be56067f53118836009",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1880.png",
+   "blob": "e895952cea08b573e51e09d57c49fd857742fcbc",
+   "size": 65942,
+   "sha256": "ced5b83c40504143e62a9ae155aa8c558ff7bf368dced39a54296f75ce182cf4",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1881.png",
+   "blob": "619ed951c47791d205379b9c3dec312cda8b555a",
+   "size": 65856,
+   "sha256": "f06ce48ca366afde9bad5b3e4baed0ff0d8f6506139e597115c2a60cb05732c0",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1882.png",
+   "blob": "520fdcf7a8670fce226c4fe1fce65365f47c5385",
+   "size": 66999,
+   "sha256": "7579133d9d5449f97b9b0ed5ed3b8f5ab2358eb52a6ebdc2a52fd57996646c7b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1883.png",
+   "blob": "3cb76de148d57af2d4b7e2f14a5d34b99437e2fc",
+   "size": 121258,
+   "sha256": "992078f3fd38d2a2c85b664bde8f5f7dc7e398dd3c8477e3f718899c5b36eabc",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1884.png",
+   "blob": "ee23f6c707abfe2597728ee31433f6ff4d69a519",
+   "size": 65947,
+   "sha256": "1dc9a9782ce56bee4c5f01cd4984493a15b38f2ef163212bb7c988da6332e5bb",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1885.png",
+   "blob": "8d8b7647addaa08dc5a1a5d8806373323ecca7cb",
+   "size": 66910,
+   "sha256": "5fefae01f3bcac9250fcbbdef596cf12170e8b160d945828f08f9e63d819e77b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1886.png",
+   "blob": "8fedae6938eb92aa91d49011a50039fcd8f2c943",
+   "size": 66824,
+   "sha256": "b95d4e08edc29c061cf801ebec6d9bd42ff4efeb49913b9f11d8da309e84b6ba",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1887.png",
+   "blob": "30b9698b1adbcbf8abc1c92d59541d46351c6ac4",
+   "size": 66031,
+   "sha256": "9a1f181e58fb90923123c95667defba21e51faf8afff7118210eb806c53f9e9b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1930.png",
+   "blob": "df6fa555276c29a902a8b261734e926ec648528e",
+   "size": 1185944,
+   "sha256": "4069b5afad2963b2888c263565f0fd3e000153a98f1c07e440cebcbe8eb7ae91",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1931.png",
+   "blob": "08eef0bfcd53d81f84bbccd8d1d34892b685ed02",
+   "size": 182392,
+   "sha256": "88a9286b5198db78d228b364a746851887e80ee4a816bfe30ecc903e09395253",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1932.png",
+   "blob": "80e753ad758061511931391d22c93919751f1600",
+   "size": 126436,
+   "sha256": "e908bb7949b3a2b3893d2b6720b9a5bed5197f3dd16e4f3abd7095e11c8d963f",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1933.png",
+   "blob": "dc0dd6409207d737b3f8d2dafcb23d378c29fb92",
+   "size": 66915,
+   "sha256": "3539ae0db2396ab178f303f69a01fb14d1ec9f533d9d7be56067f53118836009",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1934.png",
+   "blob": "e895952cea08b573e51e09d57c49fd857742fcbc",
+   "size": 65942,
+   "sha256": "ced5b83c40504143e62a9ae155aa8c558ff7bf368dced39a54296f75ce182cf4",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1935.png",
+   "blob": "619ed951c47791d205379b9c3dec312cda8b555a",
+   "size": 65856,
+   "sha256": "f06ce48ca366afde9bad5b3e4baed0ff0d8f6506139e597115c2a60cb05732c0",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1936.png",
+   "blob": "520fdcf7a8670fce226c4fe1fce65365f47c5385",
+   "size": 66999,
+   "sha256": "7579133d9d5449f97b9b0ed5ed3b8f5ab2358eb52a6ebdc2a52fd57996646c7b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1937.png",
+   "blob": "1e6de35861498ea864dee8fa36e23d3843fd0e76",
+   "size": 121229,
+   "sha256": "5967ca3a6093cf9f6a8e30b192d5f8775f8b2469d37620bc375698775c46ece8",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1938.png",
+   "blob": "ee23f6c707abfe2597728ee31433f6ff4d69a519",
+   "size": 65947,
+   "sha256": "1dc9a9782ce56bee4c5f01cd4984493a15b38f2ef163212bb7c988da6332e5bb",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1939.png",
+   "blob": "8d8b7647addaa08dc5a1a5d8806373323ecca7cb",
+   "size": 66910,
+   "sha256": "5fefae01f3bcac9250fcbbdef596cf12170e8b160d945828f08f9e63d819e77b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1940.png",
+   "blob": "8fedae6938eb92aa91d49011a50039fcd8f2c943",
+   "size": 66824,
+   "sha256": "b95d4e08edc29c061cf801ebec6d9bd42ff4efeb49913b9f11d8da309e84b6ba",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1941.png",
+   "blob": "30b9698b1adbcbf8abc1c92d59541d46351c6ac4",
+   "size": 66031,
+   "sha256": "9a1f181e58fb90923123c95667defba21e51faf8afff7118210eb806c53f9e9b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan4.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1997.png",
+   "blob": "a2fed8e70c5912ef01b4ce457062a2e8f46eef4c",
+   "size": 1194314,
+   "sha256": "6270cf520cca6913865fbe6ba2e7f14e375187457ea04b65b27472a545cd81a2",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1998.png",
+   "blob": "08eef0bfcd53d81f84bbccd8d1d34892b685ed02",
+   "size": 182392,
+   "sha256": "88a9286b5198db78d228b364a746851887e80ee4a816bfe30ecc903e09395253",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-1999.png",
+   "blob": "80e753ad758061511931391d22c93919751f1600",
+   "size": 126436,
+   "sha256": "e908bb7949b3a2b3893d2b6720b9a5bed5197f3dd16e4f3abd7095e11c8d963f",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2000.png",
+   "blob": "dc0dd6409207d737b3f8d2dafcb23d378c29fb92",
+   "size": 66915,
+   "sha256": "3539ae0db2396ab178f303f69a01fb14d1ec9f533d9d7be56067f53118836009",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2001.png",
+   "blob": "e895952cea08b573e51e09d57c49fd857742fcbc",
+   "size": 65942,
+   "sha256": "ced5b83c40504143e62a9ae155aa8c558ff7bf368dced39a54296f75ce182cf4",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2002.png",
+   "blob": "bf38fd8258dd95289095cad237da6d9d2b68ea5e",
+   "size": 65804,
+   "sha256": "b9d98e045d8d5e0bf929daa7bc400fdf6d70319903e05f12a4fcee9a82c19d6c",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2003.png",
+   "blob": "520fdcf7a8670fce226c4fe1fce65365f47c5385",
+   "size": 66999,
+   "sha256": "7579133d9d5449f97b9b0ed5ed3b8f5ab2358eb52a6ebdc2a52fd57996646c7b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2004.png",
+   "blob": "1e6de35861498ea864dee8fa36e23d3843fd0e76",
+   "size": 121229,
+   "sha256": "5967ca3a6093cf9f6a8e30b192d5f8775f8b2469d37620bc375698775c46ece8",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2005.png",
+   "blob": "ee23f6c707abfe2597728ee31433f6ff4d69a519",
+   "size": 65947,
+   "sha256": "1dc9a9782ce56bee4c5f01cd4984493a15b38f2ef163212bb7c988da6332e5bb",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2006.png",
+   "blob": "8d8b7647addaa08dc5a1a5d8806373323ecca7cb",
+   "size": 66910,
+   "sha256": "5fefae01f3bcac9250fcbbdef596cf12170e8b160d945828f08f9e63d819e77b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2007.png",
+   "blob": "8fedae6938eb92aa91d49011a50039fcd8f2c943",
+   "size": 66824,
+   "sha256": "b95d4e08edc29c061cf801ebec6d9bd42ff4efeb49913b9f11d8da309e84b6ba",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-27/window-2008.png",
+   "blob": "30b9698b1adbcbf8abc1c92d59541d46351c6ac4",
+   "size": 66031,
+   "sha256": "9a1f181e58fb90923123c95667defba21e51faf8afff7118210eb806c53f9e9b",
+   "category": "window-census",
+   "run": "realhost-2026-11-27",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-27/drag-drop-scan5.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/drag-drop-422/drag-drop-422-after.png",
+   "blob": "6b994597ee9079c4e836703f81e1feeb8f5e9c20",
+   "size": 1677621,
+   "sha256": "b69ef96eb7191cbfb12d98dc46cc611293509c23a798a89a5efdade3dc80e0b3",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/drag-drop-422/run.json",
+    "scripts/poc/drag/drop-422.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/drag-drop-422/drag-drop-422-before.png",
+   "blob": "fbe25c81ae2a72eb836258082e539b63f7056f61",
+   "size": 1627911,
+   "sha256": "0aa031d4d1d5863e87f1df5df79282cc8ef79167ac336e63ac2c4a7734c0fd5a",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/drag-drop-422/run.json",
+    "scripts/poc/drag/drop-422.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/drag-drop-422/drag-drop-422-window-after.png",
+   "blob": "c99c5077ccb2e431fab9daf0b99a02f5c142d587",
+   "size": 1296024,
+   "sha256": "541b71a4adf6402dc557948566cbbf4db52898173d0dd227176453b6fdb43577",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/drag-drop-422/run.json",
+    "scripts/poc/drag/drop-422.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/drag-drop-422/drag-drop-422-window-before.png",
+   "blob": "2a0b73b002ceb2988e383b7069a2395a8c9e7f5c",
+   "size": 1244107,
+   "sha256": "0dd6200b60d14ac198b3431f774eb9581acf0995c57e7dfa6c343d604955e436",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/drag-drop-422/run.json",
+    "scripts/poc/drag/drop-422.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-427/element-drag-427-after-project.png",
+   "blob": "462dadc777012812b545e42124015e0b4e44d59b",
+   "size": 1851229,
+   "sha256": "858ae2be4354da2f22d0c11672fdacdddaef69df7c7884a089587b57d2cd7c8b",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-427/element-drag-427-after-tearoff.png",
+   "blob": "aee4d86097d6d5ff386a75ba9ac84443b761cc8b",
+   "size": 1846412,
+   "sha256": "fec50d695b4ab3c9de6e38dc798aead234c7b7aae02530304dfc2bc1926fb135",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-427/element-drag-427-after-timeline.png",
+   "blob": "0438d4a816a21028811cf69d0a6e1efdec11e213",
+   "size": 1851152,
+   "sha256": "c517ba1dec9ea85ae41dfc0e667d27a5112be3275ef02a2e249dfdb784dfbdce",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-427/element-drag-427-setup.png",
+   "blob": "73304c436c84270028bc1eec01cd3caabfbcb183",
+   "size": 1485781,
+   "sha256": "5042f06147795e1660915911f4ee8e9dcf761401af5bceee4d7f1af08999c3f4",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-427/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-verify/element-drag-427-after-project.png",
+   "blob": "e12319a7f95ee36c1167aa8a252dcc4b91b414d9",
+   "size": 1769390,
+   "sha256": "bafd769853c178cd40f1621190bc74c5a2aba92e394b9e085b1c687fef9ae22a",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-verify/element-drag-427-after-tearoff.png",
+   "blob": "85a6cbcb318084d4f6a8ebfa8cd38462a37fb502",
+   "size": 1789808,
+   "sha256": "8653853e50db503e9b495a31a7f66ad77cc341247d134461226f523719d7a85a",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-verify/element-drag-427-after-timeline.png",
+   "blob": "5a9caf9a9f4db4e8cfdda8cb1d64365d95e38511",
+   "size": 1948780,
+   "sha256": "1d2889b69066a4484c1969af8f863ebacea2fe5a884a4d4e2521389704c70d74",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-11-28/element-drag-verify/element-drag-427-setup.png",
+   "blob": "9dc4c452b826e6a52cb09599696b61b62d366c82",
+   "size": 1350041,
+   "sha256": "b7a5439ca369adbcc68d08c145d15cba2a2f2d21cc15e860e4313010402b587c",
+   "category": "drag-experiment",
+   "run": "realhost-2026-11-28",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run2.json",
+    "docs/evidence/realhost-2026-11-28/element-drag-verify/run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band0-click.png",
+   "blob": "476d058ac511beae49f60444c4b3fa7c82e35a9d",
+   "size": 526857,
+   "sha256": "ed730c9487f184a6a4e634d4ddb31547294e8879b7aecc5da6b0fea26ee9bc06",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band0-drag.png",
+   "blob": "476d058ac511beae49f60444c4b3fa7c82e35a9d",
+   "size": 526857,
+   "sha256": "ed730c9487f184a6a4e634d4ddb31547294e8879b7aecc5da6b0fea26ee9bc06",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band1-click.png",
+   "blob": "476d058ac511beae49f60444c4b3fa7c82e35a9d",
+   "size": 526857,
+   "sha256": "ed730c9487f184a6a4e634d4ddb31547294e8879b7aecc5da6b0fea26ee9bc06",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band1-drag.png",
+   "blob": "476d058ac511beae49f60444c4b3fa7c82e35a9d",
+   "size": 526857,
+   "sha256": "ed730c9487f184a6a4e634d4ddb31547294e8879b7aecc5da6b0fea26ee9bc06",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band2-click.png",
+   "blob": "476d058ac511beae49f60444c4b3fa7c82e35a9d",
+   "size": 526857,
+   "sha256": "ed730c9487f184a6a4e634d4ddb31547294e8879b7aecc5da6b0fea26ee9bc06",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band2-drag.png",
+   "blob": "476d058ac511beae49f60444c4b3fa7c82e35a9d",
+   "size": 526857,
+   "sha256": "ed730c9487f184a6a4e634d4ddb31547294e8879b7aecc5da6b0fea26ee9bc06",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band3-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band3-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band4-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band4-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band5-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band5-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band6-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band6-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band7-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band7-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band8-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band8-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band9-click.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-band9-drag.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-keys.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/probe-reactivation.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/timeline-scrub-window.png",
+   "blob": "f40dfa45ea03a46d76465728dd3a8ff7e5420e8d",
+   "size": 527156,
+   "sha256": "afaf621413dd0cce0b9c3c42ff4b18de82cf4ada06054a15049c57d468b872ea",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/timeline-scrub-509.json",
+    "scripts/poc/timeline/scrub.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-01/visual-anchor-window.png",
+   "blob": "6931c08466501592bd8777af9efed6db9cff6887",
+   "size": 527909,
+   "sha256": "f81b20efc6e76507ec3620638061fe9547ee51c05fe504bad902a3ac6c6dcc38",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-01",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-01/visual-anchor-509.json",
+    "scripts/poc/ops/visual-anchor.mjs"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-02/ae-timeline-crop.png",
+   "blob": "61a7522614bc0e51ca3adfd85e67282e7856ac17",
+   "size": 435562,
+   "sha256": "a38dd2d112e586e001d61c6ba6f1eb8a19c31546dfd1547b1f26c723cb6f2a33",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-02",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-02/ae-timeline-now.png",
+   "blob": "9b6cb3cfa9a079eaaa930004385eacc6e275acc6",
+   "size": 199434,
+   "sha256": "ac6f002c3ce1c33b2e0575d4e750b1879dbc21d3e3764a1fcd9e2a22c3fcf205",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-02",
+   "references": [
+    "docs/evidence/attestation.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-03/timeline-scrub-e2e-603-run3-presweep.png",
+   "blob": "f969c24e058dc84f7be35e5893897924f03193a4",
+   "size": 1699335,
+   "sha256": "78c33152cc99423973fb5ee7ee498c72d6dad0bc689e6008e6d97d77b8472c93",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-03",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-03/timeline-scrub-e2e-603-run3.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run8-failure.png",
+   "blob": "a1c934daab8772c2d5e1f2877613989262a4be21",
+   "size": 4005541,
+   "sha256": "31e61117d07a5ab6892293361f0f77d0ae3a31659700dd4bc6a92a7ceb656a8c",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-04",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run8.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run9-failure.png",
+   "blob": "ec9f87774d38cfefd8d4ff1c32e3589d73217adb",
+   "size": 1119981,
+   "sha256": "cd7d51a4fe5cc796895b4326b109d6d00ffd75210bebff523be06c97120030c6",
+   "category": "timeline-diagnostic",
+   "run": "realhost-2026-12-04",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run9.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-523-contention-2026-11-30/second-script-dialog.png",
+   "blob": "88d178b25f6ef2bcef39fa037c3d203c16af8370",
+   "size": 1101126,
+   "sha256": "39f7955ed259636cafe9ef5a9203805eda072436ef2c4788b8a96b110524148d",
+   "category": "modal-diagnostic",
+   "run": "release-0-7-0-523-contention-2026-11-30",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-523-contention-2026-11-30/report.md"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/artifacts/r2-s1-01-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r2",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r2/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01-summary.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/outbox/c60fb386-b061-48b0-9a92-1040f88bef78.result.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-01/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-02/artifacts/r2-s1-02-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r2",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r2/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-02-summary.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-02/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-02/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-02/outbox/37311b13-4b6c-43f7-a5f3-26691fdf218d.result.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-02/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/artifacts/r2-s1-03-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r2",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r2/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03-summary.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/outbox/63eaf5e8-382f-42ed-854e-7a25bb3a73f6.result.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-03/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-05/artifacts/r2-s1-05-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r2",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r2/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-05-summary.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-05/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-05/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-05/outbox/f27b77fa-6812-4efe-ad7a-cf23f0b58e9c.result.json",
+    "docs/evidence/release-0-7-0-rc-r2/sessions/r2-s1-05/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-planb-a-drop-fixture.png",
+   "blob": "d4ea16c3e9ec515809e217ebdf940afa5df39735",
+   "size": 74,
+   "sha256": "765e6f001d0078c07a53d6b54980b245d8a4fcb38055c75469843d9191722d59",
+   "category": "file-drop-input",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-planb-a-summary.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/artifacts/r4-s1-00-smoke-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/outbox/f220741f-a7c3-4128-920d-d9c366d5ea66.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-00-smoke/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-46-probe/artifacts/r4-s1-46-probe-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-46-probe-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-46-probe/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-46-probe/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-46-probe/outbox/c4614a96-420b-4fe7-b82a-3afd59471b1a.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-46-probe/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-47/artifacts/r4-s1-47-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-47-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-47/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-47/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-47/outbox/97e4572c-6a49-4736-942e-c435f48228b4.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-47/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-48/artifacts/r4-s1-48-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-48-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-48/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-48/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-48/outbox/82935b03-2e0e-42cd-9e02-e4b72547d80d.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-48/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/artifacts/r4-s1-49-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/outbox/fc45f628-f170-4f10-8933-ba0d8f39fd05.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-49/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-50/artifacts/r4-s1-50-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-50-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-50/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-50/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-50/outbox/4924dbb5-ce2f-410d-ac09-ea5889177c73.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-50/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-51/artifacts/r4-s1-51-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-51-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-51/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-51/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-51/outbox/73089267-888d-4e8a-8333-9615dbbe4822.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-51/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/artifacts/r4-s1-52-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/outbox/49cd252c-bbb2-4b8a-8732-59154b8ad576.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-52/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-53/artifacts/r4-s1-53-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-53-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-53/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-53/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-53/outbox/e27d9db1-6b90-49ae-856b-d03ad58ea669.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-53/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-54/artifacts/r4-s1-54-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-54-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-54/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-54/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-54/outbox/3b1a37c6-d017-4143-a0fa-f1a271274c32.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-54/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-55/artifacts/r4-s1-55-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-55-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-55/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-55/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-55/outbox/de9efd15-a73c-4b03-8c4a-28fd15ac400c.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-55/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/artifacts/r4-s1-56-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r4",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r4/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56-summary.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/outbox/4a10848f-853c-467c-80ac-7f07b540cdff.result.json",
+    "docs/evidence/release-0-7-0-rc-r4/sessions/r4-s1-56/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a-drop-fixture.png",
+   "blob": "d4ea16c3e9ec515809e217ebdf940afa5df39735",
+   "size": 74,
+   "sha256": "765e6f001d0078c07a53d6b54980b245d8a4fcb38055c75469843d9191722d59",
+   "category": "file-drop-input",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/r5-planb-a-frame.00000.png",
+   "blob": "89a63aed73547ea00bba3555a051efd6acd77fd0",
+   "size": 9983,
+   "sha256": "71af17540153e648a6ffe5dcc15000e145e652f2615d7456b2d15f9f1418dda5",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/outbox/f2e915c7-5ad0-4bc5-af0d-e928e3979ad7.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-a/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-b-drop-fixture.png",
+   "blob": "d4ea16c3e9ec515809e217ebdf940afa5df39735",
+   "size": 74,
+   "sha256": "765e6f001d0078c07a53d6b54980b245d8a4fcb38055c75469843d9191722d59",
+   "category": "file-drop-input",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-b-summary.json"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/artifacts/r5-planb-c-frame.00000.png",
+   "blob": "89a63aed73547ea00bba3555a051efd6acd77fd0",
+   "size": 9983,
+   "sha256": "71af17540153e648a6ffe5dcc15000e145e652f2615d7456b2d15f9f1418dda5",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/outbox/25d1f675-2fb7-454a-a824-45d4250a083d.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-planb-c/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/artifacts/r5-s1-01-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/outbox/0992e017-6632-4500-a7c7-3777f777d438.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-01/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/artifacts/r5-s1-02-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/outbox/5570bc43-b918-4d8a-b5e4-4dc840a8a06e.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-02/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/artifacts/r5-s1-03-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/outbox/c66c4f49-9c74-4545-a400-d8ff2f224654.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-03/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/artifacts/r5-s1-04-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/outbox/28b14327-63b5-487c-8acc-4027f6e6f979.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s1-04/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/artifacts/r5-s13-a-battery.00001.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/outbox/1482985e-0403-4b4a-abb8-988219bc027f.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s13-a/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/artifacts/r5-s14-a-rec-frame.00001.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc-r5",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-r5/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a-summary.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/outbox/0c69f736-0b73-4632-a9e3-f7d4f2819076.result.json",
+    "docs/evidence/release-0-7-0-rc-r5/sessions/r5-s14-a/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/session.png",
+   "blob": "3933219efc99b291e3c1ff96dae0c0e970662430",
+   "size": 771252,
+   "sha256": "577e47b36922d557cb46cec07d383ed7dc2c97449a205274e656392826b9ae3a",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/window-9279.png",
+   "blob": "2222796658d48400427f6f1fd70bfae3f3155064",
+   "size": 342260,
+   "sha256": "5919f2a584f6980be5157d69e5585791daef7a9320414f55f501b125430ba2da",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/dialog-perception/ocr-spike.md",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/window-9280.png",
+   "blob": "c8c3c5f6df23c6122ba53d080d5a6e5cb94094c6",
+   "size": 21438,
+   "sha256": "c08c705a35014c140ff5730a4e59486e38860f806fe9108ee839c7cb2c34251b",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/dialog-perception/ocr-spike.md",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/window-9281.png",
+   "blob": "7c55448c229ed4c9ff54fed862b3bc40b6c77916",
+   "size": 25318,
+   "sha256": "a72316b25e1704ad45ecfb6b602eb4e8dba22b622a2c42d58b7a00aa674e85b5",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/window-9282.png",
+   "blob": "60ba6578309ab0fc85b7663812f1899ac7d48440",
+   "size": 23728,
+   "sha256": "3a125ff57d358170456d660352f6c362c824f25e1b7b0a7e89e831208f5dd06f",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/window-9283.png",
+   "blob": "be800c6074d40a33632e9012e0cfa7f26f8fbd9c",
+   "size": 29021,
+   "sha256": "294ba1cfea467e3e057bcc4e15f95b8871b5f959b47a4d5b707caa6e2ba6f0dd",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-a-subject-18577/window-9284.png",
+   "blob": "b05b40337a85fab9b8673656960f337db926e8c4",
+   "size": 26555,
+   "sha256": "94cb27d28eb5de8ccf3b3837aa2edefd24bdf27b51c0bf56243ca86792fce0b5",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/census-captures-18577.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/session.png",
+   "blob": "104295b273c019fca3949f4286c812745a8acd95",
+   "size": 4293163,
+   "sha256": "8b4e603211b116f78f230c9b14aad04392acb9b2d3978d3eb5f749bd1bccfd56",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/window-9716.png",
+   "blob": "6671f099a8df17da54cc7c491a3a18f7c64edf08",
+   "size": 341051,
+   "sha256": "747fc02d8ddceabe5af4cbcdd93b45ca1ff4873594b30003c7ccc811a5a80e03",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/dialog-perception/ocr-spike.md",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/window-9724.png",
+   "blob": "7c55448c229ed4c9ff54fed862b3bc40b6c77916",
+   "size": 25318,
+   "sha256": "a72316b25e1704ad45ecfb6b602eb4e8dba22b622a2c42d58b7a00aa674e85b5",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/window-9725.png",
+   "blob": "60ba6578309ab0fc85b7663812f1899ac7d48440",
+   "size": 23728,
+   "sha256": "3a125ff57d358170456d660352f6c362c824f25e1b7b0a7e89e831208f5dd06f",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/window-9726.png",
+   "blob": "be800c6074d40a33632e9012e0cfa7f26f8fbd9c",
+   "size": 29021,
+   "sha256": "294ba1cfea467e3e057bcc4e15f95b8871b5f959b47a4d5b707caa6e2ba6f0dd",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/window-9727.png",
+   "blob": "b05b40337a85fab9b8673656960f337db926e8c4",
+   "size": 26555,
+   "sha256": "94cb27d28eb5de8ccf3b3837aa2edefd24bdf27b51c0bf56243ca86792fce0b5",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc-s17/sessions/s17-c-subject-37622/window-9736.png",
+   "blob": "c8c3c5f6df23c6122ba53d080d5a6e5cb94094c6",
+   "size": 21438,
+   "sha256": "c08c705a35014c140ff5730a4e59486e38860f806fe9108ee839c7cb2c34251b",
+   "category": "window-census",
+   "run": "release-0-7-0-rc-s17",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/dialog-perception/ocr-spike.md",
+    "docs/evidence/release-0-7-0-rc-s17/env/gui-state-37622.json",
+    "docs/evidence/release-0-7-0-rc-s17/scenario-ledger.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc/sessions/s1-warm-01/artifacts/s1-warm-01-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-01-summary.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-01/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-01/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-01/outbox/066b192b-0ec4-4735-b1c4-c4346b8ddb02.result.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-01/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc/sessions/s1-warm-02/artifacts/s1-warm-02-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-02-summary.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-02/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-02/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-02/outbox/a060912a-e1e1-40c5-8887-0ca20108a4a1.result.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-02/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/artifacts/s1-warm-03-frame.00000.png",
+   "blob": "1556b538fdfa27dca95cac7f2c754409ed54e6a2",
+   "size": 1271,
+   "sha256": "d614f328a8a46a034df38fffe6a0c492754871e086b3a75d517ec7494cc6a340",
+   "category": "render-output",
+   "run": "release-0-7-0-rc",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/release-0-7-0-rc/scenario-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03-summary.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/artifacts/diagnostics/trace-tail.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/artifacts/diagnostics/trace.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/artifacts/evidence-index.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/attempt-ledger.jsonl",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/outbox/b8784b77-09e8-4ab7-9189-4c9618294b84.result.json",
+    "docs/evidence/release-0-7-0-rc/sessions/s1-warm-03/trace.jsonl"
+   ]
+  },
+  {
+   "path": "docs/evidence/windows-2026-11-10/acceptance/run-1-frame0.png",
+   "blob": "56a7b3a95be255851ca7b84618a30f1f1e9a616d",
+   "size": 3325,
+   "sha256": "576576b6da2d43435ec0238c83befb81712333de2ebadd5017649e72a11791d5",
+   "category": "render-output",
+   "run": "windows-2026-11-10",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/windows-2026-11-10/FINDINGS.md",
+    "docs/evidence/windows-2026-11-10/README.md"
+   ]
+  },
+  {
+   "path": "docs/evidence/windows-2026-11-10/acceptance/run-2-frame0.png",
+   "blob": "56a7b3a95be255851ca7b84618a30f1f1e9a616d",
+   "size": 3325,
+   "sha256": "576576b6da2d43435ec0238c83befb81712333de2ebadd5017649e72a11791d5",
+   "category": "render-output",
+   "run": "windows-2026-11-10",
+   "references": [
+    "docs/evidence/attestation.json",
+    "docs/evidence/windows-2026-11-10/FINDINGS.md",
+    "docs/evidence/windows-2026-11-10/README.md"
+   ]
+  }
+ ]
+}

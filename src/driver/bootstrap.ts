@@ -18,6 +18,7 @@
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 /**
  * Quotes a value as an ES3 string literal. `JSON.stringify` handles the common
@@ -114,7 +115,11 @@ export function writeBootstrapScript(options: {
     "",
   ].join("\n");
 
-  writeFileSync(options.entryPath, source, "utf-8");
+  writeOrStorageError(
+    options.entryPath,
+    () => writeFileSync(options.entryPath, source, "utf-8"),
+    Buffer.byteLength(source, "utf-8"),
+  );
   return options.entryPath;
 }
 
@@ -164,7 +169,7 @@ export function stageHostScript(stagingDir: string, hostScriptPath: string): str
   stageOneFile(join(sourceDir, hostName), join(targetDir, hostName));
   // A generated extension host sits in the consumer's directory, but it is
   // the shipped host script plus a prelude — it still includes the shipped
-  // `a8n-json.js` as a sibling (host/a8n-host.js loads it from its own
+  // `a8n-json.js` as a sibling (host/a8n.js loads it from its own
   // directory). The shipped codec is staged unconditionally, so a stale
   // consumer copy cannot be read by the current host.
   const shippedDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "host");
@@ -205,5 +210,5 @@ function stageOneFile(source: string, target: string): void {
   if (!info.isFile()) {
     return;
   }
-  copyFileSync(source, target);
+  writeOrStorageError(target, () => copyFileSync(source, target), info.size);
 }

@@ -1,5 +1,5 @@
 /**
- * The supervision state machine (specs/gui-supervision/spec.md §Supervision
+ * The supervision state machine (specs/gui-supervision.md §Supervision
  * state machine, #280).
  *
  * Pure transition logic: an event plus the current document produces the

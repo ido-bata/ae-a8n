@@ -68,13 +68,16 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import { errorMessage } from "../errors.js";
 import {
+  writeOrStorageError,
+} from "../platform/storage-diagnostic.js";
+import {
   channelAclVerdict,
   icaclsCommand,
   keyFileAclVerdict,
   ownerQualifiers,
   parseIcacls,
 } from "../platform/windows/acl.js";
-import { HostUnavailableError } from "./driver.js";
+import { HostUnavailableError } from "./core.js";
 import {
   ConsentCanonicalError,
   canonicalJson,
@@ -171,7 +174,11 @@ export type NativeRequestInput = {
   session: {
     sessionId: string;
     aeVersion: string;
-    sdkRelease?: { identifier: string; distribution: string };
+    sdkRelease?: {
+      /** Quoted: this is the wire key from the AE SDK consent payload, not an internal name. */
+      "identifier": string;
+      distribution: string;
+    };
   };
   operationId: string;
   args?: unknown;
@@ -631,7 +638,12 @@ export function prepareNativeChannel(
       meta.sessionAeVersion = options.sessionAeVersion;
     }
     try {
-      writeFileSync(metaPath, `${JSON.stringify(meta)}\n`, { mode: 0o600, flag: "wx" });
+      const contents = `${JSON.stringify(meta)}\n`;
+      writeOrStorageError(
+        metaPath,
+        () => writeFileSync(metaPath, contents, { mode: 0o600, flag: "wx" }),
+        Buffer.byteLength(contents, "utf-8"),
+      );
       reused = false;
     } catch (error) {
       /* A concurrent prepare won the `wx` race: fall through and adopt
@@ -656,7 +668,12 @@ export function prepareNativeChannel(
     let locked = false;
     while (!locked && Date.now() < deadline) {
       try {
-        writeFileSync(lockPath, `${process.pid}\n`, { mode: 0o600, flag: "wx" });
+        const contents = `${process.pid}\n`;
+        writeOrStorageError(
+          lockPath,
+          () => writeFileSync(lockPath, contents, { mode: 0o600, flag: "wx" }),
+          Buffer.byteLength(contents, "utf-8"),
+        );
         locked = true;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
@@ -682,8 +699,15 @@ export function prepareNativeChannel(
           next.sessionAeVersion = meta.sessionAeVersion;
         }
         const part = `${metaPath}.${process.pid}.part`;
-        writeFileSync(part, `${JSON.stringify(next)}\n`, { mode: 0o600 });
-        renameSync(part, metaPath);
+        const contents = `${JSON.stringify(next)}\n`;
+        writeOrStorageError(
+          metaPath,
+          () => {
+            writeFileSync(part, contents, { mode: 0o600 });
+            renameSync(part, metaPath);
+          },
+          Buffer.byteLength(contents, "utf-8"),
+        );
         meta = readChannelMeta(metaPath);
       }
     } finally {
@@ -970,8 +994,14 @@ export function publishNativeRequest(
     );
   }
   const part = `${target}.part`;
-  writeFileSync(part, body, { mode: 0o600 });
-  renameSync(part, target);
+  writeOrStorageError(
+    target,
+    () => {
+      writeFileSync(part, body, { mode: 0o600 });
+      renameSync(part, target);
+    },
+    Buffer.byteLength(body, "utf-8"),
+  );
 }
 
 function readResultFile(path: string): unknown {

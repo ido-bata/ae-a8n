@@ -1,0 +1,36 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-03T05:48:00.586Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T05:48:00.616Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-03T05:48:00.617Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-03T05:48:18.602Z",
+      "pid": 31939,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-03T05:48:26.341Z"
+    }
+  ],
+  "outcome": "failed",
+  "reason": "no After Effects process this run started could be tied to it: project.info (8eea2172-6a38-4b51-95fb-31cdffa11630) timed out and no host process was found",
+  "postflight": {
+    "remainingInScopePids": [
+      39710
+    ]
+  }
+}

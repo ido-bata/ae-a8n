@@ -1,6 +1,6 @@
 /**
  * Render Queue observation contract (#365,
- * `specs/workspace-editing/spec.md` §3 Slice W3).
+ * `specs/workspace-editing.md` §3 Slice W3).
  *
  * The classic ExtendScript DOM exposes no render queue — `app.project`
  * has no queue readback (`unverified` whether a newer DOM or
@@ -22,7 +22,9 @@
  *     (#360); the bounded postcondition wait never resends (spec §10).
  */
 
-import type { DockedPaneRow } from "../panels/docked/index.js";
+import type {
+  DockedPaneRow,
+} from "../panels/docked/ax-node.js";
 import type { PanelTarget } from "../panels/types.js";
 
 /**

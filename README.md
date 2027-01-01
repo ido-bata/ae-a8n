@@ -4,6 +4,21 @@ Drive a real Adobe After Effects from Node: open a project, apply an effect,
 set its parameters, render a frame to PNG — and get typed errors, a trace, and
 the files back.
 
+> **0.8.0 — macOS-first release.** On macOS the qualified path is the
+> **in-AE receiver**: build the bundled `A8NReceiver` plug-in
+> (`receiver/build.sh`, see "In-AE receiver" below), install it with
+> `receiver/install.sh`, then launch through
+> `InAeReceiverTransport` — attached to a running AE, or
+> `ownedInstance: true` for a dedicated one-shot instance. The built-in
+> `launch`/`attach`/`resume`/`rebuild`/`terminate` and dispatcher paths
+> still refuse before contacting AE on macOS ([ADR-0012](docs/adr/ADR-0012.md));
+> `RouteAdmissionError` reports `not-sent`, `not-required` and `blocked`
+> for that attempt. It does not clear an earlier job: if delivery or
+> cleanup is unknown, do not resend, switch transports or quit a
+> running AE. Keep the job isolated until independent reconciliation.
+> Windows real-host evidence for this candidate is **unverified** and
+> the Windows receiver is unsupported — see "What is not proven".
+
 ```ts
 import { AfterEffects } from "@ido-bata/ae-a8n";
 
@@ -16,66 +31,142 @@ const frame = await (await project.comp("Main")).renderFrame(0); // { path, widt
 await ae.close({ unsavedChanges: "discard" }); // the edits above are ours to throw away
 ```
 
-> **Early release (`0.x`), scoped guarantee.** `0.7.0` is published as
-> `latest` under an owner-approved limited guarantee: the script-invocation
-> automation path has real-host evidence on macOS AE 26.5/27 and earlier
-> Windows AE 2027 runs, the opt-in GUI surface is experimental with
-> per-capability verification levels, the in-AE dispatcher and isolated
-> backend remain partial, and Windows real-host evidence for this
-> candidate is unverified — the unverified scope is listed under "What is
-> not proven" below. The API may change before 1.0.0.
+> **Early release (`0.x`), scoped guarantee.** `0.8.0` is a
+> macOS-first release under an owner-approved limited guarantee: the
+> in-AE receiver route has real-host evidence on macOS AE
+> 26.5.3x9 (arm64) — one-shot job and reclaim, deadline UNKNOWN, response-loss
+> exactly-once, quarantine auto-stop and next-job success; the opt-in
+> GUI surface is experimental with per-capability verification levels;
+> Windows real-host evidence for this candidate is unverified and the
+> Windows receiver is unsupported — the unverified scope is listed
+> under "What is not proven" below. The API may change before 1.0.0.
 
-## First run in about five minutes
+## First run with the published 0.8.0 package (macOS)
+
+The qualified macOS path is the in-AE receiver. It needs the
+`A8NReceiver` plug-in inside After Effects once; after that every
+session is a normal API call.
 
 1. `npm install @ido-bata/ae-a8n`
-2. `npx @ido-bata/ae-a8n doctor` — read-only; it names every blocker with a
-   remedy and exits `3` while any remain. On macOS the usual ones are
-   After Effects' **Settings → Scripting & Expressions → Allow Scripts to
-   Write Files and Access Network**, and — on AE 26.5+ — approving the
-   driver's script folder when AE shows its modal.
-3. Run the snippet at the top of this file, or
-   `node --experimental-strip-types node_modules/@ido-bata/ae-a8n/examples/smoke.ts`
-   from your project — launch, handshake, project listing, close.
+2. Build the plug-in from the package's `receiver/` sources against
+   your local AE SDK:
 
-What you are consenting to: the package starts After Effects only when it
-is not already running, quits it **only** when this session provably owns
-it, never discards unsaved work unless you pass
-`{ unsavedChanges: "discard" }`, and never retries a timed-out call. The
-guided multi-user flow (`doctor --user`, `test`, `recover`) is in
+   ```bash
+   AE_SDK_ROOT=/path/to/AeSDK node_modules/@ido-bata/ae-a8n/receiver/build.sh /tmp/a8n-receiver-build
+   ```
+
+   This produces `A8NReceiver.plugin` plus `A8NReceiver.artifact.json`
+   (the attestation manifest binding the binary's SHA-256).
+3. Install it into the approved shared MediaCore location. Quit After
+   Effects first — the installer refuses while any AE process runs:
+
+   ```bash
+   node_modules/@ido-bata/ae-a8n/receiver/install.sh install /tmp/a8n-receiver-build
+   node_modules/@ido-bata/ae-a8n/receiver/install.sh verify
+   ```
+
+   `install.sh` refuses to overwrite a bundle it cannot prove is ours,
+   preserves a replaced ours-bundle as `A8NReceiver.retained-<sha12>`,
+   and `uninstall` removes only provably-ours files. `--target-root`
+   exists for staging/tests; the default is
+   `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/`.
+4. Launch through the receiver transport. Attached mode binds to your
+   already-running AE and never owns or quits it:
+
+   ```ts
+   import { AfterEffects, InAeReceiverTransport } from "@ido-bata/ae-a8n";
+
+   const ae = await AfterEffects.launch({
+     transport: new InAeReceiverTransport(),
+     hostScript: "path/to/your-extension.jsx", // optional static extension
+   });
+   // … ae.call / project / comp operations as usual …
+   await ae.close(); // detaches the channel; your AE keeps running
+   ```
+
+   For a dedicated one-shot instance that the session spawns, attests,
+   and reclaims itself, pass `ownedInstance: true` — it never touches
+   your own AE processes:
+
+   ```ts
+   const transport = new InAeReceiverTransport({ ownedInstance: true });
+   const ae = await AfterEffects.launch({ transport, hostScript });
+   ```
+
+   The plug-in activates only for the channel's proven target process
+   (pid + start time); every other AE instance — including yours —
+   stays inert. If the plug-in is absent or fails attestation,
+   `launch` refuses with `HostUnavailableError` before any job is sent.
+5. `npx @ido-bata/ae-a8n doctor` — read-only; it names every blocker
+   with a remedy and exits `3` while any remain. On macOS the usual
+   ones are After Effects' **Settings → Scripting & Expressions →
+   Allow Scripts to Write Files and Access Network**, and — on AE
+   26.5+ — approving the driver's script folder when AE shows its
+   modal.
+
+What you are consenting to: on the receiver route the package never
+starts or quits your After Effects unless you opt into
+`ownedInstance: true` (which spawns and reclaims a dedicated instance
+it provably owns). The built-in launch paths remain admission-blocked
+on macOS for this candidate. The package never retries a timed-out
+call; a wedged job quarantines the transport until recovery is proven,
+and on the owned route the instance is stopped automatically after a
+bounded grace. The guided multi-user flow (`doctor --user`, `test`,
+`recover`) is in
 [docs/quickstart.md](https://github.com/ido-bata/ae-a8n/blob/main/docs/quickstart.md);
 `ae-a8n setup` is not implemented yet.
 
 ## Status
 
+| Route | Current availability |
+| --- | --- |
+| In-AE receiver, macOS arm64 | **Qualified.** Verified on real host against AE 26.5.3x9: attached and `ownedInstance` launch, deadline UNKNOWN, response-loss exactly-once, quarantine auto-stop, reclaim and next-job success ([#675](https://github.com/ido-bata/ae-a8n/issues/675)). Requires the operator-built `A8NReceiver` plug-in — see "First run". |
+| Built-in native / dispatcher paths, macOS | Refused before launch by admission ([ADR-0012](docs/adr/ADR-0012.md)); not a qualified 0.8.0 route. |
+| Windows | No qualified delivery to an owned AE generation or independent cleanup proof; no Windows real-host evidence for this candidate; the in-AE receiver is unsupported off-darwin. |
+| Fake host | Explicit test transport only. It does not start AE or prove native behavior. |
+
+### Historical evidence, not 0.8 qualification
+
 | | |
 | --- | --- |
 | macOS | Verified against After Effects 2026 (26.5x89, Japanese UI) on macOS 27, arm64: launch, project/comp/layer lookup, effects by match name, parameter write/read, one-frame PNG render, typed failures, timeouts, session ownership; 20 consecutive fresh-session runs. Packaged 0.3.0 additionally passed the local E2E (launch → comp → text layer → render → owned quit) on AE 2027 (27.0x78), four consecutive runs on 2026-11-18 |
 | Windows | Verified against After Effects 2026 (26.5x89, English UI) on Windows 11 x64: cold launch, install discovery, process ownership and quit-only-what-this-session-started, menu commands, `hostEnvironment`, scene building, Undo/Redo, and Ae_Restro's 33-check E2E through this API (3 runs). The isolated backend also ran end to end on that host on 2026-11-11: a signed job over the channel, an in-session agent, AE started, comp and text layer built, frame 0 rendered, and the started process quit — twice. Packaged 0.3.0 passed the local E2E on AE 2027 (27.0) twice on 2026-11-18 (owned launch, render, owned quit; see [docs/evidence/windows-2026-11-18](https://github.com/ido-bata/ae-a8n/blob/main/docs/evidence/windows-2026-11-18/)). See [docs/windows-verification.md](https://github.com/ido-bata/ae-a8n/blob/main/docs/windows-verification.md) and [docs/verification.md](https://github.com/ido-bata/ae-a8n/blob/main/docs/verification.md). ARM64 and non-English UIs not run |
-| In-AE dispatcher (opt-in) | macOS AE 26.5.3 (`26.5.3x9`): the packed-consumer real lane passed on 2026-11-17 — handshake, comp/layer edit, PNG render, static extension call, authorization and instance-pin refusals, pinned reconnect, attached safe close — and `Scripts/Startup` auto-activation was observed. No Windows real-host run exists |
+| In-AE receiver plug-in | macOS arm64 `A8NReceiver.plugin` built from `receiver/` sources against the AE SDK; installed via `receiver/install.sh` into the approved MediaCore path; real-host acceptance on AE 26.5.3x9 recorded under [#675](https://github.com/ido-bata/ae-a8n/issues/675) and `docs/evidence/`. arm64 only; x86_64 and Windows unbuilt |
+| In-AE dispatcher (opt-in, legacy) | macOS AE 26.5.3 (`26.5.3x9`): the packed-consumer real lane passed on 2026-11-17 — handshake, comp/layer edit, PNG render, static extension call, authorization and instance-pin refusals, pinned reconnect, attached safe close — and `Scripts/Startup` auto-activation was observed. Superseded by the receiver route for new work; admission-blocked on macOS in this candidate. No Windows real-host run exists |
 | Node | 22 or later (developed on 24) |
 
 What has been checked, and how, is in [docs/verification.md](https://github.com/ido-bata/ae-a8n/blob/main/docs/verification.md).
 
-For `0.7.0`, no Windows real-host run is bound to this candidate; the
-Windows verified rows above record earlier-release scope, and this
-candidate's Windows lane is `unverified`.
+For `0.8.0`, real-host evidence is bound to the macOS candidate on
+AE 26.5.3x9 (arm64) for the receiver route; no Windows real-host run is
+bound to this candidate, and the Windows verified rows above record
+earlier-release scope — this candidate's Windows lane is `unverified`.
 
-What is **not** proven in `0.7.0`, so a green run is not read as more
+What is **not** proven in `0.8.0`, so a green run is not read as more
 than it is:
 
 - **Windows real-host evidence for this candidate is unverified.**
-  No Windows lane run is bound to the 0.7.0 candidate's commit and tarball;
-  earlier Windows evidence covers the script-invocation core on AE
-  2026/2027 but does not verify the 0.7.0 GUI surface, supervision or
-  dispatcher paths on Windows.
+  No Windows lane run is bound to the 0.8.0 candidate's commit and
+  tarball; earlier Windows evidence covers the script-invocation core
+  on AE 2026/2027 but does not verify this candidate's GUI surface,
+  supervision or receiver paths on Windows. The in-AE receiver has no
+  Windows implementation (`available()` is false off-darwin).
+- **The built-in launch paths are admission-blocked on macOS** for
+  this candidate ([ADR-0012](docs/adr/ADR-0012.md)); the qualified
+  macOS route is the in-AE receiver only.
+- **The in-AE receiver is macOS arm64 only.** The plug-in builds
+  against an operator-supplied AE SDK; x86_64 and Windows builds are
+  unverified. Plug-in load inside AE is verified on AE 26.5.3x9 only —
+  other AE versions/architectures are unverified until a run binds
+  evidence to them.
 - **The opt-in GUI surface is experimental.** Most GUI ops are
   `automated test` verified against the in-repo fake host; only the rows
   marked `verified on real host` in the guarantee-boundary matrix are
   proven. Do not build unattended automation on unverified ops.
-- Extension methods via `hostScript` / `ae.call` on the default
-  script-invocation transport remain `fake/mock only` on real After
-  Effects; they are verified on real host only through the dispatcher
-  path on macOS AE 26.5.3.
+- Extension methods via `hostScript` / `ae.call` are verified on real
+  host through the **in-AE receiver** path on macOS AE 26.5.3x9 (and
+  historically through the dispatcher path on the same host); they
+  remain `fake/mock only` on the default script-invocation transport.
 - On the Windows isolated backend `manifest.json` records
   `destinationProof: "unproven"` and `ownershipProof: "unproven"`; the backend
   never reports them as proven.

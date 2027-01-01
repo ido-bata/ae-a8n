@@ -29,7 +29,8 @@ import type { EventEmitter } from "node:events";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, win32 } from "node:path";
 
-import { macAppBundle, resolveInstall, type AfterEffectsInstall } from "./install-path.js";
+import { assertBuiltinHostAdmission } from "../admission/gate.js";
+import { macAppBundle, resolveInstall, type AfterEffectsInstall } from "./hosts/install-path.js";
 import {
   MacSessionError,
   consoleSessionUid,
@@ -37,12 +38,12 @@ import {
   runInSession,
   spawnInSession,
   type MacSession,
-} from "./mac-session.js";
+} from "./runtime/mac-session.js";
 import {
   execFileCensusRunner,
   windowServerCensus,
   type WindowCensus,
-} from "../platform/darwin/window-census.js";
+} from "../platform/darwin/observe/window-census.js";
 import { errorMessage } from "../errors.js";
 import type {
   HostAttestation,
@@ -56,6 +57,7 @@ import type {
 } from "./transport.js";
 import {
   AttachTargetError,
+  assertDispatchBudget,
   ScriptNotSentError,
   ScriptingPermissionError,
 } from "./transport.js";
@@ -63,13 +65,14 @@ import { toPosixPath } from "./bootstrap.js";
 import {
   isCanonicalDispatcherActivationScript,
   parseDispatcherActivationScript,
-} from "./dispatcher-activation.js";
+} from "./dispatch/dispatcher-activation.js";
 import {
   aeScriptingPermission,
   currentUsername,
   type AeScriptingPermission,
 } from "../platform/darwin/scripting-permission.js";
-import { sweepStaleLaunchAppStates } from "../platform/darwin/app-state-registry.js";
+import { sweepStaleLaunchAppStates } from "../platform/darwin/state-registry.js";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import {
   MAX_DIAGNOSTIC_CHARS,
   psProcesses,
@@ -79,7 +82,7 @@ import {
   windowsProcesses,
   windowsSameInstall,
   type HostProcess,
-} from "./host-processes.js";
+} from "./hosts/host-processes.js";
 
 export {
   MAX_DIAGNOSTIC_CHARS,
@@ -90,8 +93,8 @@ export {
   summariseProcessOutput,
   windowsProcesses,
   windowsSameInstall,
-} from "./host-processes.js";
-export type { HostProcess } from "./host-processes.js";
+} from "./hosts/host-processes.js";
+export type { HostProcess } from "./hosts/host-processes.js";
 
 export type ScriptInvocationOptions = {
   /** Explicit install directory; skips discovery. */
@@ -678,6 +681,7 @@ export class ScriptInvocationTransport implements HostTransport {
   #appStateSweepLines: readonly string[] = [];
 
   constructor(options: ScriptInvocationOptions = {}) {
+    assertBuiltinHostAdmission();
     const platform = options.platform ?? process.platform;
     this.#platform = platform;
     this.#exitTimeoutMs = options.exitTimeoutMs ?? EXIT_TIMEOUT_MS;
@@ -721,17 +725,30 @@ export class ScriptInvocationTransport implements HostTransport {
     this.#consoleUid = options.consoleUid ?? consoleSessionUid;
     this.#sweepAppStates =
       options.sweepAppStates ??
-      (() =>
-        sweepStaleLaunchAppStates(this.#platform, {
+      (() => {
+        assertBuiltinHostAdmission();
+        return sweepStaleLaunchAppStates(this.#platform, {
           executable: this.#install.executable,
           processes: () => this.#processes(),
           sessionUid: this.#sessionUid,
-        }));
+        });
+      });
     this.#targetSession = platform === "darwin" ? this.#readTargetSession() : null;
   }
 
   get install(): AfterEffectsInstall {
     return this.#install;
+  }
+
+  /**
+   * The platform whose After Effects this transport's census, delivery,
+   * and session scoping describe. It defaults to the controller's platform
+   * but is a seam: session wiring that acts on the *host's* desktop must
+   * follow this, not `process.platform`, or a seammed transport would be
+   * paired with the wrong OS's recovery machinery.
+   */
+  get platform(): NodeJS.Platform {
+    return this.#platform;
   }
 
   /**
@@ -794,7 +811,8 @@ export class ScriptInvocationTransport implements HostTransport {
    * What this transport can attest for the capability handshake (#102).
    *
    * The host runs on this machine — that is what script invocation means —
-   * so the controller's platform *is* the host's. The execution mode is
+   * so the host's platform is the transport's, which defaults to the
+   * controller's but is a seam tests may set. The execution mode is
    * "isolated-user" only when the target session provably belongs to a
    * different uid; anything else is "local".
    */
@@ -804,7 +822,7 @@ export class ScriptInvocationTransport implements HostTransport {
     return {
       pid: this.hostPid(),
       ownedProcess: this.ownedProcess(),
-      platform: { os: process.platform, arch: process.arch },
+      platform: { os: this.#platform, arch: process.arch },
       executionMode: isolatedUser ? "isolated-user" : "local",
       sessionUid: this.#targetSession?.uid ?? null,
       sessionAsid: this.#targetSession?.asid ?? null,
@@ -1132,6 +1150,7 @@ export class ScriptInvocationTransport implements HostTransport {
    * here on process exit would report success before AE could answer.
    */
   async launch(): Promise<void> {
+    assertBuiltinHostAdmission();
     if (this.#launched) {
       // One transport is one connection to one host. A second driver on it
       // must not re-decide ownership: the AE this transport started would by
@@ -1285,6 +1304,12 @@ export class ScriptInvocationTransport implements HostTransport {
       if (this.#mainWindowVisible(this.#install.executable)) {
         return true;
       }
+      // #648: a tracked host proven gone ends the wait now — polling on
+      // cannot bring it back. "gone" is only ever a proven absence;
+      // "unknown" keeps waiting exactly as before.
+      if (this.hostState() === "gone") {
+        return false;
+      }
       if (Date.now() >= deadline) {
         return false;
       }
@@ -1355,6 +1380,15 @@ export class ScriptInvocationTransport implements HostTransport {
     let loadedStreak = 0;
     let unknownSince: number | null = null;
     for (;;) {
+      // #648: a tracked host proven gone ends the wait now — polling on
+      // cannot bring it back, and the remaining budget is better spent
+      // classifying the failure. Without this a dead spawned pid degrades
+      // through the "unknown" grace and the wait burns half the budget
+      // before the probe even runs. "gone" is only ever a proven
+      // absence; "unknown" keeps waiting exactly as before.
+      if (this.hostState() === "gone") {
+        return false;
+      }
       const pid = this.#scriptableTargetPid();
       let state: ScriptingPluginState = "unknown";
       if (pid !== null) {
@@ -1883,7 +1917,9 @@ export class ScriptInvocationTransport implements HostTransport {
       // and when AE is already running it hands the script over and exits with
       // a status that says nothing about the script. The result file is the
       // authority, and the driver's deadline covers it.
-      const launcherPid = await this.#startWindows(["-r", this.#windowsArgumentPath(entryScriptPath)]);
+      const path = this.#windowsArgumentPath(entryScriptPath);
+      assertDispatchBudget(options);
+      const launcherPid = await this.#startWindows(["-r", path]);
       if (launcherPid !== undefined && launcherPid !== this.#spawnedPid) {
         this.#launcherPids.add(launcherPid);
       }
@@ -1949,6 +1985,7 @@ export class ScriptInvocationTransport implements HostTransport {
       // the call stops *waiting*, but osascript is left to finish: killing it
       // mid-script left AE refusing every later script ("1") and refusing to
       // quit (observed on 26.5x89), which only a forced exit cleared.
+      assertDispatchBudget(options);
       const done = this.#runInSession("osascript", [
         ...MAC_DO_SCRIPT_FILE.flatMap((line) => ["-e", line]),
         bundle,
@@ -2049,7 +2086,7 @@ export class ScriptInvocationTransport implements HostTransport {
     }
     // Byte-identity alone still admits *any* (root, token) pair the
     // generator could emit — including one pointing `$.evalFile` at a
-    // foreign `a8n-host.js`. Bind the embedded parameters to the channel
+    // foreign `a8n.js`. Bind the embedded parameters to the channel
     // the staged file actually lives in: the root must be the script's
     // own directory, and when `channel.json` is present the embedded
     // token must be the channel's token. A wrong token fails closed at
@@ -2081,7 +2118,11 @@ export class ScriptInvocationTransport implements HostTransport {
       dirname(scriptPath),
       `.a8n-deliver-${randomBytes(16).toString("hex")}.jsx`,
     );
-    writeFileSync(deliveryPath, bytes, { mode: 0o600 });
+    writeOrStorageError(
+      deliveryPath,
+      () => writeFileSync(deliveryPath, bytes, { mode: 0o600 }),
+      bytes.length,
+    );
     try {
       const launcherPid = await this.#startWindows(["-r", this.#windowsArgumentPath(deliveryPath)]);
       if (launcherPid !== undefined && launcherPid !== this.#spawnedPid) {
@@ -2107,7 +2148,8 @@ export class ScriptInvocationTransport implements HostTransport {
    * gone. It never kills AE: that would discard unsaved state and make the
    * next launch stop at the crash-recovery dialog.
    */
-  async close(): Promise<void> {
+  async close(options: Pick<InvokeOptions, "deadline" | "signal"> = {}): Promise<void> {
+    assertDispatchBudget(options);
     if (this.#platform !== "darwin" && this.#platform !== "win32") {
       return;
     }
@@ -2123,7 +2165,16 @@ export class ScriptInvocationTransport implements HostTransport {
           this.#quitBlockerDetail(owned),
         );
       }
-      await new Promise((resolve) => setTimeout(resolve, EXIT_POLL_MS));
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          clearTimeout(timer);
+          options.signal?.removeEventListener("abort", wake);
+          resolve();
+        };
+        const timer = setTimeout(wake, EXIT_POLL_MS);
+        options.signal?.addEventListener("abort", wake, { once: true });
+      });
+      assertDispatchBudget(options);
     }
   }
 
@@ -2217,6 +2268,7 @@ export class ScriptInvocationTransport implements HostTransport {
    * no evidence about which process it would be killing.
    */
   #startWindows(args: readonly string[]): Promise<number | undefined> {
+    assertBuiltinHostAdmission();
     const executable = this.#install.executable;
     return new Promise((resolve, reject) => {
       const child = this.#spawnLauncher(executable, args, {
@@ -2316,6 +2368,7 @@ export class ScriptInvocationTransport implements HostTransport {
    * session cannot be entered the call is refused.
    */
   #runInSession(command: string, args: readonly string[]): Promise<void> {
+    assertBuiltinHostAdmission();
     const session = this.#targetSession;
     if (session === null) {
       const self = typeof process.getuid === "function" ? process.getuid() : -1;

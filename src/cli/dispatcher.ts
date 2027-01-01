@@ -19,9 +19,9 @@ import {
   DispatcherTransport,
   defaultDispatcherChannelDir,
   type DispatcherChannelStatus,
-} from "../driver/dispatcher-transport.js";
+} from "../driver/dispatch/dispatcher-transport.js";
 import { errorMessage } from "../errors.js";
-import { humanAction } from "../supervision/next-actions.js";
+import { humanAction } from "../supervision/plan/next-actions.js";
 import { buildEnvelope, type CliEnvelope, type NextAction } from "./envelope.js";
 import { EXIT, type ExitCode } from "./exit-code.js";
 

@@ -58,7 +58,7 @@ Output:
 ```
 
 `launch({ hostScript })` (or the target's saved configuration) points at that
-file. The generated file is the shipped `host/a8n-host.js` plus the extension
+file. The generated file is the shipped `host/a8n.js` plus the extension
 module; the same file also runs against the in-repo fake host.
 
 ## 3. Validation (refuse before anything runs)
@@ -104,7 +104,7 @@ The generated host script adds one entry to the existing dispatch table:
 __a8n.extensions["aulymo.buildScene"] = function (params) { … };
 ```
 
-`a8n-host.js` looks up the exact key, checks it is a function, and calls it
+`a8n.js` looks up the exact key, checks it is a function, and calls it
 inside its existing request/result envelope. It does not use `eval` on params,
 and it does not expose `__a8n` to the consumer's code beyond the method body.
 
@@ -128,7 +128,7 @@ option and the build command.
 
 - Adding a method is additive.
 - Renaming or removing one is a breaking change for the consumer, which is
-  documented in `CHANGELOG.md`; the host refuses an unknown name with a
+  documented in `docs/CHANGELOG.md`; the host refuses an unknown name with a
   distinct error.
 - The extension contract version is `1`. A generated file records it; a host
   script built for a different major version is refused at launch.

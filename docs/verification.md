@@ -1,5 +1,12 @@
 # Verification status and how to close the gap
 
+**0.8 candidate:** The public macOS lifecycle and dispatcher currently
+refuse before host contact (`RouteAdmissionError`). The
+[admission tests](../test/darwin/host-admission.test.ts) verify refusal,
+not a real-host run. No Windows execution route has qualified for this
+candidate. Do not transfer historical 0.7.0 results to this build or
+count an unconfirmed exit as cleanup. See [release criteria](releasing.md).
+
 Verification here is **per section, per host, per date** — each section
 names the machine, AE build and revision it ran against, and nothing below
 should be read as a blanket claim. The current summary lives in the README
@@ -21,7 +28,7 @@ Confirmed
   trace (ordering, redaction, file/live-view agreement)
   test runner, assertion, snapshot, artifact, report, timeout
                     │
-                    ▼  the *same* host/a8n-host.js, evaluated in node:vm,
+                    ▼  the *same* host/a8n.js, evaluated in node:vm,
                        with native JSON removed, File.rename taking a name,
                        and a nested $.evalFile kept off the global object —
                        each as observed on AE 26.5x89
@@ -234,7 +241,7 @@ then through the API (`examples/menu-command.ts`):
   differ); AE quit (`quit=true`). `RESULT PASS`.
 
 - Through this API, end to end: Ae_Restro (rebuildup/Ae_Restro#16) `mise run test:ae`
-  launches an owned session with `hostEnvironment`, builds a comp and text
+  launches an owned session with `hostEnv`, builds a comp and text
   layers, runs `Ae_Restro: Decompose` and `Ae_Restro: Merge` by name, reads the
   plug-in's own records against `added`, checks `shapePaths` against the
   rendered glyph, renders, undoes and redoes, and quits: 32 / 32 checks, four
@@ -243,7 +250,7 @@ then through the API (`examples/menu-command.ts`):
 Not covered: Windows; a command that opens its own dialog (it blocks, and the
 call can only time out); localised built-in menu text other than ja.
 
-## Menu commands, `hostEnvironment`, ownership on Windows (#47), 2026-10-21
+## Menu commands, `hostEnv`, ownership on Windows (#47), 2026-10-21
 
 Windows 11 Home Insider 10.0.29683, AE 26.5x89 (en) installed under
 `D:\4_apps\adobe`, on `main` with #17, #40 and #44 merged. Real host.
@@ -257,20 +264,20 @@ Windows 11 Home Insider 10.0.29683, AE 26.5x89 (en) installed under
   the text (0 of 120000 pixels differ); `quit=true`, 0 `AfterFX.exe` after.
   `RESULT PASS`.
 - Ownership: the session was `owned` ("pid N is still the only instance"),
-  which both `menuCommand().execute()` and `hostEnvironment` require. Both
+  which both `menuCommand().execute()` and `hostEnv` require. Both
   entry points ran, so they are no longer refused with `HostNotOwnedError` on
   Windows.
 - `app.findMenuCommandId` / `app.executeCommand` reach an **AEGP plugin's**
   command hook synchronously when the script arrives through `AfterFX.exe -r`:
   Ae_Restro's `Ae_Restro: Decompose` (id 5006 in that session) added its layers
   before `execute()` returned (120 ms), and `Ae_Restro: Merge` likewise.
-- `hostEnvironment` (`$.setenv`): the plugin read `RESTRO_AUTOMATION_OUT` with
+- `hostEnv` (`$.setenv`): the plugin read `RESTRO_AUTOMATION_OUT` with
   the **unmodified CRT `getenv`**. Commands wrote their records to the file and
   opened no dialog. The suspected gap (CRT environment copy vs Win32 block)
   did not show up: a build using `GetEnvironmentVariableA` was tried first and
   was not needed.
 - Through this API, end to end: Ae_Restro `node scripts/test-ae.ts` on Windows
-  (rebuildup/Ae_Restro#17) launches an owned session with `hostEnvironment`,
+  (rebuildup/Ae_Restro#17) launches an owned session with `hostEnv`,
   builds a comp and text layers, runs Decompose and Merge by name, compares the
   plugin's records with `added`, checks `shapePaths` against the rendered glyph,
   undoes and redoes, runs the failure paths and a shape-layer input, and quits:

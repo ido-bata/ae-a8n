@@ -1,6 +1,6 @@
 /**
  * Render Queue pane observer (#365,
- * `specs/workspace-editing/spec.md` §3 Slice W3).
+ * `specs/workspace-editing.md` §3 Slice W3).
  *
  * The observe-class half: resolve the Render Queue `docked-region`
  * pane through the #361 bounded AX walk and enumerate its visible rows
@@ -16,12 +16,18 @@
 
 import {
   DockedPaneObserver,
+} from "../panels/docked/observer.js";
+import {
   enumeratePaneRows,
-  type DockedPaneBounds,
-  type DockedPaneLocator,
-  type DockedPaneOps,
-  type DockedPaneTree,
-} from "../panels/docked/index.js";
+} from "../panels/docked/ax-node.js";
+import type {
+  DockedPaneBounds,
+  DockedPaneOps,
+  DockedPaneTree,
+} from "../panels/docked/observer.js";
+import type {
+  DockedPaneLocator,
+} from "../panels/docked/resolve.js";
 import { PanelError } from "../panels/types.js";
 import {
   RENDER_QUEUE_ORACLE,

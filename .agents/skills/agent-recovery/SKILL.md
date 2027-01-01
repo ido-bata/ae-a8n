@@ -5,9 +5,9 @@ description: AI agent/session/sandbox interruptionからticket workを安全に�
 
 # Agent Recovery
 
-AI agentの復旧は「同じ会話を再開できること」に依存させない。
+同一会話に依存しない。native session/thread/subagent resumeは高速経路とし、**別agent/process/sandboxでもdurable project stateから再構成可能**をcanonical recovery pathとする。
 
-native session/thread/subagent resumeが利用できる場合は高速経路として使ってよいが、**別agent・別process・別sandboxでもdurable project stateから再構成できること**をcanonical recovery pathとする。
+Opt-in時は [activity sharing](https://github.com/rebuildup/aude-skills/blob/main/skills/parallel-orchestration/references/activity-sharing.md) を適用。
 
 ## 1. Recovery goals
 
@@ -96,7 +96,7 @@ updated_at
 
 checkpointはmachine-specific absolute pathやsecretへ依存させない。
 
-README / ADR /通常のIssue・PR本文等のreader-facing proseをrecovery journalとして使用しない。Issue / PRをcheckpoint carrierにする場合も、通常本文へ作業履歴を混在させず、recovery用途として明示されたstructured record / handoff surfaceへ分離する。reader-facing prose側は `writing-discipline` に従う。
+README / ADR /通常のIssue・PR本文等のreader-facing proseをrecovery journalとして使用しない。Issue / PRをcheckpoint carrierにする場合も、通常本文へ作業履歴を混在させず、recovery用途として明示されたstructured record / handoff surfaceへ分離する。reader-facing prose側は [`writing-discipline`](https://github.com/rebuildup/writing-skills/blob/15b4c08/skills/writing-discipline/SKILL.md) に従う。
 
 ## 4. Soft checkpoint / hard checkpoint
 
@@ -233,7 +233,7 @@ side effect前にintent、後にresult/remote identifierをdurable journalへ記
 
 `command returned no response = operation did not happen` と推測してはいけない。
 
-irreversible/destructive operationはengineering-decisionsのuser escalation policyも適用する。
+irreversible/destructive operationは[engineering-decisions](https://github.com/rebuildup/aude-skills/blob/main/skills/engineering-decisions/SKILL.md)のuser escalation policyも適用する。
 
 ## 10. Validation recovery
 

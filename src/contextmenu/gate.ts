@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for context-menu acts (#368,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§13).
+ * `specs/workspace-editing.md` §5/§13).
  *
  * Right-click posting and menu-item presses are both `mutate-gui`: the
  * right-click is a real CGEvent/SendInput post inside the target

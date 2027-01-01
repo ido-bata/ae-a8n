@@ -17,11 +17,11 @@ import { A8N_VERSION } from "../index.js";
 import { diagnostic, type DiagnosticCheck } from "../doctor/diagnostics.js";
 import type { PlatformAdapter, TargetSpec } from "./contract.js";
 import { DarwinAdapter } from "./darwin/adapter.js";
-import type { FileChannel } from "./windows/channel.js";
-import type { CommandRunner } from "./windows/probe.js";
-import type { CommsOptions } from "./windows/comms.js";
-import { WindowsAdapter } from "./windows/runner.js";
-import { SpawnCommandRunner } from "./windows/spawn-runner.js";
+import type { FileChannel } from "./windows/session/channel.js";
+import type { CommandRunner } from "./windows/session/probe.js";
+import type { CommsOptions } from "./windows/worker/comms.js";
+import { WindowsAdapter } from "./windows/worker/runner.js";
+import { SpawnCommandRunner } from "./windows/worker/spawn-runner.js";
 
 export type SelectOptions = {
   readonly target: TargetSpec;

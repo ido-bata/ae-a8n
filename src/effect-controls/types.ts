@@ -1,6 +1,6 @@
 /**
  * Effect Controls operation contract — B-WORKSPACE W4+ slice (#367,
- * `specs/workspace-editing/spec.md` §12 deferred list "effect
+ * `specs/workspace-editing.md` §12 deferred list "effect
  * controls", §3 W2 boundary rule, parent #345 / program #337).
  *
  * This module fixes the vocabulary for the Effect Controls docked

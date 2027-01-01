@@ -1,5 +1,5 @@
 /**
- * Durable supervision state (specs/gui-supervision/spec.md §Durable shared
+ * Durable supervision state (specs/gui-supervision.md §Durable shared
  * state, #280).
  *
  * One schema-versioned JSON document per session directory is the single
@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 import type {
   ObservationHealth,
@@ -34,7 +35,7 @@ import {
   SUPERVISION_PHASES,
   SUPERVISION_SCHEMA_VERSION,
 } from "./types.js";
-import { supervisionNextActions } from "./guidance.js";
+import { supervisionNextActions } from "./plan/guidance.js";
 
 export const SUPERVISION_STATE_FILE = "supervision.json";
 
@@ -284,8 +285,15 @@ export function writeSupervisionState(sessionDir: string, doc: SupervisionStateD
   mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
   const path = supervisionStatePath(sessionDir);
   const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-  writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, path);
+  const contents = `${JSON.stringify(doc, null, 2)}\n`;
+  writeOrStorageError(
+    path,
+    () => {
+      writeFileSync(tmp, contents, { mode: 0o600 });
+      renameSync(tmp, path);
+    },
+    Buffer.byteLength(contents, "utf-8"),
+  );
 }
 
 /** Remove the state document; used by session teardown. Idempotent. */

@@ -1,0 +1,29 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-13T15:29:00.493Z",
+  "install": "/Applications/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-13T15:29:00.523Z",
+      "install": "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-13T15:29:02.498Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "failure-capture",
+      "at": "2026-12-13T15:29:02.593Z",
+      "path": "/Users/rebui/work/ae-a8n.release-0-8-0/docs/evidence/realhost-2026-12-13/timeline-scrub-verify-603-run10-failure.png"
+    }
+  ],
+  "outcome": "failed",
+  "reason": "session.launch failed: After Effects script file/network access is disabled for this account (Pref_SCRIPTING_FILE_NETWORK_SECURITY = \"0\" in /Users/rebui/Library/Preferences/Adobe/After Effects/27.0). The bridge writes requests and results as files, so every call would time out. Enable \"Allow Scripts to Write Files and Access Network\" in After Effects (Settings > Scripting & Expressions) for the ac",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

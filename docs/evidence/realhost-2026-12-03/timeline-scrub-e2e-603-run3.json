@@ -1,0 +1,641 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-03T05:51:02.922Z",
+  "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T05:51:02.949Z",
+      "install": "/Users/rebui/.ae-a8n-verify/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-03T05:51:02.949Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-03T05:51:12.063Z",
+      "pid": 65780,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-cal-mx74zraq",
+      "at": "2026-12-03T05:51:17.502Z",
+      "duration": 10,
+      "frameRate": 30
+    },
+    {
+      "name": "workspace-reset",
+      "at": "2026-12-03T05:51:19.652Z",
+      "items": "clicked=すべてのパネル active=unknown offered=すべてのパネル|アニメーション|エッセンシャルグラフィックス|エフェクト|カラー|テキスト|デフォルト|ドッキングなし|ペイント|モーショントラッキング|ライブラリ|レビュー|学習|小さい画面|最小構成|標準|missing value|「すべてのパネル」を保存されたレイアウトにリセット|このワークスペースへの変更を保存|新規ワークスペースとして保存...|missing value|ワークスペースを編集...\n"
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-03T05:51:21.843Z",
+      "item": "タイムライン: (なし)|clicked-open=>タイムライン: (なし)"
+    },
+    {
+      "name": "poc-cal-mx74zraq",
+      "at": "2026-12-03T05:51:22.007Z"
+    },
+    {
+      "name": "window-menu-dump",
+      "at": "2026-12-03T05:51:24.014Z",
+      "items": "ワークスペース「すべてのパネル」ワークスペースにショートカットを割り当てmissing valueExchange でエクステンションを検索...missing valueエクステンションmissing valueAI アシスタント (beta)Adobe StockFrame.io V4Lumetri スコープウィグラーエッセンシャルグラフィックスエフェクト＆プリセットオーディオコンテンツに応じた塗りつぶしスムーザーツールトラッカーブラシプレビュープロパティペイントマスク補間メタデータメディアブラウザーモーションスケッチライブラリ学習情報整列文字段落進行状況missing valueエフェクトコントロール: (なし)コンポジション: (なし)タイムライン: (なし)フッテージ: (なし)フローチャート: (なし)プロジェクトレイヤー: (なし)レンダーキューmissing valueCreate Nulls From Paths.jsxVR Comp Editor.jsxaulymo_v04.jsx\n"
+    },
+    {
+      "name": "project-state",
+      "at": "2026-12-03T05:51:24.147Z",
+      "itemCount": 1,
+      "dirty": true,
+      "activeItem": {
+        "name": "poc-cal-mx74zraq",
+        "comp": true
+      }
+    },
+    {
+      "name": "タイムライン",
+      "at": "2026-12-03T05:51:24.364Z",
+      "error": "menu-command not found: タイムライン"
+    },
+    {
+      "name": "Timeline",
+      "at": "2026-12-03T05:51:24.484Z",
+      "error": "menu-command not found: Timeline"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-03T05:51:26.079Z",
+      "title": "名称未設定プロジェクト *",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "ax-window-settle",
+      "at": "2026-12-03T05:51:28.255Z",
+      "axWindowCount": 1,
+      "waitedMs": 2176
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-03T05:51:28.596Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1710,
+        "height": 1073
+      }
+    },
+    {
+      "name": "target-visibility",
+      "at": "2026-12-03T05:51:28.628Z",
+      "onScreen": true
+    },
+    {
+      "name": "pre-sweep-capture",
+      "at": "2026-12-03T05:51:28.755Z",
+      "path": "/Users/rebui/work/ae-a8n/docs/evidence/realhost-2026-12-03/timeline-scrub-e2e-603-run3-presweep.png"
+    },
+    {
+      "name": "panel-toggle-diff-skipped",
+      "at": "2026-12-03T05:51:28.757Z",
+      "reason": "workspace-xml rect resolved"
+    },
+    {
+      "name": "panel-rect-from-workspace-xml",
+      "at": "2026-12-03T05:51:28.757Z",
+      "xmlRect": {
+        "x": 80,
+        "y": 404.25089580499997,
+        "width": 1710,
+        "height": 192.249104195
+      },
+      "file": "/Users/rebui/Library/Preferences/Adobe/After Effects/26.5/ModifiedWorkspaces-J/UserWorkspace_1.xml",
+      "expanded": {
+        "x": 80,
+        "y": 380.25089580499997,
+        "width": 1710,
+        "height": 280.249104195
+      }
+    },
+    {
+      "name": "sweep-region-from-diff",
+      "at": "2026-12-03T05:51:28.757Z",
+      "panelRect": {
+        "x": 80,
+        "y": 380.25089580499997,
+        "width": 1710,
+        "height": 280.249104195
+      },
+      "yTop": 374.25089580499997,
+      "yBottom": 666.5,
+      "sweepFromX": 835,
+      "sweepToX": 1035
+    },
+    {
+      "name": "ruler-band-plan",
+      "at": "2026-12-03T05:51:28.757Z",
+      "yTop": 374,
+      "yBottom": 667,
+      "step": 4,
+      "rows": 74,
+      "fallbackRows": 86
+    },
+    {
+      "name": "probe-y374-yield",
+      "at": "2026-12-03T05:51:29.107Z",
+      "y": 374,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y378-yield",
+      "at": "2026-12-03T05:51:29.420Z",
+      "y": 378,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y382-yield",
+      "at": "2026-12-03T05:51:29.713Z",
+      "y": 382,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y386-yield",
+      "at": "2026-12-03T05:51:30.010Z",
+      "y": 386,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y390-yield",
+      "at": "2026-12-03T05:51:30.339Z",
+      "y": 390,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y394-yield",
+      "at": "2026-12-03T05:51:30.657Z",
+      "y": 394,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y398-yield",
+      "at": "2026-12-03T05:51:30.967Z",
+      "y": 398,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y402-yield",
+      "at": "2026-12-03T05:51:31.310Z",
+      "y": 402,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "y-sweep-abort",
+      "at": "2026-12-03T05:51:31.310Z",
+      "reason": "foreign-window-topmost on consecutive probes",
+      "consecutiveYields": 8,
+      "probedRows": 8
+    },
+    {
+      "name": "y-sweep-fallback",
+      "at": "2026-12-03T05:51:31.310Z",
+      "reason": "localized band produced no hits; sweeping full window band",
+      "bandRows": 86,
+      "sweepFromX": 764,
+      "sweepToX": 1619
+    },
+    {
+      "name": "probe-y704-yield",
+      "at": "2026-12-03T05:51:31.655Z",
+      "y": 704,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y708-yield",
+      "at": "2026-12-03T05:51:31.953Z",
+      "y": 708,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y712-yield",
+      "at": "2026-12-03T05:51:32.298Z",
+      "y": 712,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y716-yield",
+      "at": "2026-12-03T05:51:32.601Z",
+      "y": 716,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y720-yield",
+      "at": "2026-12-03T05:51:32.916Z",
+      "y": 720,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y724-yield",
+      "at": "2026-12-03T05:51:33.216Z",
+      "y": 724,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y728-yield",
+      "at": "2026-12-03T05:51:33.559Z",
+      "y": 728,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "probe-y732-yield",
+      "at": "2026-12-03T05:51:33.857Z",
+      "y": 732,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "name": "y-sweep-abort",
+      "at": "2026-12-03T05:51:33.857Z",
+      "reason": "foreign-window-topmost on consecutive probes",
+      "consecutiveYields": 8,
+      "probedRows": 16
+    },
+    {
+      "name": "y-sweep-summary",
+      "at": "2026-12-03T05:51:33.857Z",
+      "rows": 16,
+      "hits": [],
+      "yielded": 16
+    }
+  ],
+  "windowFrame": {
+    "x": 80,
+    "y": 60,
+    "width": 1710,
+    "height": 1073
+  },
+  "ySweep": [
+    {
+      "y": 374,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 378,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 382,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 386,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 390,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 394,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 398,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 402,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 704,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 708,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 712,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 716,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 720,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 724,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 728,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    },
+    {
+      "y": 732,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 20444,
+        "name": "Adobe After Effects 2026 - 名称未設定プロジェクト"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "yielded": "foreign-window-topmost"
+    }
+  ],
+  "outcome": "interfered-foreign-window",
+  "reason": "no probed y moved comp.time"
+}

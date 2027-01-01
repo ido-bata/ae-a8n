@@ -21,8 +21,8 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { GuiProbe } from "./probe.js";
-import { snapshotToBlocking } from "./probe.js";
+import type { GuiProbe } from "./observe/probe.js";
+import { snapshotToBlocking } from "./observe/probe.js";
 import {
   acquireMonitorLease,
   monitorLeaseHolder,
@@ -311,7 +311,7 @@ export class SupervisionMonitor {
       this.#stopped = true;
       return;
     }
-    if (verdict === "takeover" && diskDoc?.fencingToken != null) {
+    if (verdict === "takeover" && (diskDoc?.fencingToken !== null && diskDoc?.fencingToken !== undefined)) {
       this.#doc = {
         ...this.#doc,
         evidence: [

@@ -189,3 +189,11 @@ export function parseResultEnvelope(raw: unknown): ResultEnvelope {
   }
   throw new ProtocolError('result envelope needs a boolean "ok" field');
 }
+
+export function parseRequestResult(raw: unknown, expectedId: string): ResultEnvelope {
+  const result = parseResultEnvelope(raw);
+  if (result.id !== expectedId) {
+    throw new ProtocolError(`result id mismatch: expected ${expectedId}, received ${result.id}`);
+  }
+  return result;
+}

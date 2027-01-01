@@ -7,10 +7,13 @@
  */
 
 import type { DiagnosticCode } from "../doctor/diagnostics.js";
-import type { ExpectedModalSpec } from "../driver/expected-modals.js";
-import type { GuiAppState } from "../driver/gui-recovery.js";
+import type { AeDriver } from "../driver/core.js";
+import type { ExpectedModalSpec } from "../driver/recover/expected-modals.js";
+import type { GuiAppState } from "../driver/recover/gui-recovery.js";
+import type { SessionSupervision } from "../driver/runtime/supervision-session.js";
 import type { DialogReading } from "../platform/dialog-reading.js";
 import type { HostTransport, SessionAuthorization } from "../driver/transport.js";
+import type { TraceRecorder } from "../trace.js";
 
 export type { SessionAuthorization } from "../driver/transport.js";
 
@@ -51,13 +54,46 @@ export type DispatcherTransportSelection = {
   readonly aeVersion?: string;
 };
 
+/**
+ * The opt-in in-AE receiver transport (#728), selected by name. It is
+ * never chosen implicitly and never falls back: it binds to a running
+ * After Effects that already has the product-bundled A8NReceiver
+ * plug-in loaded (`receiver`). macOS only in this release.
+ */
+export type InAeReceiverTransportSelection = {
+  readonly kind: "in-ae-receiver";
+  /** Channel directory; defaults to `~/.ae-a8n/receiver`. */
+  readonly channelDir?: string;
+  /**
+   * Pin the session to one receiver instance: `launch()` refuses when
+   * the answering plug-in's heartbeat `instance` differs — a reconnect
+   * can prove it reached the same plug-in generation, and a different
+   * one is never operated.
+   */
+  readonly instance?: string;
+  /**
+   * Pin the session to one AE version explicitly (e.g. "26.5" or
+   * "26.5.3"), compared at the precision the heartbeat reports.
+   */
+  readonly aeVersion?: string;
+  /**
+   * Path to the `A8NReceiver.artifact.json` manifest `receiver/build.sh`
+   * emits (#729). When set, launch refuses unless the answering plug-in
+   * attests exactly that artifact (os/arch/protocol/version and the
+   * executable SHA-256 it recomputes at runtime).
+   */
+  readonly pluginArtifact?: string;
+};
+
 /** What `LaunchOptions.transport` accepts: a transport instance, or the named opt-in selection. */
 export type TransportSelection =
   | HostTransport
   | "in-ae-dispatcher"
-  | DispatcherTransportSelection;
+  | DispatcherTransportSelection
+  | "in-ae-receiver"
+  | InAeReceiverTransportSelection;
 
-export type { DiagnosticsOptions, SessionDiagnostics } from "../driver/session-diagnostics.js";
+export type { DiagnosticsOptions, SessionDiagnostics } from "../driver/runtime/session-diagnostics.js";
 
 export type ApplicationInfo = {
   readonly version: string;
@@ -81,6 +117,13 @@ export type ProjectState = {
   readonly activeItem: {
     readonly name: string;
     readonly comp: boolean;
+    /**
+     * Session-scoped 1-based index into `project.items` (#660): the
+     * real item identity that distinguishes same-name comps. Absent
+     * only when the host predates the field — consumers that need
+     * comp identity proof must refuse rather than fall back to name.
+     */
+    readonly itemIndex?: number;
   } | null;
 };
 
@@ -309,7 +352,9 @@ export type RenderedFrame = {
 
 /**
  * A budget for one operation, overriding the session's `timeoutMs` for that
- * call only. As with the session budget, it ends the wait, not the work: a
+ * call only. Each bridge call shares one monotonic budget across preparation,
+ * queueing, invocation and response. Expiry starts no diagnostic census or
+ * recovery wait. It ends the wait, not the work: a
  * script that is still running in After Effects at the deadline runs to
  * completion, and the next call waits for it.
  */
@@ -332,7 +377,7 @@ export type RenderOptions = OperationOptions & {
 export type LaunchOptions = {
   /**
    * A host script that declares extension methods, built by
-   * `ae-a8n extension build`. Omitted, the shipped `host/a8n-host.js` runs.
+   * `ae-a8n extension build`. Omitted, the shipped `host/a8n.js` runs.
    *
    * The file is read once at launch: the same bytes are what After Effects
    * runs, so a file edited between launch and a call cannot change what the
@@ -348,6 +393,14 @@ export type LaunchOptions = {
   readonly installDir?: string;
   /** Per-operation timeout, excluding the readiness probe. */
   readonly timeoutMs?: number;
+  /**
+   * Budget for the `app.quit` dispatch inside `close()`/`stop()`, in
+   * milliseconds. Default 10 000. While an earlier request of this session
+   * generation is `timed-out` and its late result is still unproven, the
+   * quit waits inside this budget for the outbox to prove the outcome
+   * before it is refused unsent (#693) — a shorter budget bounds that wait.
+   */
+  readonly quitTimeoutMs?: number;
   /**
    * How long the readiness probe may wait for After Effects to become
    * scriptable, in milliseconds. Default 180 000.
@@ -378,14 +431,14 @@ export type LaunchOptions = {
    * environment. Applied only to a host this session owns; otherwise launch
    * rejects with `HostNotOwnedError` and leaves the running AE untouched.
    */
-  readonly hostEnvironment?: Readonly<Record<string, string>>;
+  readonly hostEnv?: Readonly<Record<string, string>>;
   /**
    * Explicit authorization for operations that only an owned session may
    * otherwise perform (#145). Ownership and authorization are separate
    * authorities: a session that started its After Effects needs no grant;
    * a session attached to a running one needs the grant for each
    * privileged operation class it intends to use (`extensionMethods`,
-   * `hostEnvironment`, `menuCommands`). A session whose ownership is
+   * `hostEnv`, `menuCommands`). A session whose ownership is
    * `unknown` — target identity unproven — is never authorized by a grant;
    * it must establish `attached`/`owned` first.
    *
@@ -447,17 +500,38 @@ export type LaunchOptions = {
    */
   readonly expectedModals?: readonly ExpectedModalSpec[];
   /**
-   * How long a recovered call may then wait for the answer to the request it
-   * already sent, in milliseconds. Default 60 000; 0 stops waiting at once.
-   *
-   * Only meaningful with recovery enabled (the default; `session.recover:
-   * false` disables it). It is *additional* time, on top of
-   * `timeoutMs`: `timeoutMs` ends the first wait, then the GUI fallback runs
-   * (which can take a while — it observes windows, takes a screenshot and
-   * presses the dialog), and only then does this grace start. Set it when the
-   * caller needs a total budget rather than a first-wait budget.
+   * Lifecycle recovery grace, e.g. waiting for exit after resolving a quit
+   * blocker. Default 60 000 ms; 0 stops waiting at once. This does not
+   * extend a public bridge operation's `timeoutMs`.
    */
   readonly recoveryGraceMs?: number;
+  /**
+   * Test seam: supplies the post-probe session supervision directly,
+   * replacing the attestation-gated `SessionSupervision.start` decision.
+   * The caller owns the target and probe it injects — this exists so a
+   * test can exercise the real monitor wiring (durable state, publish /
+   * subscribe, dispatch) through `launch` on a transport no attestation
+   * can reach, like the in-repo fake. When set the result is
+   * authoritative: `null` means no supervision, exactly like every other
+   * path. Production callers never set this.
+   */
+  readonly supervisionStart?: (
+    context: SupervisionStartContext,
+  ) => SessionSupervision | null;
+};
+
+/**
+ * What `LaunchOptions.supervisionStart` receives: the same inputs the
+ * attestation-gated paths use to build a `SessionSupervision`, so the seam
+ * can wire the real monitor without reaching inside `openAfterEffects`.
+ */
+export type SupervisionStartContext = {
+  /** The started driver — `sessionId` and `pendingRequests()` are live. */
+  readonly driver: AeDriver;
+  /** The session's state directory — where supervision state lives. */
+  readonly sessionRoot: string;
+  /** The session trace supervision rows are recorded into. */
+  readonly trace: TraceRecorder;
 };
 
 /**
@@ -907,7 +981,7 @@ export type GuiStateObservation = {
   readonly axUnmatchedWindowCount: number;
   readonly assessment: GuiAssessment;
   /**
-   * Dialog readings (#462, specs/dialog-perception/spec.md) — present
+   * Dialog readings (#462, specs/dialog-perception.md) — present
    * only when the caller asked for them (`guiState({ readings: true })`).
    * Absent means "not requested", never "no dialogs"; a surface that
    * could not be read carries `confidence: "unreadable"` with the reason.

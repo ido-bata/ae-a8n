@@ -1,0 +1,15 @@
+{
+  "overrides": [
+    {
+      "files": [
+        "host/**",
+        "scripts/inprocess/proof-host.jsx",
+        "fixtures/**/cep/**"
+      ],
+      "rules": {
+        "no-var": "off",
+        "prefer-const": "off"
+      }
+    }
+  ]
+}

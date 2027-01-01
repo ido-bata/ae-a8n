@@ -23,6 +23,7 @@ import {
   assertOutcomeSession,
   assertResultSession,
   assertTargetSession,
+  auditedAgentOutcome,
   consoleAsid,
   describeMissingSession,
   ensureSharedDir,
@@ -31,10 +32,11 @@ import {
   readGuiSession,
   readOffstageStatus,
   targetSessionFrom,
-} from "./session-rules.mjs";
+  SHARED_SESSION_ROOT,
+} from "./rules.mjs";
 import { randomUUID } from "node:crypto";
+import { admitRouteOrBlock } from "../admission.mjs";
 
-const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 /**
  * How much of the controller's `--timeout` the job does not get.
  *
@@ -46,7 +48,7 @@ const DEFAULT_ROOT = "/Users/Shared/ae-a8n";
 const AGENT_STOP_MARGIN_MS = 15_000;
 
 export function parseArgs(argv) {
-  let root = DEFAULT_ROOT;
+  let root = SHARED_SESSION_ROOT;
   let uid;
   let cwd;
   let timeoutMs = 15 * 60_000;
@@ -181,13 +183,13 @@ export function assertResultMatchesJob(result, id) {
  */
 export function cancelJob(jobs, id) {
   const path = join(jobs, `${id}.cancel`);
-  const temporary = `${path}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+  const tmpPath = `${path}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   try {
-    writeFileSync(temporary, "", { mode: 0o644 });
-    renameSync(temporary, path);
+    writeFileSync(tmpPath, "", { mode: 0o644 });
+    renameSync(tmpPath, path);
   } catch (error) {
     try {
-      rmSync(temporary, { force: true });
+      rmSync(tmpPath, { force: true });
     } catch {
       // Nothing more to clean up.
     }
@@ -195,8 +197,12 @@ export function cancelJob(jobs, id) {
   }
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
+  // Debug-route admission (#641 D04): dispatching a job can reach a
+  // real-host route; it must hold a qualified route record first.
+  // Currently unqualified -> refuses (BLOCKED).
+  await admitRouteOrBlock({ routeId: "isolated-session-orchestrator" });
   if (options.uid === undefined || !Number.isInteger(options.uid)) {
     throw new Error("pass --uid <the test user's uid>");
   }
@@ -228,7 +234,7 @@ function main() {
   // was never run. 0644: the agent accepts only a file it can attribute —
   // group/other write bits would let another local process replace the
   // payload between the write and the agent's read.
-  const temporary = `${jobPath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+  const tmpPath = `${jobPath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   // The deadline travels with the job: the agent runs the command inside the
   // target session, where a hung child would otherwise own its only poll loop
   // and keep After Effects open for every later run. Shorter than the
@@ -237,7 +243,7 @@ function main() {
   const timeoutMs = Math.max(1_000, options.timeoutMs - AGENT_STOP_MARGIN_MS);
   try {
     writeFileSync(
-      temporary,
+      tmpPath,
       JSON.stringify(
         {
           id,
@@ -252,10 +258,10 @@ function main() {
       ),
       { mode: 0o644 },
     );
-    renameSync(temporary, jobPath);
+    renameSync(tmpPath, jobPath);
   } catch (error) {
     try {
-      rmSync(temporary, { force: true });
+      rmSync(tmpPath, { force: true });
     } catch {
       // Nothing more to clean up.
     }
@@ -316,7 +322,11 @@ function main() {
       if (typeof result.stderr === "string" && result.stderr.length > 0) {
         process.stderr.write(result.stderr);
       }
-      process.exitCode = result.exitCode ?? 0;
+      const audit = auditedAgentOutcome(result.exitCode, result.containment?.persisted, result.deadline);
+      if (audit.quarantine || result.quarantine !== false) {
+        process.stderr.write("[ae-a8n dispatch] QUARANTINE: watchdog closure or persistence audit failed\n");
+      }
+      process.exitCode = audit.exitCode || (result.ok === true && result.quarantine === false ? 0 : 1);
       return;
     }
     if (Date.now() >= deadline) {
@@ -341,7 +351,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch (error) {
     process.stderr.write(`ae-a8n dispatch refused: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

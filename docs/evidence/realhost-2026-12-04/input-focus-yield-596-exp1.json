@@ -1,0 +1,297 @@
+{
+  "schema": "a8n.poc-input-focus-yield/v1",
+  "issue": 596,
+  "recordedAt": "2026-12-03T23:44:39.769Z",
+  "install": "/Applications/Adobe After Effects 2027",
+  "checks": {
+    "launch": {
+      "ok": true,
+      "detail": {
+        "pid": 42543
+      }
+    },
+    "surface": {
+      "ok": true,
+      "detail": {
+        "title": "名称未設定プロジェクト",
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 855,
+          "height": 1073
+        }
+      }
+    },
+    "authorization-grant": {
+      "ok": true,
+      "detail": {
+        "grant": {
+          "kind": "target",
+          "pid": 42543,
+          "surfaceKey": "window:10507",
+          "classes": [
+            "mutate-gui"
+          ],
+          "tokenRef": "poc-input-ffy-1796341502041"
+        }
+      }
+    },
+    "typed-result": {
+      "ok": true,
+      "detail": {
+        "verdict": "refused",
+        "refusalCode": "focus-unproven",
+        "gateState": "experimental"
+      }
+    },
+    "foreign-focus-abort": {
+      "ok": false,
+      "detail": {
+        "refusalCode": "focus-unproven",
+        "changedMidSequence": false
+      }
+    },
+    "pressed-set-cleanup": {
+      "ok": true,
+      "detail": {
+        "cleanup": {
+          "actions": [],
+          "allRestored": true
+        }
+      }
+    },
+    "no-unauthorized-reforward": {
+      "ok": true,
+      "detail": {
+        "frontmostAfterOp": "Finder",
+        "frontmostBefore": "Finder",
+        "frontmostAtYield": "After Effects"
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T23:44:39.804Z",
+      "install": "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "recovery-target",
+      "at": "2026-12-03T23:44:54.166Z",
+      "pid": 42543,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "surface",
+      "at": "2026-12-03T23:45:01.501Z",
+      "title": "名称未設定プロジェクト",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 855,
+        "height": 1073
+      },
+      "windows": 10,
+      "attribution": "owned"
+    },
+    {
+      "name": "locator",
+      "at": "2026-12-03T23:45:01.584Z",
+      "locator": {
+        "windowNumber": 10507
+      },
+      "windowNumber": 10507
+    },
+    {
+      "name": "identified",
+      "at": "2026-12-03T23:45:02.041Z",
+      "pid": 42543,
+      "surface": {
+        "kind": "window",
+        "windowNumber": 10507,
+        "windowIndex": 10
+      },
+      "surfaceKey": "window:10507"
+    },
+    {
+      "name": "experimental-permit",
+      "at": "2026-12-03T23:45:02.167Z",
+      "permitId": "exp-2026-12-04-ffy-run1",
+      "pairs": [
+        {
+          "class": "mutate-gui",
+          "scope": "session-stream"
+        }
+      ]
+    },
+    {
+      "name": "input-capabilities",
+      "at": "2026-12-03T23:45:02.294Z",
+      "platform": "darwin",
+      "sessionKind": "shared",
+      "focus": {
+        "support": "partial",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "focus readback helper implemented (input-focus.swift: AXFocusedUIElement/AXFocusedWindow/kAXFocused path) plus the fake-tested three-step proof; focus *request* is not implemented, so session-stream ops still refuse focus-unproven — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "keyPosting": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "CGEventCreateKeyboardEvent/CGEventPost helpers implemented (input-post.swift, kCGHIDEventTap/kCGSessionEventTap) with modifier-flag tracking; whether posting traverses the input-method stack is the unverified Tier-1b question — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "sequentialText": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "per-character unicode posting implemented (input-post type); IME-path delivery unverified — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "directText": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "NSPasteboard write + bulk unicode post implemented; labelled direct-entry and never IME evidence (spec §4.2) — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "selectionOps": {
+        "support": "partial",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "modifier+key combos ride the key poster; selection readback (AXSelectedTextRange) is not implemented — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "clipboard": {
+        "support": "implemented",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "NSPasteboard snapshot/write/restore implemented with promised-flavor capture and private stash restore; shared-state gate applies — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "mouseExtended": {
+        "support": "partial",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "click and drag delivery are wired through the session-tap input-mouse/input-drag helpers (#596); scroll/hover have no helper and refuse honestly. Coordinates must come from the re-verified element frame, never remembered positions; the class stays gate-closed pending A-SAFETY and real-host proof"
+      },
+      "imeMode": {
+        "support": "needs-human",
+        "verification": "implemented",
+        "gate": "closed",
+        "reason": "TIS input-source helpers implemented (input-source.swift: current/list/select); selecting needs an installed Japanese input source — a machine without one reports unavailable, a valid answer — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+      },
+      "compositionObserve": {
+        "support": "unsupported",
+        "verification": "implemented",
+        "gate": "closed",
+        "reason": "the Tier-1a contract exists (fixture self-report primary, CDP feasibility unverified, AX marked-text best-effort); no fixture panel or CDP investigation has run yet — real-host only"
+      },
+      "osImeEndToEnd": {
+        "support": "unsupported",
+        "verification": "unverified",
+        "gate": "needs-human",
+        "reason": "the Tier-1b OS-IME end-to-end claim requires a real host with a Japanese IME; blocked the same class as #339 until an owned AE launch is possible — CDP/DOM-value shortcuts are forbidden evidence (spec §4.2)"
+      },
+      "globalInputAuthorization": {
+        "support": "unavailable",
+        "verification": "automated test",
+        "gate": "closed",
+        "reason": "shared console session: session-stream and shared-state input can land in a foreign app if focus proof is wrong; requires an explicit target-scoped grant plus the A-SAFETY input gate — the A-SAFETY input gate (docs/gui-supervision-safety-gates.md) has cleared no input class and global-input authorization has no grant path; platform helpers exist at implemented/automated-test level at best and nothing is verified on a real host; the contract and gate logic are implemented and fake-tested, delivery is not proven"
+      }
+    },
+    {
+      "name": "focus-yield",
+      "at": "2026-12-03T23:45:10.361Z",
+      "atMs": 2500,
+      "ok": true,
+      "frontmostBefore": "After Effects"
+    },
+    {
+      "name": "op-outcome",
+      "at": "2026-12-03T23:45:11.058Z",
+      "ok": true,
+      "verdict": "refused",
+      "refusal": {
+        "code": "focus-unproven",
+        "reason": "the focus request could not be proven delivered: input-focus failed (exit 2): focus request is not implemented on darwin in this slice (#372 ships readback only); session-stream ops will refuse focus-unproven — fail-closed by design"
+      },
+      "operation": "replace",
+      "operationClass": "mutate-gui",
+      "scope": "session-stream",
+      "authorization": {
+        "tokenRef": "poc-input-ffy-1796341502041",
+        "scope": "target"
+      },
+      "focus": {
+        "before": {
+          "pid": 42543,
+          "element": "AXUnknown",
+          "app": null,
+          "observedAt": "2026-12-03T23:45:04Z"
+        },
+        "proven": null,
+        "after": null,
+        "elementProven": false,
+        "changedMidSequence": false
+      },
+      "cleanup": {
+        "actions": [],
+        "allRestored": true
+      },
+      "stepsPosted": 0,
+      "stepsTotal": 0
+    }
+  ],
+  "outcome": "partial",
+  "frontmostBefore": "Finder",
+  "pid": 42543,
+  "experimentalPermit": {
+    "permitId": "exp-2026-12-04-ffy-run1",
+    "pairs": [
+      {
+        "class": "mutate-gui",
+        "scope": "session-stream"
+      }
+    ]
+  },
+  "frontmostAtFire": "After Effects",
+  "frontmostAtYield": "After Effects",
+  "yield": {
+    "atMs": 2500,
+    "ok": true
+  },
+  "frontmostAfterYield": "Finder",
+  "opOutcome": {
+    "ok": true,
+    "verdict": "refused",
+    "refusal": {
+      "code": "focus-unproven",
+      "reason": "the focus request could not be proven delivered: input-focus failed (exit 2): focus request is not implemented on darwin in this slice (#372 ships readback only); session-stream ops will refuse focus-unproven — fail-closed by design"
+    },
+    "operation": "replace",
+    "operationClass": "mutate-gui",
+    "scope": "session-stream",
+    "authorization": {
+      "tokenRef": "poc-input-ffy-1796341502041",
+      "scope": "target"
+    },
+    "focus": {
+      "before": {
+        "pid": 42543,
+        "element": "AXUnknown",
+        "app": null,
+        "observedAt": "2026-12-03T23:45:04Z"
+      },
+      "proven": null,
+      "after": null,
+      "elementProven": false,
+      "changedMidSequence": false
+    },
+    "cleanup": {
+      "actions": [],
+      "allRestored": true
+    },
+    "stepsPosted": 0,
+    "stepsTotal": 0
+  },
+  "frontmostAfterOp": "Finder",
+  "gateState": "experimental"
+}

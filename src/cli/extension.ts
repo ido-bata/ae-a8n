@@ -19,7 +19,7 @@ import {
   readExtensionHeader,
   validateExtension,
   type HostExtension,
-} from "../extensions/manifest.js";
+} from "../extension-manifest.js";
 import { errorMessage } from "../errors.js";
 
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -58,9 +58,9 @@ function isHostExtension(value: unknown): value is HostExtension {
 
 /** The extension the module exports, whichever of the two shapes it uses. */
 export async function loadExtensionModule(path: string): Promise<HostExtension | string> {
-  let module_: unknown;
+  let moduleNs: unknown;
   try {
-    module_ = await import(pathToFileURL(path).href);
+    moduleNs = await import(pathToFileURL(path).href);
   } catch (error) {
     const code =
       typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
@@ -72,7 +72,7 @@ export async function loadExtensionModule(path: string): Promise<HostExtension |
     }
     return `${path} could not be imported: ${errorMessage(error)}`;
   }
-  const exported = module_ as { default?: unknown; extension?: unknown };
+  const exported = moduleNs as { default?: unknown; extension?: unknown };
   const candidate = exported.default ?? exported.extension;
   if (!isHostExtension(candidate)) {
     return `${path} must export a HostExtension as its default export`;
@@ -88,7 +88,7 @@ export async function buildExtensionHost(
   if (typeof loaded === "string") {
     return { ok: false, detail: loaded };
   }
-  const basePath = options.base === undefined ? resolve(PACKAGE_ROOT, "host", "a8n-host.js") : resolve(options.base);
+  const basePath = options.base === undefined ? resolve(PACKAGE_ROOT, "host", "a8n.js") : resolve(options.base);
   const hostSource = readFileSync(basePath, "utf-8");
   const accepted = validateExtension(loaded, {
     builtins: builtinMethodNames(hostSource),

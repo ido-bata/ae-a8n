@@ -7,22 +7,24 @@
  */
 
 import { HostError, ProtocolError } from "../protocol/envelope.js";
+import { StorageShortfallError } from "../platform/storage-diagnostic.js";
 import {
   HostLeftRunningError,
   HostQuarantinedError,
   HostUnavailableError,
   TimeoutError,
+  TimedOutRequestHoldError,
   UnknownScopeHoldError,
-} from "../driver/driver.js";
+} from "../driver/core.js";
 import { errorMessage } from "../errors.js";
-import type { HostCondition } from "../driver/driver.js";
+import type { HostCondition, QuitLoss } from "../driver/core.js";
 import {
   AttachTargetError,
   ScriptNotSentError,
   type AttachFailureReason,
 } from "../driver/transport.js";
 import { ScriptInvocationError } from "../driver/script-invocation.js";
-import { classifyAppleEventError } from "../driver/apple-event-denials.js";
+import { classifyAppleEventError } from "../driver/apple-denials.js";
 import {
   humanAction,
   inspectAction,
@@ -30,7 +32,7 @@ import {
   retryAction,
   waitAction,
   type NextAction,
-} from "../supervision/next-actions.js";
+} from "../supervision/plan/next-actions.js";
 import type { PropertyKind } from "./types.js";
 
 export {
@@ -40,7 +42,9 @@ export {
   HostUnavailableError,
   ProtocolError,
   ScriptNotSentError,
+  StorageShortfallError,
   TimeoutError,
+  TimedOutRequestHoldError,
   UnknownScopeHoldError,
 };
 
@@ -69,6 +73,19 @@ export class AfterEffectsError extends Error {
    * produces; absent on errors thrown directly by validation code.
    */
   readonly nextActions?: readonly NextAction[];
+  /**
+   * Structured quit-loss evidence (#686), present only when a quarantined
+   * `app.quit` verified its owned target gone: the request id whose ack was
+   * lost, `delivery: "unknown"`, `target: "gone"`. Never a success signal —
+   * the close still failed; this separates "quit probably landed" from an
+   * unexplained quarantine.
+   */
+  readonly quitLoss?: QuitLoss;
+  readonly recovery?: Readonly<{
+    delivery: "not-sent" | "unknown";
+    state: "not-required" | "unrecovered";
+    reentry: "blocked";
+  }>;
 
   constructor(
     message: string,
@@ -79,6 +96,8 @@ export class AfterEffectsError extends Error {
       hostCondition?: HostCondition;
       blockingDialogClass?: string;
       nextActions?: readonly NextAction[];
+      quitLoss?: QuitLoss;
+      recovery?: AfterEffectsError["recovery"];
     },
   ) {
     super(message, options);
@@ -96,6 +115,12 @@ export class AfterEffectsError extends Error {
     if (options?.nextActions !== undefined) {
       this.nextActions = options.nextActions;
     }
+    if (options?.quitLoss !== undefined) {
+      this.quitLoss = options.quitLoss;
+    }
+    if (options?.recovery !== undefined) {
+      this.recovery = Object.freeze({ ...options.recovery });
+    }
   }
 }
 
@@ -103,8 +128,8 @@ export class EntityNotFoundError extends AfterEffectsError {
   /** Entity kind, e.g. `composition` or `effect`. */
   readonly kind: string;
 
-  constructor(kind: string, identifier: string, op: string) {
-    super(`${kind} not found: ${identifier}`, op, {
+  constructor(kind: string, id: string, op: string) {
+    super(`${kind} not found: ${id}`, op, {
       nextActions: [
         nextAction({
           kind: "automatic",
@@ -596,6 +621,7 @@ export function contextualise(op: string, error: unknown): never {
     throw new AfterEffectsError(error.message, op, {
       cause: error,
       code: error.code,
+      ...(error.quitLoss === undefined ? {} : { quitLoss: error.quitLoss }),
       nextActions: [
         inspectAction(
           error.code,
@@ -638,6 +664,33 @@ export function contextualise(op: string, error: unknown): never {
       ],
     });
   }
+  if (error instanceof TimedOutRequestHoldError) {
+    // The same-generation timed-out gate (#693): nothing was sent. The
+    // timed-out request's script may still be executing inside After
+    // Effects, and the engine runs one script at a time — dispatching
+    // now could produce the second-script contention. The gate lifts
+    // itself: every later call re-checks the outbox without contacting
+    // the host, so the first call after the late result lands proceeds.
+    throw new AfterEffectsError(error.message, op, {
+      cause: error,
+      code: error.code,
+      nextActions: [
+        inspectAction(
+          error.code,
+          "Nothing was sent. `ae.pendingRequests()` lists the timed-out request(s); their result files are re-checked on every call without contacting the host.",
+        ),
+        retryAction(
+          "runtime.timed-out-hold",
+          "Retry the operation once the timed-out request's late result lands — the next call reconciles it locally and proceeds. The timed-out request is never resent; its original outcome stays `timed-out`/`unknown` evidence, not a resend.",
+        ),
+        humanAction(
+          "runtime.timed-out-hold",
+          "requires-human",
+          "If no late result ever lands and the window must close now, a human decides whether to terminate the owned host (`permit: \"terminate-owned-host\"`) and rebuild the session — termination is the only path that proves the running script is gone.",
+        ),
+      ],
+    });
+  }
   if (error instanceof ProtocolError) {
     throw new AfterEffectsError(
       `${op} got an unreadable response from the After Effects bridge: ${error.message}`,
@@ -652,6 +705,28 @@ export function contextualise(op: string, error: unknown): never {
         ],
       },
     );
+  }
+  if (error instanceof StorageShortfallError) {
+    // The session storage write provably did not complete (#696): nothing
+    // was sent, so the failure is "not sent", not "unknown". Retrying
+    // unchanged fails identically — the remedy is space on the named
+    // volume or a different sessionRoot, and nothing is deleted to make
+    // room.
+    throw new AfterEffectsError(error.message, op, {
+      cause: error,
+      code: error.code,
+      nextActions: [
+        inspectAction(
+          error.code,
+          "The session storage write did not complete and nothing was sent to After Effects. `error.path`, `error.shortfall.freeBytes` and `error.shortfall.writeBytes` carry the measured diagnosis; the session trace records the failing write.",
+        ),
+        humanAction(
+          "runtime.storage-shortfall",
+          "requires-human",
+          "Free space on the volume holding the session root, or relaunch with `sessionRoot` on a volume that has room, then retry the operation — the failed write provably did not send anything. Retrying without more space fails the same way; ae-a8n never deletes caches or changes settings to make room.",
+        ),
+      ],
+    });
   }
   if (error instanceof AfterEffectsError) {
     throw error;

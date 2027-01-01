@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for window ops (#366, #563,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§9/§13).
+ * `specs/workspace-editing.md` §5/§9/§13).
  *
  * The #563 class decision, recorded in the audit document: the
  * frame/state mutation ops — `move`, `resize`, `minimize`, `restore`,

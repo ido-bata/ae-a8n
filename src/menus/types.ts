@@ -1,6 +1,6 @@
 /**
  * macOS menu-bar surface contract (#360,
- * `specs/workspace-editing/spec.md` §6/§7).
+ * `specs/workspace-editing.md` §6/§7).
  *
  * The menu bar tree — `AXMenuBar` → menu bar items → menus → items —
  * is an observation surface the window census never walked. This module

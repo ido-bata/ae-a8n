@@ -1,0 +1,10 @@
++     0ms launching attached session…
++   581ms ownership: {"kind":"attached","evidence":"the in-AE receiver never starts or owns an After Effects process; the host was already running with the A8NReceiver plug-in loaded"}
++   581ms attestation receiverPlugin: {"pluginVersion":"0.8.0","buildSha256":"124cd2a908361109dcd4ed345984c4c6d90b033eb90ffce1a9b65e0668d968b4"}
++   678ms ping: pong:26.5.3x9
++   761ms fail call error: extension.call failed in After Effects: aeverify intentional failure
++   877ms ping after fail: pong:26.5.3x9
++  1769ms sleep call returned UNKNOWN after 892 ms: After Effects did not answer aeverify.sleep within 900ms; whether the After Effects process is still
++  6455ms ping after wedge: pong:26.5.3x9
++  6844ms closed; user AE alive: true
++  6844ms ATTACHED-PASS

@@ -1,5 +1,5 @@
 /**
- * Teardown verdict (#434, `specs/release-acceptance/spec.md` §10).
+ * Teardown verdict (#434, `specs/release-acceptance.md` §10).
  *
  * When a session ends — `ae.close()` success or failure — this aggregates
  * the session's own evidence into one structured verdict written to
@@ -23,6 +23,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import { dirname, join } from "node:path";
 
 import { evidenceIndexPath, parseGuiEvidenceIndexDocument } from "../evidence/index.js";
@@ -30,22 +31,22 @@ import {
   defaultGuiLeaseRoot,
   guiLeasePaths,
   type GuiAuditRecord,
-} from "../platform/darwin/gui-lease.js";
+} from "../platform/darwin/desktop/gui-lease.js";
 import { inspectMonitorLease } from "../supervision/lease.js";
 import { readSupervisionState } from "../supervision/state.js";
-import type { Session } from "../api/session.js";
+import type { Session } from "../api/lifecycle/session.js";
 import type { CloseResult } from "../api/index.js";
-import type { TraceEvent } from "../trace/trace.js";
+import type { TraceEvent } from "../trace.js";
 import {
   readLaunchProvenance,
   type LaunchProvenance,
-} from "../driver/launch-provenance.js";
+} from "../driver/hosts/launch-provenance.js";
 import {
   psProcesses,
   sameProcess,
   windowsProcesses,
   type HostProcess,
-} from "../driver/host-processes.js";
+} from "../driver/hosts/host-processes.js";
 
 export const TEARDOWN_SCHEMA_VERSION = 1;
 export const TEARDOWN_KIND = "ae-a8n.teardown/v1";
@@ -546,8 +547,15 @@ export function writeTeardownVerdict(
   try {
     mkdirSync(dirname(reportPath), { recursive: true });
     const tmp = `${reportPath}.tmp-${process.pid}-${Date.now()}`;
-    writeFileSync(tmp, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
-    renameSync(tmp, reportPath);
+    const contents = `${JSON.stringify(report, null, 2)}\n`;
+    writeOrStorageError(
+      reportPath,
+      () => {
+        writeFileSync(tmp, contents, { mode: 0o600 });
+        renameSync(tmp, reportPath);
+      },
+      Buffer.byteLength(contents, "utf-8"),
+    );
     return { ...report, reportPath };
   } catch {
     return report;

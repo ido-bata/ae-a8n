@@ -1,6 +1,6 @@
 # GUI / render evidence index（`ae-a8n.gui-evidence/v1`）
 
-正本 spec: [`specs/gui-evidence/spec.md`](../specs/gui-evidence/spec.md)（#337 / tracking #346）。
+正本 spec: [`specs/gui-evidence.md`](../specs/gui-evidence.md)（#337 / tracking #346）。
 本書は consumer（ae-test#145、ae-devtools#426）向けの contract notes。実装 ticket: #377（schema）、#380（stills）、#381（record lifecycle）、#382（macOS recorder）、#383（recording authorization）、#385（render-evidence join + consumer handoff）。
 
 ## 1. index の場所と読み方

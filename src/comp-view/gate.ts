@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for comp-view mutations (#367,
  * `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§13).
+ * `specs/workspace-editing.md` §5/§13).
  *
  * Comp-view pan and zoom are `mutate-gui` acts delivered as real mouse
  * input or an authorized session-stream chord. The audit cleared

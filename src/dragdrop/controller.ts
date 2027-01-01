@@ -1,6 +1,6 @@
 /**
  * Drag-drop operation orchestration (#422,
- * `specs/workspace-editing/spec.md` §5, §9 "File/element drag-drop",
+ * `specs/workspace-editing.md` §5, §9 "File/element drag-drop",
  * §10, §12 W4+). Platform-neutral: every OS/DOM touch arrives through
  * the injected `DragDropOps`, so the contract — resolve → gate →
  * census pre-flight → atomic/segmented post → bounded oracle wait — is
@@ -42,7 +42,7 @@ import {
   GuiRecoveryError,
   type GuiFrame,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import {
   DEFAULT_DRAGDROP_POLL,
   DragDropError,
@@ -90,8 +90,8 @@ function framesIdentical(
   a: GuiFrame | null | undefined,
   b: GuiFrame | null | undefined,
 ): boolean {
-  if (a == null || b == null) {
-    return a == null && b == null;
+  if ((a === null || a === undefined) || (b === null || b === undefined)) {
+    return (a === null || a === undefined) && (b === null || b === undefined);
   }
   return (
     Math.round(a.x) === Math.round(b.x) &&
@@ -312,7 +312,7 @@ export class DragDropController {
           `resolution ("${expected.title}" → "${window.title}"); nothing was posted`,
       );
     }
-    if (!isPidAttributedWindow(window) || window.frame == null) {
+    if (!isPidAttributedWindow(window) || (window.frame === null || window.frame === undefined)) {
       throw new DragDropError(
         "unproven",
         `the surface at listing index ${locator.windowIndex} cannot be proven ` +

@@ -25,9 +25,9 @@
 
 ## 2. 受入契約
 
-- Spec: [`specs/release-acceptance/spec.md`](../../specs/release-acceptance/spec.md)（#431、ADR-0008）— 固定 candidate（commit SHA + tarball sha256）、公開経路のみ証拠、attempt ledger、性能 budget、保証境界 matrix、teardown verdict、honesty rules
-- 監視・復旧契約: [`specs/gui-supervision/spec.md`](../../specs/gui-supervision/spec.md)、[`specs/execution-model/spec.md`](../../specs/execution-model/spec.md)
-- 安全性: [`docs/gui-supervision-safety-gates.md`](../../docs/gui-supervision-safety-gates.md)（#338 監査）
+- Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance.md)（#431、ADR-0008）— 固定 candidate（commit SHA + tarball sha256）、公開経路のみ証拠、attempt ledger、性能 budget、保証境界 matrix、teardown verdict、honesty rules
+- 監視・復旧契約: [`specs/gui-supervision/spec.md`](../../../specs/gui-supervision.md)、[`specs/execution-model/spec.md`](../../../specs/execution-model.md)
+- 安全性: [`docs/gui-supervision-safety-gates.md`](../../gui-supervision-safety-gates.md)（#338 監査）
 
 ## 3. 現行アーキテクチャ（関連箇所のみ）
 

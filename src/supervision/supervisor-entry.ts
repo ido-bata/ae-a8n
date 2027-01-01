@@ -27,13 +27,13 @@
 import {
   boundedObservationRunSession,
   MacGuiRecovery,
-} from "../driver/gui-recovery.js";
-import { censusPidVerifier } from "../driver/supervision-session.js";
-import { readUsername, type MacSession } from "../driver/mac-session.js";
-import { MacGuiProbe } from "../platform/darwin/gui-probe.js";
-import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/window-ops-helpers.js";
+} from "../driver/recover/gui-recovery.js";
+import { censusPidVerifier } from "../driver/runtime/supervision-session.js";
+import { readUsername, type MacSession } from "../driver/runtime/mac-session.js";
+import { MacGuiProbe } from "../platform/darwin/desktop/gui-probe.js";
+import { ensureDarwinWindowOpsHelpersDir } from "../platform/darwin/vendor/windowops-assets.js";
 import { SupervisionMonitor } from "./monitor.js";
-import type { GuiProbe } from "./probe.js";
+import type { GuiProbe } from "./observe/probe.js";
 
 const ENV_PREFIX = "AE_A8N_SUPERVISOR_";
 

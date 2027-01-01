@@ -8,7 +8,7 @@ AE 2026 (26.5) は信頼されていない場所のスクリプトを `DoScriptF
  driver の staging 設計が変わる。
 
 この文書は、実機の Mac でその粒度を**非破壊に**測る手順である。測定には
-`scripts/script-trust-probe.mjs` を使う。probe は AE の偏好ツリーを
+`scripts/probe/script-trust.mjs` を使う。probe は AE の偏好ツリーを
 **読み取りだけ**で走査し、ファイルのパス・サイズ・mtime・SHA-256 と、
 `.txt` 偏好ファイル内のスクリプト／セキュリティ系 `"key" = "value"` を
 記録する。AE・TCC・偏好ファイルへの書き込みは一切行わない。唯一の書き込みは
@@ -40,7 +40,7 @@ AE を**終了した状態**から始める（AE は終了時に偏好ファイ�
 
 ```sh
 # 1. before snapshot（consumer を走らせる前）
-node scripts/script-trust-probe.mjs snapshot --out /tmp/a8n-trust/before.json
+node scripts/probe/script-trust.mjs snapshot --out /tmp/a8n-trust/before.json
 
 # 2. consumer を1回実行し、AE の承認ダイアログで人間が承認する
 #    （例: ae-test の isolated real-host consumer、または最小の
@@ -48,10 +48,10 @@ node scripts/script-trust-probe.mjs snapshot --out /tmp/a8n-trust/before.json
 
 # 3. AE を終了させてから after snapshot を取る
 #    （consumer が AE を閉じない場合は、人間が AE を quit する）
-node scripts/script-trust-probe.mjs snapshot --out /tmp/a8n-trust/after.json
+node scripts/probe/script-trust.mjs snapshot --out /tmp/a8n-trust/after.json
 
 # 4. diff
-node scripts/script-trust-probe.mjs diff /tmp/a8n-trust/before.json /tmp/a8n-trust/after.json
+node scripts/probe/script-trust.mjs diff /tmp/a8n-trust/before.json /tmp/a8n-trust/after.json
 ```
 
 `--out` を省略すると JSON は stdout に出るだけである。snapshot は機微になり

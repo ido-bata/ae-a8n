@@ -1,6 +1,6 @@
 # RC-S17 — AX-invisible anomaly end-to-end acceptance (#453)
 
-Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance/spec.md)（RC-S17 row、本 run で追加）
+Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance.md)（RC-S17 row、本 run で追加）
 Issue: [#453](https://github.com/ido-bata/ae-a8n/issues/453) / parent program [#337](https://github.com/ido-bata/ae-a8n/issues/337) Plan A
 PR: [#457](https://github.com/ido-bata/ae-a8n/pull/457)
 

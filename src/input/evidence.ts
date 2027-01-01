@@ -1,6 +1,6 @@
 /**
  * Tier evidence records for OS-level input (#376,
- * `specs/ime-input/spec.md` §4・§5.6, parent #344 / program #337).
+ * `specs/ime-input.md` §4・§5.6, parent #344 / program #337).
  *
  * The spec's load-bearing rule is that "composition" exists at two
  * layers and the evidence must never be blurred:

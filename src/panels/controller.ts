@@ -1,5 +1,5 @@
 /**
- * Panel operation orchestration (#343, `specs/panel-interaction/spec.md`
+ * Panel operation orchestration (#343, `specs/panel-interaction.md`
  * §6). Platform-neutral: every OS-specific action arrives through the
  * injected `PanelSurfaceOps`, so the contract — identify → authorize →
  * act → readback → artifact — is identical on macOS, Windows (when it
@@ -30,8 +30,8 @@ import {
   type GuiAppState,
   type GuiFrame,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
-import type { WindowServerWindow } from "../platform/darwin/window-census.js";
+} from "../driver/recover/gui-recovery.js";
+import type { WindowServerWindow } from "../platform/darwin/observe/window-census.js";
 import { resolvePanelTarget, type PanelResolution } from "./resolve.js";
 import {
   PanelError,
@@ -52,7 +52,7 @@ export type PanelCensusView = {
 
 /**
  * Every OS touch the controller needs, injected. The production adapter
- * (`src/api/panels.ts`) binds these to `MacGuiRecovery`; tests bind fakes.
+ * (`src/api/dialogs/panels.ts`) binds these to `MacGuiRecovery`; tests bind fakes.
  */
 export type PanelSurfaceOps = {
   /** One Accessibility+WindowServer observation of the target pid. */
@@ -276,7 +276,7 @@ export class PanelController {
           "resizing it could act on another After Effects instance — refused before any mutation",
       );
     }
-    if (window.frame == null) {
+    if ((window.frame === null || window.frame === undefined)) {
       throw new PanelError("not-found", "the resolved window lost its frame before resize");
     }
     let applied: boolean;

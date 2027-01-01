@@ -1,7 +1,7 @@
 /**
  * The A-SAFETY gate for drag-drop mutations (#422 file-drop, #427
  * element-drag; `docs/gui-supervision-safety-gates.md` +
- * `specs/workspace-editing/spec.md` §5/§9/§10).
+ * `specs/workspace-editing.md` §5/§9/§10).
  *
  * Both drag kinds are `mutate-gui` target-scoped. The #411 real-host
  * PoC (`docs/evidence/realhost-2026-11-27/drag-alt-411/`) proved the

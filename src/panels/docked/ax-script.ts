@@ -1,6 +1,6 @@
 /**
  * The bounded docked-pane AX walk vehicle (#361,
- * `specs/workspace-editing/spec.md` §7 "docked-pane deep walk").
+ * `specs/workspace-editing.md` §7 "docked-pane deep walk").
  *
  * `LIST_WINDOWS_SCRIPT` walks windows and dialog-shaped UI elements only —
  * an AXLayoutArea's full subtree is the whole application UI, so walking it

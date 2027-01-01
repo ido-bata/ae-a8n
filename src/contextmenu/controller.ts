@@ -1,6 +1,6 @@
 /**
  * Context-menu orchestration (#368,
- * `specs/workspace-editing/spec.md` §3 W4+, §5, §6, §10).
+ * `specs/workspace-editing.md` §3 W4+, §5, §6, §10).
  *
  * Platform-neutral, mirroring `FileDialogController`/`MenuController`:
  * every OS touch arrives through injected `ContextMenuOps`, so the
@@ -34,7 +34,7 @@ import {
   type GuiAppState,
   type GuiFrame,
   type GuiWindowInfo,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import {
   contextMenuItems,
   contextMenuWindowKey,
@@ -60,7 +60,7 @@ export type ContextMenuPostVerdict =
 
 /**
  * Every OS touch the controller needs, injected. The production adapter
- * (`src/api/context-menu.ts`) binds these to `MacGuiRecovery` +
+ * (`src/api/dialogs/context-menu.ts`) binds these to `MacGuiRecovery` +
  * `input-mouse`; tests bind fakes.
  */
 export type ContextMenuOps = {
@@ -135,8 +135,8 @@ function errorText(error: unknown): string {
 }
 
 function framesEqual(a: GuiFrame | null | undefined, b: GuiFrame | null | undefined): boolean {
-  if (a == null || b == null) {
-    return a == null && b == null;
+  if ((a === null || a === undefined) || (b === null || b === undefined)) {
+    return (a === null || a === undefined) && (b === null || b === undefined);
   }
   return (
     Math.round(a.x) === Math.round(b.x) &&
@@ -285,7 +285,7 @@ export class ContextMenuController {
           `resolution ("${expected.title}" → "${window.title}"); nothing was posted`,
       );
     }
-    if (!isPidAttributedWindow(window) || window.frame == null) {
+    if (!isPidAttributedWindow(window) || (window.frame === null || window.frame === undefined)) {
       throw new ContextMenuError(
         "unproven",
         `the surface at listing index ${locator.windowIndex} cannot be proven ` +

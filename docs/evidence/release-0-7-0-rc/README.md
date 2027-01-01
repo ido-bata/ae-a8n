@@ -1,6 +1,6 @@
 # release-0-7-0 RC — real-host acceptance evidence (#436)
 
-Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance/spec.md)
+Spec: [`specs/release-acceptance/spec.md`](../../../specs/release-acceptance.md)
 Run manifest: [`run-manifest.json`](run-manifest.json)
 Scenario ledger: [`scenario-ledger.jsonl`](scenario-ledger.jsonl)（append-only、spec §5）
 Per-session artifacts: [`sessions/`](sessions/)（trace / supervision / teardown / summary の写し）

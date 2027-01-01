@@ -1,6 +1,6 @@
 /**
  * Menu-bar operation orchestration (#360,
- * `specs/workspace-editing/spec.md` §5/§6). Platform-neutral: every
+ * `specs/workspace-editing.md` §5/§6). Platform-neutral: every
  * OS-specific action arrives through the injected `MenuSurfaceOps`, so
  * enumeration, checkmark readback and invoke behave identically on
  * macOS, Windows (when it lands) and in tests.
@@ -24,7 +24,7 @@ import {
   GuiMutationError,
   GuiRecoveryError,
   MacSessionError,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import { resolveMenuItem } from "./resolve.js";
 import {
   MenuError,
@@ -37,7 +37,7 @@ import {
 
 /**
  * Every OS touch the controller needs, injected. The production adapter
- * (`src/api/menus.ts`) binds these to `MacMenuSurface`; tests bind fakes.
+ * (`src/api/scene/menus.ts`) binds these to `MacMenuSurface`; tests bind fakes.
  */
 export type MenuSurfaceOps = {
   /** One menu-bar observation of the target pid (observe-class). */

@@ -21,7 +21,7 @@ import { builtinCapabilityFor } from "../api/capabilities.js";
 import {
   classifyOperationRetry,
   type OperationRetryClass,
-} from "../driver/operation-policy.js";
+} from "../driver/recover/operation-policy.js";
 
 /**
  * What an UNKNOWN outcome of this operation blocks (decisions.md §2.3):

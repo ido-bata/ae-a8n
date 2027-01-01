@@ -1,5 +1,5 @@
 /*
- * ae-a8n IME input fixture — surface listeners (specs/ime-input/spec.md
+ * ae-a8n IME input fixture — surface listeners (specs/ime-input.md
  * §4.1, §4.3, §8). Loaded by index.html after lib/report.js.
  *
  * Two surfaces, one result stream (window.A8nInputFixtureReport):
@@ -28,7 +28,7 @@
 (function () {
   "use strict";
 
-  var report = window.A8nInputFixtureReport;
+  const report = window.A8nInputFixtureReport;
   if (report === undefined || report === null || typeof report.emit !== "function") {
     // Without the bridge there is nowhere honest to report; say so on the
     // console rather than pretend a sink exists.
@@ -39,7 +39,7 @@
   }
 
   function emit(surface, tier, kind, channel, data, extra) {
-    var record = {
+    const record = {
       v: 1,
       fixture: "ae-a8n-ime-input",
       surface: surface,
@@ -52,7 +52,7 @@
       data: data === undefined ? null : data
     };
     if (extra !== undefined && extra !== null) {
-      for (var key in extra) {
+      for (const key in extra) {
         if (Object.prototype.hasOwnProperty.call(extra, key)) {
           record[key] = extra[key];
         }
@@ -63,7 +63,7 @@
 
   /* ---------------- cep-composition (Tier-1a) ---------------- */
 
-  var compositionField = document.getElementById("composition-field");
+  const compositionField = document.getElementById("composition-field");
 
   emit("cep-composition", "1a", "surface-ready", "composition-event", {
     compositionObserve: "supported",
@@ -96,8 +96,8 @@
 
   /* ---------------- cep-custom-drawn (Tier-2) ---------------- */
 
-  var canvas = document.getElementById("draw-surface");
-  var drawState = { text: "" };
+  const canvas = document.getElementById("draw-surface");
+  const drawState = { text: "" };
 
   emit("cep-custom-drawn", "2", "surface-ready", "draw-state", {
     compositionObserve: "unsupported",
@@ -111,7 +111,7 @@
     if (canvas === null) {
       return;
     }
-    var ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#000";
     ctx.font = "16px sans-serif";
@@ -128,7 +128,7 @@
 
   if (canvas !== null) {
     canvas.addEventListener("keydown", function (event) {
-      var key = typeof event.key === "string" ? event.key : "";
+      const key = typeof event.key === "string" ? event.key : "";
       emit("cep-custom-drawn", "2", "keydown", "key-event", {
         key: key,
         code: event.code || null,
@@ -165,9 +165,9 @@
 
   /* ---------------- diagnostics ---------------- */
 
-  var pathLine = document.getElementById("report-path");
+  const pathLine = document.getElementById("report-path");
   if (pathLine !== null && typeof report.path === "function") {
-    var p = report.path();
+    const p = report.path();
     // appendChild/text node rather than textContent assignment: this file
     // deliberately contains no *.value/textContent/innerHTML assignment
     // anywhere, and test/input-fixtures.test.ts enforces that boundary.

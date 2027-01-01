@@ -134,7 +134,7 @@ export type ExecutionModeStability = "stable" | "experimental" | "unknown";
 
 /**
  * The execution-mode guarantees this connection can attest, per the spec
- * Capability contract (`specs/execution-model/spec.md`). Every field is
+ * Capability contract (`specs/execution-model.md`). Every field is
  * transport-attested evidence or null; `null` means unproven and is never
  * reported as a guarantee.
  */
@@ -164,7 +164,7 @@ export type HostSessionEvidence = {
 
 /**
  * What this build can say about GUI supervision (#287,
- * specs/gui-supervision/spec.md §Capability contract). Supervision is not
+ * specs/gui-supervision.md §Capability contract). Supervision is not
  * an `ae.operation.*` row — it is a session-level capability with its own
  * honesty axes, reported separately from the dispatch table.
  */
@@ -290,7 +290,7 @@ const DARWIN: readonly ("win32" | "darwin")[] = ["darwin"];
 
 /**
  * The built-in dispatch table, one row per host method in
- * `host/a8n-host.js`. `verification` records the strongest evidence level
+ * `host/a8n.js`. `verification` records the strongest evidence level
  * documented in `docs/verification.md`, `docs/windows-verification.md` and
  * `docs/evidence/`: `verified-real-host` only where a real After Effects ran
  * the operation on the listed platforms, `automated-fake` everywhere the

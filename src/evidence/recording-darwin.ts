@@ -1,11 +1,11 @@
 /**
  * macOS recording backend — the darwin `ScreenRecorder` for
- * `record.start`/`record.stop` (#382, spec `specs/gui-evidence/spec.md`
+ * `record.start`/`record.stop` (#382, spec `specs/gui-evidence.md`
  * §5.2, §5.4, §6.1, §7, §11; E2b of program #337 / tracking #346).
  *
  * Two tiers, per spec §6.1:
  *
- *   - **SCStream tier** — `scripts/isolated-session/screen-record.swift`
+ *   - **SCStream tier** — `scripts/isolated-session/swift/display/screen-record.swift`
  *     compiled to a binary and spawned inside the target session via
  *     `startInSession` (`launchctl asuser` / direct when already inside).
  *     `SCContentFilter` honors `window` (desktop-independent window),
@@ -70,7 +70,7 @@ import {
   runInSession,
   startInSession,
   type MacSession,
-} from "../driver/mac-session.js";
+} from "../driver/runtime/mac-session.js";
 import { errorMessage } from "../errors.js";
 import type { CaptureScope, EvidenceExclusion } from "./types.js";
 import type {
@@ -132,7 +132,7 @@ export type DarwinScreenRecorderOptions = {
   readonly helperPath?: string;
   /**
    * `screen-record.swift` source to compile on demand. Defaults to the
-   * repo's `scripts/isolated-session/screen-record.swift` resolved
+   * repo's `scripts/isolated-session/swift/display/screen-record.swift` resolved
    * relative to this module (absent in npm installs → fallback tier).
    */
   readonly helperSourcePath?: string;
@@ -174,7 +174,7 @@ function defaultHelperSourcePath(): string | null {
     // dist/evidence/recording-darwin.js and src/evidence/recording-darwin.ts
     // are both two levels below the package root.
     const candidate = fileURLToPath(
-      new URL("../../scripts/isolated-session/screen-record.swift", import.meta.url),
+      new URL("../../scripts/isolated-session/swift/display/screen-record.swift", import.meta.url),
     );
     return existsSync(candidate) ? candidate : null;
   } catch {

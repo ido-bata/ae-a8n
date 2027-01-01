@@ -11,6 +11,7 @@
 import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 export const STATE_SCHEMA_VERSION = "1.0";
 
@@ -98,7 +99,12 @@ export function acquireTargetLock(
     };
   }
   try {
-    writeFileSync(descriptor, `${JSON.stringify(body)}\n`);
+    const contents = `${JSON.stringify(body)}\n`;
+    writeOrStorageError(
+      path,
+      () => writeFileSync(descriptor, contents),
+      Buffer.byteLength(contents, "utf-8"),
+    );
   } finally {
     closeSync(descriptor);
   }
@@ -207,6 +213,11 @@ export function writeQuarantine(
     quarantinedAt: record.quarantinedAt,
     detail: record.detail,
   };
-  writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
+  const contents = `${JSON.stringify(body, null, 2)}\n`;
+  writeOrStorageError(
+    path,
+    () => writeFileSync(path, contents, { mode: 0o600 }),
+    Buffer.byteLength(contents, "utf-8"),
+  );
   return path;
 }

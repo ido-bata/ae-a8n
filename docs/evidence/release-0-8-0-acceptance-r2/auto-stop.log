@@ -1,0 +1,12 @@
++      0ms channelDir: /var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/a8n-752-chan-ZFu59c
++      0ms launching owned instance…
++   2705ms owned pid: 68207
++   2760ms ping: pong:26.5.3x9
++  65877ms quarantine: true {"id":"c83a5f05-296b-4a82-8023-b30042b8dcbc","reason":"job c83a5f05-296b-4a82-8023-b30042b8dcbc had no channel-bound terminal record 60000ms past its expiry"}
++  69244ms owned pid 68207 GONE at +3367ms after quarantine
++  69244ms wedged call result: {"err":"AfterEffectsError: After Effects did not answer b1.mark within 1000ms; whether the After Effects process is still running could not be determined; the call took 991ms in total"}
++  70619ms session closed
++  70619ms relaunching owned instance on same channelDir…
++  73897ms relaunch OK, owned pid: 83542
++  73949ms next job b1.ping: "pong:26.5.3x9"
++  74655ms DONE — AUTO-STOP-PASS

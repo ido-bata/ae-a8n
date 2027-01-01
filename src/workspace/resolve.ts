@@ -1,6 +1,6 @@
 /**
  * Workspace menu and identity resolution (#363,
- * `specs/workspace-editing/spec.md` §5/§6).
+ * `specs/workspace-editing.md` §5/§6).
  *
  * Pure functions over one `MenuBarSnapshot` plus the workspace-XML
  * snapshot: navigate to the Workspace submenu, list its leaf entries,

@@ -4,7 +4,7 @@
  *
  * It exists so a host needs no clone. `npm install -g @ido-bata/ae-a8n` (or
  * `npx --package @ido-bata/ae-a8n ae-a8n agent ...`) puts this entry on the
- * host; `scripts/windows-agent.mjs` remains as a checkout-only alias and is
+ * host; `scripts/windows/agent.mjs` remains as a checkout-only alias and is
  * not part of the published surface.
  *
  * The agent refuses to start outside an interactive session: a process started
@@ -12,8 +12,8 @@
  * GUI-capable would be a lie the rest of the pipeline would build on.
  */
 
-import { AGENT_OPTIONS, HIDDEN_FLAG, LOG_FLAG, detachAgent } from "../platform/windows/agent-detach.js";
-import { main as runAgentMain } from "../platform/windows/agent-main.js";
+import { AGENT_OPTIONS, HIDDEN_FLAG, LOG_FLAG, detachAgent } from "../platform/windows/worker/agent-detach.js";
+import { main as runAgentMain } from "../platform/windows/worker/agent-main.js";
 
 export const AGENT_HELP = [
   "Usage: ae-a8n agent --channel <dir> --key-file <file> --host <name> --user <name>",

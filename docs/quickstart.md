@@ -174,4 +174,4 @@ const ae = await AfterEffects.launch({ transport: "in-ae-dispatcher" });
   しない設計なので、unproven が残る場合は実際に launch して確かめる。
 - タイムアウトや `-1708`（スクリプト拒否）が出たら §3 の許可を確認。
 - 詳しい検証状況は [docs/verification.md](verification.md)、
-  実行モードの設計は [docs/adr/0003-ae-execution-modes.md](adr/0003-ae-execution-modes.md)。
+  実行モードの設計は [docs/adr/ADR-0003.md](adr/ADR-0003.md)。

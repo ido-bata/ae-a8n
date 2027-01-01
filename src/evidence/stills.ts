@@ -1,7 +1,7 @@
 /**
  * Stills binding — `EvidenceArtifact` (`kind: "screen-still"`) records for
  * the existing B-PANEL capture path (#380, parent program #337 US-B4 /
- * tracking #346, spec `specs/gui-evidence/spec.md` §5.1, §5.3, §6.3 T1).
+ * tracking #346, spec `specs/gui-evidence.md` §5.1, §5.3, §6.3 T1).
  *
  * This module does NOT capture anything: `PanelController.capture()` in
  * `src/panels/controller.ts` remains the single capture vehicle
@@ -33,7 +33,7 @@
 import { relative } from "node:path";
 
 import { nextRequestId } from "../protocol/workspace.js";
-import type { TraceRecorder } from "../trace/trace.js";
+import type { TraceRecorder } from "../trace.js";
 import type { PanelCapture } from "../panels/types.js";
 import { PanelError } from "../panels/types.js";
 import { artifactDedupKey, GuiEvidenceIndex } from "./index.js";

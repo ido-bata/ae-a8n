@@ -10,7 +10,7 @@
 #
 # Run it as the test user, in that user's Terminal:
 #
-#   /Users/Shared/ae-a8n/run/ax-grant.command
+#   "$shared/run/ax-grant.command"
 #
 # Two dialogs appear on the test session's screen. Click "OK" on both:
 #
@@ -22,7 +22,7 @@
 # §10.9). System Events is needed because the GUI fallback reads AE's windows
 # through the Accessibility API.
 #
-# Both this script and ax-grant-all.command read and compile a helper from
+# Both this script and ax-verify.command read and compile a helper from
 # /Users/Shared, which is world-writable. Before anything is compiled or run,
 # the helper source and its pinned hash are checked:
 #
@@ -31,13 +31,13 @@
 #     script (a file owned by a third party is refused);
 #   - neither may be writable by group or others (someone else could replace
 #     it between the check and the compile);
-#   - the source must match scripts/isolated-session/ax-prompt.swift.sha256.
+#   - the source must match scripts/isolated-session/swift/accessibility/ax-prompt.swift.sha256.
 #
 # Any failure prints a refusal and exits non-zero without executing anything.
 # The helper is always compiled into a private temporary directory; an
 # already-present $SHARED/ax-prompt binary is never executed. Install both
 # ax-prompt.swift and ax-prompt.swift.sha256 as root (or as the account that
-# will run this) when copying them into /Users/Shared/ae-a8n/run.
+# will run this) when copying them into the shared run directory.
 set -u
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || {
@@ -83,7 +83,7 @@ refuse() {
 # Locate one of the two files, preferring the directory this script was run
 # from and falling back to the shared run directory.
 find_asset() {
-  for dir in "$HERE" "$SHARED"; do
+  for dir in "$HERE" "$HERE/swift/accessibility" "$SHARED"; do
     if [ -e "$dir/$1" ] || [ -L "$dir/$1" ]; then
       echo "$dir/$1"
       return 0

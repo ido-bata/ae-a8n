@@ -16,7 +16,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { TraceRecorder, TraceStatus, TraceStepTiming } from "../trace/trace.js";
+import type { TraceRecorder, TraceStatus, TraceStepTiming } from "../trace.js";
 import { AttemptLedger } from "./attempt-ledger.js";
 import type { AttemptOutcome } from "./attempt-ledger.js";
 
@@ -146,6 +146,7 @@ export class OpTelemetry {
     this.#options = options;
     this.trace = options.trace;
     this.ledger = new AttemptLedger({
+      writes: options.trace.writes,
       sessionId: options.sessionId,
       sessionRoot: options.sessionRoot,
       ...(options.ledgerFile === undefined ? {} : { file: options.ledgerFile }),

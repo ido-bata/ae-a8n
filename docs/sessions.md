@@ -2,7 +2,7 @@
 
 > Continuous GUI supervision — detecting and recovering a blocked After
 > Effects as an explicit state rather than a timeout side effect — is
-> specified in [`specs/gui-supervision/spec.md`](../specs/gui-supervision/spec.md)
+> specified in [`specs/gui-supervision.md`](../specs/gui-supervision.md)
 > (ADR-0005, #278). This document remains the ownership/transport contract.
 
 ## Ownership
@@ -106,7 +106,7 @@ Resume refuses — starting nothing and touching nothing — when:
 - the probe never answers (the host may be wedged; it is left running).
 
 Ownership after a successful resume is `owned`, so owned-only operations —
-`close()` quitting AE, `hostEnvironment` — work as they did in the original
+`close()` quitting AE, `hostEnv` — work as they did in the original
 session. A resume that cannot prove identity leaves the host `unknown` or
 `attached`, and `close()` still refuses to quit it.
 
@@ -180,7 +180,7 @@ Three authorities stay separate: quitting the host is owned-only and is
 enforced in the driver; the connected target is what the session bound at
 launch (the dispatcher's `instance` for the in-AE transport); and each
 privileged operation class — `extensionMethods` (`ae.call`),
-`hostEnvironment`, `menuCommands` — needs either ownership or the matching
+`hostEnv`, `menuCommands` — needs either ownership or the matching
 entry in `LaunchOptions.authorization`. A grant never promotes ownership,
 never permits quitting, is snapshotted at launch, recorded in the trace and
 `ae.capabilities().target.grantedOperations`, and ends with the session.
@@ -351,7 +351,7 @@ an ExtendScript cannot be interrupted from outside. So a timeout ends the
   blocking window, expectation name, before/after screenshots (or the
   recorded reason none exists in `uncapturable`), and pointers to
   `ae.diagnostics()` for host logs and crash reports. See
-  [ADR-0006](adr/0006-standard-path-anomaly-recovery.md).
+  [ADR-0006](adr/ADR-0006.md).
 - **`ae.diagnostics()`** collects host-side evidence into
   `<artifactsDir>/diagnostics/`: OS crash reports for the After Effects
   binaries modified during the session, After Effects host logs touched in

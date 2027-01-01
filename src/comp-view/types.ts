@@ -1,6 +1,6 @@
 /**
  * Comp-view pan/zoom operation contract — B-WORKSPACE W4+ slice (#367,
- * `specs/workspace-editing/spec.md` §12 deferred list, parent #345 /
+ * `specs/workspace-editing.md` §12 deferred list, parent #345 /
  * program #337).
  *
  * This module fixes the vocabulary for the comp viewer surface:

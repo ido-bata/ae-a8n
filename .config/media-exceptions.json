@@ -1,0 +1,8 @@
+{
+  "exceptions": [
+    {
+      "path": "docs/evidence/realhost-2026-12-02/ae-test-consumer-rc/baseline-real-gaussian-blur.png",
+      "reason": "ae-test Gaussian Blur toMatchSnapshot run 2 compares rendered pixels against this run 1 golden. Preserve the lossless reference checked against baseline-real-gaussian-blur.sha256 in test/release/evidence.test.ts."
+    }
+  ]
+}

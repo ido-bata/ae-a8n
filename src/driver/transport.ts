@@ -98,6 +98,8 @@ export class AttachTargetError extends Error {
 }
 
 export type InvokeOptions = {
+  /** Absolute performance.now() deadline, including time spent in the queue. */
+  readonly deadline?: number;
   /**
    * Aborted when the call's deadline passes. A transport that waits for the
    * script to finish (macOS `DoScriptFile` is synchronous) must stop waiting
@@ -106,6 +108,12 @@ export type InvokeOptions = {
    */
   readonly signal?: AbortSignal;
 };
+
+export function assertDispatchBudget(options: InvokeOptions): void {
+  if (options.signal?.aborted || (options.deadline !== undefined && !(performance.now() < options.deadline))) {
+    throw new ScriptNotSentError("the dispatch budget expired; no script was sent");
+  }
+}
 
 /**
  * Whether this session started the host process.
@@ -174,19 +182,19 @@ export type PendingLaunch = {
  * - `extensionMethods`: consumer-declared static extension methods through
  *   `ae.call`. `true` allows every declared method; a list of names allows
  *   only those.
- * - `hostEnvironment`: `app.setEnvironment` inside the host process.
+ * - `hostEnv`: `app.setEnvironment` inside the host process.
  * - `menuCommands`: AE menu commands (`menuCommand`, `undo`, `redo`).
  */
 export type SessionAuthorization = {
   readonly extensionMethods?: boolean | readonly string[];
-  readonly hostEnvironment?: boolean;
+  readonly hostEnv?: boolean;
   readonly menuCommands?: boolean;
 };
 
 /** The operation classes a grant can name, in reporting order. */
 export const AUTHORIZATION_SCOPES = [
   "extensionMethods",
-  "hostEnvironment",
+  "hostEnv",
   "menuCommands",
 ] as const;
 export type AuthorizationScope = (typeof AUTHORIZATION_SCOPES)[number];
@@ -265,6 +273,16 @@ export type HostAttestation = {
    * human is looking at. `null`/absent = unproven.
    */
   readonly refusesConsoleTarget?: boolean | null;
+  /**
+   * The in-AE receiver plug-in identity the session attested at launch
+   * (#729): the plug-in version and the executable digest it reported
+   * in its heartbeat. `null` fields = the plug-in did not report them
+   * (a pre-#729 binary); absent = not a receiver transport.
+   */
+  readonly receiverPlugin?: {
+    readonly pluginVersion: string | null;
+    readonly buildSha256: string | null;
+  } | null;
 };
 
 /**
@@ -273,6 +291,13 @@ export type HostAttestation = {
  * it without importing the transport's filesystem machinery.
  */
 export const DISPATCHER_TRANSPORT_KIND = "in-ae-dispatcher" as const;
+
+/**
+ * `HostTransport.kind` of the opt-in in-AE receiver transport (#728).
+ * Same reason as the dispatcher kind: capability reporting names it
+ * without importing the transport's filesystem machinery.
+ */
+export const IN_AE_RECEIVER_KIND = "in-ae-receiver" as const;
 
 /**
  * One timed sub-phase of `launch()`, kept by transports that can see inside
@@ -400,5 +425,8 @@ export interface HostTransport {
   activeExtensionMethods?(): readonly string[] | null;
 
   /** Wait for a host this session quit to go away. */
-  close(): Promise<void>;
+  close(options?: Pick<InvokeOptions, "deadline" | "signal">): Promise<void>;
+
+  /** Release this client's connection without asking the host to exit. */
+  disconnect?(options?: Pick<InvokeOptions, "deadline" | "signal">): Promise<void>;
 }

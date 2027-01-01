@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "routes": [
+    {
+      "id": "runner-fake-host",
+      "platform": "any",
+      "backend": "fake-host",
+      "version": "any",
+      "entrypoint": "src/testing/",
+      "owner": "ae-a8n",
+      "scope": [
+        "in-process fake AE host"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "not-applicable: no OS process",
+      "tmpRoot": ".tmp",
+      "postcondition": "fake host state assertions",
+      "evidence": "npm test suite (fake/mock only)",
+      "qualification": "qualified"
+    },
+    {
+      "id": "ae-bridge-real-host",
+      "platform": "any",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "src/api AfterEffects.launch; scripts/probe/startup.mjs",
+      "owner": "ae-a8n",
+      "scope": [
+        "product API transport to real After Effects",
+        "macOS ADR-0012 の評価範囲: 既存 Mac・既存権限・verify-clone AE 2027 27.0x78、検証候補は非 GUI の version 読み取りのみ（実行不可）"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "T/D unset — no independent enforcer wired",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "NOT_RUN — no qualified real-host executor",
+      "qualification": "unqualified",
+      "blockedReason": "macOS (ADR-0012): open が既存 AE を再利用しうる。起動前の世代付き配送、利用者環境への非干渉、launchd/XPC 作業の封じ込め、独立 T/D 回収を保証できない。Windows: AfterFX.exe -r can forward outside the Job; attach and helper ownership remain unproven."
+    },
+    {
+      "id": "win32-synthetic",
+      "platform": "win32",
+      "backend": "orchestrator",
+      "version": "any",
+      "entrypoint": "node scripts/admission.mjs --win32-synthetic",
+      "owner": "ae-a8n",
+      "scope": [
+        "fixed headless Windows PowerShell Thread.Sleep(30000) only; no caller-selected workload, AE, attach or GUI"
+      ],
+      "allowlist": [],
+      "containment": "job-object",
+      "deadline": "T=2000ms terminate Job; D=5000ms exclusive for active=0; monotonic clock starts before suspended creation",
+      "tmpRoot": ".tmp",
+      "postcondition": "run ID, PID and creation FILETIME; resume before T, forced termination and zero active Job processes before D",
+      "evidence": "docs/debug-execution-paths.md: 2f5b1549d347f5066bdc21f2170a9173 missed T. Fixed sleeper b53b317fded4fe67e27e72998deeaa6f met Job T/D after grant and controller exit. Complete independent reconciliation unverified.",
+      "qualification": "unqualified",
+      "blockedReason": "Standalone fixture, not a RouteGate executor. Job membership and closure of a fixed sleeper cannot qualify a real-host route."
+    },
+    {
+      "id": "cua-driver-semantic",
+      "platform": "darwin",
+      "backend": "cua-driver",
+      "version": "0.73.7",
+      "entrypoint": "src/cua/ CuaGuiBackend",
+      "owner": "ae-a8n",
+      "scope": [
+        "window-enumeration",
+        "window-observation-ax",
+        "window-observation-pixels",
+        "semantic-pointer",
+        "semantic-text",
+        "semantic-set-value",
+        "semantic-keys",
+        "semantic-scroll",
+        "menu-invoke",
+        "window-frame",
+        "state-verify",
+        "session-lifecycle"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "T/D unset — provider has no enforcer; caller must supply DeadlineEnforcer",
+      "tmpRoot": ".tmp",
+      "postcondition": "verify_state readback + zero owned residuals",
+      "evidence": "contract/fake tests only (test/cua/) — real-host oracle pending",
+      "qualification": "unqualified",
+      "blockedReason": "real-host qualification requires the #641 execution boundary (enforcer + containment + fault fixtures) plus an independent AE-state oracle; contract tests prove the provider boundary only"
+    },
+    {
+      "id": "native-raw-poc",
+      "platform": "darwin",
+      "backend": "native-raw",
+      "version": "any",
+      "entrypoint": "scripts/poc/**, scripts/isolated-session/swift/**",
+      "owner": "ae-a8n",
+      "scope": [],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "docs/debug-execution-paths.md inventory — all entries unverified",
+      "qualification": "unqualified",
+      "blockedReason": "raw AX/CGEvent/HID/ScreenCapture paths have no route record, no enforcer and no containment; every entry is launch-blocked until individually qualified or removed"
+    },
+    {
+      "id": "isolated-session-orchestrator",
+      "platform": "darwin",
+      "backend": "orchestrator",
+      "version": "any",
+      "entrypoint": "scripts/isolated-session/run.mjs, runner-agent.mjs, dispatch.mjs",
+      "owner": "ae-a8n",
+      "scope": [
+        "isolated-session dispatch, agent polling and terminal jobs"
+      ],
+      "allowlist": [],
+      "containment": "process-group",
+      "deadline": "Agent and terminal payloads only: T=timeoutMs, D=T+20000ms from spawn record; not an outer session deadline",
+      "tmpRoot": ".tmp",
+      "postcondition": "Bound watchdog verdict and no persistence findings required; group zero is not whole-session closure",
+      "evidence": "docs/debug-execution-paths.md — no qualified outer executor",
+      "qualification": "unqualified",
+      "blockedReason": "PGID enforcement cannot prevent setsid/launchd/XPC escape or persistence. Independent outer cleanup and protected-state noninterference are unproven."
+    },
+    {
+      "id": "inprocess-proof",
+      "platform": "any",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "scripts/inprocess/proof.mjs",
+      "owner": "ae-a8n",
+      "scope": [
+        "in-process dispatcher proof"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "unset — real-AE lane opt-in state unverified",
+      "qualification": "unqualified",
+      "blockedReason": "whether the proof path can reach a real AE instance is unverified; treated as real-host until proven otherwise"
+    },
+    {
+      "id": "isolated-session-ae-check",
+      "platform": "darwin",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "scripts/isolated-session/ae-check.mjs",
+      "owner": "ae-a8n",
+      "scope": [
+        "isolated-session real-host end-to-end payload (launches After Effects via the product API)"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "docs/debug-execution-paths.md — isolated-session payload entry",
+      "qualification": "unqualified",
+      "blockedReason": "payload launches real After Effects; reachable through the gated orchestrator but also directly invocable — requires its own qualified route record before any real-host run"
+    },
+    {
+      "id": "isolated-session-grant-check",
+      "platform": "darwin",
+      "backend": "native-raw",
+      "version": "any",
+      "entrypoint": "scripts/isolated-session/grant-check.mjs",
+      "owner": "ae-a8n",
+      "scope": [
+        "TCC permission requests (screen recording, accessibility, automation) raised on the session it runs in"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "docs/debug-execution-paths.md — isolated-session payload entry",
+      "qualification": "unqualified",
+      "blockedReason": "payload raises real OS permission dialogs; reachable through the gated orchestrator but also directly invocable — requires its own qualified route record before any run that can raise a request"
+    },
+    {
+      "id": "realhost-oracle-u4",
+      "platform": "darwin",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "scripts/realhost-oracle/u4-comp.mjs",
+      "owner": "ae-a8n",
+      "scope": [
+        "U4 disposable-comp acceptance measurement against an explicitly authorized .app bundle (NOT_RUN)",
+        "macOS ADR-0012 の評価範囲: 既存 Mac・既存権限・verify-clone AE 2027 27.0x78、非 GUI の version 読み取りも起動前に拒否"
+      ],
+      "allowlist": [
+        "AE_A8N_ORACLE_ADMIT は .app の選択だけに使用。管理主体が世代ごとに U4 専用の公開操作と独立観測を照合し、配送する。単独の runProbe は常に拒否"
+      ],
+      "containment": "none",
+      "deadline": "各世代の取得前に単調時計で T=300秒、D=T+30秒を固定。独立停止・残存確認を担う管理主体は未接続",
+      "tmpRoot": "caller --work-dir",
+      "postcondition": "u4-report.json に独立観測・要求 ID が一致する遅延結果・候補ハッシュ・世代ごとの独立回収を記録",
+      "evidence": "旧経路の実測（verify-clone AE 2027 27.0x78、/tmp/680-measure/）：u4-run5 は合格、u4-run6 は B が合格し C でホストを喪失。管理接続の契約は非 GUI のテストのみで、旧経路の実測はこの経路の資格を証明しない",
+      "qualification": "unqualified",
+      "blockedReason": "ADR-0012: 同一 Mac では起動前の世代付き配送と非干渉を保証できない。直接子が終了しても launchd/XPC のジョブ由来処理が残りうるため、独立 T/D 回収も未成立。実機資格と U4/U5 実測は #636 / #675 の対象"
+    }
+  ]
+}

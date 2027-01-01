@@ -16,15 +16,15 @@
 | 観測 revision / epoch / fencing | **存在しない**。state doc に revision・session epoch・fencing token がなく、lease 失効後の旧 writer 書き込みは heartbeat staleness で間接検出されるのみ（`state.ts:225-249`） | spec §3.1「観測revisionと発行元、鮮度、期限」「writer交代・lease失効後の旧writer書き込み…を拒否」 | — | **新規**: revision・epoch・fencing が IMPL-1 の中核差分 | 新規 |
 | 実行中の通知・購読 | **存在しない**。実行側は `AeDriver.#supervision.report()` を 1s 周期で poll（`driver.ts:398` `SUPERVISION_POLL_MS`、`:1724-1752` `#invokeBlockWatch`、`:1814-1843` `#awaitResult` early-recovery）。invoke 中の abort 早期化は実装済み | spec §3.2「実行中の通知」: イベント通知または期限内短周期購読、revision 更新・lease 失効・鮮度超過・対象消失を待機解除入力に | automated test | 通知機構・revision・世代結合・検出→再評価の有限予算は **新規**。現行の 1s poll + report() 全量読みは骨格として再利用可能 | 新規（既存 poll を拡張する形が自然） |
 | pendingRequests の権威 | monitor が driver の `pendingRequests()` callback を tick で merge（`monitor.ts:293-296`）、rebuild は `setPendingRequests`（`monitor.ts:243-246`）。execution 側の事実が observation store に同居 | spec §3.1: Execution & Lease Store を別権威にし、両 store を session epoch・request ID で結合 | — | **変更**: 現在は monitor が execution 事実の唯一 writer。spec は実行側 writer を別途定義し monitor は観測事実のみ書く。pendingRequests/in-flight/UNKNOWN の記録場所を再配置する設計が必要 | 変更 |
-| detached supervisor | `src/supervision/detached.ts`（macOS のみ、observation-only、同一 lease） | ADR-0005 addendum #295 | real-host | Windows detached は follow-up（`detached.ts:29-36` に明記）。spec は daemon 前提にしない → **維持**、Windows は別 lane | 維持 |
-| supervision trace | `src/supervision/session-trace.ts`（transition/health/next-actions の change のみ記録） | spec §API/CLI、FR-07 | automated test | FR-07 の「操作ID・世代・時刻・期限との結合」は request ID 結合が未整備（`evidence/correlate.ts` は trace row の requestId を optional 扱い）。**変更**: 世代・request ID の一貫付与 | 変更 |
+| detached supervisor | `src/supervision/plan/detached.ts`（macOS のみ、observation-only、同一 lease） | ADR-0005 addendum #295 | real-host | Windows detached は follow-up（`detached.ts:29-36` に明記）。spec は daemon 前提にしない → **維持**、Windows は別 lane | 維持 |
+| supervision trace | `src/supervision/observe/session-trace.ts`（transition/health/next-actions の change のみ記録） | spec §API/CLI、FR-07 | automated test | FR-07 の「操作ID・世代・時刻・期限との結合」は request ID 結合が未整備（`evidence/correlate.ts` は trace row の requestId を optional 扱い）。**変更**: 世代・request ID の一貫付与 | 変更 |
 
 ### 1.2 ADR-0003 / execution-model / driver core / script-invocation / #487
 
 | 項目 | 現行実装 | 既存契約 | 証跡 | spec との差分 | 判定 |
 | --- | --- | --- | --- | --- | --- |
 | request envelope / deadline / 結果照合 | `driver.ts:1272-1517`（`#call`/`#settle`）: envelope v1 `{id,method,params,timeoutMs,session}`、deadline が invoke+result wait を包含、abort、result file polling（10ms→100ms backoff、`protocol/workspace.ts:16-17`）、timeout→`#recoverAndWait`→late result grace（`recoveryGraceMs` 既定 60s `driver.ts:480`） | ADR-0003「Timeouts never retry unknown host actions」、execution-model | real-host 全行程 | **維持**。結果 envelope + late-result 照合は FR-04 の基盤 | 維持 |
-| retry/effect class | `src/driver/operation-policy.ts`（`read-only`/`verified-retry`/`unknown-side-effect`、既定は保守的）。trace の `result.retryClass` に記録（`driver.ts:1501`） | #342、US-A2 | automated test | spec §3.2 は effect class に加え **資源・依存関係・effect scope の宣言**（target/session/shared-resource）を要求し、UNKNOWN の継続条件を scope 別に定義 → **変更**: scope 宣言と継続判定ロジックは新規 | 変更 |
+| retry/effect class | `src/driver/recover/operation-policy.ts`（`read-only`/`verified-retry`/`unknown-side-effect`、既定は保守的）。trace の `result.retryClass` に記録（`driver.ts:1501`） | #342、US-A2 | automated test | spec §3.2 は effect class に加え **資源・依存関係・effect scope の宣言**（target/session/shared-resource）を要求し、UNKNOWN の継続条件を scope 別に定義 → **変更**: scope 宣言と継続判定ロジックは新規 | 変更 |
 | supervision 早期 trigger | `#invokeBlockWatch`（invoke 中に blocking phase で abort、`driver.ts:1724-1752`）+ `#awaitResult` の early recovery（`:1814-1843`、wait あたり 1 回） | #285/#296 | real-host | spec §3.2「実行中の待機は監視と連携し、単なる timeout 満了待ちにしない」は部分的に達成。通知ベース化・再評価予算は 1.1 の新規項目に依存 | 部分達成 |
 | vmmap awaitScriptable（#487/#485） | `script-invocation.ts:437-470,1248,1305`：Scripting.plugin map の tri-state（loaded/not-loaded/unknown）、連続 loaded 確認、unknown grace ≤ min(15s, budget/2) | #485 | real-host smoke | spec §3.3 の指摘どおり **map は handler 登録完了を単独で証明しない**。初回投入の安全性は PoC-B で検証し、危険な見切り送出は代替とともに撤去 → **要 PoC-B 判定** | 要検証 |
 | bootstrap/entry script | `src/driver/bootstrap.ts`（per-invocation entry、staged host script、trust folder） | execution-model bootstrap gate | real-host | dispatcher/native-channel の bootstrap 前提を transport 別に整理するのは PoC-B/D の範囲。**維持** | 維持 |
@@ -35,50 +35,50 @@
 
 | 項目 | 現行実装 | 既存契約 | 証跡 | spec との差分 | 判定 |
 | --- | --- | --- | --- | --- | --- |
-| census（CGWindowList） | `src/platform/darwin/window-census.ts`（python3 ctypes、session-scoped） | #451/#462 | real-host | 独立経路として存在。**維持** | 維持 |
+| census（CGWindowList） | `src/platform/darwin/observe/window-census.ts`（python3 ctypes、session-scoped） | #451/#462 | real-host | 独立経路として存在。**維持** | 維持 |
 | AX 観測 | `gui-recovery.ts` `LIST_WINDOWS_SCRIPT`(:558) + `MacGuiProbe`（`gui-probe.ts`）: pid 帰属（#330）、axSuspect 5min grace（#322）、unaccounted confirm 2obs（#321）、foreign/unmatched 除外 | gui-supervision spec §Observation | real-host（attempt-7/8 で AX outage を観測） | AX 単独依存は dossier §8-1 の指摘どおり。**変更**: census+process 診断+capture+OCR を独立可用性・鮮度・原因候補として保持する Observation 軸が必要 | 変更 |
 | capture | `MacGuiRecovery.captureWindowById`（`screencapture -l`、window 単位）。`screenshotLooksReal`(:1950) は **file size > 0 のみ**で画素統計なし | #462、gui-evidence | real-host | spec/PoC-A は暗転（black frame）の画素統計的検出を要求 → **変更**: 画素統計・ScreenCaptureKit 等の比較は PoC-A | 変更 |
-| OCR | `src/platform/darwin/ocr.ts`（tesseract bounded subprocess、言語正直性、timeout kill） | ADR-0009、dialog-perception spec | spike 証跡 `docs/evidence/dialog-perception/` | 観測のみに限定（判断経路にしない）は spec 適合。**維持** | 維持 |
-| dialog perception substrate | `src/platform/darwin/dialog-perception.ts`（AX∪census union、`readDialogSurfaces`、pixel read budget 8、unreadable 正直記録） | dialog-perception spec（implemented） | automated test + fixture | **維持**。spec §3.4 の「撮影・OCR を組み合わせる観測」と整合 | 維持 |
+| OCR | `src/platform/darwin/observe/ocr.ts`（tesseract bounded subprocess、言語正直性、timeout kill） | ADR-0009、dialog-perception spec | spike 証跡 `docs/evidence/dialog-perception/` | 観測のみに限定（判断経路にしない）は spec 適合。**維持** | 維持 |
+| dialog perception substrate | `src/platform/darwin/observe/dialog-perception.ts`（AX∪census union、`readDialogSurfaces`、pixel read budget 8、unreadable 正直記録） | dialog-perception spec（implemented） | automated test + fixture | **維持**。spec §3.4 の「撮影・OCR を組み合わせる観測」と整合 | 維持 |
 | 非 AX target resolver | `src/panels/resolve.ts`（PanelLocator→PanelTarget、census 帰属・frame 照合・曖昧拒否）+ `windowops/resolve.ts`、`src/workspace/resolve.ts` | panel-interaction spec | automated test | spec §3.4 の複合根拠（pid・window identity・要素/視覚アンカー・幾何・DPI・遮蔽・focus）のうち **遮蔽・focus・視覚アンカーは未整備**。**変更**: PoC-C-1/C-2 の対象解決強化 | 変更 |
 | 実入力基盤 | `src/input/`（taxonomy/gate/focus-proof/cleanup/capabilities）+ `scripts/isolated-session/input-*.swift`（CGEvent/NSPasteboard/TIS helper）。darwin adapter は helper 呼出のみ、gate は fail-closed | ime-input spec | **real-host 部分実証**: `docs/evidence/ime-realhost-2026-11-28/`（W1 session-stream TextEdit 挿入 VERIFIED、focus proof、foreign AE 非干渉） | spec §3.4 Foreign Focus Yield（focus 割込みで新規入力中断・自前押下のみ解放・`BLOCKED_FOREIGN_FOCUS` 型付き離脱・無断再前面化 0）は **部分実装**: focus-lost abort は `src/input/focus.ts` にあるが、押下状態の選択的解放・drag/IME 中断 cleanup・typed result の完全な契約は要確認 → **変更** | 変更 |
-| mutation lease + audit | `src/platform/darwin/gui-lease.ts`（session scope lease、audit log、fail-closed） | ADR-0004、gui-supervision | real-host | **維持** | 維持 |
+| mutation lease + audit | `src/platform/darwin/desktop/gui-lease.ts`（session scope lease、audit log、fail-closed） | ADR-0004、gui-supervision | real-host | **維持** | 維持 |
 
 ### 1.4 #458 / launch-provenance / terminate / rebuild / #466/#477
 
 | 項目 | 現行実装 | 既存契約 | 証跡 | spec との差分 | 判定 |
 | --- | --- | --- | --- | --- | --- |
-| spawn provenance | `src/driver/launch-provenance.ts`（`spawned`/`ready` phase、atomic、live census 再証明が権威） | #458 | real-host | **維持** | 維持 |
-| terminate | `src/api/terminate.ts`: permit `terminate-owned-host`、provenance、census 再証明、graceful-first+force opt-in、disappearance proof、AppStates scrub、monitor lease 下で `process-gone` 記録 | #340、spec US5/§Recovery | real-host | spec §3.5 と整合。**維持** | 維持 |
-| rebuild | `src/api/rebuild.ts`: supervision `process-gone` gate、lease free/expired、provenance、census、Aqua session、relaunch、ownership 再証明、transport restage（#313 dispatcher activations）、pending request reconcile（UNKNOWN 保持） | #286/#313 | real-host（attempt-7 で quit-block 解消経路を実証） | **維持**。spec の「terminate と rebuild は別操作、消失証明後のみ rebuild」を厳密に実装済み | 維持 |
-| AppStates 管理 | `src/platform/darwin/app-state-registry.ts`（scrub/sweep、#466/#477） | #466/#477 | real-host + negative control | spec §3.5 の「終了・環境の予防的管理」の核。**維持**。Golden profile・cfprefsd 書戻し・認証領域の扱いは PoC-E で確定 | 維持（PoC-E へ） |
+| spawn provenance | `src/driver/hosts/launch-provenance.ts`（`spawned`/`ready` phase、atomic、live census 再証明が権威） | #458 | real-host | **維持** | 維持 |
+| terminate | `src/api/lifecycle/terminate.ts`: permit `terminate-owned-host`、provenance、census 再証明、graceful-first+force opt-in、disappearance proof、AppStates scrub、monitor lease 下で `process-gone` 記録 | #340、spec US5/§Recovery | real-host | spec §3.5 と整合。**維持** | 維持 |
+| rebuild | `src/api/lifecycle/rebuild.ts`: supervision `process-gone` gate、lease free/expired、provenance、census、Aqua session、relaunch、ownership 再証明、transport restage（#313 dispatcher activations）、pending request reconcile（UNKNOWN 保持） | #286/#313 | real-host（attempt-7 で quit-block 解消経路を実証） | **維持**。spec の「terminate と rebuild は別操作、消失証明後のみ rebuild」を厳密に実装済み | 維持 |
+| AppStates 管理 | `src/platform/darwin/state-registry.ts`（scrub/sweep、#466/#477） | #466/#477 | real-host + negative control | spec §3.5 の「終了・環境の予防的管理」の核。**維持**。Golden profile・cfprefsd 書戻し・認証領域の扱いは PoC-E で確定 | 維持（PoC-E へ） |
 | dirty shutdown 予防 | #443（quit fail-fast + HostQuitTimeoutError）、#464（untitled window）、#471（invalid-object guard）、#481（quit-blocking modal 分類+recovery） | — | real-host | **維持**。spec §3.5「通常終了を一つの lifecycle として設計」の一部として統合余地あり | 維持 |
 
-### 1.5 script-invocation / dispatcher / native-channel / host/a8n-host.js
+### 1.5 script-invocation / dispatcher / native-channel / host/a8n.js
 
 | 項目 | 現行実装 | 既存契約 | 証跡 | spec との差分 | 判定 |
 | --- | --- | --- | --- | --- | --- |
 | UNKNOWN 非再送 | 全 transport で「timeout = UNKNOWN、request file は claimed/unclaimed のまま、driver は resend しない」（`dispatcher-transport.ts:29-31`、`native-channel.ts:290-303,921-937` requestId single-use + claimed marker） | execution-model、ADR-0003 | real-host + automated | **維持**。FR-04 の基盤 | 維持 |
 | request ID / 結果真正性 | envelope `id` + outbox result file + `parseResultEnvelope`。native-channel は token（same-user 認証ではないと明記 `dispatcher-transport.ts:26-28`）。署名・真正性証明は file channel 前提でなし | ADR-0003 trust boundary | — | spec FR-04「権威ある readback でのみ照合」は充足。request ledger の durable 化（再起動を跨ぐ照合）は **変更** | 変更 |
 | session 結合 | envelope `session{id,require/adopt}`（`driver.ts:1294-1303`）、dispatcher heartbeat `instance` binding + version pin + staged host sha256（`dispatcher-transport.ts:134-154`） | ADR-0003 addendum #145 | real-host | **維持**。spec の「session epoch と provenance 参照を両 store で結合」の epoch 部分は新規 | 維持（epoch は新規） |
-| host script | `host/a8n-host.js`（ES3、dispatch table、quit/close、invalid-object 耐性 #471） | bridge rules | real-host | **維持** | 維持 |
+| host script | `host/a8n.js`（ES3、dispatch table、quit/close、invalid-object 耐性 #471） | bridge rules | real-host | **維持** | 維持 |
 | 統一 operation contract | **存在しない**。method ごとの暗黙契約のみ | spec §3.2「各操作について目的、必須能力、候補経路、effect class、対象、認可、結果oracle、時間・試行予算を定義」 | — | **新規**: Operation Control 層（IMPL-1）が公開契約として必要 | 新規 |
 
 ### 1.6 #343〜#346 / Plan B specs / src/{panels,input,workspace,windowops,dragdrop,evidence,...}
 
 | 項目 | 現行実装 | 既存契約 | 証跡 | spec との差分 | 判定 |
 | --- | --- | --- | --- | --- | --- |
-| panel 縦切り | `src/panels/`（controller/gate/resolve/types/docked）+ `src/api/panels.ts`。resize/restore は window-ops AX vehicle（#358）、capability advertise 修正（#445） | panel-interaction spec | automated test + real-host 部分（#357 direct-AX vehicle 実証） | spec §3.4 の panel 対象解決は AX 依存が残る。非 AX 経路（capture+OCR+視覚アンカー）は PoC-C-1/C-2 | 部分達成 |
-| 実入力・IME | `src/input/` + swift helpers + `src/api/input.ts`。Tier1a CDP / Tier1b OS IME / Tier2 ScriptUI の区別は #376 evidence record で固定 | ime-input spec | **real-host**: `ime-realhost-2026-11-28`（W1 VERIFIED、W0 witness は delivery oracle のみ、Tier2 は部分） | spec §3.4/PoC-C-2 の oracle 要件（変換・確定・取消・状態復元・foreign 割込み負例）の網羅は未完。**変更**: 残り Tier の実証と Foreign Focus Yield 完成 | 部分達成 |
+| panel 縦切り | `src/panels/`（controller/gate/resolve/types/docked）+ `src/api/dialogs/panels.ts`。resize/restore は window-ops AX vehicle（#358）、capability advertise 修正（#445） | panel-interaction spec | automated test + real-host 部分（#357 direct-AX vehicle 実証） | spec §3.4 の panel 対象解決は AX 依存が残る。非 AX 経路（capture+OCR+視覚アンカー）は PoC-C-1/C-2 | 部分達成 |
+| 実入力・IME | `src/input/` + swift helpers + `src/api/scene/input.ts`。Tier1a CDP / Tier1b OS IME / Tier2 ScriptUI の区別は #376 evidence record で固定 | ime-input spec | **real-host**: `ime-realhost-2026-11-28`（W1 VERIFIED、W0 witness は delivery oracle のみ、Tier2 は部分） | spec §3.4/PoC-C-2 の oracle 要件（変換・確定・取消・状態復元・foreign 割込み負例）の網羅は未完。**変更**: 残り Tier の実証と Foreign Focus Yield 完成 | 部分達成 |
 | workspace/AE 固有操作 | `src/workspace/`、`src/windowops/`、`src/comp-view/`、`src/effect-controls/`、`src/timeline/`、`src/contextmenu/`、`src/filedialog/`、`src/projectdialog/`、`src/menus/`、`src/renderqueue/`、`src/dragdrop/`（#422 CGEvent/NSDraggingSession、#427 element-drag） | workspace-editing spec | automated test + real-host 部分（drag-drop-422、element-drag-427 evidence） | spec の対象列挙のうち実利用シナリオ単位の縦切りは継続中。**変更**: 各 slice の real-host 到達度を #345 子 ticket で追跡 | 部分達成 |
-| 証跡 | `src/evidence/`（recording、stills、render、correlate、consumer）、`src/api/record.ts`、`render-evidence.ts`。dual-clock correlation（#377） | gui-evidence spec | real-host 部分 | spec FR-07 の「同一 run の trace・request・時刻・対象への結合」は correlate で骨格あり。request ID の trace 第一級化・世代結合は **変更** | 部分達成 |
+| 証跡 | `src/evidence/`（recording、stills、render、correlate、consumer）、`src/api/scene/record.ts`、`render-evidence.ts`。dual-clock correlation（#377） | gui-evidence spec | real-host 部分 | spec FR-07 の「同一 run の trace・request・時刻・対象への結合」は correlate で骨格あり。request ID の trace 第一級化・世代結合は **変更** | 部分達成 |
 | 下流 consumer | ae-devtools #425/#426、ae-test #142-#145 は別 repo の open Issue。本 repo からは公開 API 面のみ確認可能 | #337 delivery graph | — | **未確認**（本突合の範囲外、G5 で実証） | 未確認 |
 
 ### 1.7 #431〜#436 / ADR-0008 / release-acceptance
 
 | 項目 | 現行実装 | 既存契約 | 証跡 | spec との差分 | 判定 |
 | --- | --- | --- | --- | --- | --- |
-| 受入契約 | `specs/release-acceptance/spec.md`（draft）、ADR-0008、`src/acceptance/guarantee-boundary.ts`（capability→matrix 投影）、`scripts/acceptance-metrics.js`、`scripts/evidence-gate.js` | #431/#435 | — | spec は「採用方式確定後にシナリオ・判定軸・性能予算を反映」と明記 → **変更**: PoC 結果確定後に SLO/予算を固定 | 変更（時期尚早） |
+| 受入契約 | `specs/release-acceptance.md`（draft）、ADR-0008、`src/api/guarantee-boundary.ts`（capability→matrix 投影）、`scripts/verify/acceptance-metrics.js`、`scripts/verify/evidence-gate.js` | #431/#435 | — | spec は「採用方式確定後にシナリオ・判定軸・性能予算を反映」と明記 → **変更**: PoC 結果確定後に SLO/予算を固定 | 変更（時期尚早） |
 | attempt ledger / 証跡 | `docs/evidence/release-0-7-0-rc*/`（run-1〜attempt-8 + s17）、各 harness 保存 | #432-#434 | 全試行記録済み | **維持**。#436 は AX outage で中断、S1 streak 10 は attempt-7 で達成 | 維持 |
 | 性能 baseline | dossier §6 の step timing（r7 p50 attempt 22s、launch 6s） | plan §3 初期目標 | real-host | plan §3 の暫定予算は未固定。**変更**: 操作別 SLO は方式採否後・受入前に固定（goal §3） | 未確定 |
 

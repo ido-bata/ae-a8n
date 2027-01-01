@@ -1,6 +1,6 @@
 /**
  * Input operation contract — B-IME foundation (#371,
- * `specs/ime-input/spec.md` §5–§6, parent #344 / program #337).
+ * `specs/ime-input.md` §5–§6, parent #344 / program #337).
  *
  * This module fixes, ahead of any real event posting (#372 macOS,
  * #373 Windows), the vocabulary every later input ticket must use:

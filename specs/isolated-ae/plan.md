@@ -28,7 +28,7 @@ macOS adapter      Windows adapter
              │
       src/driver (unchanged transport)
              │
-      host/a8n-host.js (ES3, verbatim)
+      host/a8n.js (ES3, verbatim)
 ```
 
 Rules:
@@ -65,11 +65,11 @@ Rules:
 | `src/platform/index.ts` | adapter selection from config/target |
 | `src/platform/macos/index.ts` | macOS adapter |
 | `src/platform/macos/session.ts` | session discovery/agent (from PR #50) |
-| `src/platform/macos/gui-recovery.ts` | AX policy (promoted from `src/driver/gui-recovery.ts`) |
+| `src/platform/macos/gui-recovery.ts` | AX policy (promoted from `src/driver/recover/gui-recovery.ts`) |
 | `src/platform/macos/helpers/*.swift` | shipped, compiled at use |
 | `src/platform/windows/index.ts` | Windows adapter (remote host backend) |
-| `src/platform/windows/remote.ts` | controller side: file channel, host identity |
-| `src/platform/windows/agent.ts` | in-session agent: job loop, launch, results |
+| `src/platform/windows/worker/remote.ts` | controller side: file channel, host identity |
+| `src/platform/windows/worker/agent.ts` | in-session agent: job loop, launch, results |
 | `src/extensions/registry.ts` | validation and method table |
 | `src/extensions/build.ts` | ES3 concatenation, `acorn` validation, sha256 |
 | `bin/ae-a8n` | `#!/usr/bin/env node` → `dist/cli/main.js` |
@@ -84,7 +84,7 @@ Rules:
 | `README.md` | document the five commands and link `quickstart.md` |
 | `docs/verification.md` | cross-platform evidence matrix |
 | `docs/windows-verification.md` | Windows backend gate |
-| `CHANGELOG.md` | new surface |
+| `docs/CHANGELOG.md` | new surface |
 
 ### Removed or moved from PR #50
 
@@ -157,10 +157,10 @@ lacked — the stale-job/cancel/deadline guard, strict session-id checks,
 unreadable-session classification and report isolation proof — were ported
 by issue #136 with regression tests in `test/isolated-session.check.mjs`. The
 scripts remain the supported repo-level macOS isolated-session runner: they
-are covered by `npm test` (`scripts/run-isolated-session-checks.mjs`),
+are covered by `npm test` (`scripts/verify/session-checks.mjs`),
 documented in `docs/offstage-macos.md`, and are **not** superseded by
 `src/platform/darwin`, which enters the target session through
-`src/driver/mac-session.ts` (`launchctl asuser` / already-inside) — a
+`src/driver/runtime/mac-session.ts` (`launchctl asuser` / already-inside) — a
 different mechanism that does not implement the job-file dispatch, the
 session agent, or the terminal/offstage substrates. Issue #135 separately
 ported the last GUI-side residual: `MacGuiRecovery` now re-verifies the
@@ -175,7 +175,7 @@ into `src/platform/macos` changes its shape. Sequence:
    cherry-pick the reviewed commits into the new branch if #50 is closed.
 2. Move the `.mjs` runner into `src/platform/macos` with tests that run against
    the same fixtures (`test/isolated-session.check.mjs`).
-3. Keep `src/driver/mac-session.ts`, `gui-recovery.ts`, `recovery.ts` where they
+3. Keep `src/driver/runtime/mac-session.ts`, `gui-recovery.ts`, `recovery.ts` where they
    are until the adapter wraps them; do not duplicate logic.
 4. Delete `scripts/isolated-session` only when the new path has equal tests.
 

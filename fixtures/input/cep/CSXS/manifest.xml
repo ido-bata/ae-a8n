@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ae-a8n IME input fixture — self-reporting CEP extension (specs/ime-input/spec.md §4.1, §8).
+  ae-a8n IME input fixture — self-reporting CEP extension (specs/ime-input.md §4.1, §8).
 
   Fixture code only: `implemented`, not verified on a real host. Install and
   launch are the responsibility of the real-host verification ticket; this

@@ -1,0 +1,2906 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-03T23:24:13.499Z",
+  "install": "/Applications/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-03T23:24:13.530Z",
+      "install": "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-03T23:24:13.531Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "launch",
+      "at": "2026-12-03T23:24:30.553Z",
+      "pid": 91764,
+      "sessionKind": "Aqua"
+    },
+    {
+      "name": "poc-cal-mx86mbkd",
+      "at": "2026-12-03T23:24:36.092Z",
+      "duration": 10,
+      "frameRate": 30
+    },
+    {
+      "name": "workspace-reset",
+      "at": "2026-12-03T23:24:38.411Z",
+      "items": "clicked=すべてのパネル active=unknown offered=すべてのパネル|アニメーション|エッセンシャルグラフィックス|エフェクト|カラー|テキスト|デフォルト|ドッキングなし|ペイント|モーショントラッキング|ライブラリ|レビュー|学習|小さい画面|最小構成|標準|missing value|「すべてのパネル」を保存されたレイアウトにリセット|このワークスペースへの変更を保存|新規ワークスペースとして保存...|missing value|ワークスペースを編集...\n"
+    },
+    {
+      "name": "timeline-bind",
+      "at": "2026-12-03T23:24:40.707Z",
+      "item": "タイムライン: (なし)|clicked-marked:✓=>タイムライン: (なし)"
+    },
+    {
+      "name": "poc-cal-mx86mbkd",
+      "at": "2026-12-03T23:24:41.000Z"
+    },
+    {
+      "name": "window-menu-dump",
+      "at": "2026-12-03T23:24:43.037Z",
+      "items": "ワークスペース「すべてのパネル」ワークスペースにショートカットを割り当てmissing valueExchange でエクステンションを検索...missing valueエクステンションmissing valueAI アシスタント (beta)Adobe StockFrame.io V4Lumetri スコープウィグラーエッセンシャルグラフィックスエフェクト＆プリセットオーディオコンテンツに応じた塗りつぶしスムーザーツールトラッカーブラシプレビュープロパティペイントマスク補間メタデータメディアブラウザーモーションスケッチライブラリ学習情報整列文字段落進行状況missing valueエフェクトコントロール: (なし)コンポジション: (なし)タイムライン: (なし)フッテージ: (なし)フローチャート: (なし)プロジェクトレイヤー: (なし)レンダーキューmissing valueCreate Nulls From Paths.jsxVR Comp Editor.jsxaulymo_v04.jsx\n"
+    },
+    {
+      "name": "project-state",
+      "at": "2026-12-03T23:24:43.315Z",
+      "itemCount": 1,
+      "dirty": true,
+      "activeItem": {
+        "name": "poc-cal-mx86mbkd",
+        "comp": true
+      }
+    },
+    {
+      "name": "タイムライン",
+      "at": "2026-12-03T23:24:43.498Z",
+      "error": "menu-command not found: タイムライン"
+    },
+    {
+      "name": "Timeline",
+      "at": "2026-12-03T23:24:43.676Z",
+      "error": "menu-command not found: Timeline"
+    },
+    {
+      "name": "main-window",
+      "at": "2026-12-03T23:24:45.425Z",
+      "title": "名称未設定プロジェクト *",
+      "frame": {
+        "x": 855,
+        "y": 82,
+        "width": 855,
+        "height": 1073
+      },
+      "attribution": "owned"
+    },
+    {
+      "name": "ax-window-settle",
+      "at": "2026-12-03T23:24:47.612Z",
+      "axWindowCount": 10,
+      "waitedMs": 2187
+    },
+    {
+      "name": "window-park",
+      "at": "2026-12-03T23:24:48.187Z",
+      "verdict": "performed",
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 855,
+        "height": 1073
+      }
+    },
+    {
+      "name": "target-visibility",
+      "at": "2026-12-03T23:24:48.234Z",
+      "onScreen": true
+    },
+    {
+      "name": "pre-sweep-capture",
+      "at": "2026-12-03T23:24:48.314Z",
+      "path": "/Users/rebui/work/ae-a8n.603/docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run5-presweep.png"
+    },
+    {
+      "name": "panel-toggle-diff-skipped",
+      "at": "2026-12-03T23:24:48.317Z",
+      "reason": "workspace-xml rect resolved"
+    },
+    {
+      "name": "panel-rect-from-workspace-xml",
+      "at": "2026-12-03T23:24:48.317Z",
+      "xmlRect": {
+        "x": 80,
+        "y": 404.019310215,
+        "width": 855,
+        "height": 192.48068978499998
+      },
+      "file": "/Users/rebui/Library/Preferences/Adobe/After Effects/26.5/ModifiedWorkspaces-J/UserWorkspace_1.xml",
+      "expanded": {
+        "x": 80,
+        "y": 380.019310215,
+        "width": 855,
+        "height": 280.480689785
+      }
+    },
+    {
+      "name": "sweep-region-from-diff",
+      "at": "2026-12-03T23:24:48.317Z",
+      "panelRect": {
+        "x": 80,
+        "y": 380.019310215,
+        "width": 855,
+        "height": 280.480689785
+      },
+      "yTop": 374.019310215,
+      "yBottom": 666.5,
+      "sweepFromX": 407.5,
+      "sweepToX": 607.5
+    },
+    {
+      "name": "ruler-band-plan",
+      "at": "2026-12-03T23:24:48.317Z",
+      "yTop": 374,
+      "yBottom": 667,
+      "step": 4,
+      "rows": 74,
+      "fallbackRows": 86
+    },
+    {
+      "name": "y-sweep-fallback",
+      "at": "2026-12-03T23:27:05.543Z",
+      "reason": "localized band produced no hits; sweeping full window band",
+      "bandRows": 86,
+      "sweepFromX": 422,
+      "sweepToX": 850
+    },
+    {
+      "name": "y-sweep-summary",
+      "at": "2026-12-03T23:29:35.428Z",
+      "rows": 160,
+      "hits": [],
+      "yielded": 0
+    },
+    {
+      "name": "closed",
+      "at": "2026-12-03T23:29:36.664Z"
+    }
+  ],
+  "windowFrame": {
+    "x": 80,
+    "y": 60,
+    "width": 855,
+    "height": 1073
+  },
+  "ySweep": [
+    {
+      "y": 374,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 378,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 382,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 386,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 390,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 394,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 398,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 402,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 406,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 410,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 414,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 418,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 422,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 426,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 430,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 434,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 438,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 442,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 446,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 450,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 454,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 458,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 462,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 466,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 470,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 474,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 478,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 482,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 486,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 490,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 494,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 498,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 502,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 506,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 510,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 514,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 518,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 522,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 526,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 530,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 534,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 538,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 542,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 546,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 550,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 554,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 558,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 562,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 566,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 570,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 574,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 578,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 582,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 586,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 590,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 594,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 598,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 602,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 606,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 610,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 614,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 618,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 622,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 626,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 630,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 634,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 638,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 642,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 646,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 650,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 654,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 658,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 662,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 666,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 704,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 708,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 712,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 716,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 720,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 724,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 728,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 732,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 736,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 740,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 744,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 748,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 752,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 756,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 760,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 764,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 768,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 772,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 776,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 780,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 784,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 788,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 792,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 796,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 800,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 804,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 808,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 812,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 816,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 820,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 824,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 828,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 832,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 836,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 840,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 844,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 848,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 852,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 856,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 860,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 864,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 868,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 872,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 876,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 880,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 884,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 888,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 892,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 896,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 900,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 904,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 908,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 912,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 916,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 920,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 924,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 928,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 932,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 936,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 940,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": ""
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 944,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 948,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 952,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 956,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 960,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 964,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 968,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 972,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 976,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 980,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 984,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 988,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 992,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 996,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1000,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1004,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1008,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1012,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1016,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1020,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1024,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1028,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1032,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1036,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1040,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    },
+    {
+      "y": 1044,
+      "frontmostAttested": true,
+      "topAtMid": {
+        "pid": 91764,
+        "name": "名称未設定プロジェクト *"
+      },
+      "timeBefore": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "timeAfter": {
+        "seconds": 0,
+        "frame": 0
+      },
+      "deltaFrames": 0
+    }
+  ],
+  "outcome": "mechanism-absent",
+  "reason": "no probed y moved comp.time",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

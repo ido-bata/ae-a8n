@@ -5,7 +5,7 @@
  * The index is one JSON file per session at
  * `<sessionRoot>/artifacts/evidence-index.json`, written incrementally
  * with the same atomic temp+rename pattern as the #342 recovery
- * manifest (`src/driver/recovery-evidence.ts`). It is append-tolerant:
+ * manifest (`src/driver/recover/recovery-evidence.ts`). It is append-tolerant:
  * a second writer in the same session merges by artifact/segment id,
  * unions operation `evidenceRefs` and gap lists, and lets scalars go
  * last-writer-wins. Concurrent writers are excluded by the session's
@@ -28,6 +28,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 
 import { errorMessage } from "../errors.js";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 import {
   GUI_EVIDENCE_INDEX_KIND,
   type EvidenceArtifact,
@@ -40,49 +41,43 @@ import {
 } from "./types.js";
 
 export {
-  artifactCoverage,
   clockSkewMs,
-  coveredOperationIds,
-  indexClockSkew,
-  operationCoverage,
-  segmentTraceCoverage,
-  segmentOperationCoverage,
-} from "./correlate.js";
-export type {
-  DualClockPoint,
-  EvidenceTraceRow,
-  SegmentOperationCoverage,
-  SegmentTraceCoverage,
-} from "./correlate.js";
-export { guiEvidenceCapabilities } from "./capabilities.js";
-export type {
-  GuiEvidenceCapabilities,
-  GuiEvidenceCapability,
-} from "./capabilities.js";
 
-export { GUI_EVIDENCE_INDEX_KIND } from "./types.js";
+  coveredOperationIds,
+
+  operationCoverage,
+
+  segmentTraceCoverage,
+} from "./correlate.js";
 export type {
-  CaptureLeakage,
+  EvidenceTraceRow,
+} from "./correlate.js";
+;
+;
+
+export { GUI_EVIDENCE_INDEX_KIND,} from "./types.js";
+export type {
   CaptureScope,
-  CaptureScopeKind,
+
   EvidenceArtifact,
-  EvidenceCaptureStats,
-  EvidenceClock,
+
   EvidenceConsumerRefs,
+
   EvidenceCoverage,
-  EvidenceExclusion,
+
   EvidenceHostRef,
+
   EvidenceIndexSession,
-  EvidenceKind,
+
   EvidenceOperation,
+
   EvidenceSegment,
-  EvidenceSessionKind,
+
   GuiEvidenceIndexDocument,
-  RecordingAuthorization,
 } from "./types.js";
 
 /** The index file name inside the session artifacts directory. */
-export const EVIDENCE_INDEX_FILENAME = "evidence-index.json";
+const EVIDENCE_INDEX_FILENAME = "evidence-index.json";
 
 /** `<sessionRoot>/artifacts/evidence-index.json` (spec §5.5). */
 export function evidenceIndexPath(artifactsDir: string): string {
@@ -226,7 +221,7 @@ function mergeConsumerRefs(
  * `captureStats`) last-writer-wins — with `undefined` never erasing a
  * defined value.
  */
-export function mergeEvidenceIndexDocuments(
+function mergeEvidenceIndexDocuments(
   base: GuiEvidenceIndexDocument,
   incoming: GuiEvidenceIndexDocument,
 ): GuiEvidenceIndexDocument {
@@ -640,8 +635,15 @@ export class GuiEvidenceIndex {
     const tmp = `${path}.tmp-${process.pid}`;
     try {
       mkdirSync(artifactsDir, { recursive: true });
-      writeFileSync(tmp, `${JSON.stringify(this.#doc, null, 2)}\n`, "utf-8");
-      renameSync(tmp, path);
+      const contents = `${JSON.stringify(this.#doc, null, 2)}\n`;
+      writeOrStorageError(
+        path,
+        () => {
+          writeFileSync(tmp, contents, "utf-8");
+          renameSync(tmp, path);
+        },
+        Buffer.byteLength(contents, "utf-8"),
+      );
       return { path };
     } catch (error) {
       return { path: null, error: errorMessage(error) };

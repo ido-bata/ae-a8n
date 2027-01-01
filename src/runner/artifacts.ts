@@ -3,13 +3,14 @@
  * `manifest.json`, `report.json`, `trace.jsonl` and `artifacts/`.
  *
  * Every file has a `schemaVersion`. Nothing here records a credential or the
- * caller's environment: the run knows its own id and argv, and a secret is
+ * caller's env: the run knows its own id and argv, and a secret is
  * never part of either.
  */
 
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeOrStorageError } from "../platform/storage-diagnostic.js";
 
 import type { SessionIdentity, TargetSpec } from "../platform/contract.js";
 
@@ -63,7 +64,7 @@ export type RunManifest = {
   readonly timedOut: boolean;
   readonly stdout: CapturedFile | null;
   readonly stderr: CapturedFile | null;
-  readonly environment: Readonly<Record<string, string>>;
+  readonly env: Readonly<Record<string, string>>;
 };
 
 export type RunReport = {
@@ -112,10 +113,25 @@ export function writeRunArtifacts(runDirectory: string, input: ArtifactInput): R
   const manifestPath = join(runDirectory, "manifest.json");
   const reportPath = join(runDirectory, "report.json");
   const tracePath = join(runDirectory, "trace.jsonl");
-  writeFileSync(manifestPath, `${JSON.stringify(input.manifest, null, 2)}\n`, { mode: 0o600 });
-  writeFileSync(reportPath, `${JSON.stringify(input.report, null, 2)}\n`, { mode: 0o600 });
+  const manifestContents = `${JSON.stringify(input.manifest, null, 2)}\n`;
+  writeOrStorageError(
+    manifestPath,
+    () => writeFileSync(manifestPath, manifestContents, { mode: 0o600 }),
+    Buffer.byteLength(manifestContents, "utf-8"),
+  );
+  const reportContents = `${JSON.stringify(input.report, null, 2)}\n`;
+  writeOrStorageError(
+    reportPath,
+    () => writeFileSync(reportPath, reportContents, { mode: 0o600 }),
+    Buffer.byteLength(reportContents, "utf-8"),
+  );
   const traceLines = input.trace.map((event) => JSON.stringify(event)).join("\n");
-  writeFileSync(tracePath, traceLines.length === 0 ? "" : `${traceLines}\n`, { mode: 0o600 });
+  const traceContents = traceLines.length === 0 ? "" : `${traceLines}\n`;
+  writeOrStorageError(
+    tracePath,
+    () => writeFileSync(tracePath, traceContents, { mode: 0o600 }),
+    Buffer.byteLength(traceContents, "utf-8"),
+  );
   const files: string[] = [];
   for (const captured of [input.manifest.stdout, input.manifest.stderr]) {
     if (captured !== null && captured.path !== null) {

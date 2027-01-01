@@ -1,10 +1,10 @@
 /**
  * Windows GUI probe for supervision (#282,
- * specs/gui-supervision/spec.md §Observation).
+ * specs/gui-supervision.md §Observation).
  *
  * Observes the target pid's GUI through OS-native sources only — Win32
  * window census plus UI Automation — driven by the PowerShell script in
- * `gui-observe-script.ts`. It never mutates: no lease, no click, no
+ * `gui/observe-script.ts`. It never mutates: no lease, no click, no
  * `SendInput`, no `Invoke` pattern. Observation is read-only, exactly like
  * the recovery path's `tasklist /V` read but structured.
  *
@@ -27,15 +27,33 @@
  * Win32 + UIA structured data only (spec prohibition).
  */
 
-import type { CommandRunner, ProbeCommand } from "./probe.js";
-import { SpawnCommandRunner } from "./spawn-runner.js";
-import { windowsGuiObserveScript } from "./gui-observe-script.js";
+import type { CommandRunner, ProbeCommand } from "./session/probe.js";
+import { SpawnCommandRunner } from "./worker/spawn-runner.js";
+import { windowsGuiObserveScript } from "./gui/observe-script.js";
 import type { DialogWindow } from "../recovery-policy.js";
-import type { GuiProbe, ProbeSnapshot } from "../../supervision/probe.js";
+import type { GuiProbe, ProbeSnapshot } from "../../supervision/observe/probe.js";
 import type { HostLevelState } from "../../supervision/types.js";
 
 /** The standard Win32 dialog class (`#32770`): the dialog-shaped census row. */
 const WIN32_DIALOG_CLASS = "#32770";
+
+/**
+ * Measured non-dialog window classes (#329). After Effects' own frame and
+ * panel surfaces register `DroverLord - Window Class` — every top-level
+ * app window, docked or floating, carries it — plus the transparent
+ * `DroverLord - Frame Window` taskbar-preview frame. These surfaces are
+ * *owned by* the main window, so while a real modal disables that owner
+ * every floating panel satisfies the disabled-owner signature without
+ * being a dialog. Measured app chrome is never the modal: it stays in
+ * the census as a report-only row but cannot hold a session in `blocked`
+ * through the ownership heuristic. Only measured classes are excluded —
+ * an unmeasured helper keeps the safe over-detection until census
+ * evidence says otherwise.
+ */
+const MEASURED_NON_DIALOG_CLASSES: ReadonlySet<string> = new Set([
+  "DroverLord - Window Class",
+  "DroverLord - Frame Window",
+]);
 
 /** Per-window and total caps mirror the observer script's own bounds. */
 const MAX_WINDOWS = 128;
@@ -361,7 +379,8 @@ export function parseWindowsGuiObservation(stdout: string): WindowsGuiObservatio
  *     dialog disables its owner, which is the census-visible signature of
  *     modality without guessing at class names.
  *
- * Invisible windows, unowned windows and owned popups whose owner stayed
+ * Invisible windows, unowned windows, measured app-chrome classes
+ * (`MEASURED_NON_DIALOG_CLASSES`) and owned popups whose owner stayed
  * enabled are reported but never blocking. A window UIA cannot inspect is
  * still judged on its census row — absence of detail is not absence of a
  * window.
@@ -372,6 +391,9 @@ export function isBlockingWindowsWindow(window: WindowsWindowCensus): boolean {
   }
   if (window.className === WIN32_DIALOG_CLASS) {
     return true;
+  }
+  if (MEASURED_NON_DIALOG_CLASSES.has(window.className)) {
+    return false;
   }
   return (
     window.ownerHwnd !== null &&

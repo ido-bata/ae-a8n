@@ -1,0 +1,29 @@
+{
+  "schema": "a8n.poc-timeline-scrub-e2e/v1",
+  "issue": 603,
+  "recordedAt": "2026-12-05T03:42:39.960Z",
+  "install": "/Applications/Adobe After Effects 2027",
+  "steps": [
+    {
+      "name": "preflight",
+      "at": "2026-12-05T03:42:40.336Z",
+      "install": "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects",
+      "preexisting": []
+    },
+    {
+      "name": "drag-helper",
+      "at": "2026-12-05T03:42:40.340Z",
+      "path": "/tmp/ae-a8n-poc-input-drag"
+    },
+    {
+      "name": "failure-capture",
+      "at": "2026-12-05T03:43:17.292Z",
+      "path": "/Users/rebui/work/ae-a8n.603/docs/evidence/realhost-2026-12-04/timeline-scrub-e2e-603-run8-failure.png"
+    }
+  ],
+  "outcome": "failed",
+  "reason": "After Effects was started (pid 63273, started 2026-12-05T03:42:41.000Z, /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects in the session of rebui (uid 501, asid 100024)) but did not answer the readiness probe: osascript exited with code 1: 79:121: execution error: Adobe After Effects 2027でエラーが起きました: 接続が無効です。 (-609). Readiness: probe-failure — the Afte",
+  "postflight": {
+    "remainingInScopePids": []
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Docked-region pane resolution (#361, `specs/workspace-editing/spec.md`
+ * Docked-region pane resolution (#361, `specs/workspace-editing.md`
  * §5/§6).
  *
  * A `docked-region` `PanelTarget` is a pane *inside* the main window's AX
@@ -27,11 +27,11 @@ import {
   framesMatch,
   type GuiAppState,
   type GuiWindowInfo,
-} from "../../driver/gui-recovery.js";
+} from "../../driver/recover/gui-recovery.js";
 import {
   censusWindowOcclusion,
   type WindowServerWindow,
-} from "../../platform/darwin/window-census.js";
+} from "../../platform/darwin/observe/window-census.js";
 import { attributePanelWindow } from "../resolve.js";
 import {
   PanelError,
@@ -169,13 +169,13 @@ export function pickDockedPaneParent(input: {
     }
     const ax = state.windows.find(
       (w) =>
-        w.frame != null &&
+        (w.frame !== null && w.frame !== undefined) &&
         ws.bounds !== null &&
         framesMatch(w.frame, ws.bounds) &&
         parentLocatorMatches(w, locator),
     );
     const index = ax === undefined ? -1 : state.windows.indexOf(ax);
-    if (ax === undefined || index < 0 || ax.frame == null) {
+    if (ax === undefined || index < 0 || (ax.frame === null || ax.frame === undefined)) {
       throw new PanelError(
         "not-found",
         `window ${locator.windowNumber} exists in the census but no framed Accessibility ` +
@@ -196,7 +196,7 @@ export function pickDockedPaneParent(input: {
     .map((window, index) => ({ window, index: index + 1 }))
     .filter(
       ({ window }) =>
-        window.frame != null &&
+        (window.frame !== null && window.frame !== undefined) &&
         (locator === undefined || parentLocatorMatches(window, locator)),
     );
 
@@ -301,7 +301,7 @@ export function resolveDockedPane(input: {
   const now = input.now ?? (() => new Date());
   const parentFrame = parent.window.frame;
 
-  if (tree.frame === null || parentFrame == null) {
+  if (tree.frame === null || (parentFrame === null || parentFrame === undefined)) {
     throw new PanelError(
       "unproven",
       "the walk root or the parent window has no readable frame; the AX " +

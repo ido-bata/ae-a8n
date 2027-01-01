@@ -1,4 +1,5 @@
 dist/
+.env
 coverage/
 *.tsbuildinfo
 
@@ -11,6 +12,11 @@ coverage/
 # npm pack output
 *.tgz
 
+# A8NReceiver plug-in build output (#728): regenerable via
+# receiver/build.sh against an operator-supplied AE SDK. Whether a
+# prebuilt binary ships in the package is #729's decision.
+receiver/build/
+
 # per-worktree lifecycle state (see scripts/worktree/)
 .worktree.env
 
@@ -18,8 +24,30 @@ coverage/
 .review-probe/
 node_modules
 
-# prebuilt darwin window-ops helpers (npm pack output, #542)
-vendor/
+# prebuilt darwin helper binaries: committed release artifacts (#615) so
+# `npm pack` ships identical helpers on every host. Only the three helper
+# dirs and their manifest are tracked; anything else under vendor/ stays
+# ignored build output.
+vendor/*
+!vendor/darwin-window-ops/
+!vendor/darwin-input-helpers/
+!vendor/darwin-menu-helpers/
+!vendor/darwin-helpers.manifest.json
 
 # PoC dialog-recovery screenshot scratch (regenerated per run)
 docs/evidence/**/recovery/
+.tmp/
+
+# History-only media originals (#674): the bytes live in Git history and are
+# indexed by .config/media-originals.json; attestation.json keeps their hashes.
+# AG-MEDIA-001 denies these formats by default — a new capture needs a
+# .config/media-exceptions.json entry and an explicit `git add -f`.
+docs/evidence/**/*.png
+docs/evidence/**/*.bmp
+docs/evidence/**/*.tif
+docs/evidence/**/*.tiff
+docs/evidence/**/*.gif
+
+# Agent skill copies for tools not used on this repo (regenerable via skills CLI)
+/.kiro/
+/.minimax/

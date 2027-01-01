@@ -1,0 +1,400 @@
+#include "receiver_state.h"
+
+#if !defined(_WIN32)
+
+#include <AE_GeneralPlug.h>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <limits.h>
+#include <dlfcn.h>
+#include <sys/sysctl.h>
+#include <sys/types.h>
+
+#include "build_identity.h"
+#include "channel/receiver_sha256.h"
+
+#define RX_SEEN_IDS 64
+#define RX_SEEN_ID_LEN (RX_REQ_ID_MAX + 1)
+#define RX_STATE_EVERY_MS 500
+#define RX_CHANNEL_JSON_MAX 16384
+/* channel.json `target.startedAt` is `ps lstart` precision (whole
+   seconds); the plug-in's own start time comes from sysctl with
+   sub-second resolution, so identity is judged within this window. */
+#define RX_TARGET_START_TOLERANCE_MS 2000
+#define RX_LOG_SUBSYSTEM "ae-a8n"
+#define RX_LOG_EVENT "receiver"
+
+static char s_root[RX_PATH_MAX];       /* "" = disabled */
+static char s_instance[80];
+static char s_channel[RX_CHANNEL_ID_MAX + 1];
+static char s_token[RX_TOKEN_LEN + 1];
+static char s_ae_version[48];
+static int s_active = 0;
+static long long s_activated_ms = 0;
+static long long s_last_heartbeat_ms = 0;
+static long s_ticks = 0;
+static char s_seen[RX_SEEN_IDS][RX_SEEN_ID_LEN];
+static int s_seen_count = 0;
+static int s_priv_logged = 0;
+static int s_misc_logged = 0;
+static char s_build_sha[65];
+static int s_build_sha_tried = 0;
+
+/* SHA-256 of this plug-in's executable, computed once. The Node side
+   compares it against the artifact manifest build.sh emitted — mutual
+   attestation that the answering plug-in is the artifact the driver
+   expects (#729). All-zero output means the hash failed (the helper
+   zero-fills on I/O error) and the field is omitted.
+
+   The path comes from dladdr() on this function's own address, NOT
+   _NSGetExecutablePath(): inside a dlopen'd bundle the latter names
+   the host process's main executable (After Effects itself), which
+   made the digest attest the wrong binary (#737). dli_fname is the
+   Mach-O image this code was loaded from — the plug-in's
+   Contents/MacOS executable. */
+static const char* SelfBuildSha256(void)
+{
+    Dl_info info;
+    char resolved[PATH_MAX];
+    size_t i;
+    int nonzero = 0;
+
+    if (s_build_sha_tried) return s_build_sha[0] ? s_build_sha : NULL;
+    s_build_sha_tried = 1;
+    s_build_sha[0] = '\0';
+    memset(&info, 0, sizeof(info));
+    if (dladdr((const void*)&SelfBuildSha256, &info) == 0) return NULL;
+    if (!info.dli_fname || !realpath(info.dli_fname, resolved)) return NULL;
+    ReceiverSha256FileHex(resolved, s_build_sha);
+    for (i = 0; i < 64; i++)
+    {
+        if (s_build_sha[i] != '0') { nonzero = 1; break; }
+    }
+    if (!nonzero)
+    {
+        s_build_sha[0] = '\0';
+        return NULL;
+    }
+    return s_build_sha;
+}
+
+static void LogOnce(int* flagP, struct AEGP_UtilitySuite6* utilP, const char* msgZ)
+{
+    if (!*flagP)
+    {
+        *flagP = 1;
+        RxStateLog(utilP, msgZ);
+    }
+}
+
+void RxStateLog(struct AEGP_UtilitySuite6* utilP, const char* msgZ)
+{
+    if (utilP && utilP->AEGP_WriteToDebugLog)
+        utilP->AEGP_WriteToDebugLog(RX_LOG_SUBSYSTEM, RX_LOG_EVENT, msgZ);
+}
+
+void RxStateLogf(struct AEGP_UtilitySuite6* utilP, const char* fmtZ, ...)
+{
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmtZ);
+    vsnprintf(buf, sizeof(buf), fmtZ, ap);
+    va_end(ap);
+    buf[sizeof(buf) - 1] = '\0';
+    RxStateLog(utilP, buf);
+}
+
+static const char* HomeDir(void)
+{
+    const char* home = getenv("HOME");
+    if (home && home[0] == '/') return home;
+    return NULL;
+}
+
+/* This process's start time in epoch ms, from the kernel's own record
+   (KERN_PROC_PID → kp_proc.p_starttime). Returns -1 when the kernel
+   will not say — callers treat that as "cannot prove identity". */
+static long long SelfStartTimeMs(void)
+{
+    int mib[4];
+    struct kinfo_proc kp;
+    size_t len = sizeof(kp);
+
+    mib[0] = CTL_KERN;
+    mib[1] = KERN_PROC;
+    mib[2] = KERN_PROC_PID;
+    mib[3] = (int)getpid();
+    memset(&kp, 0, sizeof(kp));
+    if (sysctl(mib, 4, &kp, &len, NULL, 0) != 0) return -1;
+    if (len < sizeof(kp)) return -1;
+    return (long long)kp.kp_proc.p_starttime.tv_sec * 1000 +
+           (long long)kp.kp_proc.p_starttime.tv_usec / 1000;
+}
+
+int RxStateConfigure(const char* overrideRoot)
+{
+    const char* root = overrideRoot;
+    char fallback[RX_PATH_MAX];
+    memset(s_root, 0, sizeof(s_root));
+    s_instance[0] = '\0';
+    s_channel[0] = '\0';
+    s_token[0] = '\0';
+    s_ae_version[0] = '\0';
+    s_active = 0;
+    s_activated_ms = 0;
+    s_last_heartbeat_ms = 0;
+    s_ticks = 0;
+    s_seen_count = 0;
+    memset(s_seen, 0, sizeof(s_seen));
+    s_priv_logged = 0;
+    s_misc_logged = 0;
+
+    if (!root || !root[0])
+    {
+        const char* home = HomeDir();
+        if (!home) return 0;
+        snprintf(fallback, sizeof(fallback), "%s/.ae-a8n/receiver", home);
+        fallback[sizeof(fallback) - 1] = '\0';
+        root = fallback;
+    }
+    if (root[0] != '/' || strlen(root) >= sizeof(s_root) - 8) return 0;
+    strncpy(s_root, root, sizeof(s_root) - 1);
+    s_root[sizeof(s_root) - 1] = '\0';
+    RxMakeInstance(s_instance, sizeof(s_instance));
+    return 1;
+}
+
+const char* RxStateRoot(void) { return s_root; }
+const char* RxStateInstance(void) { return s_instance; }
+const char* RxStateChannel(void) { return s_channel; }
+const char* RxStateToken(void) { return s_token; }
+
+int RxStateSeenBefore(const char* idZ)
+{
+    int i;
+    for (i = 0; i < s_seen_count; i++)
+        if (strcmp(s_seen[i], idZ) == 0) return 1;
+    return 0;
+}
+
+void RxStateSeenAdd(const char* idZ)
+{
+    if (s_seen_count < RX_SEEN_IDS)
+    {
+        strncpy(s_seen[s_seen_count], idZ, RX_SEEN_ID_LEN - 1);
+        s_seen[s_seen_count][RX_SEEN_ID_LEN - 1] = '\0';
+        s_seen_count++;
+        return;
+    }
+    /* ring: drop the oldest */
+    memmove(s_seen[0], s_seen[1], sizeof(s_seen[0]) * (RX_SEEN_IDS - 1));
+    strncpy(s_seen[RX_SEEN_IDS - 1], idZ, RX_SEEN_ID_LEN - 1);
+    s_seen[RX_SEEN_IDS - 1][RX_SEEN_ID_LEN - 1] = '\0';
+}
+
+/* Read + validate channel.json for this tick. Fills s_channel/s_token
+   and returns 1, or clears them and returns 0. */
+static int PollChannelJson(struct AEGP_UtilitySuite6* utilP)
+{
+    char path[RX_PATH_MAX];
+    char buf[RX_CHANNEL_JSON_MAX + 1];
+    char channel[RX_CHANNEL_ID_MAX + 1];
+    char token[RX_TOKEN_LEN + 1];
+    char vstr[16];
+    JVal* doc;
+    JVal* fv;
+    JVal* revoked;
+    double generation = 0;
+    long n;
+
+    s_channel[0] = '\0';
+    s_token[0] = '\0';
+
+    if (!s_root[0]) return 0;
+    if (!RxPrivatePathOk(s_root, 1))
+    {
+        LogOnce(&s_priv_logged, utilP, "receiver.error: channel root failed privacy check");
+        return 0;
+    }
+    RxJoinPath(path, sizeof(path), s_root, "channel.json");
+    if (!RxPrivatePathOk(path, 0)) return 0;
+    n = RxReadFileBounded(path, buf, sizeof(buf));
+    if (n <= 0) return 0;
+
+    doc = JParseDoc(buf, (size_t)n);
+    if (!doc) return 0;
+
+    /* v must be the number 1. */
+    fv = JGet(doc, "v");
+    if (!fv || fv->kind != JK_NUM || fv->num != 1.0)
+    {
+        JFree(doc);
+        return 0;
+    }
+    revoked = JGet(doc, "revoked");
+    if (revoked && revoked->kind == JK_TRUE)
+    {
+        JFree(doc);
+        return 0;
+    }
+    if (!RxJStr(doc, "channel", channel, sizeof(channel)) ||
+        !RxChannelIdOk(channel, strlen(channel)))
+    {
+        JFree(doc);
+        return 0;
+    }
+    if (!RxJStr(doc, "token", token, sizeof(token)) ||
+        !RxTokenOk(token, strlen(token)))
+    {
+        JFree(doc);
+        return 0;
+    }
+    /* Target binding (#746): channel.json must name THIS process —
+       pid plus start time — or the receiver stays inert. An absent
+       or mismatched target is the contract that keeps a plug-in in
+       an unrelated After Effects (general launch, another version,
+       another instance, a stale channel) from ever heartbeating or
+       claiming. getpid() inside the plug-in IS the host AE's pid. */
+    {
+        JVal* target = JGet(doc, "target");
+        JVal* tpid;
+        JVal* tstart;
+        long long selfStart;
+        if (!target || target->kind != JK_OBJ)
+        {
+            JFree(doc);
+            return 0;
+        }
+        tpid = JGet(target, "pid");
+        tstart = JGet(target, "startedAt");
+        if (!tpid || tpid->kind != JK_NUM || tpid->num != (double)getpid() ||
+            !tstart || tstart->kind != JK_NUM)
+        {
+            JFree(doc);
+            return 0;
+        }
+        selfStart = SelfStartTimeMs();
+        if (selfStart < 0 ||
+            (selfStart > (long long)tstart->num
+                 ? selfStart - (long long)tstart->num
+                 : (long long)tstart->num - selfStart) >
+                RX_TARGET_START_TOLERANCE_MS)
+        {
+            JFree(doc);
+            return 0;
+        }
+    }
+    (void)generation; /* generation is Node-side bookkeeping; the token already rotates per launch */
+    (void)vstr;
+
+    strncpy(s_channel, channel, sizeof(s_channel) - 1);
+    s_channel[sizeof(s_channel) - 1] = '\0';
+    strncpy(s_token, token, sizeof(s_token) - 1);
+    s_token[sizeof(s_token) - 1] = '\0';
+    JFree(doc);
+    return 1;
+}
+
+static void WriteHeartbeat(struct AEGP_UtilitySuite6* utilP, long plugin_id)
+{
+    char path[RX_PATH_MAX];
+    char doc[2048];
+    size_t o = 0;
+    long long now = RxNowMs();
+    char escInstance[160];
+    char escChannel[96];
+    char escVersion[64];
+    char escPlugin[64];
+    char escArch[32];
+    const char* build_sha;
+
+    RxJsonEscape(escInstance, sizeof(escInstance), s_instance);
+    RxJsonEscape(escChannel, sizeof(escChannel), s_channel);
+    RxJsonEscape(escVersion, sizeof(escVersion), s_ae_version);
+    RxJsonEscape(escPlugin, sizeof(escPlugin), RX_PLUGIN_VERSION);
+    RxJsonEscape(escArch, sizeof(escArch), RX_BUILD_ARCH);
+    build_sha = SelfBuildSha256();
+
+    o = 0;
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+        "{\"v\":1,\"kind\":\"in-ae-receiver\",\"protocol\":1,"
+        "\"instance\":\"");
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s", escInstance);
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o, "\",\"channel\":\"");
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s", escChannel);
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o, "\",\"pluginId\":%ld", (long)plugin_id);
+    if (s_ae_version[0])
+        o += (size_t)snprintf(doc + o, sizeof(doc) - o, ",\"aeVersion\":\"");
+    if (s_ae_version[0])
+        o += (size_t)snprintf(doc + o, sizeof(doc) - o, "%s\"", escVersion);
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+        ",\"pluginVersion\":\"%s\",\"arch\":\"%s\"",
+        escPlugin, escArch);
+    if (build_sha)
+        o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+            ",\"buildSha256\":\"%s\"", build_sha);
+    o += (size_t)snprintf(doc + o, sizeof(doc) - o,
+        ",\"pid\":%ld,\"activatedAt\":%lld,\"lastTick\":%lld,\"pollMs\":%d}",
+        (long)getpid(), s_activated_ms, now, 100);
+    doc[sizeof(doc) - 1] = '\0';
+
+    RxJoinPath(path, sizeof(path), s_root, "state.json");
+    if (RxWriteFileAtomic(path, doc, strlen(doc)) != 0)
+    {
+        LogOnce(&s_misc_logged, utilP, "receiver.error: state.json publish failed");
+    }
+    s_last_heartbeat_ms = now;
+}
+
+int RxStatePollChannel(struct AEGP_UtilitySuite6* utilP,
+                       long plugin_id,
+                       const char* aeVersionZ)
+{
+    int active;
+    long long now;
+    s_ticks++;
+    if (aeVersionZ && aeVersionZ[0] && !s_ae_version[0])
+    {
+        strncpy(s_ae_version, aeVersionZ, sizeof(s_ae_version) - 1);
+        s_ae_version[sizeof(s_ae_version) - 1] = '\0';
+    }
+    active = PollChannelJson(utilP);
+    now = RxNowMs();
+    if (active)
+    {
+        if (!s_active) s_activated_ms = now;
+        s_active = 1;
+        if (now - s_last_heartbeat_ms >= RX_STATE_EVERY_MS || s_last_heartbeat_ms == 0)
+            WriteHeartbeat(utilP, plugin_id);
+    }
+    else
+    {
+        s_active = 0;
+        /* Leave the last heartbeat in place: its lastTick going stale is
+           the revocation signal the Node side reads. Removing it would
+           make "revoked" indistinguishable from "never loaded". */
+    }
+    return active;
+}
+
+#else /* _WIN32 */
+
+int RxStateConfigure(const char* overrideRoot) { (void)overrideRoot; return 0; }
+const char* RxStateRoot(void) { return ""; }
+const char* RxStateInstance(void) { return ""; }
+int RxStatePollChannel(struct AEGP_UtilitySuite6* utilP, long plugin_id, const char* aeVersionZ)
+{ (void)utilP; (void)plugin_id; (void)aeVersionZ; return 0; }
+const char* RxStateChannel(void) { return ""; }
+const char* RxStateToken(void) { return ""; }
+int RxStateSeenBefore(const char* idZ) { (void)idZ; return 1; }
+void RxStateSeenAdd(const char* idZ) { (void)idZ; }
+void RxStateLog(struct AEGP_UtilitySuite6* utilP, const char* msgZ) { (void)utilP; (void)msgZ; }
+void RxStateLogf(struct AEGP_UtilitySuite6* utilP, const char* fmtZ, ...) { (void)utilP; (void)fmtZ; }
+
+#endif

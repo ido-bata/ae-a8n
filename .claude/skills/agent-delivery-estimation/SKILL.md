@@ -348,7 +348,7 @@ unknownを発見したら、まず4種類へ分類する。
 
 ## Structural unknown
 
-scope、dependency、architecture等が未確定でWork Graph自体が安定しない。`github-delivery` の release scope admission gate（[adaptive-release-batching.md](../github-delivery/references/adaptive-release-batching.md)）で `critical-path` 基準（`requirement_confirmed`、`bug_reproduced_or_pinpointed`［`bug` は `true`、`feature`/`chore` は `"not-applicable"`］、`acceptance_executable`、`dependency_owner_identified`、`validation_path_defined`、`promoted_by_calendar_only: false`）を満たさない項目は、calendar target だけで `critical-path` へ昇格せず `research-discovery` / `backlog` へ分離する。
+scope、dependency、architecture等が未確定でWork Graph自体が安定しない。[`github-delivery`](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md) の release scope admission gate（[adaptive-release-batching.md](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/references/adaptive-release-batching.md)）で `critical-path` 基準（`requirement_confirmed`、`bug_reproduced_or_pinpointed`［`bug` は `true`、`feature`/`chore` は `"not-applicable"`］、`acceptance_executable`、`dependency_owner_identified`、`validation_path_defined`、`promoted_by_calendar_only: false`）を満たさない項目は、calendar target だけで `critical-path` へ昇格せず `research-discovery` / `backlog` へ分離する。
 
 結果:
 
@@ -703,28 +703,28 @@ Acceleration candidateへ数値効果を付ける場合もobserved evidenceま�
 
 # Integration with other Skills
 
-## github-delivery
+## [github-delivery](https://github.com/rebuildup/aude-skills/blob/main/skills/github-delivery/SKILL.md)
 
 release / sprint scope、target date、capacity、carry-over判断を行う時は本Skillを参照する。
 IssueのSizeはcalendar durationと同義にしない。
 
 週次sprint cadenceはplanning cadenceであり、「すべてのscopeが1週間で完了する」というestimateではない。
 
-active release の進捗・滞留・連続 delta の読み取り専用 evidence snapshot には `scripts/delivery-status/delivery-status.mts`（`--snapshot-out` / `--prev-snapshot`）を利用する。GitHub snapshot 単体では calibrated WU や joint observation を供給しないため、sample policy を満たすまで `forecastStatus: unavailable` とし P50/P80/P95 を生成しない。
+active release の進捗・滞留・連続 delta の読み取り専用 evidence snapshot には `scripts/delivery-status/index.mts`（`--snapshot-out` / `--prev-snapshot`）を利用する。GitHub snapshot 単体では calibrated WU や joint observation を供給しないため、sample policy を満たすまで `forecastStatus: unavailable` とし P50/P80/P95 を生成しない。
 
-## parallel-orchestration
+## [parallel-orchestration](https://github.com/rebuildup/aude-skills/blob/main/skills/parallel-orchestration/SKILL.md)
 
 agent数、WIP、spawn数を増やす前に、現在のbottleneckとparallelism evidenceを確認する。
 agent count増加を線形speedupとして扱わない。
 
 orchestrationから得られるactive agents、blocked time、generation/retry、usage limits等はestimation observationへ利用できる。
 
-## quality-gate
+## [quality-gate](https://github.com/rebuildup/aude-skills/blob/main/skills/quality-gate/SKILL.md)
 
 validation level、CI delay、E2E/manual requirementはdelivery durationへ影響する入力である。
 quality gateをestimate短縮のために弱めない。
 
-## agent-recovery
+## [agent-recovery](https://github.com/rebuildup/aude-skills/blob/main/skills/agent-recovery/SKILL.md)
 
 interruption / reassignment / recoveryによるwall-clock delayやreworkは観測対象とする。
 recovery policy自体をestimate達成のために省略しない。

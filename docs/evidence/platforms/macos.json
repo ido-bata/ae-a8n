@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "macos",
-  "commit": "5b3d461038ecd11076b3bfec90a4482ebcc5243b",
-  "tarballSha256": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
-  "recordedAt": "2026-12-03",
+  "commit": "b3c3f169add8e914556faf62d3099707485675b3",
+  "tarballSha256": "4bfd20fa02a37dd87ef78d224d8cefc219f976ba23889e1a9418099a7222a4db",
+  "recordedAt": "2027-01-01",
   "verdict": "pass",
-  "evidence": "docs/evidence/release-0-7-0-rc-r18/ attempt-18 full-matrix real-host RC on packed candidate b5c8ca1 (tarball 644f5743): S1 streak 10/10, S2 two-phase pass, S3-S5/S7/S8/S10-S15 pass, PLAN-B x2 pass; standing structural non-passes S6(environment)/S9(blocked), S2 single-shot = monitor-lease contract; runtime payload proven byte-identical to final candidate 5b3d461 (tarball e26bb07d) by latest-channel-delta.md (only package.json/CHANGELOG.md/README.md differ)"
+  "evidence": "docs/evidence/release-0-8-0-acceptance-r3/ — post-#772 candidate record: r2 real-host acceptance inherited for unchanged boundaries (supervisor instructed no repetition); #772 fault paths covered by local fault-injection tests; minimal boundary verification on this candidate — packed install.sh install+verify of the real MediaCore deployment bytes into a staging root and verify against the live MediaCore deployment, both OK; consumer plug-in unchanged (sha256 124cd2a9…)"
 }

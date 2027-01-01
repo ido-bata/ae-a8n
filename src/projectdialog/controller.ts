@@ -1,6 +1,6 @@
 /**
  * Open/Save dialog round-trip orchestration (#368,
- * `specs/workspace-editing/spec.md` §3 W4+, §5, §10).
+ * `specs/workspace-editing.md` §3 W4+, §5, §10).
  *
  * Platform-neutral composition, mirroring the other workspace
  * controllers: the menu invoke, the file-dialog acts, the window
@@ -36,7 +36,7 @@ import {
   GuiRecoveryError,
   MacSessionError,
   type GuiAppState,
-} from "../driver/gui-recovery.js";
+} from "../driver/recover/gui-recovery.js";
 import {
   ProjectDialogError,
   type CancelProjectDialogRequest,
