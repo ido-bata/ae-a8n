@@ -594,8 +594,11 @@ if (invokedAsScript) {
 /**
  * Poll the channel root for THIS arm's readiness record. Resolves
  * false on timeout or when the spawned pid dies before proving
- * itself; timers are unref'd so an unawaited `ready` never holds the
- * caller's process open.
+ * itself. The poll timer stays ref'd: the detached helper is unref'd
+ * too, so an unref'd wait would leave a standalone caller (one whose
+ * only pending work is `await ready`) with an empty event loop —
+ * Node would exit with an unsettled top-level await before the record
+ * could land. The wait is bounded by `timeoutMs` either way.
  */
 function confirmWatchdogReady(options: {
   readonly channelDir: string;
@@ -620,8 +623,7 @@ function confirmWatchdogReady(options: {
         resolve(false);
         return;
       }
-      const timer = setTimeout(poll, READY_POLL_MS);
-      timer.unref?.();
+      setTimeout(poll, READY_POLL_MS);
     };
     poll();
   });
