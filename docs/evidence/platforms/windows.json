@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "platform": "windows",
-  "commit": "634f52250913d7a8f88c0624efdf457b36398cd2",
-  "tarballSha256": "eb007f600de7f8425befa6cc6740ea3c9dd0b3330da7e0e7289369c676e60cd3",
+  "commit": "b3c3f169add8e914556faf62d3099707485675b3",
+  "tarballSha256": "4bfd20fa02a37dd87ef78d224d8cefc219f976ba23889e1a9418099a7222a4db",
   "recordedAt": "2027-01-01",
   "verdict": "unverified",
   "evidence": "no windows-lane real-host run is bound to this candidate; the in-AE receiver has no Windows implementation and Windows real-host evidence for the 0.8.0 candidate is unverified — declared in the package description, README, CHANGELOG and docs/releasing.md under the scoped-guarantee rule"
