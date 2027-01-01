@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "platform": "macos",
-  "commit": "a4bda1ef72703a0e33b1d3de060edf6365cef4f7",
-  "tarballSha256": "d2a4fbbe299305922619f29a9163b87d19acb728fb41a970fe6d34e663c1b41a",
-  "recordedAt": "2026-12-30",
+  "commit": "634f52250913d7a8f88c0624efdf457b36398cd2",
+  "tarballSha256": "eb007f600de7f8425befa6cc6740ea3c9dd0b3330da7e0e7289369c676e60cd3",
+  "recordedAt": "2027-01-01",
   "verdict": "pass",
-  "evidence": "docs/evidence/release-0-8-0-acceptance/ — final-candidate real-host acceptance on the packed 0.8.0 tarball: owned one-shot reclaim, B1 exactly-once (SIGSTOP + marker oracle), B2 quarantine auto-stop and reclaim with next-job success, attached route on the user's running AE with artifact attestation, and the ae-test consumer CLI spec passing; consumer-built plug-in (pluginVersion 0.8.0, sha256 124cd2a9…) deployed via receiver/install.sh and verify-attested"
+  "evidence": "docs/evidence/release-0-8-0-acceptance-r2/ — re-frozen-candidate real-host acceptance on the packed 0.8.0 tarball: hardened install.sh install+verify on real MediaCore (legacy retained prefix-proof pruned), owned one-shot reclaim, B1 exactly-once, B2 quarantine auto-stop and reclaim with next-job success, attached route on the user running AE with artifact attestation; consumer-built plug-in (pluginVersion 0.8.0, sha256 124cd2a9…) deployed via receiver/install.sh and verify-attested"
 }
