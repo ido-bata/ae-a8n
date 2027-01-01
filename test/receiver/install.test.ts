@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -272,6 +273,36 @@ posixOnly("receiver install.sh (#754)", () => {
     // the full content hash.
     expect(retained).toEqual([`A8NReceiver.retained-${b2.sha}`]);
     expect(sha256(readFileSync(bundleBin(target)))).toBe(b3.sha);
+  });
+
+  it("accepts a legacy short-hash retained entry as proven and prunes it (#766)", () => {
+    const root = tmp();
+    const target = join(root, "MediaCore");
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+    const b3 = makeBuild("three");
+    expect(run(["install", b1.dir, "--target-root", target]).status).toBe(0);
+    expect(run(["install", b2.dir, "--target-root", target]).status).toBe(0);
+
+    // Pre-#766 installs retained under a 12-hex prefix of the content
+    // hash; upgraded machines still carry those entries. Plant one
+    // holding b1's real bytes (still retained under its full-hash
+    // name after the b2 install).
+    const legacy = join(target, `A8NReceiver.retained-${b1.sha.slice(0, 12)}`);
+    mkdirSync(join(legacy, "Contents", "MacOS"), { recursive: true });
+    copyFileSync(
+      join(target, `A8NReceiver.retained-${b1.sha}`, "Contents", "MacOS", "A8NReceiver"),
+      join(legacy, "Contents", "MacOS", "A8NReceiver"),
+    );
+
+    expect(run(["install", b3.dir, "--target-root", target]).status).toBe(0);
+    const retained = readdirSync(target).filter((f) =>
+      f.startsWith("A8NReceiver.retained-"),
+    );
+    // Both proven generations (legacy b1 and current-scheme b1/b2
+    // handling) resolve to the single previous generation b2.
+    expect(retained).toEqual([`A8NReceiver.retained-${b2.sha}`]);
+    expect(existsSync(legacy)).toBe(false);
   });
 
   it("refuses preflight when the manifest path is not a regular file (#766)", () => {
