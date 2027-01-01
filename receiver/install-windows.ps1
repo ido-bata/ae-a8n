@@ -443,7 +443,9 @@ function Test-OursProof([string]$Dir, [string]$Sha, [string]$Want, $State) {
 # ---------- argument checks ----------
 if ($Command -eq 'install') {
   if ([string]::IsNullOrEmpty($BuildDir)) {
-    Write-Error 'usage: install-windows.ps1 install <build-outdir> [-AeVersion <key>] [-TargetDir <dir>]'
+    # Write-Error would throw under $ErrorActionPreference='Stop' before
+    # the exit code is reached; write stderr directly instead.
+    [Console]::Error.WriteLine('install-windows.ps1: usage: install <build-outdir> [-AeVersion <key>] [-TargetDir <dir>]')
     exit 2
   }
   if ($usingTargetDir -and -not (Test-Path -LiteralPath $BuildDir -PathType Container)) {

@@ -91,6 +91,14 @@ function run(
   };
 }
 
+
+function expectStatus(
+  r: { status: number | null; stdout: string; stderr: string },
+  code: number,
+) {
+  expect(r.status, `stdout=${r.stdout} stderr=${r.stderr}`).toBe(code);
+}
+
 const pluginBin = (root: string) => join(root, "A8NReceiver.aex");
 const manifestName = "A8NReceiver.artifact.json";
 const markerName = "A8NReceiver.ae-a8n.json";
@@ -115,6 +123,11 @@ function trioHashes(root: string) {
 // meaningless off win32.
 const win32Only = describe.skipIf(process.platform !== "win32");
 
+// Each case drives several powershell.exe spawns; CI runners are
+// far slower than a dev box, so the default 5s test timeout is too
+// tight even though every individual spawn has its own 60s cap.
+const INSTALL_TIMEOUT = 120_000;
+
 win32Only("receiver install-windows.ps1 (#729)", () => {
   it("installs, verifies, updates with retention, restores, and uninstalls", () => {
     const root = tmp();
@@ -124,23 +137,23 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     const b2 = makeBuild("two");
 
     let r = run(["install", b1.dir, "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(existsSync(pluginBin(target))).toBe(true);
     expect(existsSync(join(target, markerName))).toBe(true);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
 
     r = run(["verify", "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(r.stdout).toContain("OK");
 
     // reinstall same artifact: no retained copy
     r = run(["install", b1.dir, "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(retainedBins(target)).toHaveLength(0);
 
     // update to a different known build: previous trio retained as a unit
     r = run(["install", b2.dir, "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b2.sha);
     const retained = retainedBins(target);
     expect(retained).toHaveLength(1);
@@ -149,19 +162,19 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     expect(existsSync(join(target, `${base}.artifact.json`))).toBe(true);
     expect(existsSync(join(target, `${base}.ae-a8n.json`))).toBe(true);
     r = run(["verify", "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
 
     // restore promotes the retained generation back; the live trio is
     // itself retained so the operation stays reversible.
     r = run(["restore", "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
     r = run(["verify", "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(retainedBins(target).length).toBeGreaterThanOrEqual(2);
 
     r = run(["uninstall", "-TargetDir", target]);
-    expect(r.status).toBe(0);
+    expectStatus(r, 0);
     expect(existsSync(pluginBin(target))).toBe(false);
     expect(existsSync(join(target, manifestName))).toBe(false);
     expect(existsSync(join(target, markerName))).toBe(false);
@@ -170,8 +183,8 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     ).toHaveLength(0);
 
     r = run(["uninstall", "-TargetDir", target]);
-    expect(r.status).toBe(0); // nothing installed is reported, not refused
-  });
+    expectStatus(r, 0); // nothing installed is reported, not refused
+  }, INSTALL_TIMEOUT);
 
   it("refuses to overwrite a foreign binary and never touches it", () => {
     const root = tmp();
@@ -181,13 +194,13 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     const b1 = makeBuild("one");
 
     const r = run(["install", b1.dir, "-TargetDir", target]);
-    expect(r.status).toBe(3);
+    expectStatus(r, 3);
     expect(readFileSync(pluginBin(target), "utf-8")).toBe("someone-elses-plugin");
 
     const u = run(["uninstall", "-TargetDir", target]);
     expect(u.status).toBe(3);
     expect(readFileSync(pluginBin(target), "utf-8")).toBe("someone-elses-plugin");
-  });
+  }, INSTALL_TIMEOUT);
 
   it("refuses a non-windows manifest and a hash-mismatched binary", () => {
     const root = tmp();
@@ -220,7 +233,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     );
     expect(run(["install", badHash, "-TargetDir", target]).status).toBe(3);
     expect(existsSync(pluginBin(target))).toBe(false);
-  });
+  }, INSTALL_TIMEOUT);
 
   it("refuses a manifest missing contract fields (arch/version/protocol)", () => {
     const root = tmp();
@@ -240,7 +253,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     );
     expect(run(["install", dir, "-TargetDir", target]).status).toBe(3);
     expect(existsSync(pluginBin(target))).toBe(false);
-  });
+  }, INSTALL_TIMEOUT);
 
   it("refuses when the AE census fails and leaves the target untouched", () => {
     const root = tmp();
@@ -251,22 +264,22 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     const r = run(["install", b1.dir, "-TargetDir", target], {
       A8N_INSTALL_CENSUS_FAIL: "1",
     });
-    expect(r.status).toBe(3);
+    expectStatus(r, 3);
     expect(r.stderr).toContain("census");
     expect(existsSync(pluginBin(target))).toBe(false);
     expect(readdirSync(target).filter((f) => f.includes("A8N"))).toHaveLength(0);
-  });
+  }, INSTALL_TIMEOUT);
 
   it("requires -AeVersion for mutating commands on official placement", () => {
     const b1 = makeBuild("one");
     // No -TargetDir: the official branch refuses before any registry or
     // filesystem mutation because the target set must be explicit.
     const r = run(["install", b1.dir]);
-    expect(r.status).toBe(3);
+    expectStatus(r, 3);
     expect(r.stderr).toContain("-AeVersion");
     const u = run(["uninstall"]);
     expect(u.status).toBe(3);
-  });
+  }, INSTALL_TIMEOUT);
 
   it("refuses -TargetDir inside an official PluginInstallPath", () => {
     const root = tmp();
@@ -287,7 +300,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
       const r = run(["install", b1.dir, "-TargetDir", nested], {
         A8N_INSTALL_REG_ROOT: psRoot,
       });
-      expect(r.status).toBe(3);
+      expectStatus(r, 3);
       expect(r.stderr).toContain("official PluginInstallPath");
       expect(readdirSync(nested)).toHaveLength(0);
       // The seam itself still works outside official placement.
@@ -300,7 +313,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     } finally {
       spawnSync("reg.exe", ["delete", regKey, "/f"]);
     }
-  });
+  }, INSTALL_TIMEOUT);
 
   it("refuses a target dir reachable through a junction", () => {
     const root = tmp();
@@ -313,10 +326,10 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     if (mk.status !== 0) return; // junction creation unavailable
     const b1 = makeBuild("one");
     const r = run(["install", b1.dir, "-TargetDir", link]);
-    expect(r.status).toBe(3);
+    expectStatus(r, 3);
     expect(r.stderr).toContain("reparse");
     expect(readdirSync(real)).toHaveLength(0);
-  });
+  }, INSTALL_TIMEOUT);
 
   it("rolls back to the exact prior trio on mid-install failure", () => {
     const root = tmp();
@@ -332,7 +345,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
       const r = run(["install", b2.dir, "-TargetDir", target], {
         A8N_INSTALL_FAIL_AFTER: point,
       });
-      expect(r.status).toBe(3);
+      expectStatus(r, 3);
       expect(r.stderr).toContain("rolled back");
       // Every pre-existing byte is back: binary, manifest, marker.
       const after = trioHashes(target);
@@ -348,7 +361,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
       // verify still passes on the restored trio.
       expect(run(["verify", "-TargetDir", target]).status).toBe(0);
     }
-  });
+  }, INSTALL_TIMEOUT);
 
   it("refuses on foreign or inconsistent sidecars and preserves them", () => {
     const root = tmp();
@@ -362,7 +375,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     writeFileSync(join(target, markerName), "not-json-at-all");
     const markerBytes = readFileSync(join(target, markerName));
     let r = run(["install", b2.dir, "-TargetDir", target]);
-    expect(r.status).toBe(3);
+    expectStatus(r, 3);
     expect(readFileSync(join(target, markerName))).toEqual(markerBytes);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
 
@@ -373,9 +386,9 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     forged.executableSha256 = b2.sha;
     writeFileSync(join(target, markerName), JSON.stringify(forged));
     r = run(["install", b2.dir, "-TargetDir", target]);
-    expect(r.status).toBe(3);
+    expectStatus(r, 3);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
-  });
+  }, INSTALL_TIMEOUT);
 
   it("verify reports an incomplete trio as failed", () => {
     const root = tmp();
@@ -385,9 +398,9 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     expect(run(["install", b1.dir, "-TargetDir", target]).status).toBe(0);
     rmSync(join(target, markerName));
     const r = run(["verify", "-TargetDir", target]);
-    expect(r.status).toBe(4);
+    expectStatus(r, 4);
     expect(r.stdout).toContain("INCOMPLETE");
-  });
+  }, INSTALL_TIMEOUT);
 
   it("uninstall never deletes unproven sidecar or retained files", () => {
     const root = tmp();
@@ -413,5 +426,5 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     expect(
       readdirSync(target).filter((f) => f.startsWith("A8NReceiver.retained-")),
     ).toEqual([foreignName]);
-  });
+  }, INSTALL_TIMEOUT);
 });
