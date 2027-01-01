@@ -685,5 +685,20 @@ async function terminateWindowsOwnedReceiverInstance(
   const outcome = await (options.jobCtl ?? defaultWindowsJobCtl)({
     jobName, pid, birthFileTime: jobBirthFileTime,
   });
-  return { pid, outcome: outcome === "terminated" || outcome === "already-gone" ? outcome : "still-running" };
+  if (outcome !== "terminated" && outcome !== "already-gone") {
+    return { pid, outcome: "still-running" };
+  }
+  const exe = options.expected?.executable;
+  if (!exe) return { pid, outcome: "still-running" };
+  try {
+    const rows = options.jobCtl && options.processes
+      ? options.processes()
+      : await windowsProcessesAsync();
+    if (rows.some((p) => windowsSameInstall(p.executable, exe) !== false)) {
+      return { pid, outcome: "still-running" };
+    }
+  } catch {
+    return { pid, outcome: "still-running" };
+  }
+  return { pid, outcome };
 }

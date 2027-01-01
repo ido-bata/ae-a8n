@@ -18,10 +18,9 @@
  *   owner-exit- detached watchdog reclaims after its owner process dies.
  *   deadline  - detached watchdog reclaims on its deadline while the owner
  *               stays alive.
- *   escape    - a Win32_Process.Create escapee survives job close BY DESIGN
- *               (Job Objects cannot contain WMI/RPC children); the census
- *               must still show it as residual so the caller quarantines
- *               rather than claiming clean reclaim.
+ *   escape    - a separately spawned fixture process remains outside the
+ *               holder's job; product reclaim must report the residual.
+ *               Earlier qualification used WMI; this simulation does not.
  *   noninterfere - every AfterFX.exe that existed before the run still
  *               exists afterwards with the same kernel identity.
  *
@@ -30,16 +29,15 @@
  *   node scripts/windows/jobholder.mjs
  *
  * Exit: 0 when every scenario meets its contract, 3 otherwise.
- * Evidence JSON goes to `.tmp/jobholder/evidence-<utc>.json` and stdout.
+ * Evidence JSON goes to `.tmp/jobholder/proof-<id>/evidence-<utc>.json` and stdout.
  */
 
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
+  mkdtempSync,
   readFileSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
@@ -48,7 +46,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(SCRIPT_DIR, "..", "..");
-const FIXTURE_ROOT = join(PACKAGE_ROOT, ".tmp", "jobholder");
+const FIXTURE_PARENT = join(PACKAGE_ROOT, ".tmp", "jobholder");
+mkdirSync(FIXTURE_PARENT, { recursive: true });
+const FIXTURE_ROOT = mkdtempSync(join(FIXTURE_PARENT, "proof-"));
 const INSTALL_DIR = join(FIXTURE_ROOT, "Fixture");
 const EXE = join(INSTALL_DIR, "Support Files", "AfterFX.exe");
 const TARGET_CS = join(SCRIPT_DIR, "jobtarget.cs");
@@ -65,6 +65,8 @@ async function load(relativePath) {
 
 const { launchOwnedReceiverInstance, terminateOwnedReceiverInstance } =
   await load("dist/driver/receiver/instance.js");
+const { recordOwnedReceiverProcess, startOwnedInstanceWatchdog } =
+  await load("dist/driver/receiver/owned-watchdog.js");
 const { windowsProcessesAsync, windowsSameInstall } = await load(
   "dist/driver/hosts/host-processes.js",
 );
@@ -74,22 +76,16 @@ const sleep = (ms) =>
 
 function compile() {
   mkdirSync(dirname(EXE), { recursive: true });
-  const stale =
-    !existsSync(EXE) ||
-    statSync(TARGET_CS).mtimeMs > statSync(EXE).mtimeMs;
-  if (stale) {
-    execFileSync(
-      CSC,
-      [
-        "/nologo",
-        "/target:winexe",
-        "/r:System.Management.dll",
-        `/out:${EXE}`,
-        TARGET_CS,
-      ],
-      { stdio: "pipe" },
-    );
-  }
+  execFileSync(
+    CSC,
+    [
+      "/nologo",
+      "/target:winexe",
+      `/out:${EXE}`,
+      TARGET_CS,
+    ],
+    { stdio: "pipe", windowsHide: true },
+  );
   if (!existsSync(EXE)) {
     throw new Error(`fixture compile produced no ${EXE}`);
   }
@@ -130,39 +126,46 @@ async function waitGone(timeoutMs) {
   }, timeoutMs);
 }
 
-function fixtureEnv(mode) {
+function fixtureEnv(mode, runDir) {
   return {
     ...process.env,
     A8N_FIXTURE_MODE: mode,
-    A8N_FIXTURE_DIR: join(FIXTURE_ROOT, `run-${mode}`),
+    A8N_FIXTURE_DIR: runDir,
   };
 }
 
 async function launch(mode) {
-  const channelDir = join(FIXTURE_ROOT, `chan-${mode}-${Date.now()}`);
-  mkdirSync(channelDir, { recursive: true });
-  mkdirSync(join(FIXTURE_ROOT, `run-${mode}`), { recursive: true });
+  const channelDir = mkdtempSync(join(FIXTURE_ROOT, `chan-${mode}-`));
+  const runDir = mkdtempSync(join(FIXTURE_ROOT, `run-${mode}-`));
   Object.assign(process.env, {
     A8N_FIXTURE_MODE: mode,
-    A8N_FIXTURE_DIR: join(FIXTURE_ROOT, `run-${mode}`),
+    A8N_FIXTURE_DIR: runDir,
   });
+  const watchdog = startOwnedInstanceWatchdog({
+    channelDir, ownerPid: process.pid, platform: "win32", deadlineMs: 60_000,
+  });
+  if (!watchdog.ready) throw new Error("watchdog readiness unavailable");
+  await watchdog.ready;
+  if (!watchdog.pid) throw new Error("watchdog did not start");
   const instance = await launchOwnedReceiverInstance({
     channelDir,
     installDir: INSTALL_DIR,
     platform: "win32",
+    watchdogPid: watchdog.pid,
   });
-  return { instance, channelDir };
+  recordOwnedReceiverProcess(channelDir, instance);
+  writeFileSync(join(runDir, `go-${instance.pid}`), "");
+  return { instance, channelDir, runDir };
 }
 
 function spawnOwner(mode, armMode) {
-  const channelDir = join(FIXTURE_ROOT, `chan-${mode}-${Date.now()}`);
-  mkdirSync(channelDir, { recursive: true });
-  mkdirSync(join(FIXTURE_ROOT, `run-${mode}`), { recursive: true });
+  const channelDir = mkdtempSync(join(FIXTURE_ROOT, `chan-${mode}-`));
+  const runDir = mkdtempSync(join(FIXTURE_ROOT, `run-${mode}-`));
   const child = spawn(
     process.execPath,
     [OWNER_SCRIPT, armMode, channelDir, INSTALL_DIR],
     {
-      env: fixtureEnv(mode),
+      env: fixtureEnv(mode, runDir),
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     },
@@ -185,11 +188,9 @@ function ownerReady(child) {
         resolveReady(Number(buf.split("READY ")[1].split(/\s/)[0]));
       }
     });
-    child.on("exit", (code) => {
-      if (code !== 0 && code !== null) {
-        clearTimeout(timer);
-        reject(new Error(`owner exited ${code} before READY`));
-      }
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`owner exited ${code} before READY`));
     });
     child.on("error", (e) => {
       clearTimeout(timer);
@@ -200,8 +201,10 @@ function ownerReady(child) {
 
 async function scenarioOwnerExit(evidence) {
   const { child, channelDir, exited } = spawnOwner("wd-exit", "arm-exit");
-  const ownerPid = await ownerReady(child);
-  await exited; // owner is gone; something independent must reclaim the tree
+  const ownedPid = await ownerReady(child);
+  const ownerPid = child.pid;
+  const code = await exited;
+  if (code !== 0) throw new Error(`owner exited ${code}`);
   const t0 = Date.now();
   await waitGone(WATCHDOG_TIMEOUT_MS);
   const reclaimMs = Date.now() - t0;
@@ -218,6 +221,7 @@ async function scenarioOwnerExit(evidence) {
   ).catch(() => null);
   evidence.ownerExit = {
     ownerPid,
+    ownedPid,
     reclaimMs,
     reclaimPath: result === null ? "job-close" : "watchdog",
     watchdogOutcome: result?.outcome ?? null,
@@ -239,14 +243,11 @@ async function scenarioTree(evidence) {
   const procs = await waitCount(3, TREE_TIMEOUT_MS);
   const t0 = Date.now();
   const term = await terminateOwnedReceiverInstance(instance.pid, {
-    expected: {
-      startedAt: instance.startedAt,
-      executable: instance.executable,
-      ...(instance.identity === undefined
-        ? {}
-        : { identity: instance.identity }),
-    },
+    expected: instance,
   });
+  if (term.outcome !== "terminated") {
+    throw new Error(`tree terminate was not proven: ${term.outcome}`);
+  }
   await waitGone(RECLAIM_TIMEOUT_MS);
   evidence.tree = {
     pid: instance.pid,
@@ -259,65 +260,78 @@ async function scenarioTree(evidence) {
 
 async function scenarioDeadline(evidence) {
   const { child, channelDir, exited } = spawnOwner("wd-deadline", "arm-hold");
-  const ownerPid = await ownerReady(child);
+  const ownedPid = await ownerReady(child);
+  const ownerPid = child.pid;
+  const procs = await waitCount(3, TREE_TIMEOUT_MS);
   const t0 = Date.now();
   const result = await waitFor(
     "watchdog-result.json",
     async () => readResult(channelDir),
     WATCHDOG_TIMEOUT_MS,
   );
+  if (result.outcome !== "terminated") {
+    throw new Error(`watchdog terminate was not proven: ${result.outcome}`);
+  }
   await waitGone(RECLAIM_TIMEOUT_MS);
-  await exited;
+  const code = await exited;
+  if (code !== 0) throw new Error(`owner exited ${code}`);
   evidence.deadline = {
     ownerPid,
+    ownedPid,
+    treeSize: procs.length,
     reclaimMs: Date.now() - t0,
     watchdogOutcome: result.outcome,
   };
 }
 
 async function scenarioEscape(evidence) {
-  const { instance } = await launch("escape");
-  const procs = await waitCount(4, TREE_TIMEOUT_MS);
-  const readyDir = join(FIXTURE_ROOT, "run-escape");
-  const escapeeReady = existsSync(readyDir)
-    ? readdirSync(readyDir).some((f) => f.startsWith("escapee-"))
-    : false;
-  await terminateOwnedReceiverInstance(instance.pid, {
-    expected: {
-      startedAt: instance.startedAt,
-      executable: instance.executable,
-      ...(instance.identity === undefined
-        ? {}
-        : { identity: instance.identity }),
-    },
+  const { instance, runDir } = await launch("escape");
+  await waitCount(3, TREE_TIMEOUT_MS);
+  const escapee = spawn(EXE, ["escapee", runDir], {
+    windowsHide: true,
+    stdio: "ignore",
   });
-  // In-job members die with the job; the WMI escapee survives by design.
-  await sleep(6_000);
-  const residual = await fixtureProcs();
-  evidence.escape = {
-    pid: instance.pid,
-    treeSize: procs.length,
-    escapeeReadyMarker: escapeeReady,
-    residualAfterJobClose: residual.map((p) => ({
-      pid: p.pid,
-      identity: p.identity ?? null,
-    })),
-    residualDetected: residual.length === 1,
-  };
-  if (residual.length !== 1) {
-    throw new Error(
-      `expected exactly the WMI escapee to survive job close, found ${residual.length}`,
+  let escapeExit = null;
+  escapee.once("error", (error) => { escapeExit = { error: error.message }; });
+  escapee.once("exit", (code, signal) => { escapeExit = { code, signal }; });
+  const escapePid = escapee.pid;
+  let scenarioError;
+  let scenarioFailed = false;
+  try {
+    if (!escapePid) throw new Error("escapee did not start");
+    await waitFor(
+      "escapee ready",
+      async () => existsSync(join(runDir, `escapee-${escapePid}.ready`)),
+      TREE_TIMEOUT_MS,
     );
-  }
-  // The escapee is fixture-owned: reclaim it so the run leaves nothing.
-  for (const p of residual) {
-    try {
-      process.kill(p.pid);
-    } catch {
-      /* already gone */
+    const procs = await waitCount(4, TREE_TIMEOUT_MS);
+    const term = await terminateOwnedReceiverInstance(instance.pid, { expected: instance });
+    const residual = (await allAfterFx()).filter(
+      (p) => windowsSameInstall(p.executable, EXE) !== false,
+    );
+    evidence.escape = {
+      pid: instance.pid,
+      treeSize: procs.length,
+      escapeePid: escapePid,
+      terminateOutcome: term.outcome,
+      residualAfterJobClose: residual.map((p) => ({
+        pid: p.pid,
+        identity: p.identity ?? null,
+      })),
+    };
+    if (term.outcome !== "still-running" || residual.length !== 1 || residual[0].pid !== escapePid) {
+      throw new Error("expected still-running and exactly the external fixture pid");
     }
+  } catch (error) {
+    scenarioFailed = true;
+    scenarioError = error;
+  }
+  const result = await waitFor("escapee natural exit", async () => escapeExit, 20_000);
+  if (result.code !== 0 || result.signal !== null) {
+    throw new Error(`escapee did not exit normally: ${JSON.stringify(result)}`);
   }
   await waitGone(RECLAIM_TIMEOUT_MS);
+  if (scenarioFailed) throw scenarioError;
 }
 
 async function scenarioNonInterference(before, evidence) {

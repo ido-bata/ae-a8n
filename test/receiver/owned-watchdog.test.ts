@@ -320,7 +320,7 @@ describe("terminateProvenOwned", () => {
       platform: "win32",
       // Even a live census entry must not be signalled: with job
       // evidence the kill target is the kernel object.
-      processes: () => [proc(4242, 10_000, proof.executable)],
+      processes: () => [],
       signal: (pid, sig) => signals.push([pid, sig]),
       jobCtlSync: (p) => {
         jobCalls.push(p);
@@ -331,6 +331,68 @@ describe("terminateProvenOwned", () => {
     expect(signals).toEqual([]);
     expect(jobCalls).toEqual([proof]);
   });
+
+  it("accepts already-gone only after an empty fresh census", () => {
+    const outcome = terminateProvenOwned({
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "C:\\AE\\Support Files\\AfterFX.exe",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    }, {
+      platform: "win32",
+      processes: () => [],
+      jobCtlSync: () => "already-gone",
+    });
+    expect(outcome).toBe("already-gone");
+  });
+
+  it("refuses successful job control without an expected executable", () => {
+    const outcome = terminateProvenOwned({
+      pid: 4242,
+      startedAt: 10_000,
+      executable: "",
+      jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+      jobBirthFileTime: "134116992000000000",
+    }, {
+      platform: "win32",
+      processes: () => [],
+      jobCtlSync: () => "terminated",
+    });
+    expect(outcome).toBe("still-running");
+  });
+
+  it.each([
+    ["terminated", "same-install residual"],
+    ["terminated", "unknown image"],
+    ["terminated", "census failure"],
+    ["already-gone", "same-install residual"],
+    ["already-gone", "unknown image"],
+    ["already-gone", "census failure"],
+  ] as const)(
+    "does not claim Windows watchdog %s with %s",
+    (jobOutcome, scenario) => {
+      const signals: [number, string][] = [];
+      const proof: OwnedProcessProof = {
+        pid: 4242,
+        startedAt: 10_000,
+        executable: "C:\\AE\\Support Files\\AfterFX.exe",
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        jobBirthFileTime: "134116992000000000",
+      };
+      const outcome = terminateProvenOwned(proof, {
+        platform: "win32",
+        processes: () => {
+          if (scenario === "census failure") throw new Error("census unavailable");
+          return [proc(9999, 10_000, scenario === "unknown image" ? "" : proof.executable)];
+        },
+        signal: (pid, sig) => signals.push([pid, sig]),
+        jobCtlSync: () => jobOutcome,
+      });
+      expect(outcome).toBe("still-running");
+      expect(signals).toEqual([]);
+    },
+  );
 
   it("reports identity-lost without ever falling back to a bare-pid signal", () => {
     const signals: [number, string][] = [];

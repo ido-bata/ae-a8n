@@ -48,6 +48,7 @@ import { fileURLToPath } from "node:url";
 import {
   psProcesses,
   windowsProcesses,
+  windowsSameInstall,
   type HostProcess,
 } from "../hosts/host-processes.js";
 import {
@@ -405,7 +406,20 @@ export function terminateProvenOwned(
   // never names a pid at all.
   if (platform === "win32") {
     if (!validJobProof(proof.jobName, proof.jobBirthFileTime)) return "identity-lost";
-    return (options.jobCtlSync ?? terminateProvenOwnedJobSync)(proof);
+    const outcome = (options.jobCtlSync ?? terminateProvenOwnedJobSync)(proof);
+    if (outcome !== "terminated" && outcome !== "already-gone") return outcome;
+    if (!proof.executable) return "still-running";
+    try {
+      const rows = options.jobCtlSync && options.processes
+        ? options.processes()
+        : windowsProcesses();
+      if (rows.some((p) => windowsSameInstall(p.executable, proof.executable) !== false)) {
+        return "still-running";
+      }
+    } catch {
+      return "still-running";
+    }
+    return outcome;
   }
   const processes = options.processes ?? hostProcesses;
   const signal = options.signal ?? ((p: number, s: NodeJS.Signals) => process.kill(p, s));
@@ -476,6 +490,20 @@ function runWatchdog(
         });
       } catch {
         /* marker is best-effort */
+      }
+      if (outcome !== "terminated" && outcome !== "killed" && outcome !== "already-gone") {
+        try {
+          writePrivateJson(join(channelDir, QUARANTINE_FILE), {
+            v: 1,
+            reason: "reclaim-unproven",
+            outcome,
+            pid: proven.proof.pid,
+            ownerPid,
+            at: Date.now(),
+          });
+        } catch {
+          /* marker is best-effort */
+        }
       }
       return;
     }

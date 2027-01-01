@@ -1,23 +1,19 @@
 // Synthetic owned-job target for scripts/jobholder.mjs (#730 qualification).
 //
 // Compiled to `<fixture>\Support Files\AfterFX.exe` and launched through the
-// real product path: the job holder's CreateProcessW carries no arguments,
-// so the root mode comes from A8N_FIXTURE_MODE and children get theirs from
-// argv. Every mode ends in an infinite sleep; the only outputs are ready
-// marker files under A8N_FIXTURE_DIR (argv[1] wins for WMI-spawned escapees,
-// which do not inherit our environment block).
+// real product path. The holder passes -noerr; the root mode comes from
+// A8N_FIXTURE_MODE and children get theirs from argv. Root waits for a
+// PID-specific go file after attribution before spawning its tree.
 //
 // Modes (argv[0], or A8N_FIXTURE_MODE for the root):
-//   tree     - spawn "child", which spawns "grandchild"; all sleep.
-//   escape   - spawn the same in-job tree AND a Win32_Process.Create
-//              escapee, which the WMI service parents outside the Job.
-//   child    - spawn "grandchild", sleep.
-//   grandchild / escapee - sleep only.
+//   root     - spawn "child", which spawns "grandchild".
+//   child    - spawn "grandchild".
+//   grandchild / escapee - wait only.
+// Every process exits within 90 seconds; escapees exit within 15 seconds.
 
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Management;
 using System.Threading;
 
 public static class A8NJobTarget {
@@ -38,37 +34,29 @@ public static class A8NJobTarget {
     return Process.Start(psi).Id;
   }
 
-  static int SpawnEscapee() {
-    using (var mc = new ManagementClass("Win32_Process")) {
-      var ins = mc.GetMethodParameters("Create");
-      ins["CommandLine"] = "\"" + Self + "\" \"escapee\" \"" + Dir + "\"";
-      ins["CurrentDirectory"] = Dir;
-      var outs = mc.InvokeMethod("Create", ins, null);
-      return Convert.ToInt32(outs["ProcessId"]);
-    }
-  }
-
   public static int Main(string[] args) {
+    var elapsed = Stopwatch.StartNew();
     Self = Process.GetCurrentProcess().MainModule.FileName;
     Dir = args.Length > 1 ? args[1]
         : Environment.GetEnvironmentVariable("A8N_FIXTURE_DIR") ?? ".";
-    var mode = args.Length > 0 ? args[0]
+    bool root = args.Length == 0 || String.Equals(args[0], "-noerr", StringComparison.OrdinalIgnoreCase);
+    var mode = !root ? args[0]
         : Environment.GetEnvironmentVariable("A8N_FIXTURE_MODE") ?? "tree";
     Ready(mode);
     try {
-      if (mode == "tree" || mode == "escape") {
+      if (root) {
+        string go = Path.Combine(Dir, "go-" + Process.GetCurrentProcess().Id);
+        while (!File.Exists(go) && elapsed.ElapsedMilliseconds < 30000) Thread.Sleep(100);
+        if (!File.Exists(go)) return 1;
         SpawnInJob("child");
       } else if (mode == "child") {
         SpawnInJob("grandchild");
       }
-      if (mode == "escape") {
-        SpawnEscapee();
-      }
     } catch {
-      // A failed spawn still leaves this process sleeping; the census
-      // count simply never reaches the expected tree size.
+      return 1;
     }
-    Thread.Sleep(Timeout.Infinite);
+    long limit = mode == "escapee" ? 15000 : 89000;
+    while (elapsed.ElapsedMilliseconds < limit) Thread.Sleep(100);
     return 0;
   }
 }

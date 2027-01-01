@@ -172,6 +172,9 @@ jobs:
 
       - name: Build
         run: npm run build
+      - name: Verify owned Job Object lifecycle with a headless fixture
+        timeout-minutes: 5
+        run: node scripts/windows/jobholder.mjs
 
       - name: Check the ES3 host script parses
         # pwsh's default shell does not stop at a non-zero native exit code,

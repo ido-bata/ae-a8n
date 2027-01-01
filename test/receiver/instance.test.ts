@@ -556,7 +556,7 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
     const requests: { jobName: string; pid: number; birthFileTime?: string }[] = [];
     const result = await terminateOwnedReceiverInstance(1234, {
       platform: "win32",
-      processes: () => [winProcess(1234, executable)],
+      processes: () => [],
       signal: (_pid, sig) => {
         signals.push(sig);
       },
@@ -585,6 +585,63 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
     ]);
     expect(result.outcome).toBe("terminated");
   });
+
+  it("accepts already-gone only after an empty fresh census", async () => {
+    const result = await terminateOwnedReceiverInstance(1234, {
+      platform: "win32",
+      expected: {
+        executable,
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        jobBirthFileTime: "134116992000000000",
+      },
+      processes: () => [],
+      jobCtl: () => Promise.resolve("already-gone"),
+    });
+    expect(result.outcome).toBe("already-gone");
+  });
+
+  it("refuses successful job control when the expected executable is absent", async () => {
+    const result = await terminateOwnedReceiverInstance(1234, {
+      platform: "win32",
+      expected: {
+        jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        jobBirthFileTime: "134116992000000000",
+      },
+      processes: () => [],
+      jobCtl: () => Promise.resolve("terminated"),
+    });
+    expect(result.outcome).toBe("still-running");
+  });
+
+  it.each([
+    ["terminated", "same-install residual"],
+    ["terminated", "unknown image"],
+    ["terminated", "census failure"],
+    ["already-gone", "same-install residual"],
+    ["already-gone", "unknown image"],
+    ["already-gone", "census failure"],
+  ] as const)(
+    "does not claim Windows %s with %s",
+    async (jobOutcome, scenario) => {
+      const signals: NodeJS.Signals[] = [];
+      const result = await terminateOwnedReceiverInstance(1234, {
+        platform: "win32",
+        expected: {
+          executable,
+          jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+          jobBirthFileTime: "134116992000000000",
+        },
+        processes: () => {
+          if (scenario === "census failure") throw new Error("census unavailable");
+          return [winProcess(9999, scenario === "unknown image" ? "" : executable)];
+        },
+        jobCtl: () => Promise.resolve(jobOutcome),
+        signal: (_pid, sig) => { signals.push(sig); },
+      });
+      expect(result.outcome).toBe("still-running");
+      expect(signals).toEqual([]);
+    },
+  );
 
   it("reports still-running when the job helper cannot prove reclaim", async () => {
     const signals: NodeJS.Signals[] = [];

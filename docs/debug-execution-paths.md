@@ -157,6 +157,8 @@ run `2f5b1549d347f5066bdc21f2170a9173`、PID 79068、作成 FILETIME
 
 `scripts/windows/jobholder.mjs` は固定 fixture ではなく**製品の owned-instance 経路そのもの**を駆動する検証入口。`launchOwnedReceiverInstance`（job-holder spawn + census 帰属）、`recordOwnedReceiverProcess` + `startOwnedInstanceWatchdog`（detached 独立 watchdog）、`terminateOwnedReceiverInstance` をそのまま使い、payload だけを `scripts/windows/jobtarget.cs` から作る headless winexe（`<fixture>\Support Files\AfterFX.exe` の install 形状）に置き換える。`npm run build` 後に `node scripts/windows/jobholder.mjs`。RouteGate の許可は発行しない。
 
+現行の負例では WMI を使わず、Job 外で同じインストールの合成プロセスを起動する。製品が残存を検出して `still-running` を返し、外部プロセスを停止しないことを確認する。以下は旧版の記録であり、現行候補の全資源回収を証明するものではない。
+
 2026-12-31、uuu-win（Windows 11 Home build 26300、Node 26.15.1）で全 5 scenario が合格。証跡 JSON は `.tmp/jobholder/evidence-*.json`。
 
 - `tree`: Job 内 parent→child→grandchild の 3 process を製品 terminate 経路で回収。main pid kill → holder 終了 → job close で全滅、残存ゼロまで 5,591 ms、outcome `killed`。

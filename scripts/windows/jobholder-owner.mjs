@@ -4,7 +4,7 @@
  * qualification).
  *
  * Plays the role the product's transport plays for an owned instance —
- * launch, record the census-attributed proof, arm the detached watchdog —
+ * arm the detached watchdog, launch, and record the census-attributed proof —
  * then either exits immediately (`arm-exit`, proving owner-death reclaim)
  * or holds until the watchdog writes its result (`arm-hold`, proving the
  * deadline reclaim while the owner stays alive).
@@ -15,8 +15,7 @@
  * through the holder's environment block into the target unchanged.
  */
 
-import { spawn } from "node:child_process";
-import { existsSync, openSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -27,14 +26,20 @@ async function load(relativePath) {
 }
 
 const [mode, channelDir, installDir] = process.argv.slice(2);
+const runDir = process.env.A8N_FIXTURE_DIR;
 if (
   (mode !== "arm-exit" && mode !== "arm-hold") ||
   channelDir === undefined ||
-  installDir === undefined
+  installDir === undefined ||
+  runDir === undefined
 ) {
   console.error("usage: jobholder-owner.mjs arm-exit|arm-hold <channelDir> <installDir>");
   process.exit(2);
 }
+setTimeout(() => {
+  console.error("fixture owner exceeded its deadline");
+  process.exit(3);
+}, 89_000).unref();
 
 const { launchOwnedReceiverInstance } = await load(
   "dist/driver/receiver/instance.js",
@@ -49,39 +54,33 @@ const {
 const watchdog = startOwnedInstanceWatchdog({
   channelDir,
   ownerPid: process.pid,
-  // win32 census is AfterFX-only: the owner pid is never in it, so the
-  // product degrades owner identity to bare liveness (ownerStartedAt=0).
-  ownerStartedAtMs: 0,
   platform: "win32",
-  deadlineMs: mode === "arm-hold" ? 4_000 : 6 * 60 * 60 * 1000,
-  ...(process.env.A8N_WD_DEBUG === "1"
-    ? {
-        // Diagnostic seam: keep the detached helper's stderr for postmortem.
-        spawnWatchdog: (script, args) => {
-          const err = openSync(join(channelDir, "watchdog-stderr.log"), "w");
-          const child = spawn(process.execPath, [script, ...args], {
-            detached: true,
-            stdio: ["ignore", "ignore", err],
-            windowsHide: true,
-          });
-          child.unref();
-          return child;
-        },
-      }
-    : {}),
+  deadlineMs: mode === "arm-hold" ? 15_000 : 60_000,
 });
+if (!watchdog.ready) throw new Error("watchdog readiness unavailable");
+await watchdog.ready;
+if (!watchdog.pid) throw new Error("watchdog did not start");
 const instance = await launchOwnedReceiverInstance({
   channelDir,
   installDir,
   platform: "win32",
+  watchdogPid: watchdog.pid,
 });
-recordOwnedReceiverProcess(channelDir, {
-  pid: instance.pid,
-  startedAt: instance.startedAt,
-  executable: instance.executable,
-  ...(instance.identity === undefined ? {} : { identity: instance.identity }),
-});
-process.stdout.write(`READY ${instance.pid} WD ${watchdog.pid ?? "none"}\n`);
+recordOwnedReceiverProcess(channelDir, instance);
+writeFileSync(join(runDir, `go-${instance.pid}`), "");
+const treeDeadline = Date.now() + 30_000;
+while (Date.now() < treeDeadline) {
+  const names = readdirSync(runDir);
+  if (names.some((name) => name.startsWith("child-")) &&
+      names.some((name) => name.startsWith("grandchild-"))) break;
+  await new Promise((resolve) => setTimeout(resolve, 250));
+}
+const names = readdirSync(runDir);
+if (!names.some((name) => name.startsWith("child-")) ||
+    !names.some((name) => name.startsWith("grandchild-"))) {
+  throw new Error("fixture tree did not start");
+}
+await new Promise((resolve) => process.stdout.write(`READY ${instance.pid} WD ${watchdog.pid}\n`, resolve));
 
 if (mode === "arm-exit") {
   process.exit(0);
@@ -89,7 +88,7 @@ if (mode === "arm-exit") {
 const resultFile = join(channelDir, "watchdog-result.json");
 const deadline = Date.now() + 60_000;
 while (Date.now() < deadline) {
-  if (existsSync(resultFile)) break;
+  if (existsSync(resultFile)) process.exit(0);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
 }
-process.exit(0);
+throw new Error("watchdog result timed out");
