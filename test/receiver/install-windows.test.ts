@@ -1,8 +1,14 @@
 /**
- * Managed install/verify/uninstall of the Windows A8NReceiver.aex
+ * Managed install/verify/uninstall/restore of the Windows A8NReceiver.aex
  * (#729, install-windows.ps1): the script is exercised against temp
  * target dirs with hand-built binary+manifest fixtures — no real AE,
  * no registry discovery, no Program Files.
+ *
+ * Audit coverage (#729 supervision): census failure refuses, the
+ * test stubs are seam-scoped, -TargetDir cannot aim at official
+ * placement, reparse points refuse, the trio is replaced atomically
+ * with rollback, foreign/unknown files are never touched, and
+ * uninstall deletes only name+content-proven artifacts.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -65,13 +71,16 @@ function makeBuild(tag: string): { dir: string; sha: string } {
   return { dir, sha };
 }
 
-function run(args: string[]): { status: number | null; stdout: string; stderr: string } {
+function run(
+  args: string[],
+  envExtra: Record<string, string> = {},
+): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync(
     "powershell.exe",
     ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", SCRIPT, ...args],
     {
       encoding: "utf-8",
-      env: { ...process.env, A8N_INSTALL_SKIP_AE_CHECK: "1" },
+      env: { ...process.env, A8N_INSTALL_SKIP_AE_CHECK: "1", ...envExtra },
       timeout: 60_000,
     },
   );
@@ -83,13 +92,31 @@ function run(args: string[]): { status: number | null; stdout: string; stderr: s
 }
 
 const pluginBin = (root: string) => join(root, "A8NReceiver.aex");
+const manifestName = "A8NReceiver.artifact.json";
+const markerName = "A8NReceiver.ae-a8n.json";
+const retainedBins = (root: string) =>
+  readdirSync(root).filter(
+    (f) => f.startsWith("A8NReceiver.retained-") && !f.endsWith(".json"),
+  );
+
+function trioHashes(root: string) {
+  return {
+    aex: existsSync(pluginBin(root)) ? sha256(readFileSync(pluginBin(root))) : null,
+    manifest: existsSync(join(root, manifestName))
+      ? sha256(readFileSync(join(root, manifestName)))
+      : null,
+    marker: existsSync(join(root, markerName))
+      ? sha256(readFileSync(join(root, markerName)))
+      : null,
+  };
+}
 
 // install-windows.ps1 is the Windows managed installer (#729); it is
 // meaningless off win32.
 const win32Only = describe.skipIf(process.platform !== "win32");
 
 win32Only("receiver install-windows.ps1 (#729)", () => {
-  it("installs, verifies, updates with retention, and uninstalls", () => {
+  it("installs, verifies, updates with retention, restores, and uninstalls", () => {
     const root = tmp();
     const target = join(root, "Plug-ins");
     mkdirSync(target, { recursive: true });
@@ -99,7 +126,7 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     let r = run(["install", b1.dir, "-TargetDir", target]);
     expect(r.status).toBe(0);
     expect(existsSync(pluginBin(target))).toBe(true);
-    expect(existsSync(join(target, "A8NReceiver.ae-a8n.json"))).toBe(true);
+    expect(existsSync(join(target, markerName))).toBe(true);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
 
     r = run(["verify", "-TargetDir", target]);
@@ -109,27 +136,35 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     // reinstall same artifact: no retained copy
     r = run(["install", b1.dir, "-TargetDir", target]);
     expect(r.status).toBe(0);
-    expect(
-      readdirSync(target).filter((f) => f.startsWith("A8NReceiver.retained-")),
-    ).toHaveLength(0);
+    expect(retainedBins(target)).toHaveLength(0);
 
-    // update to a different known build: previous binary retained
+    // update to a different known build: previous trio retained as a unit
     r = run(["install", b2.dir, "-TargetDir", target]);
     expect(r.status).toBe(0);
     expect(sha256(readFileSync(pluginBin(target)))).toBe(b2.sha);
-    const retained = readdirSync(target).filter((f) =>
-      f.startsWith("A8NReceiver.retained-"),
-    );
+    const retained = retainedBins(target);
     expect(retained).toHaveLength(1);
     expect(retained[0]).toContain(b1.sha.slice(0, 12));
+    const base = retained[0];
+    expect(existsSync(join(target, `${base}.artifact.json`))).toBe(true);
+    expect(existsSync(join(target, `${base}.ae-a8n.json`))).toBe(true);
     r = run(["verify", "-TargetDir", target]);
     expect(r.status).toBe(0);
+
+    // restore promotes the retained generation back; the live trio is
+    // itself retained so the operation stays reversible.
+    r = run(["restore", "-TargetDir", target]);
+    expect(r.status).toBe(0);
+    expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
+    r = run(["verify", "-TargetDir", target]);
+    expect(r.status).toBe(0);
+    expect(retainedBins(target).length).toBeGreaterThanOrEqual(2);
 
     r = run(["uninstall", "-TargetDir", target]);
     expect(r.status).toBe(0);
     expect(existsSync(pluginBin(target))).toBe(false);
-    expect(existsSync(join(target, "A8NReceiver.ae-a8n.json"))).toBe(false);
-    expect(existsSync(join(target, "A8NReceiver.artifact.json"))).toBe(false);
+    expect(existsSync(join(target, manifestName))).toBe(false);
+    expect(existsSync(join(target, markerName))).toBe(false);
     expect(
       readdirSync(target).filter((f) => f.includes("A8NReceiver")),
     ).toHaveLength(0);
@@ -185,5 +220,198 @@ win32Only("receiver install-windows.ps1 (#729)", () => {
     );
     expect(run(["install", badHash, "-TargetDir", target]).status).toBe(3);
     expect(existsSync(pluginBin(target))).toBe(false);
+  });
+
+  it("refuses a manifest missing contract fields (arch/version/protocol)", () => {
+    const root = tmp();
+    const target = join(root, "Plug-ins");
+    mkdirSync(target, { recursive: true });
+    // Manifest without the arch field.
+    const dir = tmp();
+    writeFileSync(join(dir, "A8NReceiver.aex"), "fake-aex-binary-noarch");
+    writeFileSync(
+      join(dir, "A8NReceiver.artifact.json"),
+      JSON.stringify({
+        v: 1, name: "A8NReceiver", os: "windows",
+        pluginVersion: "0.8.0", protocol: 1,
+        executableSha256: sha256("fake-aex-binary-noarch"),
+        builtAt: Date.now(),
+      }),
+    );
+    expect(run(["install", dir, "-TargetDir", target]).status).toBe(3);
+    expect(existsSync(pluginBin(target))).toBe(false);
+  });
+
+  it("refuses when the AE census fails and leaves the target untouched", () => {
+    const root = tmp();
+    const target = join(root, "Plug-ins");
+    mkdirSync(target, { recursive: true });
+    const b1 = makeBuild("one");
+
+    const r = run(["install", b1.dir, "-TargetDir", target], {
+      A8N_INSTALL_CENSUS_FAIL: "1",
+    });
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain("census");
+    expect(existsSync(pluginBin(target))).toBe(false);
+    expect(readdirSync(target).filter((f) => f.includes("A8N"))).toHaveLength(0);
+  });
+
+  it("requires -AeVersion for mutating commands on official placement", () => {
+    const b1 = makeBuild("one");
+    // No -TargetDir: the official branch refuses before any registry or
+    // filesystem mutation because the target set must be explicit.
+    const r = run(["install", b1.dir]);
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain("-AeVersion");
+    const u = run(["uninstall"]);
+    expect(u.status).toBe(3);
+  });
+
+  it("refuses -TargetDir inside an official PluginInstallPath", () => {
+    const root = tmp();
+    const official = join(root, "official-plug-ins");
+    const nested = join(official, "nested");
+    mkdirSync(nested, { recursive: true });
+    // Fake registry root (HKCU, writable without elevation) declares
+    // $official as the PluginInstallPath for a fake AE version. reg.exe
+    // wants the ROOTDKEY form; PowerShell wants the HKCU: drive form.
+    const regKey = "HKCU\\Software\\A8NInstallTest";
+    const psRoot = "HKCU:\\Software\\A8NInstallTest";
+    spawnSync("reg.exe", [
+      "add", `${regKey}\\26.5`, "/v", "PluginInstallPath",
+      "/t", "REG_SZ", "/d", official, "/f",
+    ]);
+    try {
+      const b1 = makeBuild("one");
+      const r = run(["install", b1.dir, "-TargetDir", nested], {
+        A8N_INSTALL_REG_ROOT: psRoot,
+      });
+      expect(r.status).toBe(3);
+      expect(r.stderr).toContain("official PluginInstallPath");
+      expect(readdirSync(nested)).toHaveLength(0);
+      // The seam itself still works outside official placement.
+      const elsewhere = join(root, "elsewhere");
+      mkdirSync(elsewhere, { recursive: true });
+      const ok = run(["install", b1.dir, "-TargetDir", elsewhere], {
+        A8N_INSTALL_REG_ROOT: psRoot,
+      });
+      expect(ok.status).toBe(0);
+    } finally {
+      spawnSync("reg.exe", ["delete", regKey, "/f"]);
+    }
+  });
+
+  it("refuses a target dir reachable through a junction", () => {
+    const root = tmp();
+    const real = join(root, "real-plug-ins");
+    mkdirSync(real, { recursive: true });
+    const link = join(root, "plug-ins-link");
+    const mk = spawnSync("cmd.exe", ["/c", "mklink", "/J", link, real], {
+      encoding: "utf-8",
+    });
+    if (mk.status !== 0) return; // junction creation unavailable
+    const b1 = makeBuild("one");
+    const r = run(["install", b1.dir, "-TargetDir", link]);
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain("reparse");
+    expect(readdirSync(real)).toHaveLength(0);
+  });
+
+  it("rolls back to the exact prior trio on mid-install failure", () => {
+    const root = tmp();
+    const target = join(root, "Plug-ins");
+    mkdirSync(target, { recursive: true });
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+
+    expect(run(["install", b1.dir, "-TargetDir", target]).status).toBe(0);
+    const before = trioHashes(target);
+
+    for (const point of ["after-manifest", "after-marker", "post-aex"]) {
+      const r = run(["install", b2.dir, "-TargetDir", target], {
+        A8N_INSTALL_FAIL_AFTER: point,
+      });
+      expect(r.status).toBe(3);
+      expect(r.stderr).toContain("rolled back");
+      // Every pre-existing byte is back: binary, manifest, marker.
+      const after = trioHashes(target);
+      expect(after.aex).toBe(before.aex);
+      expect(after.manifest).toBe(before.manifest);
+      expect(after.marker).toBe(before.marker);
+      // No staged or rollback residue may remain.
+      expect(
+        readdirSync(target).filter(
+          (f) => f.includes(".stage-") || f.includes(".a8n-rollback-"),
+        ),
+      ).toHaveLength(0);
+      // verify still passes on the restored trio.
+      expect(run(["verify", "-TargetDir", target]).status).toBe(0);
+    }
+  });
+
+  it("refuses on foreign or inconsistent sidecars and preserves them", () => {
+    const root = tmp();
+    const target = join(root, "Plug-ins");
+    mkdirSync(target, { recursive: true });
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+    expect(run(["install", b1.dir, "-TargetDir", target]).status).toBe(0);
+
+    // Unparseable marker: refused, every byte preserved.
+    writeFileSync(join(target, markerName), "not-json-at-all");
+    const markerBytes = readFileSync(join(target, markerName));
+    let r = run(["install", b2.dir, "-TargetDir", target]);
+    expect(r.status).toBe(3);
+    expect(readFileSync(join(target, markerName))).toEqual(markerBytes);
+    expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
+
+    // Marker attesting a different sha than the deployed trio: refused.
+    const forged = JSON.parse(
+      readFileSync(join(target, manifestName), "utf-8"),
+    ) as { executableSha256: string };
+    forged.executableSha256 = b2.sha;
+    writeFileSync(join(target, markerName), JSON.stringify(forged));
+    r = run(["install", b2.dir, "-TargetDir", target]);
+    expect(r.status).toBe(3);
+    expect(sha256(readFileSync(pluginBin(target)))).toBe(b1.sha);
+  });
+
+  it("verify reports an incomplete trio as failed", () => {
+    const root = tmp();
+    const target = join(root, "Plug-ins");
+    mkdirSync(target, { recursive: true });
+    const b1 = makeBuild("one");
+    expect(run(["install", b1.dir, "-TargetDir", target]).status).toBe(0);
+    rmSync(join(target, markerName));
+    const r = run(["verify", "-TargetDir", target]);
+    expect(r.status).toBe(4);
+    expect(r.stdout).toContain("INCOMPLETE");
+  });
+
+  it("uninstall never deletes unproven sidecar or retained files", () => {
+    const root = tmp();
+    const target = join(root, "Plug-ins");
+    mkdirSync(target, { recursive: true });
+    const b1 = makeBuild("one");
+    const b2 = makeBuild("two");
+    expect(run(["install", b1.dir, "-TargetDir", target]).status).toBe(0);
+    expect(run(["install", b2.dir, "-TargetDir", target]).status).toBe(0);
+
+    // A foreign retained-named file whose name does not prove its
+    // content must survive uninstall.
+    const foreignName = "A8NReceiver.retained-20200101T000000Z-deadbeef1234-abcdef";
+    const foreign = join(target, foreignName);
+    writeFileSync(foreign, "foreign-bytes");
+    const u = run(["uninstall", "-TargetDir", target]);
+    expect(u.status).toBe(0);
+    expect(existsSync(foreign)).toBe(true);
+    expect(readFileSync(foreign, "utf-8")).toBe("foreign-bytes");
+    // Ours-by-name retained trios are removed with the install; only
+    // the unproven foreign file remains.
+    expect(retainedBins(target)).toEqual([foreignName]);
+    expect(
+      readdirSync(target).filter((f) => f.startsWith("A8NReceiver.retained-")),
+    ).toEqual([foreignName]);
   });
 });
