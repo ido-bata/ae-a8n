@@ -540,6 +540,9 @@ export class InAeReceiverTransport implements HostTransport {
           "there is no fallback transport",
       );
     }
+    if (this.#platform === "win32" && this.#ownedInstance && this.#ownedWatchdog === false) {
+      throw new HostUnavailableError("Windows owned receiver instances require the watchdog");
+    }
     let channelDir = this.#channelDir;
     if (this.#ownedInstance) {
       if (channelDir !== undefined && resolvePath(channelDir) === resolvePath(defaultReceiverChannelDir())) {
@@ -593,6 +596,7 @@ export class InAeReceiverTransport implements HostTransport {
                 ? { deadlineMs: this.#ownedWatchdog.deadlineMs }
                 : {}),
             });
+            if (armed.ready !== undefined) await armed.ready;
           } catch {
             throw new HostUnavailableError(
               "the owned-instance watchdog failed to arm — refusing to " +
@@ -618,12 +622,15 @@ export class InAeReceiverTransport implements HostTransport {
             ? {}
             : { session: this.#guiSession() }),
           ...(this.#processes === undefined ? {} : { processes: this.#processes }),
+          ...(this.#platform === "win32" && this.#watchdog?.pid !== undefined
+            ? { watchdogPid: this.#watchdog.pid }
+            : {}),
         };
         this.#ownedProcess = await this.#spawnInstance(spawnOptions);
         // #748: publish the attributed identity into the private
         // channel root so the watchdog can prove — and only prove —
-        // this pid. Best-effort: the heartbeat pid is the fallback
-        // proof once the plug-in loads.
+        // this pid. Windows requires job proof; macOS can fall back to
+        // the heartbeat pid once the plug-in loads.
         try {
           recordOwnedReceiverProcess(this.#prepared.root, {
             pid: this.#ownedProcess.pid,
@@ -640,7 +647,10 @@ export class InAeReceiverTransport implements HostTransport {
               : { jobBirthFileTime: this.#ownedProcess.jobBirthFileTime }),
           });
         } catch {
-          /* proof is best-effort; heartbeat pid remains */
+          if (this.#platform === "win32") {
+            throw new HostUnavailableError("failed to record the Windows owned-instance job proof");
+          }
+          /* heartbeat pid remains the macOS fallback */
         }
         // #746: bind the channel to the spawned process BEFORE the
         // heartbeat wait — until this write lands, channel.json names
@@ -1860,7 +1870,6 @@ export class InAeReceiverTransport implements HostTransport {
     // exactly the case where the channel was torn down but the owned
     // process may still be alive.
     const owned = this.#ownedProcess;
-    this.#watchdog = null;
     if (owned !== null) {
       // Reclaim the dedicated instance (#742): SIGTERM, bounded grace,
       // SIGKILL — or, with job evidence, an atomic TerminateJobObject.
@@ -1898,5 +1907,6 @@ export class InAeReceiverTransport implements HostTransport {
         );
       }
     }
+    this.#watchdog = null;
   }
 }

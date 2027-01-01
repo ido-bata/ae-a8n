@@ -11,10 +11,8 @@
  * pointed at a private channel root (`AE_A8N_RECEIVER_CHANNEL`) and never
  * contend with the plug-in inside the user's own After Effects.
  *
- * Ownership proof is the same census-diff rule the script-invocation
- * transport uses: the process list is sampled before `open` and again
- * until exactly one new After Effects process — same executable, same
- * user — appears. That pid, not the `open` child, is the owned host.
+ * macOS uses a census diff after `open`; Windows binds a job holder's
+ * birth report to the same process and install in the census.
  */
 
 import { randomBytes } from "node:crypto";
@@ -44,6 +42,8 @@ import {
   JOB_HOLDER_BIRTH_PREFIX,
   JOB_HOLDER_ENV_CHANNEL_DIR,
   JOB_HOLDER_ENV_EXE,
+  JOB_HOLDER_ENV_OWNER_PID,
+  JOB_HOLDER_ENV_WATCHDOG_PID,
   JOB_HOLDER_ERROR_PREFIX,
   JOB_HOLDER_JOB_PREFIX,
   JOB_HOLDER_PID_PREFIX,
@@ -111,6 +111,7 @@ export type LaunchOwnedReceiverInstanceOptions = {
     executable: string,
     channelDir: string,
   ) => OwnedJobHolder;
+  readonly watchdogPid?: number;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
   /** How long to wait for the new process to appear in the census. */
@@ -245,7 +246,7 @@ export async function launchOwnedReceiverInstance(
  * only handle until AE exits — job close, never a bare pid kill, is
  * what reaps the whole tree.
  */
-function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJobHolder {
+function spawnWindowsJobHolder(executable: string, channelDir: string, watchdogPid: number): OwnedJobHolder {
   const child = spawn(
     "powershell.exe",
     [
@@ -259,6 +260,8 @@ function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJob
         ...process.env,
         [JOB_HOLDER_ENV_EXE]: executable,
         [JOB_HOLDER_ENV_CHANNEL_DIR]: channelDir,
+        [JOB_HOLDER_ENV_WATCHDOG_PID]: String(watchdogPid),
+        [JOB_HOLDER_ENV_OWNER_PID]: String(process.pid),
       },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -286,13 +289,13 @@ function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJob
   let seenJob: string | undefined;
   let seenBirth: string | undefined;
   const maybeResolve = () => {
-    if (report === null || seenPid <= 0 || seenJob === undefined) return;
+    if (report === null || seenPid <= 0 || seenJob === undefined || seenBirth === undefined) return;
     const r = report;
     report = null;
     fail = null;
     r({
       pid: seenPid,
-      ...(seenBirth === undefined ? {} : { birthFileTime: seenBirth }),
+      birthFileTime: seenBirth,
       jobName: seenJob,
     });
   };
@@ -343,17 +346,17 @@ function spawnWindowsJobHolder(executable: string, channelDir: string): OwnedJob
 /**
  * Windows owned instance (#730): AfterFX.exe started suspended inside
  * a kill-on-close Job Object by the PowerShell holder. The holder's
- * `A8N_PID` report is the spawn proof — unlike the macOS census diff
- * there is no ambiguity about WHICH new process is ours, because the
- * pid came from `CreateProcessW` itself. The census pass that follows
- * only enriches the attribution (start time, kernel identity) and
- * confirms the process is visible to this user before we bind.
+ * birth report is bound to a proven same-install census entry and an
+ * exact kernel creation identity before the process is attributed.
  */
 async function launchWindowsOwnedReceiverInstance(
   options: LaunchOwnedReceiverInstanceOptions,
   install: AfterEffectsInstall,
 ): Promise<OwnedReceiverInstance> {
-  const spawnJobHolder = options.spawnJobHolder ?? spawnWindowsJobHolder;
+  if (options.spawnJobHolder === undefined &&
+      (options.watchdogPid === undefined || !Number.isInteger(options.watchdogPid) || options.watchdogPid <= 0)) {
+    throw new HostUnavailableError("the Windows job holder requires a watchdog pid");
+  }
   const sleep = options.sleep ?? defaultSleep;
   const now = options.now ?? Date.now;
   const spawnTimeoutMs = options.spawnTimeoutMs ?? 60_000;
@@ -381,7 +384,9 @@ async function launchWindowsOwnedReceiverInstance(
     );
   }
 
-  const holder = spawnJobHolder(install.executable, options.channelDir);
+  const holder = options.spawnJobHolder !== undefined
+    ? options.spawnJobHolder(install.executable, options.channelDir)
+    : spawnWindowsJobHolder(install.executable, options.channelDir, options.watchdogPid!);
   let report: OwnedJobReport;
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -407,61 +412,58 @@ async function launchWindowsOwnedReceiverInstance(
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
-  const reportedPid = report.pid;
-
-  const confirmDeadline = now() + Math.min(spawnTimeoutMs, 15_000);
-  for (;;) {
-    const found = (await census()).find((p) => p.pid === reportedPid);
-    if (found !== undefined) {
-      if (windowsSameInstall(found.executable, install.executable) === false) {
-        holder.kill();
-        throw new Error(
-          `the job holder reported pid ${reportedPid} but the census shows ` +
-            `a different install's image (${found.executable})`,
-        );
+  try {
+    if (!report.jobName || !/^A8NJob-[0-9a-f]{32}$/.test(report.jobName) ||
+        !report.birthFileTime || !/^[1-9][0-9]{9,19}$/.test(report.birthFileTime)) {
+      throw new Error("incomplete Windows job birth report");
+    }
+    const reportedPid = report.pid;
+    const confirmDeadline = now() + Math.min(spawnTimeoutMs, 15_000);
+    for (;;) {
+      const rows = await census();
+      const conflict = rows.find((p) => p.pid !== reportedPid &&
+        windowsSameInstall(p.executable, install.executable) !== false);
+      if (conflict !== undefined) {
+        throw new Error(`another After Effects process from this install is already running (pid ${conflict.pid})`);
       }
-      // Birth-identity binding: when the holder printed the kernel
-      // creation FILETIME and the census carries the same clock's unix
-      // µs identity, they must agree exactly — a recycled pid can never
-      // satisfy both. A census row without identity degrades to the
-      // pid+install evidence (same as before); identity mismatch is a
-      // hard refusal, never a fallback.
-      if (
-        report.birthFileTime !== undefined &&
-        found.identity !== undefined
-      ) {
+      const found = rows.find((p) => p.pid === reportedPid);
+      if (found !== undefined) {
+        if (windowsSameInstall(found.executable, install.executable) !== true) {
+          throw new Error(
+            `the job holder reported pid ${reportedPid} but the census shows ` +
+              `a different install's image or an unknown image (${found.executable})`,
+          );
+        }
         const expectedIdentity = windowsFileTimeToUnixUs(report.birthFileTime);
         if (expectedIdentity === null || found.identity !== expectedIdentity) {
-          holder.kill();
           throw new Error(
             `the job holder's birth identity does not match the census ` +
               `identity for pid ${reportedPid} — the pid was recycled ` +
               `between birth and census; refusing to attribute`,
           );
         }
+        return {
+          pid: found.pid,
+          startedAt: found.startedAt,
+          identity: found.identity,
+          executable: found.executable,
+          bundle: install.executable,
+          jobName: report.jobName,
+          jobBirthFileTime: report.birthFileTime,
+        };
       }
-      return {
-        pid: found.pid,
-        startedAt: found.startedAt,
-        ...(found.identity === undefined ? {} : { identity: found.identity }),
-        executable:
-          found.executable === "" ? install.executable : found.executable,
-        bundle: install.executable,
-        ...(report.jobName === undefined ? {} : { jobName: report.jobName }),
-        ...(report.birthFileTime === undefined
-          ? {}
-          : { jobBirthFileTime: report.birthFileTime }),
-      };
+      if (now() >= confirmDeadline) {
+        throw new Error(
+          `the job holder reported AfterFX.exe pid ${reportedPid} but it ` +
+            `never appeared in the process census — refusing to attribute ` +
+            `an invisible process`,
+        );
+      }
+      await sleep(250);
     }
-    if (now() >= confirmDeadline) {
-      holder.kill();
-      throw new Error(
-        `the job holder reported AfterFX.exe pid ${reportedPid} but it ` +
-          `never appeared in the process census — refusing to attribute ` +
-          `an invisible process`,
-      );
-    }
-    await sleep(250);
+  } catch (error) {
+    holder.kill();
+    throw error;
   }
 }
 
@@ -644,151 +646,44 @@ async function defaultWindowsJobCtl(request: {
       },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
+      timeout: 20_000,
     },
   );
-  let buffered = "";
-  const outcome = await new Promise<JobControlOutcome>((resolve) => {
-    const finish = (value: JobControlOutcome) => resolve(value);
+  return await new Promise<JobControlOutcome>((resolve) => {
+    let buffered = "";
+    let errorMessage: string | undefined;
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => {
       buffered += chunk;
-      for (;;) {
-        const nl = buffered.indexOf("\n");
-        if (nl < 0) return;
-        const line = buffered.slice(0, nl).trim();
-        buffered = buffered.slice(nl + 1);
-        if (line.startsWith(JOB_CONTROL_OUTCOME_PREFIX)) {
-          const value = line.slice(JOB_CONTROL_OUTCOME_PREFIX.length);
-          if (
-            value === "already-gone" ||
-            value === "terminated" ||
-            value === "still-running" ||
-            value === "identity-lost" ||
-            value.startsWith("error:")
-          ) {
-            finish(value as JobControlOutcome);
-          } else {
-            finish(`error:unrecognized job-control outcome ${JSON.stringify(value)}`);
-          }
-        }
-      }
     });
-    child.on("error", (error) => finish(`error:${error.message}`));
-    child.on("exit", () => {
-      // No outcome line means the helper never answered — refuse to
-      // guess; the caller treats this as an unproven reclaim.
-      finish(`error:job-control helper exited without an outcome`);
+    child.on("error", (error) => { errorMessage = error.message; });
+    child.on("close", (code) => {
+      const lines = buffered.split(/\r?\n/).map((line) => line.trim())
+        .filter((line) => line.startsWith(JOB_CONTROL_OUTCOME_PREFIX));
+      const value = lines[0]?.slice(JOB_CONTROL_OUTCOME_PREFIX.length);
+      if (errorMessage !== undefined || code !== 0 || lines.length !== 1 ||
+          !(value === "already-gone" || value === "terminated" ||
+            value === "still-running" || value === "identity-lost" || value?.startsWith("error:"))) {
+        resolve(`error:${errorMessage ?? "invalid job-control result"}`);
+        return;
+      }
+      resolve(value as JobControlOutcome);
     });
   });
-  return outcome;
 }
 
-/**
- * Windows owned-instance termination (#730). When the birth report
- * named a Job Object, reclaim binds that kernel object — see the
- * job-object branch inside. Otherwise (proofs that predate job
- * evidence) there is no graceful signal equivalent to SIGTERM —
- * `process.kill` on win32 is TerminateProcess — so the contract is a
- * single hard kill of the MAIN pid, then the Job Object does the rest:
- * the holder's wait on that process returns, the holder exits, its job
- * handle — the last one — closes, and `KILL_ON_JOB_CLOSE` terminates
- * every child the owned instance spawned. Terminating the holder
- * instead would skip the census identity proof entirely, so the main
- * pid stays the signal target and the job stays the tree guarantee.
- *
- * Identity is stricter than the macOS path: when `expected.identity`
- * (kernel creation time, unix epoch µs) is known, a census entry must
- * match it exactly — pid reuse can never satisfy that. Without it the
- * check degrades to the startedAt/executable evidence the macOS route
- * uses.
- */
+/** Reclaim only through a named job and its member's birth proof. */
 async function terminateWindowsOwnedReceiverInstance(
   pid: number,
   options: TerminateOwnedReceiverInstanceOptions,
 ): Promise<TerminateOwnedReceiverInstanceResult> {
-  const signal =
-    options.signal ?? ((p: number, s: NodeJS.Signals) => process.kill(p, s));
-  const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? defaultSleep;
-  const killTimeoutMs = options.killTimeoutMs ?? 8_000;
-  const expected = options.expected;
-
-  // Job-object reclaim (#730): when the birth report named the job the
-  // owned process was born into, termination binds THAT kernel object —
-  // `TerminateJobObject` is atomic across the whole tree and the member
-  // identity check inside the helper refuses a recycled pid. The bare
-  // `signal(pid)` path below remains only for proofs that predate job
-  // evidence.
-  if (expected?.jobName !== undefined) {
-    const jobCtl = options.jobCtl ?? defaultWindowsJobCtl;
-    const outcome = await jobCtl({
-      jobName: expected.jobName,
-      pid,
-      ...(expected.jobBirthFileTime === undefined
-        ? {}
-        : { birthFileTime: expected.jobBirthFileTime }),
-    });
-    if (outcome === "already-gone") return { pid, outcome: "already-gone" };
-    if (outcome === "terminated") return { pid, outcome: "terminated" };
-    // identity-lost / still-running / helper errors all mean the owned
-    // tree was NOT provably reclaimed — report still-running so the
-    // caller retains the ownership evidence and refuses success.
+  const { jobName, jobBirthFileTime } = options.expected ?? {};
+  if (!jobName || !/^A8NJob-[0-9a-f]{32}$/.test(jobName) ||
+      !jobBirthFileTime || !/^[1-9][0-9]{9,19}$/.test(jobBirthFileTime)) {
     return { pid, outcome: "still-running" };
   }
-
-
-  // The transport's `processes` seam may be its stale-cache census
-  // reader (#761), which throws on win32 without a fresh observation.
-  // A throwing census falls back to a fresh async observation —
-  // termination must judge the real process table, never a cache.
-  const census = async (): Promise<readonly HostProcess[]> => {
-    if (options.processes !== undefined) {
-      try {
-        return options.processes();
-      } catch {
-        /* stale win32 cache — take a fresh observation below */
-      }
-    }
-    return windowsProcessesAsync();
-  };
-
-  const alive = async (): Promise<boolean> => {
-    const found = (await census()).find((p) => p.pid === pid);
-    if (found === undefined) return false;
-    if (expected === undefined) return true;
-    if (expected.identity !== undefined) {
-      return (
-        found.identity !== undefined && found.identity === expected.identity
-      );
-    }
-    if (
-      expected.startedAt !== undefined &&
-      Math.abs(found.startedAt - expected.startedAt) > 1_000
-    ) {
-      return false;
-    }
-    if (expected.executable !== undefined && expected.executable !== "") {
-      return windowsSameInstall(found.executable, expected.executable) !== false;
-    }
-    return true;
-  };
-
-  if (!(await alive())) {
-    return { pid, outcome: "already-gone" };
-  }
-  try {
-    signal(pid, "SIGKILL");
-  } catch {
-    return (await alive())
-      ? { pid, outcome: "still-running" }
-      : { pid, outcome: "terminated" };
-  }
-  const killDeadline = now() + killTimeoutMs;
-  while (now() < killDeadline) {
-    if (!(await alive())) return { pid, outcome: "killed" };
-    await sleep(200);
-  }
-  return (await alive())
-    ? { pid, outcome: "still-running" }
-    : { pid, outcome: "killed" };
+  const outcome = await (options.jobCtl ?? defaultWindowsJobCtl)({
+    jobName, pid, birthFileTime: jobBirthFileTime,
+  });
+  return { pid, outcome: outcome === "terminated" || outcome === "already-gone" ? outcome : "still-running" };
 }

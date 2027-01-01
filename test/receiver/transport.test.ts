@@ -1594,6 +1594,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
     // the ownership evidence stays visible for the caller/watchdog.
     await expect(transport.close()).rejects.toThrow(/not provably reclaimed/);
     expect(transport.ownedProcess()?.pid).toBe(424242);
+    expect(transport.ownedWatchdog()?.pid).toBe(1);
   });
 
   it("carries job-object evidence into owned.json and the terminate proof (#730)", { timeout: 30_000 }, async () => {
@@ -1614,13 +1615,18 @@ describe("InAeReceiverTransport ownedInstance", () => {
       jobBirthFileTime: "134116992000000000",
     };
     const termExpected: Record<string, unknown>[] = [];
+    let ready = false;
     const transport = new InAeReceiverTransport({
       ownedInstance: true,
       channelDir: dir,
       platform: "win32",
       arch: "x64",
       processes: () => [],
-      spawnInstance: () => Promise.resolve(jobOwned),
+      spawnInstance: (options) => {
+        expect(ready).toBe(true);
+        expect(options.watchdogPid).toBe(1);
+        return Promise.resolve(jobOwned);
+      },
       terminateInstance: (_pid, options) => {
         termExpected.push({ ...(options?.expected ?? {}) });
         return Promise.resolve({
@@ -1628,7 +1634,7 @@ describe("InAeReceiverTransport ownedInstance", () => {
           outcome: "terminated" as const,
         });
       },
-      startWatchdog: () => ({ pid: 1 }),
+      startWatchdog: () => ({ pid: 1, ready: Promise.resolve().then(() => { ready = true; }) }),
       pluginArtifact: manifestPath,
     });
     await transport.launch();
@@ -1645,6 +1651,62 @@ describe("InAeReceiverTransport ownedInstance", () => {
       jobName: "A8NJob-0123456789abcdef0123456789abcdef",
       jobBirthFileTime: "134116992000000000",
     });
+  });
+
+  it("refuses Windows owned launch when the watchdog is disabled", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    let spawns = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true, channelDir: dir, platform: "win32", arch: "x64",
+      ownedWatchdog: false, pluginArtifact: manifestPath,
+      spawnInstance: () => { spawns++; return Promise.resolve(ownedProcess); },
+    });
+    await expect(transport.launch()).rejects.toThrow(/require the watchdog/);
+    expect(spawns).toBe(0);
+  });
+
+  it("refuses Windows owned launch and reclaims if job proof cannot be recorded", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    const terminated: number[] = [];
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true, channelDir: dir, platform: "win32", arch: "x64",
+      pluginArtifact: manifestPath, processes: () => [],
+      spawnInstance: () => {
+        mkdirSync(join(dir, "owned.json"));
+        return Promise.resolve({
+          ...ownedProcess,
+          jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+          jobBirthFileTime: "134116992000000000",
+        });
+      },
+      startWatchdog: () => ({ pid: 1 }),
+      terminateInstance: (pid) => {
+        terminated.push(pid);
+        return Promise.resolve({ pid, outcome: "terminated" as const });
+      },
+    });
+    await expect(transport.launch()).rejects.toThrow(/failed to record.*job proof/);
+    expect(terminated).toEqual([ownedProcess.pid]);
+    expect(transport.ownedProcess()).toBeNull();
+  });
+
+  it("refuses Windows owned launch when watchdog readiness fails", { timeout: 30_000 }, async () => {
+    const dir = channelDir();
+    const manifestPath = join(dir, "A8NReceiver.artifact.json");
+    writeJson(manifestPath, testArtifactManifest({ os: "windows", arch: "x86_64" }));
+    let spawns = 0;
+    const transport = new InAeReceiverTransport({
+      ownedInstance: true, channelDir: dir, platform: "win32", arch: "x64",
+      pluginArtifact: manifestPath, processes: () => [],
+      startWatchdog: () => ({ pid: 123, ready: Promise.reject(new Error("boot failed")) }),
+      spawnInstance: () => { spawns++; return Promise.resolve(ownedProcess); },
+    });
+    await expect(transport.launch()).rejects.toThrow(/watchdog failed to arm/);
+    expect(spawns).toBe(0);
   });
 
   it("arms the orphan watchdog on the real spawn path contract (#744)", { timeout: 30_000 }, async () => {

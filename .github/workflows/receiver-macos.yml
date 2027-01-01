@@ -1,0 +1,25 @@
+name: Receiver macOS
+on:
+  pull_request:
+    paths:
+      - 'receiver/**'
+      - 'src/driver/receiver/**'
+      - 'test/receiver/**'
+      - '.github/workflows/receiver-macos.yml'
+concurrency:
+  group: receiver-macos-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  receiver-macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run test/receiver/

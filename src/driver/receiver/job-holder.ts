@@ -47,6 +47,8 @@
 /** Environment variables the holder script reads (set on the spawn). */
 export const JOB_HOLDER_ENV_EXE = "A8N_JOB_AE_EXE";
 export const JOB_HOLDER_ENV_CHANNEL_DIR = "A8N_JOB_CHANNEL_DIR";
+export const JOB_HOLDER_ENV_OWNER_PID = "A8N_JOB_OWNER_PID";
+export const JOB_HOLDER_ENV_WATCHDOG_PID = "A8N_JOB_WATCHDOG_PID";
 
 /** Lines the holder prints once the suspended process is born+resumed. */
 export const JOB_HOLDER_PID_PREFIX = "A8N_PID=";
@@ -62,6 +64,11 @@ export const JOB_CONTROL_ENV_NAME = "A8N_JOBCTL_NAME";
 export const JOB_CONTROL_ENV_PID = "A8N_JOBCTL_PID";
 export const JOB_CONTROL_ENV_BIRTH = "A8N_JOBCTL_BIRTH";
 
+export function validJobProof(name: string | undefined, birth: string | undefined): boolean {
+  return name !== undefined && /^A8NJob-[0-9a-f]{32}$/.test(name) &&
+    birth !== undefined && /^[1-9][0-9]{9,19}$/.test(birth);
+}
+
 const JOB_HOLDER_PS1 = String.raw`$ErrorActionPreference = 'Stop'
 $code = @'
 using System;
@@ -75,7 +82,6 @@ public static class A8NJobHolder {
   const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
   const int JobObjectExtendedLimitInformation = 9;
   const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000;
-  const uint INFINITE = 0xFFFFFFFF;
   static readonly IntPtr JobListAttribute = new IntPtr(0x0002000d); // PROC_THREAD_ATTRIBUTE_JOB_LIST
 
   [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -159,6 +165,26 @@ public static class A8NJobHolder {
     return new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message;
   }
 
+  public static System.Threading.Mutex AcquireInstallLock(string exe) {
+    string path = System.IO.Path.GetFullPath(exe).ToUpperInvariant();
+    string hash;
+    using (var sha = System.Security.Cryptography.SHA256.Create())
+      hash = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(path))).Replace("-", "");
+    bool created;
+    var mutex = new System.Threading.Mutex(true, @"Local\A8NInstall-" + hash, out created);
+    if (!created) { mutex.Dispose(); throw new Exception("After Effects install is already owned"); }
+    return mutex;
+  }
+
+  static void CheckInstall(string exe, int ownPid) {
+    foreach (var p in System.Diagnostics.Process.GetProcessesByName("AfterFX")) using (p) {
+      if (p.Id == ownPid) continue;
+      string image = p.MainModule.FileName;
+      if (String.IsNullOrEmpty(image) || String.Equals(System.IO.Path.GetFullPath(image), exe, StringComparison.OrdinalIgnoreCase))
+        throw new Exception("conflicting After Effects install");
+    }
+  }
+
   public static int Run(string exe, string channelDir) {
     if (IntPtr.Size != 8) {
       Console.Out.WriteLine("A8N_ERROR=the owned-instance job holder requires 64-bit Windows");
@@ -168,9 +194,17 @@ public static class A8NJobHolder {
     IntPtr job = IntPtr.Zero, envPtr = IntPtr.Zero, infoPtr = IntPtr.Zero;
     IntPtr attrList = IntPtr.Zero, attrValue = IntPtr.Zero;
     bool attrInit = false;
+    System.Threading.Mutex installLock = null;
+    System.Diagnostics.Process owner = null, watchdog = null;
     PROCESS_INFORMATION pi = new PROCESS_INFORMATION();
     string jobName = "A8NJob-" + Guid.NewGuid().ToString("N");
     try {
+      owner = System.Diagnostics.Process.GetProcessById(int.Parse(Environment.GetEnvironmentVariable("A8N_JOB_OWNER_PID")));
+      watchdog = System.Diagnostics.Process.GetProcessById(int.Parse(Environment.GetEnvironmentVariable("A8N_JOB_WATCHDOG_PID")));
+      if (owner.Handle == IntPtr.Zero || watchdog.Handle == IntPtr.Zero) throw new Exception("supervisor handle unavailable");
+      exe = System.IO.Path.GetFullPath(exe);
+      installLock = AcquireInstallLock(exe);
+      CheckInstall(exe, 0);
       job = CreateJobObjectW(IntPtr.Zero, jobName);
       if (job == IntPtr.Zero) throw new Exception("CreateJobObjectW: " + LastError());
 
@@ -237,7 +271,9 @@ public static class A8NJobHolder {
       if (!GetProcessTimes(pi.hProcess, out created, out exited, out kernel, out user))
         throw new Exception("GetProcessTimes: " + LastError());
 
-      ResumeThread(pi.hThread);
+      CheckInstall(exe, (int)pi.dwProcessId);
+      if (owner.HasExited || watchdog.HasExited) throw new Exception("supervisor exited");
+      if (ResumeThread(pi.hThread) != 1) throw new Exception("ResumeThread: " + LastError());
       CloseHandle(pi.hThread);
       pi.hThread = IntPtr.Zero;
 
@@ -246,7 +282,11 @@ public static class A8NJobHolder {
       Console.Out.WriteLine("A8N_BIRTH=" + created);
       Console.Out.Flush();
 
-      WaitForSingleObject(pi.hProcess, INFINITE);
+      uint wait;
+      while ((wait = WaitForSingleObject(pi.hProcess, 250)) == 258) {
+        if (owner.HasExited || watchdog.HasExited) throw new Exception("supervisor exited");
+      }
+      if (wait != 0) throw new Exception("WaitForSingleObject: " + LastError());
       return 0;
     } catch (Exception ex) {
       Console.Out.WriteLine("A8N_ERROR=" + ex.Message);
@@ -261,6 +301,9 @@ public static class A8NJobHolder {
       if (envPtr != IntPtr.Zero) Marshal.FreeHGlobal(envPtr);
       if (infoPtr != IntPtr.Zero) Marshal.FreeHGlobal(infoPtr);
       if (job != IntPtr.Zero) CloseHandle(job);
+      if (installLock != null) { installLock.ReleaseMutex(); installLock.Dispose(); }
+      if (owner != null) owner.Dispose();
+      if (watchdog != null) watchdog.Dispose();
     }
   }
 }
@@ -292,7 +335,6 @@ public static class A8NJobControl {
   const uint JOB_OBJECT_TERMINATE = 0x0008;
   const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
   const int JobObjectBasicAccountingInformation = 1;
-  const int JobObjectBasicProcessIdListInformation = 3;
   const uint TERMINATE_CODE = 0x636;
 
   [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -306,6 +348,9 @@ public static class A8NJobControl {
 
   [DllImport("kernel32.dll", SetLastError = true)]
   static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool IsProcessInJob(IntPtr hProcess, IntPtr hJob, out bool result);
 
   [DllImport("kernel32.dll", SetLastError = true)]
   static extern bool GetProcessTimes(IntPtr hProcess, out long created, out long exited,
@@ -335,36 +380,15 @@ public static class A8NJobControl {
     } finally { Marshal.FreeHGlobal(buf); }
   }
 
-  static uint[] MemberPids(IntPtr job) {
-    IntPtr buf = Marshal.AllocHGlobal(4100);
-    try {
-      int returned;
-      if (!QueryInformationJobObject(job, JobObjectBasicProcessIdListInformation, buf, 4100, out returned))
-        throw new Exception("QueryInformationJobObject(pids): " + LastError());
-      int assigned = Marshal.ReadInt32(buf, 0);
-      int count = Marshal.ReadInt32(buf, 4);
-      if (count < 0 || count > assigned || count > 512) return new uint[0];
-      var pids = new uint[count];
-      for (int i = 0; i < count; i++) pids[i] = (uint)Marshal.ReadInt32(buf, 8 + 4 * i);
-      return pids;
-    } finally { Marshal.FreeHGlobal(buf); }
-  }
-
   static bool MemberIdentityMatches(IntPtr job, uint pid, long birthFileTime) {
-    // Open each member and compare kernel creation time — a recycled
-    // pid inside the job can never satisfy the birth stamp.
-    foreach (uint memberPid in MemberPids(job)) {
-      IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, memberPid);
-      if (h == IntPtr.Zero) continue;
-      try {
-        long created, exited, kernel, user;
-        if (GetProcessTimes(h, out created, out exited, out kernel, out user) &&
-            created == birthFileTime) {
-          return true;
-        }
-      } finally { CloseHandle(h); }
-    }
-    return false;
+    IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+    if (h == IntPtr.Zero) return false;
+    try {
+      bool member;
+      long created, exited, kernel, user;
+      return IsProcessInJob(h, job, out member) && member &&
+        GetProcessTimes(h, out created, out exited, out kernel, out user) && created == birthFileTime;
+    } finally { CloseHandle(h); }
   }
 
   public static int Run(string name, uint pid, string birthFileTime) {
@@ -372,6 +396,7 @@ public static class A8NJobControl {
     try {
       job = OpenJobObjectW(JOB_OBJECT_QUERY | JOB_OBJECT_TERMINATE, false, name);
       if (job == IntPtr.Zero) {
+        if (Marshal.GetLastWin32Error() != 2) throw new Exception("OpenJobObjectW: " + LastError());
         // The job object is gone — its last handle closed, which under
         // KILL_ON_JOB_CLOSE already reaped every member.
         Console.Out.WriteLine("A8N_JOB_OUTCOME=already-gone");
@@ -385,33 +410,16 @@ public static class A8NJobControl {
       }
       long birth = 0;
       bool hasBirth = birthFileTime.Length > 0 && Int64.TryParse(birthFileTime, out birth);
-      // Identity re-verification: the job must still contain a member
-      // born at the reported FILETIME. Without a birth stamp we can only
-      // prove the pid is a member — pid reuse inside a private named
-      // job is still bounded by the GUID name, but we refuse to fire
-      // blind when the stronger proof was available and is absent.
-      if (hasBirth) {
-        if (!MemberIdentityMatches(job, pid, birth)) {
-          Console.Out.WriteLine("A8N_JOB_OUTCOME=identity-lost");
-          Console.Out.Flush();
-          return 0;
-        }
-      } else {
-        bool pidIsMember = false;
-        foreach (uint memberPid in MemberPids(job)) {
-          if (memberPid == pid) { pidIsMember = true; break; }
-        }
-        if (!pidIsMember) {
-          Console.Out.WriteLine("A8N_JOB_OUTCOME=identity-lost");
-          Console.Out.Flush();
-          return 0;
-        }
+      if (!hasBirth || !MemberIdentityMatches(job, pid, birth)) {
+        Console.Out.WriteLine("A8N_JOB_OUTCOME=identity-lost");
+        Console.Out.Flush();
+        return 0;
       }
       if (!TerminateJobObject(job, TERMINATE_CODE))
         throw new Exception("TerminateJobObject: " + LastError());
       // The kill is atomic; poll the accounting until the census is 0.
-      var deadline = Environment.TickCount + 8000;
-      while (Environment.TickCount < deadline) {
+      var elapsed = System.Diagnostics.Stopwatch.StartNew();
+      while (elapsed.ElapsedMilliseconds < 8000) {
         if (ActiveCount(job) == 0) {
           Console.Out.WriteLine("A8N_JOB_OUTCOME=terminated");
           Console.Out.Flush();

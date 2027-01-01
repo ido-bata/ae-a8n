@@ -6,10 +6,17 @@
  * exercised on the real host.
  */
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import type { ChildProcess } from "node:child_process";
+import { PassThrough } from "node:stream";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("node:child_process", async (original) => ({
+  ...await original<object>(),
+  spawn: vi.fn(),
+}));
 
 import {
   recordOwnedReceiverProcess,
@@ -32,6 +39,7 @@ function channelDir(): string {
 }
 afterEach(() => {
   while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
+  vi.mocked(spawn).mockReset();
 });
 
 const base: StartOwnedWatchdogOptions = {
@@ -62,6 +70,43 @@ function writeHeartbeat(root: string, pid: number): void {
 }
 
 describe("startOwnedInstanceWatchdog", () => {
+  function fakeChild() {
+    const child = Object.assign(new EventEmitter(), {
+      pid: 123,
+      stdout: new PassThrough(),
+      unref: vi.fn(),
+    });
+    vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
+    return child;
+  }
+
+  it("waits for the exact Windows readiness line", async () => {
+    const child = fakeChild();
+    const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
+    expect(watchdog.pid).toBe(123);
+    expect(watchdog.ready).toBeDefined();
+    child.stdout.write("A8N_WATCHDOG_");
+    child.stdout.write("READY\n");
+    await expect(watchdog.ready).resolves.toBeUndefined();
+    expect(child.stdout.destroyed).toBe(true);
+  });
+
+  it("rejects an invalid Windows readiness line", async () => {
+    const child = fakeChild();
+    const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
+    const rejected = expect(watchdog.ready).rejects.toThrow(/invalid watchdog readiness/);
+    child.stdout.write("not ready\n");
+    await rejected;
+  });
+
+  it("rejects when the Windows watchdog exits before readiness", async () => {
+    const child = fakeChild();
+    const watchdog = startOwnedInstanceWatchdog({ ...base, platform: "win32" });
+    const rejected = expect(watchdog.ready).rejects.toThrow(/exited before readiness/);
+    child.emit("exit", 1, null);
+    await rejected;
+  });
+
   it("does nothing off macOS", () => {
     let spawned = 0;
     const result = startOwnedInstanceWatchdog({
@@ -199,19 +244,21 @@ describe("terminateProvenOwned", () => {
   it("SIGTERMs a verified identity and reports terminated", () => {
     const signals: [number, string][] = [];
     let alive = true;
+    let tick = 0;
     const proof: OwnedProcessProof = {
       pid: 4242,
       startedAt: 10_000,
       executable: AE_EXE,
     };
     const outcome = terminateProvenOwned(proof, {
+      platform: "darwin",
       processes: () => (alive ? [proc(4242, 10_000)] : []),
       signal: (pid, sig) => {
         signals.push([pid, sig]);
         alive = false;
       },
       sleepSync: () => {},
-      now: () => 0,
+      now: () => (tick += 9_000),
     });
     expect(outcome).toBe("terminated");
     expect(signals).toEqual([[4242, "SIGTERM"]]);
@@ -228,6 +275,7 @@ describe("terminateProvenOwned", () => {
     };
     let tick = 0;
     const outcome = terminateProvenOwned(proof, {
+      platform: "darwin",
       processes: () => census,
       signal: (pid, sig) => {
         signals.push([pid, sig]);
@@ -248,6 +296,7 @@ describe("terminateProvenOwned", () => {
     const outcome = terminateProvenOwned(
       { pid: 4242, startedAt: 10_000, executable: AE_EXE },
       {
+        platform: "darwin",
         processes: () => [proc(4242, 55_000)],
         signal: (pid, sig) => signals.push([pid, sig]),
       },
@@ -285,6 +334,7 @@ describe("terminateProvenOwned", () => {
 
   it("reports identity-lost without ever falling back to a bare-pid signal", () => {
     const signals: [number, string][] = [];
+    let calls = 0;
     const outcome = terminateProvenOwned(
       {
         pid: 4242,
@@ -296,10 +346,11 @@ describe("terminateProvenOwned", () => {
         platform: "win32",
         processes: () => [proc(4242, 10_000)],
         signal: (pid, sig) => signals.push([pid, sig]),
-        jobCtlSync: () => "identity-lost",
+        jobCtlSync: () => { calls++; return "terminated"; },
       },
     );
     expect(outcome).toBe("identity-lost");
     expect(signals).toEqual([]);
+    expect(calls).toBe(0);
   });
 });

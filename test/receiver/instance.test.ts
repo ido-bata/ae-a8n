@@ -7,6 +7,7 @@
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,6 +16,7 @@ import type { HostProcess } from "../../src/driver/hosts/host-processes.js";
 import { canonicalWindowsPath } from "./windows-path.js";
 import type { MacSession } from "../../src/driver/runtime/mac-session.js";
 import type { OwnedJobHolder, OwnedJobReport } from "../../src/driver/receiver/instance.js";
+import { windowsJobControlEncodedCommand, windowsJobHolderEncodedCommand } from "../../src/driver/receiver/job-holder.js";
 import {
   launchOwnedReceiverInstance,
   ownedInstanceOpenArgs,
@@ -83,7 +85,9 @@ function fakeJobHolder(
         report instanceof Error
           ? Promise.reject(report)
           : Promise.resolve(
-              typeof report === "number" ? { pid: report } : report,
+              typeof report === "number"
+                ? { pid: report, birthFileTime: "134116992000000000", jobName: "A8NJob-0123456789abcdef0123456789abcdef" }
+                : report,
             ),
       kill: () => {
         killed = true;
@@ -248,7 +252,15 @@ describe("terminateOwnedReceiverInstance", () => {
 });
 
 describe("launchOwnedReceiverInstance win32 Job Object route (#730)", () => {
-  it("attributes the holder-reported pid through the census", async () => {
+  it("refuses the production holder without a watchdog pid", async () => {
+    const { installDir } = fakeWindowsInstall();
+    await expect(launchOwnedReceiverInstance({
+      channelDir: "/tmp/channel", installDir, platform: "win32",
+      processes: () => [],
+    })).rejects.toThrow(/requires a watchdog pid/);
+  });
+
+  it("attributes the holder-reported pid through the census", { timeout: 30_000 }, async () => {
     const { installDir, executable } = fakeWindowsInstall();
     const channel = join(tmpDir("a8n-owned-chan-"), "chan");
     const { holder, killed } = fakeJobHolder(4242);
@@ -441,21 +453,55 @@ describe("launchOwnedReceiverInstance win32 Job Object route (#730)", () => {
     ).rejects.toThrow(/birth identity does not match/);
     expect(killed()).toBe(true);
   });
+
+  it.each([
+    ["missing birth", { pid: 4242, jobName: "A8NJob-0123456789abcdef0123456789abcdef" }],
+    ["missing job", { pid: 4242, birthFileTime: "134116992000000000" }],
+  ])("kills the holder for a report with %s", async (_label, report) => {
+    const { installDir } = fakeWindowsInstall();
+    const { holder, killed } = fakeJobHolder(report);
+    await expect(launchOwnedReceiverInstance({
+      channelDir: "/tmp/channel", installDir, platform: "win32",
+      processes: () => [], spawnJobHolder: () => holder,
+    })).rejects.toThrow(/incomplete Windows job birth report/);
+    expect(killed()).toBe(true);
+  });
+
+  it.each(["missing identity", "unknown image", "census failure", "conflict"])(
+    "kills the holder when confirmation finds %s",
+    async (scenario) => {
+      const { installDir, executable } = fakeWindowsInstall();
+      const { holder, killed } = fakeJobHolder(4242);
+      let spawned = false;
+      await expect(launchOwnedReceiverInstance({
+        channelDir: "/tmp/channel", installDir, platform: "win32",
+        processes: () => {
+          if (!spawned) return [];
+          if (scenario === "census failure") throw new Error("census failed");
+          if (scenario === "missing identity") return [{ pid: 4242, startedAt: 1, executable }];
+          if (scenario === "unknown image") return [winProcess(4242, "")];
+          return [winProcess(4242, executable), winProcess(999, executable)];
+        },
+        spawnJobHolder: () => { spawned = true; return holder; },
+      })).rejects.toThrow();
+      expect(killed()).toBe(true);
+    },
+  );
 });
 
 describe("terminateOwnedReceiverInstance win32 (#730)", () => {
   const executable =
     "C:/Program Files/Adobe/Adobe After Effects 2025/Support Files/AfterFX.exe";
 
-  it("reports already-gone for a pid absent from the census", async () => {
+  it("refuses an absent pid without job proof", async () => {
     const result = await terminateOwnedReceiverInstance(1234, {
       platform: "win32",
       processes: () => [],
     });
-    expect(result.outcome).toBe("already-gone");
+    expect(result.outcome).toBe("still-running");
   });
 
-  it("kills on exact kernel-identity match and reports killed", async () => {
+  it("never signals even an exact identity without job proof", async () => {
     const signals: NodeJS.Signals[] = [];
     let alive = true;
     const result = await terminateOwnedReceiverInstance(1234, {
@@ -468,8 +514,8 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
       expected: { startedAt: 1_700_000_000_000, executable, identity: WIN_IDENTITY },
       sleep: async () => {},
     });
-    expect(signals).toEqual(["SIGKILL"]);
-    expect(result.outcome).toBe("killed");
+    expect(signals).toEqual([]);
+    expect(result.outcome).toBe("still-running");
   });
 
   it("never signals a recycled pid whose identity differs", async () => {
@@ -484,10 +530,10 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
       sleep: async () => {},
     });
     expect(signals).toEqual([]);
-    expect(result.outcome).toBe("already-gone");
+    expect(result.outcome).toBe("still-running");
   });
 
-  it("falls back to startedAt evidence when no identity was recorded", async () => {
+  it("does not fall back to startedAt evidence", async () => {
     const signals: NodeJS.Signals[] = [];
     let alive = true;
     const noIdentity = { pid: 1234, startedAt: 1_700_000_000_000, executable };
@@ -501,8 +547,8 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
       expected: { startedAt: 1_700_000_000_000, executable },
       sleep: async () => {},
     });
-    expect(signals).toEqual(["SIGKILL"]);
-    expect(result.outcome).toBe("killed");
+    expect(signals).toEqual([]);
+    expect(result.outcome).toBe("still-running");
   });
 
   it("binds the named Job Object instead of signalling a bare pid", async () => {
@@ -552,10 +598,67 @@ describe("terminateOwnedReceiverInstance win32 (#730)", () => {
       expected: {
         executable,
         jobName: "A8NJob-0123456789abcdef0123456789abcdef",
+        jobBirthFileTime: "134116992000000000",
       },
       sleep: async () => {},
     });
     expect(signals).toEqual([]);
     expect(result.outcome).toBe("still-running");
   });
+
+  it("refuses a job name without a birth stamp without calling control", async () => {
+    let calls = 0;
+    const result = await terminateOwnedReceiverInstance(1234, {
+      platform: "win32",
+      expected: { jobName: "A8NJob-0123456789abcdef0123456789abcdef" },
+      jobCtl: () => { calls++; return Promise.resolve("terminated"); },
+    });
+    expect(result.outcome).toBe("still-running");
+    expect(calls).toBe(0);
+  });
 });
+
+it.skipIf(process.platform !== "win32")("compiles Windows job helpers and isolates install locks", () => {
+  const holderEncoded = windowsJobHolderEncodedCommand();
+  const controlEncoded = windowsJobControlEncodedCommand();
+  expect(holderEncoded.length).toBeLessThan(32_000);
+  expect(controlEncoded.length).toBeLessThan(32_000);
+  const source = (encoded: string) => {
+    const ps = Buffer.from(encoded, "base64").toString("utf16le");
+    const match = /\$code = @'\r?\n([\s\S]*?)\r?\n'@/.exec(ps);
+    expect(match).not.toBeNull();
+    return Buffer.from(match![1]!, "utf8").toString("base64");
+  };
+  const script = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:A8N_TEST_HOLDER)))
+Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:A8N_TEST_CONTROL)))
+$lock = [A8NJobHolder]::AcquireInstallLock($env:A8N_TEST_EXE)
+try {
+  try {
+    $other = [A8NJobHolder]::AcquireInstallLock($env:A8N_TEST_EXE)
+    $other.ReleaseMutex()
+    $other.Dispose()
+    throw 'second lock acquired'
+  } catch {
+    if ($_.Exception.Message -notmatch 'already owned') { throw }
+  }
+} finally { $lock.ReleaseMutex(); $lock.Dispose() }
+$name = 'A8NJob-' + [Guid]::NewGuid().ToString('N')
+if ([A8NJobControl]::Run($name, 1, '134116992000000000') -ne 0) { throw 'control failed' }
+`;
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 60_000,
+    env: {
+      ...process.env,
+      PSModulePath: join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "Modules"),
+      A8N_TEST_HOLDER: source(holderEncoded),
+      A8N_TEST_CONTROL: source(controlEncoded),
+      A8N_TEST_EXE: join(tmpDir("a8n-lock-"), "synthetic.exe"),
+    },
+  });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("A8N_JOB_OUTCOME=already-gone");
+}, 90_000);

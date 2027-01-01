@@ -54,6 +54,7 @@ import {
   JOB_CONTROL_ENV_BIRTH,
   JOB_CONTROL_ENV_NAME,
   JOB_CONTROL_ENV_PID,
+  validJobProof,
   windowsJobControlEncodedCommand,
 } from "./job-holder.js";
 import { readReceiverChannelMeta, readReceiverHeartbeat } from "./channel.js";
@@ -76,6 +77,7 @@ const sleepSync = (ms: number): void => {
 export type OwnedWatchdog = {
   /** The detached helper's pid, when the spawn succeeded. */
   readonly pid: number | undefined;
+  readonly ready?: Promise<void>;
 };
 
 export type StartOwnedWatchdogOptions = {
@@ -366,6 +368,7 @@ function terminateProvenOwnedJobSync(
       windowsHide: true,
     },
   );
+  if (result.status !== 0) return "still-running";
   const match = /A8N_JOB_OUTCOME=([^\r\n]+)/.exec(result.stdout ?? "");
   const value = match?.[1];
   if (value === "already-gone") return "already-gone";
@@ -378,10 +381,8 @@ function terminateProvenOwnedJobSync(
 }
 
 /**
- * Reclaim the proven owned process. With Windows job evidence the kill
- * binds the named Job Object — the helper re-verifies a member's birth
- * FILETIME, so a recycled pid can never be signalled because the signal
- * never names a pid at all. Otherwise SIGTERM → bounded grace → SIGKILL,
+ * Reclaim the proven owned process. Windows requires job and birth
+ * evidence; macOS uses SIGTERM → bounded grace → SIGKILL,
  * re-verifying the FULL identity (pid + start time + executable) before
  * every signal; a pid recycled mid-grace is never signalled.
  */
@@ -402,7 +403,8 @@ export function terminateProvenOwned(
   // named kernel object, verified against the birth FILETIME inside the
   // helper — a recycled pid can never be signalled because the signal
   // never names a pid at all.
-  if (platform === "win32" && proof.jobName !== undefined) {
+  if (platform === "win32") {
+    if (!validJobProof(proof.jobName, proof.jobBirthFileTime)) return "identity-lost";
     return (options.jobCtlSync ?? terminateProvenOwnedJobSync)(proof);
   }
   const processes = options.processes ?? hostProcesses;
@@ -516,8 +518,57 @@ if (invokedAsScript) {
   ) {
     process.exit(2);
   }
-  runWatchdog(channelDir, ownerPid, ownerStartedAtMs, deadlineEpochMs);
-  process.exit(0);
+  if (process.platform === "win32") {
+    if (Date.now() >= deadlineEpochMs) process.exit(2);
+    process.stdout.write("A8N_WATCHDOG_READY\n", () => {
+      runWatchdog(channelDir, ownerPid, ownerStartedAtMs, deadlineEpochMs);
+      process.exit(0);
+    });
+  } else {
+    runWatchdog(channelDir, ownerPid, ownerStartedAtMs, deadlineEpochMs);
+    process.exit(0);
+  }
+}
+
+function watchdogReady(child: ChildProcess): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stdout = child.stdout;
+    if (stdout === null) {
+      reject(new Error("watchdog has no readiness pipe"));
+      return;
+    }
+    let buffer = "";
+    const timer = setTimeout(() => finish(new Error("watchdog readiness timed out")), 10_000);
+    timer.unref();
+    const onError = (error: Error) => finish(error);
+    const onExit = () => finish(new Error("watchdog exited before readiness"));
+    const onData = (chunk: string) => {
+      buffer += chunk;
+      if (buffer.length > 4096) {
+        finish(new Error("watchdog readiness output exceeded limit"));
+        return;
+      }
+      const end = buffer.indexOf("\n");
+      if (end !== -1) {
+        finish(buffer.slice(0, end) === "A8N_WATCHDOG_READY"
+          ? undefined
+          : new Error("invalid watchdog readiness output"));
+      }
+    };
+    function finish(error?: Error): void {
+      clearTimeout(timer);
+      child.off("error", onError);
+      child.off("exit", onExit);
+      stdout?.off("data", onData);
+      stdout?.destroy();
+      if (error === undefined) resolve();
+      else reject(error);
+    }
+    stdout.setEncoding("utf8");
+    stdout.on("data", onData);
+    child.once("error", onError);
+    child.once("exit", onExit);
+  });
 }
 
 /**
@@ -549,17 +600,20 @@ export function startOwnedInstanceWatchdog(
     ((s: string, a: readonly string[]) => {
       const child = spawn(process.execPath, [s, ...a], {
         detached: true,
-        stdio: "ignore",
+        stdio: platform === "win32" ? ["ignore", "pipe", "ignore"] : "ignore",
         windowsHide: true,
       });
+      child.once("error", () => {});
       child.unref();
       return child;
     });
   try {
     const child = spawnWatchdog(script, args);
+    if (child !== undefined && platform === "win32" && options.spawnWatchdog === undefined) {
+      return { pid: child.pid, ready: watchdogReady(child) };
+    }
     return { pid: child?.pid };
   } catch {
     return { pid: undefined };
   }
 }
-
