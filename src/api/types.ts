@@ -58,7 +58,9 @@ export type DispatcherTransportSelection = {
  * The opt-in in-AE receiver transport (#728), selected by name. It is
  * never chosen implicitly and never falls back: it binds to a running
  * After Effects that already has the product-bundled A8NReceiver
- * plug-in loaded (`receiver`). macOS only in this release.
+ * plug-in loaded (`receiver`). Attached delivery is implemented on
+ * macOS and Windows (#761); the owned-instance route remains
+ * macOS-only.
  */
 export type InAeReceiverTransportSelection = {
   readonly kind: "in-ae-receiver";

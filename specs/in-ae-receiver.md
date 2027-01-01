@@ -3,7 +3,7 @@
 - Ticket: [#728](https://github.com/ido-bata/ae-a8n/issues/728) — implementation; parent program [#675](https://github.com/ido-bata/ae-a8n/issues/675)
 - Decision: [ADR-0013](../docs/adr/ADR-0013.md)
 - Related: [#729](https://github.com/ido-bata/ae-a8n/issues/729) (packaging, target-scoped loading, mutual attestation), [#730](https://github.com/ido-bata/ae-a8n/issues/730) (stop/recovery deadlines, quarantine, requalification), ae-test [#207](https://github.com/ido-bata/ae-test/issues/207) (RouteGate closure)
-- Status: **verified on real host** (macOS AE 26.5.3x9, arm64). Real-host acceptance under #675 covers attached and owned one-shot launch, deadline UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue thread and `docs/evidence/`. Windows remains unimplemented.
+- Status: **verified on real host** (macOS AE 26.5.3x9, arm64). Real-host acceptance under #675 covers attached and owned one-shot launch, deadline UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue thread and `docs/evidence/`. Windows attached delivery is implemented (#761) but not yet verified on a real host.
 
 ## Problem
 
@@ -38,6 +38,7 @@ Privacy: root, `inbox/`, `outbox/` and every file are owner-only. On POSIX `mode
 
 - `launch()` never starts AE. It prepares the channel and waits ≤15 s for a heartbeat whose `channel` matches and whose `instance`/`aeVersion` satisfy the optional pins (`transport.instance`, `transport.aeVersion`). No heartbeat → `HostUnavailableError` naming the plug-in install path. There is **no fallback** to another transport.
 - Artifact attestation (#729): `build.sh` emits `A8NReceiver.artifact.json` binding `os`/`arch`/`protocol`/`pluginVersion` to the executable's SHA-256. The plug-in recomputes that digest of its own executable at runtime and publishes `pluginVersion`, `arch`, and `buildSha256` in every heartbeat. When the caller passes `transport.pluginArtifact` (or `InAeReceiverTransportOptions.pluginArtifact`), `launch()` refuses — `HostUnavailableError`, provably before any job — unless the manifest targets this os/arch and the heartbeat matches version, arch, and digest exactly. A pre-#729 plug-in reports none of these fields and is refused. The attested identity is reported through `attestation().receiverPlugin`.
+- Windows route hardening (#761 audit): on win32 the manifest is **mandatory** — `launch()` refuses without `pluginArtifact`, `available()` is false for unqualified platform/arch pairs (e.g. win32/arm64), and `#requirePlatform` re-checks qualification on every entry point. The attached census binds only a **proven** same-install `AfterFX.exe` (`windowsSameInstall === true`); an undecidable image path (`null`) refuses the launch rather than attaching to a guess, and multiple proven candidates refuse as ambiguous. The bound target carries `identity` — the canonical unix-µs kernel creation time the census derives from CIM `CreationDate` ticks — which the plug-in compares exactly against its own `GetProcessTimes` reading (same kernel record, same µs floor); `startedAt` tolerance remains only for channels without `identity`. Ledger `ownerIdentity` uses the same canonical string, and the publish path re-verifies the caller deadline after the async census/ledger I/O so an expired budget produces zero sends.
 - `invoke()` refuses (`ScriptNotSentError`, provably unsent) when: a second request is published while one is in flight; `channel.json` was re-prepared or revoked mid-session; the heartbeat now names a different receiver instance; the request file does not match its entry script; or a stale job file for the same id already exists.
 - The in-flight guard clears on a terminal state record **or** on the result file existing — the driver resolves the moment the result lands, which can precede the plug-in's `done` write by a pump interval.
 - `hostState()` reports `alive`/`unknown` from heartbeat freshness (5 s default); it never reports `gone` — an unloaded plug-in and a crashed AE look identical from the channel, and the driver treats both as unproven.
@@ -52,7 +53,7 @@ This ticket ships the plug-in **source, build script, and artifact manifest**, n
 |---|---|
 | macOS arm64 `A8NReceiver.plugin` | builds clean (`-Wall -Wextra -Werror`), ad-hoc signed, self-hash + version attestation in heartbeat; load/claim/execute **verified on real host** (AE 26.5.3x9) |
 | macOS x86_64 | not built in this ticket (link is `-arch arm64` only) |
-| Windows | not implemented — the job path is `#if !defined(_WIN32)`; `available()` is false off-darwin |
+| Windows `A8NReceiver.aex` | builds clean on MSVC (#760); attached transport route implemented (#761); real-host load/execution not yet verified |
 
 Managed placement (#729/#754): `receiver/install.sh` is the product procedure for the one approved shared location — `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/` on the operator Mac, the user-scope directory every AE 2026/2027 load scan reads.
 
@@ -65,7 +66,7 @@ receiver/install.sh uninstall  [--target-root <dir>]
 - `install` re-hashes the built binary against `A8NReceiver.artifact.json` before copying, refuses while any After Effects process is running (no update during a plug-in scan), and refuses to overwrite an existing `A8NReceiver.plugin` that is not provably ours — proof is the deployed binary's SHA-256 matching the incoming manifest or the `A8NReceiver.ae-a8n.json` marker recorded at install time. A known-ours bundle being replaced is preserved as `A8NReceiver.retained-<sha12>` (no `.plugin` suffix, so AE never scans it) for restore.
 - The marker and a copy of the manifest sit **next to** the bundle, never inside it — the signed bundle stays byte-identical to what `build.sh` produced.
 - `verify` is read-only: deployed binary SHA-256 vs the recorded manifest/marker, plus the ours-proof. `uninstall` removes the bundle, manifest, marker, and retained copies only when the deployed bytes are provably ours.
-- `--target-root` exists for tests/staging; the default is the approved MediaCore path. Other OS placements (Windows, uuu-win) are out of scope here.
+- `--target-root` exists for tests/staging; the default is the approved MediaCore path. Windows install (registry plug-in registration / MediaCore placement) is out of scope here.
 
 Done under #729/#754: `install.sh` manages the approved MediaCore placement (hash-attested install/verify/uninstall, foreign-bundle refusal, retained-copy preservation), deployed and `verify`-attested on the real host; the ae-test `transport:in-ae-receiver` route is `qualified` on the real-host evidence (ae-test #207/#210).
 
@@ -89,6 +90,7 @@ Otherwise it returns false and the quarantine stands — re-entry is refused, ma
 | Duplicate delivery, stale generation, revoked channel, broken request, in-flight guard, instance/aeVersion pins | automated test, same receive path |
 | Artifact manifest parse; launch attestation (digest/version/arch match, pre-#729 refusal, wrong-arch manifest, malformed manifest) | automated test (`test/receiver/`) |
 | Quarantine on unrecovered job; invoke refusal; late-result recovery; requalify timeout; generation-change rebind + next-job success through the real `host/a8n.js` | automated test (`test/receiver/transport.test.ts`) |
+| win32 proven-only census bind; undecidable/ambiguous refusal; manifest-mandatory + arch qualification; canonical unix-µs identity (CIM↔GetProcessTimes); async census with publish deadline recheck | automated test (`test/receiver/transport.test.ts`, `test/windows/agent/ownership.test.ts`); plug-in side implemented (#760) |
 | Host-side exception → failure envelope → next request succeeds | automated test through the **real** `host/a8n.js` in the ES3 runtime against `FakeApplication` |
 | install/verify/uninstall: hash attest, foreign-bundle refusal, update retention, missing/mismatch reports | automated test (`test/receiver/install.test.ts`, temp target roots) |
 | Session marker adopt/require enforced end-to-end | automated test (same path) |

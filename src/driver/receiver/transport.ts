@@ -9,10 +9,13 @@
  * entry script writes the result envelope exactly as it does on the
  * script-invocation lane.
  *
- * This transport never launches After Effects and never owns a
- * process: the host is always "attached". It is macOS-only for now —
+ * This transport never launches After Effects on the attached route
+ * and never owns a process there: the host is always "attached".
+ * Attached delivery is implemented on macOS and Windows (#761);
  * `available()` is false elsewhere and `launch()` refuses with a
- * typed error rather than falling back to another transport.
+ * typed error rather than falling back to another transport. The
+ * owned-instance route (`ownedInstance`) remains macOS-only — on
+ * Windows `launch()` refuses it up front.
  *
  * Delivery proof lives in the plug-in's per-request state record
  * (`outbox/<id>.state.json`): `claimed` means the script reached the
@@ -40,7 +43,12 @@ import {
   type OwnedProcess,
   type PendingLaunch,
 } from "../transport.js";
-import { psProcesses, type HostProcess } from "../hosts/host-processes.js";
+import {
+  psProcesses,
+  windowsProcessesAsync,
+  windowsSameInstall,
+  type HostProcess,
+} from "../hosts/host-processes.js";
 import { resolveInstall } from "../hosts/install-path.js";
 import type { MacSession } from "../runtime/mac-session.js";
 import {
@@ -67,6 +75,7 @@ import {
   readReceiverJobStatus,
   readReceiverLedger,
   receiverJobPath,
+  receiverRuntimePlatform,
   removeReceiverLedgerEntry,
   renewReceiverLease,
   releaseReceiverLease,
@@ -106,6 +115,15 @@ const IN_FLIGHT_DROP_GRACE_MS = 60_000;
 const OWNED_QUARANTINE_STOP_GRACE_MS = 2_000;
 /** How often the session renews its channel lease while alive. */
 const LEASE_RENEW_MS = 5_000;
+/**
+ * Process-census cache window (#761 audit). The Windows census is a
+ * PowerShell spawn; steady-state readers (publish, ledger reconcile,
+ * owner-gone proofs) must observe it without parking the event loop,
+ * so the transport keeps the last completed snapshot and refreshes it
+ * asynchronously. Two seconds bounds staleness: a cached "alive" can
+ * only delay a gone-proof (fail closed), never invent one.
+ */
+const CENSUS_CACHE_MS = 2_000;
 /**
  * Bounded settle window during disconnect (#740): the plug-in writes
  * the terminal record just after the result envelope, so a single
@@ -159,8 +177,44 @@ export type InAeReceiverTransportOptions = {
    * plug-in recomputes at runtime.
    */
   readonly pluginArtifact?: string;
+  /**
+   * Start a dedicated After Effects instance for this session (#742):
+   * `open -n -g` with `AE_A8N_RECEIVER_CHANNEL` pointed at a private
+   * channel root, so the user's own After Effects and its plug-in are
+   * never touched. The spawned process is census-attributed and reported
+   * as `ownedProcess`; `close()` terminates it. Requires a private
+   * `channelDir` — the default shared root is refused, because two live
+   * plug-ins on one channel is exactly the contention this option
+   * exists to avoid. macOS-only in this release.
+   */
+  readonly ownedInstance?: boolean;
+  /** After Effects install override forwarded to the instance launcher. */
+  readonly aeInstallDir?: string;
+  /**
+   * Orphan-reclaim watchdog for the owned instance (#744). `open -n`
+   * starts AE outside this process's children, so a detached helper
+   * watches the owner pid and reclaims the owned pid if the caller dies
+   * mid-launch or mid-session. Pass `false` to disable, or an object to
+   * tune the backstop deadline. The watchdog starts only on the real
+   * spawn path — a `spawnInstance` test seam owns its own lifecycle.
+   */
+  readonly ownedWatchdog?: false | { readonly deadlineMs?: number };
+};
+
+/**
+ * Test-only seams for `InAeReceiverTransport` (#761 audit). These are
+ * deliberately NOT part of `InAeReceiverTransportOptions` and are not
+ * re-exported from the package entry point: `platform`/`arch` would
+ * otherwise let a caller claim an unqualified pair, `processes` would
+ * fabricate the census an identity proof depends on, and the timing
+ * knobs would shrink the deadlines that are part of the product
+ * contract. In-repo tests import this type from the module path.
+ */
+export interface InAeReceiverTransportSeams {
   /** Injected for tests. */
   readonly platform?: NodeJS.Platform;
+  /** Process arch override for tests (artifact attestation input). */
+  readonly arch?: string;
   readonly now?: () => number;
   readonly sleep?: Sleep;
   readonly heartbeatStaleMs?: number;
@@ -171,19 +225,6 @@ export type InAeReceiverTransportOptions = {
   readonly expiryGraceMs?: number;
   /** Test hook: shrink the post-quarantine owned stop window (#752). */
   readonly ownedStopGraceMs?: number;
-  /**
-   * Start a dedicated After Effects instance for this session (#742):
-   * `open -n -g` with `AE_A8N_RECEIVER_CHANNEL` pointed at a private
-   * channel root, so the user's own After Effects and its plug-in are
-   * never touched. The spawned process is census-attributed and reported
-   * as `ownedProcess`; `close()` terminates it. Requires a private
-   * `channelDir` — the default shared root is refused, because two live
-   * plug-ins on one channel is exactly the contention this option
-   * exists to avoid.
-   */
-  readonly ownedInstance?: boolean;
-  /** After Effects install override forwarded to the instance launcher. */
-  readonly aeInstallDir?: string;
   /** GUI session the instance is spawned into (test seam). */
   readonly guiSession?: () => MacSession | null;
   /** Process census (test seam). */
@@ -193,18 +234,9 @@ export type InAeReceiverTransportOptions = {
   readonly terminateInstance?: typeof terminateOwnedReceiverInstance;
   /** Heartbeat wait budget; owned cold starts get a longer default. */
   readonly heartbeatWaitMs?: number;
-  /**
-   * Orphan-reclaim watchdog for the owned instance (#744). `open -n`
-   * starts AE outside this process's children, so a detached helper
-   * watches the owner pid and reclaims the owned pid if the caller dies
-   * mid-launch or mid-session. Pass `false` to disable, or an object to
-   * tune the backstop deadline. The watchdog starts only on the real
-   * spawn path — a `spawnInstance` test seam owns its own lifecycle.
-   */
-  readonly ownedWatchdog?: false | { readonly deadlineMs?: number };
   /** Watchdog spawn seam (tests). */
   readonly startWatchdog?: typeof startOwnedInstanceWatchdog;
-};
+}
 
 function aeVersionParts(version: string): number[] {
   const parts = version.split(".").map((p) => Number(p));
@@ -234,6 +266,7 @@ export class InAeReceiverTransport implements HostTransport {
   readonly verifiesDestination = true;
 
   readonly #platform: NodeJS.Platform;
+  readonly #arch: string;
   readonly #now: () => number;
   readonly #sleep: Sleep;
   readonly #heartbeatStaleMs: number;
@@ -302,8 +335,11 @@ export class InAeReceiverTransport implements HostTransport {
   #ownedProcess: OwnedProcess | null = null;
   #ownedStopTimer: NodeJS.Timeout | null = null;
 
-  constructor(options: InAeReceiverTransportOptions = {}) {
+  constructor(
+    options: InAeReceiverTransportOptions & InAeReceiverTransportSeams = {},
+  ) {
     this.#platform = options.platform ?? process.platform;
+    this.#arch = options.arch ?? process.arch;
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? defaultSleep;
     this.#heartbeatStaleMs = options.heartbeatStaleMs ?? HEARTBEAT_STALE_MS;
@@ -334,12 +370,87 @@ export class InAeReceiverTransport implements HostTransport {
   /* -------------------------------------------------------- channel */
 
   #requirePlatform(): void {
-    if (this.#platform !== "darwin") {
+    if (this.#platform !== "darwin" && this.#platform !== "win32") {
       throw new HostUnavailableError(
-        `the in-AE receiver plug-in is built for macOS only in this release ` +
+        `the in-AE receiver plug-in is built for macOS and Windows only ` +
           `(platform ${this.#platform}); there is no fallback transport`,
       );
     }
+    if (receiverRuntimePlatform(this.#platform, this.#arch) === null) {
+      // Unqualified platform/arch pairs (win32/arm64, …) are refused
+      // before any channel or census work (#761 audit): there is no
+      // measured plug-in for them and no manifest can attest one.
+      throw new HostUnavailableError(
+        `the in-AE receiver plug-in has no qualified build for ` +
+          `${this.#platform}/${this.#arch}; there is no fallback transport`,
+      );
+    }
+  }
+
+  /**
+   * The process census for this platform (#761): `windowsProcesses()`
+   * on win32 (AfterFX.exe + kernel creation-time identity), `ps` on
+   * macOS. An injected `processes` seam wins on both and is always
+   * read live — tests mutate the seam between phases.
+   *
+   * The default census is observed asynchronously (#761 audit): the
+   * sync `windowsProcesses` spawn could park the caller's event loop
+   * for the whole PowerShell timeout inside heartbeat/ledger/publish
+   * paths. `#censusAsync` refreshes a short-lived snapshot; sync
+   * readers only ever see a fresh completed observation.
+   */
+  #censusCache: { at: number; list: readonly HostProcess[] } | null = null;
+  #censusInflight: Promise<readonly HostProcess[]> | null = null;
+
+  async #censusAsync(): Promise<readonly HostProcess[]> {
+    if (this.#processes !== undefined) return this.#processes();
+    const cached = this.#censusCache;
+    if (cached !== null && Date.now() - cached.at < CENSUS_CACHE_MS) {
+      return cached.list;
+    }
+    if (this.#censusInflight !== null) return this.#censusInflight;
+    const inflight = (async () => {
+      const list =
+        this.#platform === "win32" ? await windowsProcessesAsync() : psProcesses();
+      this.#censusCache = { at: Date.now(), list };
+      return list;
+    })();
+    this.#censusInflight = inflight;
+    try {
+      return await inflight;
+    } finally {
+      this.#censusInflight = null;
+    }
+  }
+
+  /** Fire-and-forget refresh for the pump; failures keep the old snapshot. */
+  #maybeRefreshCensus(): void {
+    if (this.#processes !== undefined || this.#closed) return;
+    if (this.#censusInflight !== null) return;
+    const cached = this.#censusCache;
+    if (cached !== null && Date.now() - cached.at < CENSUS_CACHE_MS) return;
+    void this.#censusAsync().catch(() => {
+      // A failed census leaves the previous snapshot; readers treat
+      // staleness as unreadable and fail closed.
+    });
+  }
+
+  /**
+   * Synchronous census read. The injected seam is live; the default
+   * path returns only a fresh completed observation — win32 has no
+   * synchronous fallback because the PowerShell spawn is exactly the
+   * stall the audit forbids. Darwin keeps `ps` (cheap, synchronous).
+   */
+  #census(): readonly HostProcess[] {
+    if (this.#processes !== undefined) return this.#processes();
+    if (this.#platform === "win32") {
+      const cached = this.#censusCache;
+      if (cached === null || Date.now() - cached.at >= CENSUS_CACHE_MS) {
+        throw new Error("the Windows process census has no fresh observation");
+      }
+      return cached.list;
+    }
+    return psProcesses();
   }
 
   #requirePrepared(): PreparedReceiverChannel {
@@ -393,7 +504,14 @@ export class InAeReceiverTransport implements HostTransport {
   /* -------------------------------------------------------- launch */
 
   available(): Promise<boolean> {
-    return Promise.resolve(this.#platform === "darwin");
+    // OS gate AND canonical arch qualification (#761 audit): an
+    // unmapped platform/arch pair (win32/arm64, linux, …) is not
+    // merely unattested — there is no measured plug-in for it, so
+    // availability itself is false rather than a launch-time surprise.
+    return Promise.resolve(
+      (this.#platform === "darwin" || this.#platform === "win32") &&
+        receiverRuntimePlatform(this.#platform, this.#arch) !== null,
+    );
   }
 
   /**
@@ -405,6 +523,24 @@ export class InAeReceiverTransport implements HostTransport {
     this.#requirePlatform();
     if (this.#closed) {
       throw new HostUnavailableError("the in-AE receiver transport is closed");
+    }
+    if (this.#ownedInstance && this.#platform !== "darwin") {
+      // The owned route is `open -n` + census attribution, implemented
+      // for macOS only (#730/#721 own the Windows Job Object scope).
+      // Refuse before preparing a channel the owned path cannot use.
+      throw new HostUnavailableError(
+        `owned receiver instances are macOS-only in this release ` +
+          `(platform ${this.#platform}); the attached route is unaffected`,
+      );
+    }
+    if (this.#platform === "win32" && this.#pluginArtifact === undefined) {
+      // #761 audit: the Windows route never operates an unattested
+      // plug-in — the product manifest is mandatory, not optional.
+      throw new HostUnavailableError(
+        "the Windows in-AE receiver route requires transport.pluginArtifact " +
+          "(the A8NReceiver.artifact.json manifest the installer records); " +
+          "there is no fallback transport",
+      );
     }
     if (this.#ownedProcess !== null && this.#ownedReclaimFailed !== null) {
       // #766: a previous reclaim could not be confirmed — the owned
@@ -488,9 +624,8 @@ export class InAeReceiverTransport implements HostTransport {
           let ownerStartedAt = 0;
           try {
             ownerStartedAt =
-              (this.#processes ?? (() => psProcesses()))().find(
-                (p) => p.pid === process.pid,
-              )?.startedAt ?? 0;
+              (await this.#censusAsync()).find((p) => p.pid === process.pid)
+                ?.startedAt ?? 0;
           } catch {
             ownerStartedAt = 0;
           }
@@ -593,34 +728,75 @@ export class InAeReceiverTransport implements HostTransport {
         // caller meant cannot be proven, so launch refuses rather
         // than bind the wrong host. A census/install failure also
         // leaves the channel unbound rather than guessing.
-        let candidates: readonly HostProcess[] | null = null;
+        let target: { pid: number; startedAt: number; identity?: string } | null = null;
         try {
           const install = resolveInstall(
             this.#platform,
             this.#aeInstallDir === undefined ? {} : { installDir: this.#aeInstallDir },
           );
-          candidates = (this.#processes ?? psProcesses)().filter(
-            (p) => p.executable === install.executable,
-          );
-        } catch {
-          candidates = null;
-        }
-        if (candidates !== null) {
-          if (candidates.length > 1) {
-            throw new HostUnavailableError(
-              `the receiver channel needs exactly one After Effects ` +
-                `target, but the process census found ${candidates.length} ` +
-                `(pids ${candidates.map((p) => p.pid).join(", ")}) — ` +
-                "close the extra instances or use ownedInstance",
+          const census = await this.#censusAsync();
+          if (this.#platform === "win32") {
+            // Windows image paths are install-scoped, not literal-equal
+            // (#761 audit): only a PROVEN same-install process may be
+            // bound. `windowsSameInstall` answers true/false/null —
+            // null (empty ExecutablePath, unresolved 8.3 spelling,
+            // unrecognized install shape) is undecidable, and an
+            // undecidable candidate alongside or instead of a proven
+            // one makes the selection unprovable: refuse rather than
+            // silently attach to whatever answered first.
+            const scoped = census
+              .map((p) => ({ p, scope: windowsSameInstall(p.executable, install.executable) }))
+              .filter((x) => x.scope !== false);
+            const unknown = scoped.filter((x) => x.scope !== true);
+            const proven = scoped.filter((x) => x.scope === true).map((x) => x.p);
+            if (unknown.length > 0) {
+              throw new HostUnavailableError(
+                `the receiver channel cannot prove which After Effects ` +
+                  `instance it may bind: ${unknown.length} census ` +
+                  `candidate(s) have an undecidable image path ` +
+                  `(pids ${unknown.map((x) => x.p.pid).join(", ")}) — ` +
+                  "close or identify them, or the channel stays unbound",
+              );
+            }
+            if (proven.length > 1) {
+              throw new HostUnavailableError(
+                `the receiver channel needs exactly one After Effects ` +
+                  `target, but the process census found ${proven.length} ` +
+                  `(pids ${proven.map((p) => p.pid).join(", ")}) — ` +
+                  "close the extra instances or use ownedInstance",
+              );
+            }
+            const only = proven[0];
+            if (only !== undefined) {
+              target = {
+                pid: only.pid,
+                startedAt: only.startedAt,
+                ...(only.identity === undefined ? {} : { identity: only.identity }),
+              };
+            }
+          } else {
+            const candidates = census.filter(
+              (p) => p.executable === install.executable,
             );
+            if (candidates.length > 1) {
+              throw new HostUnavailableError(
+                `the receiver channel needs exactly one After Effects ` +
+                  `target, but the process census found ${candidates.length} ` +
+                  `(pids ${candidates.map((p) => p.pid).join(", ")}) — ` +
+                  "close the extra instances or use ownedInstance",
+              );
+            }
+            const only = candidates[0];
+            if (only !== undefined) {
+              target = { pid: only.pid, startedAt: only.startedAt };
+            }
           }
-          const only = candidates[0];
-          if (only !== undefined) {
-            bindReceiverChannelTarget(this.#requirePrepared(), {
-              pid: only.pid,
-              startedAt: only.startedAt,
-            });
-          }
+        } catch (error) {
+          if (error instanceof HostUnavailableError) throw error;
+          target = null;
+        }
+        if (target !== null) {
+          bindReceiverChannelTarget(this.#requirePrepared(), target);
         }
       }
       const waitMs = this.#heartbeatWaitMs ?? (this.#ownedInstance ? 90_000 : 15_000);
@@ -776,10 +952,20 @@ export class InAeReceiverTransport implements HostTransport {
       this.#artifact = readReceiverArtifactManifest(this.#pluginArtifact);
     }
     const manifest = this.#artifact;
-    if (manifest.os !== "darwin" || manifest.arch !== process.arch) {
+    // Canonical mapping (#761): the manifest speaks build vocabulary
+    // ("windows"/"x86_64"), this runtime speaks process vocabulary
+    // ("win32"/"x64") — receiverRuntimePlatform is the one table that
+    // translates, and anything outside it is unqualified.
+    const expected = receiverRuntimePlatform(this.#platform, this.#arch);
+    if (
+      expected === null ||
+      manifest.os !== expected.os ||
+      manifest.arch !== expected.arch
+    ) {
       throw new HostUnavailableError(
         `the receiver artifact targets ${manifest.os}/${manifest.arch}, ` +
-          `not ${process.platform}/${process.arch}: refusing to operate it`,
+          `not ${expected === null ? `${this.#platform}/${this.#arch} (unqualified)` : `${expected.os}/${expected.arch}`}: ` +
+          "refusing to operate it",
       );
     }
     if (
@@ -831,18 +1017,11 @@ export class InAeReceiverTransport implements HostTransport {
     };
   }
 
-  invoke(entryScriptPath: string, options: InvokeOptions = {}): Promise<void> {
-    // Delivery is synchronous file work; surface every refusal as a
-    // rejection so callers see one error channel.
-    try {
-      this.#publish(entryScriptPath, options);
-    } catch (error) {
-      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
-    }
-    return Promise.resolve();
+  async invoke(entryScriptPath: string, options: InvokeOptions = {}): Promise<void> {
+    await this.#publish(entryScriptPath, options);
   }
 
-  #publish(entryScriptPath: string, options: InvokeOptions): void {
+  async #publish(entryScriptPath: string, options: InvokeOptions): Promise<void> {
     this.#requirePlatform();
     assertDispatchBudget(options);
     if (this.#closed) {
@@ -936,7 +1115,20 @@ export class InAeReceiverTransport implements HostTransport {
     // invisible to the next launch's reconciliation. The entry is bound
     // to the owning process identity (#750) so a later reconcile can
     // prove — never infer — that the generation ended.
-    const owner = this.#ownerIdentity();
+    // The census observation is async on win32 (#761 audit): it can
+    // take real time, so the deadline is re-verified after it and
+    // after the ledger write — a budget that expired during the I/O
+    // must produce ZERO sends, never a late publish. A census failure
+    // degrades the owner binding to none (fail closed for later
+    // generation-loss resolution) — it never blocks the send itself,
+    // same as before the async split.
+    let census: readonly HostProcess[] = [];
+    try {
+      census = await this.#censusAsync();
+    } catch {
+      census = [];
+    }
+    const owner = this.#ownerIdentity(census);
     const ledgerEntry: ReceiverLedgerEntry = {
       v: 1,
       id: paths.id,
@@ -947,9 +1139,27 @@ export class InAeReceiverTransport implements HostTransport {
       resultPath: paths.resultPath,
       ...(owner === null
         ? {}
-        : { ownerPid: owner.pid, ownerStartedAt: owner.startedAt }),
+        : {
+            ownerPid: owner.pid,
+            ownerStartedAt: owner.startedAt,
+            ...(owner.identity === undefined
+              ? {}
+              : { ownerIdentity: owner.identity }),
+          }),
     };
     upsertReceiverLedgerEntry(prepared.root, ledgerEntry);
+    // Send-side deadline recheck (#761 audit): the budget was asserted
+    // before the census await and the ledger write; neither may let a
+    // job publish after the caller's deadline — that would be a send
+    // the caller already abandoned, i.e. an invisible resend risk.
+    assertDispatchBudget(options);
+    if (options.deadline !== undefined && performance.now() >= options.deadline) {
+      removeReceiverLedgerEntry(prepared.root, paths.id, prepared.channel);
+      throw new ScriptNotSentError(
+        `the in-AE receiver publish missed the caller's deadline during ` +
+          "census/ledger I/O; the request was not sent",
+      );
+    }
     try {
       publishReceiverJob(prepared, paths.id, job);
     } catch (error) {
@@ -1036,6 +1246,9 @@ export class InAeReceiverTransport implements HostTransport {
         ...(prior?.ownerStartedAt === undefined
           ? {}
           : { ownerStartedAt: prior.ownerStartedAt }),
+        ...(prior?.ownerIdentity === undefined
+          ? {}
+          : { ownerIdentity: prior.ownerIdentity }),
       });
     } catch {
       // The ledger is evidence, not a gate: a write failure must not
@@ -1095,6 +1308,7 @@ export class InAeReceiverTransport implements HostTransport {
   }
 
   #pumpOnce(): void {
+    this.#maybeRefreshCensus();
     if (this.#closed || this.#prepared === null) {
       this.#stopPump();
       return;
@@ -1324,23 +1538,30 @@ export class InAeReceiverTransport implements HostTransport {
    * identity is available — the ledger entry then carries no owner
    * binding and can never be resolved by generation loss.
    */
-  #ownerIdentity(): { readonly pid: number; readonly startedAt: number } | null {
+  #ownerIdentity(census: readonly HostProcess[]): {
+    readonly pid: number;
+    readonly startedAt: number;
+    readonly identity?: string;
+  } | null {
     const owned = this.#ownedProcess;
     if (owned !== null) {
       return { pid: owned.pid, startedAt: owned.startedAt };
     }
     const beat = this.#heartbeat();
     if (beat === null || beat.pid === undefined) return null;
-    let startedAt = 0;
-    try {
-      startedAt =
-        (this.#processes ?? (() => psProcesses()))().find(
-          (p) => p.pid === beat.pid,
-        )?.startedAt ?? 0;
-    } catch {
-      startedAt = 0;
-    }
-    return { pid: beat.pid, startedAt };
+    const found = census.find((p) => p.pid === beat.pid);
+    // The ledger contract accepts only the canonical unix-µs decimal
+    // identity; a census row that cannot produce one binds no identity
+    // (and therefore can never be resolved by generation loss).
+    const identity =
+      found?.identity !== undefined && /^\d{10,20}$/.test(found.identity)
+        ? found.identity
+        : undefined;
+    return {
+      pid: beat.pid,
+      startedAt: found?.startedAt ?? 0,
+      ...(identity === undefined ? {} : { identity }),
+    };
   }
 
   /**
@@ -1358,12 +1579,22 @@ export class InAeReceiverTransport implements HostTransport {
     }
     let census: readonly HostProcess[];
     try {
-      census = (this.#processes ?? (() => psProcesses()))();
+      census = this.#census();
     } catch {
       return false;
     }
     const found = census.find((p) => p.pid === pid);
     if (found === undefined) return true;
+    if (this.#platform === "win32") {
+      // Kernel creation-time identity (#761): `sameProcess`
+      // semantics — the exact unix-µs identity the census reported
+      // when the entry was bound. A missing identity on either side
+      // is unproven, never "close enough": fail closed.
+      if (entry.ownerIdentity === undefined || found.identity === undefined) {
+        return false;
+      }
+      return found.identity !== entry.ownerIdentity;
+    }
     const startedAt = entry.ownerStartedAt;
     if (
       typeof startedAt === "number" &&
@@ -1597,7 +1828,10 @@ export class InAeReceiverTransport implements HostTransport {
     return {
       pid: this.#ownedProcess?.pid ?? null,
       ownedProcess: this.#ownedProcess,
-      platform: this.#platform === "darwin" ? { os: "darwin", arch: process.arch } : null,
+      platform:
+        this.#platform === "darwin" || this.#platform === "win32"
+          ? { os: this.#platform, arch: this.#arch }
+          : null,
       executionMode: "local",
       sessionUid: typeof process.getuid === "function" ? process.getuid() : null,
       sessionAsid: null,

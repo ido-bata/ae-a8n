@@ -450,7 +450,13 @@ describe("Windows ownership fails closed", () => {
 
 describe("the Windows process list", () => {
   const doc = (processes: unknown[], v: unknown = 1) => JSON.stringify({ v, processes });
-  const one = { pid: 42, started: "2026-10-16T10:00:01.0000000Z", path: EXE, ppid: 1 };
+  // .NET ticks (100 ns since 0001) for 2026-10-16T10:00:01Z — the
+  // canonical identity the parser derives is unix µs: epochMs * 1000.
+  const CREATED_TICKS = (
+    BigInt(Date.parse("2026-10-16T10:00:01Z")) * 10000n + 621355968000000000n
+  ).toString();
+  const CREATED_US = String(Date.parse("2026-10-16T10:00:01Z") * 1000);
+  const one = { pid: 42, started: "2026-10-16T10:00:01.0000000Z", createdTicks: CREATED_TICKS, path: EXE, ppid: 1 };
 
   it("reads an empty list as 'none running', which is an answer", () => {
     expect(parseWindowsProcessList(doc([]))).toEqual([]);
@@ -462,7 +468,7 @@ describe("the Windows process list", () => {
         pid: 42,
         startedAt: Date.parse("2026-10-16T10:00:01Z"),
         executable: EXE,
-        identity: "2026-10-16T10:00:01.0000000Z",
+        identity: CREATED_US,
         parentPid: 1,
       },
     ]);
@@ -484,7 +490,9 @@ describe("the Windows process list", () => {
     ["a missing creation time", doc([{ pid: 42, path: EXE }])],
     ["an invalid creation time", doc([{ ...one, started: "yesterday" }])],
     ["a creation time with less than 100 ns precision", doc([{ ...one, started: "2026-10-16T10:00:01Z" }])],
-    ["a missing path field", doc([{ pid: 42, started: one.started }])],
+    ["missing creation ticks", doc([{ pid: 42, started: one.started, path: EXE, ppid: 1 }])],
+    ["non-numeric creation ticks", doc([{ ...one, createdTicks: "soon" }])],
+    ["a missing path field", doc([{ pid: 42, started: one.started, createdTicks: CREATED_TICKS }])],
     ["a missing parent pid", doc([{ pid: 42, started: one.started, path: EXE }])],
     ["a negative parent pid", doc([{ ...one, ppid: -1 }])],
     ["a repeated pid", doc([one, { ...one, path: "" }])],
