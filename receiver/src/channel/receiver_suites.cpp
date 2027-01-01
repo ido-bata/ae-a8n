@@ -1,7 +1,5 @@
 #include "receiver_suites.h"
 
-#if !defined(_WIN32)
-
 #include <AE_GeneralPlug.h>
 
 #include <stdio.h>
@@ -106,8 +104,11 @@ void RxExecuteScript(struct SPBasicSuite* basicP,
         RxAcquireSuite(basicP, utilP, kAEGPMemorySuite,
                        kAEGPMemorySuiteVersion1, (const void**)&memP);
 
+    /* FALSE: the script bytes are UTF-8 on every platform. TRUE would
+       mean the host's platform encoding — UTF-8 on macOS but not on
+       Windows, where channel jobs would arrive mojibake'd. */
     err = utilP->AEGP_ExecuteScript((AEGP_PluginID)plugin_id, scriptZ,
-                                    TRUE /* platform_encodingB: UTF-8 */,
+                                    FALSE,
                                     &resultH, &errorH);
     if (aerr) *aerr = (long)err;
 
@@ -133,22 +134,3 @@ void RxExecuteScript(struct SPBasicSuite* basicP,
     if (memP)
         RxReleaseSuite(basicP, utilP, kAEGPMemorySuite, kAEGPMemorySuiteVersion1);
 }
-
-#else /* _WIN32 */
-
-int RxAcquireSuite(struct SPBasicSuite* basicP, const struct AEGP_UtilitySuite6* utilP,
-                   const char* nameZ, long versionL, const void** suitePP)
-{ (void)basicP; (void)utilP; (void)nameZ; (void)versionL; (void)suitePP; return -1; }
-void RxReleaseSuite(struct SPBasicSuite* basicP, const struct AEGP_UtilitySuite6* utilP,
-                    const char* nameZ, long versionL)
-{ (void)basicP; (void)utilP; (void)nameZ; (void)versionL; }
-char* RxMemHandleBytes(struct SPBasicSuite* basicP, const struct AEGP_UtilitySuite6* utilP,
-                       const struct AEGP_MemorySuite1* memP, void* handle, size_t* outLen)
-{ (void)basicP; (void)utilP; (void)memP; (void)handle; if (outLen) *outLen = 0; return NULL; }
-void RxExecuteScript(struct SPBasicSuite* basicP, struct AEGP_UtilitySuite6* utilP,
-                     long plugin_id, const char* scriptZ, long* aerr,
-                     char** resultText, char** scriptError)
-{ (void)basicP; (void)utilP; (void)plugin_id; (void)scriptZ;
-  if (aerr) *aerr = -1; if (resultText) *resultText = NULL; if (scriptError) *scriptError = NULL; }
-
-#endif

@@ -21,9 +21,9 @@
 #endif
 
 #ifndef RX_BUILD_ARCH
-#if defined(__arm64__)
+#if defined(__arm64__) || defined(_M_ARM64)
 #define RX_BUILD_ARCH "arm64"
-#elif defined(__x86_64__)
+#elif defined(__x86_64__) || defined(_M_X64)
 #define RX_BUILD_ARCH "x86_64"
 #else
 #define RX_BUILD_ARCH "unknown"

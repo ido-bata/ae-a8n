@@ -5,7 +5,9 @@
 /* Bounded file IO, path joins, id/token shape checks, instance    */
 /* id generation, JSON string escaping, the bounded JSON emit      */
 /* cursor. No channel state, no AEGP calls — safe to use from      */
-/* every receiver module. POSIX only (macOS is the first target).  */
+/* every receiver module. POSIX and Windows (_WIN32) paths share   */
+/* the same contract; Windows file APIs go through UTF-16 at the   */
+/* boundary so non-ASCII profile paths survive.                    */
 /*******************************************************************/
 
 #ifndef AE_A8N_RECEIVER_SUPPORT_H
@@ -35,6 +37,27 @@ typedef struct
 } RxJBuf;
 
 void RxJoinPath(char* out, size_t cap, const char* a, const char* b);
+/* Absolute-path check in the host platform's spelling: '/' on
+   POSIX, drive-letter or UNC on Windows. Channel paths and job
+   resultPaths are validated with this before any file API sees
+   them. */
+int RxPathIsAbsolute(const char* pathZ);
+/* This process's pid as the OS reports it (the AE host's pid when
+   the code runs inside the plug-in). */
+int RxSelfPid(void);
+/* Environment variable as a malloc'd UTF-8 string, or NULL when
+   unset. UTF-16 on Windows so non-ASCII values survive; the caller
+   frees the result. */
+char* RxEnvVar(const char* nameZ);
+/* Delete a single file (never a directory). Returns 0/-1. */
+int RxDeletePath(const char* pathZ);
+#ifdef _WIN32
+/* UTF-8 <-> UTF-16 conversion for the Win32 boundary. Both return
+   malloc'd NUL-terminated strings, or NULL on invalid input or
+   allocation failure. The caller frees the result. */
+wchar_t* RxUtf8ToWideZ(const char* utf8Z);
+char* RxWideToUtf8Z(const wchar_t* wideZ);
+#endif
 /* Read a whole regular file, bounded. O_NOFOLLOW refuses symlinks at
    open time; fstat confirms a regular file and caps the read so a
    swapped or grown file is refused rather than truncated. Returns

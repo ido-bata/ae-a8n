@@ -1,13 +1,17 @@
 #include "receiver_job.h"
 
-#if !defined(_WIN32)
-
 #include <AE_GeneralPlug.h>
 
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(_WIN32)
+#include <windows.h>
+#include <wchar.h>
+#else
+#include <dirent.h>
+#endif
 
 #include "channel/receiver_sha256.h"
 #include "channel/receiver_state.h"
@@ -214,7 +218,7 @@ static int ValidateJob(JVal* doc,
         return 0;
     }
     if (!RxJStr(doc, "resultPath", resultPath, sizeof(resultPath)) ||
-        resultPath[0] != '/' || strlen(resultPath) >= resultPathCap)
+        !RxPathIsAbsolute(resultPath) || strlen(resultPath) >= resultPathCap)
     {
         free(*scriptOut);
         *scriptOut = NULL;
@@ -246,9 +250,13 @@ static int HandleJobFile(const char* idZ,
     JVal* doc = NULL;
     int rc = 0;
 
-    RxJoinPath(inboxDir, sizeof(inboxDir), RxStateRoot(), "inbox");
-    snprintf(path, sizeof(path), "%s/%s%s", inboxDir, idZ, RX_JOB_SUFFIX);
-    path[sizeof(path) - 1] = '\0';
+    {
+        char name[RX_JOB_NAME_MAX + 8];
+        snprintf(name, sizeof(name), "%s%s", idZ, RX_JOB_SUFFIX);
+        name[sizeof(name) - 1] = '\0';
+        RxJoinPath(inboxDir, sizeof(inboxDir), RxStateRoot(), "inbox");
+        RxJoinPath(path, sizeof(path), inboxDir, name);
+    }
 
     /* A state record already exists, or this plugin instance already
        ran the id: a previous dispatch claimed this job (possibly
@@ -256,21 +264,21 @@ static int HandleJobFile(const char* idZ,
        file. */
     if (StateExists(idZ) || RxStateSeenBefore(idZ))
     {
-        remove(path);
+        RxDeletePath(path);
         return 0;
     }
 
     n = RxReadFileBounded(path, buf, sizeof(buf));
     if (n <= 0)
     {
-        remove(path);
+        RxDeletePath(path);
         return 0;
     }
     doc = JParseDoc(buf, (size_t)n);
     if (!doc)
     {
         WriteState(utilP, idZ, "refused", "malformed", 0, 0);
-        remove(path);
+        RxDeletePath(path);
         return 0;
     }
 
@@ -281,7 +289,7 @@ static int HandleJobFile(const char* idZ,
         WriteState(utilP, idZ, "refused", refuse, 0, 0);
         free(script);
         JFree(doc);
-        remove(path);
+        RxDeletePath(path);
         return 0;
     }
     JFree(doc);
@@ -293,7 +301,7 @@ static int HandleJobFile(const char* idZ,
     {
         WriteState(utilP, id, "expired", NULL, 0, 0);
         free(script);
-        remove(path);
+        RxDeletePath(path);
         return 1;
     }
 
@@ -305,7 +313,7 @@ static int HandleJobFile(const char* idZ,
         {
             WriteState(utilP, id, "refused", "hash-mismatch", 0, 0);
             free(script);
-            remove(path);
+            RxDeletePath(path);
             return 1;
         }
     }
@@ -315,7 +323,7 @@ static int HandleJobFile(const char* idZ,
        pending file that the StateExists guard above drops next tick —
        never a second execution. */
     WriteState(utilP, id, "claimed", NULL, 0, 0);
-    remove(path);
+    RxDeletePath(path);
     RxStateSeenAdd(id);
     RxStateLogf(utilP, "receiver.claim id=%s method=%s", id, method);
 
@@ -337,26 +345,80 @@ static int HandleJobFile(const char* idZ,
     return rc;
 }
 
-int RxJobTickOnce(struct SPBasicSuite* basicP,
-                  struct AEGP_UtilitySuite6* utilP,
-                  long plugin_id)
+#ifdef _WIN32
+/* inbox/ entries that look like <id>.job.json. FindFirstFileW names
+   come back UTF-16 and are converted to UTF-8; the id charset is
+   ASCII so the suffix/id checks are unchanged. */
+static int CollectJobNames(const char* inboxDir,
+                           char names[RX_MAX_JOBS_SCAN][RX_JOB_NAME_MAX + 1])
 {
-    char inboxDir[RX_PATH_MAX];
-    char outboxDir[RX_PATH_MAX];
-    DIR* d;
-    struct dirent* de;
-    char names[RX_MAX_JOBS_SCAN][RX_JOB_NAME_MAX + 1];
+    wchar_t* wdir = RxUtf8ToWideZ(inboxDir);
+    wchar_t* pattern = NULL;
+    WIN32_FIND_DATAW fd;
+    HANDLE h;
     int count = 0;
-    int i, j;
-    int handled = 0;
-
-    if (!RxStateRoot()[0]) return 0;
-    RxJoinPath(inboxDir, sizeof(inboxDir), RxStateRoot(), "inbox");
-    RxJoinPath(outboxDir, sizeof(outboxDir), RxStateRoot(), "outbox");
-    if (!RxPrivatePathOk(inboxDir, 1) || !RxPrivatePathOk(outboxDir, 1))
-        return 0;
-
-    d = opendir(inboxDir);
+    if (!wdir) return 0;
+    {
+        size_t n = wcslen(wdir);
+        pattern = (wchar_t*)malloc((n + 3) * sizeof(wchar_t));
+        if (!pattern) { free(wdir); return 0; }
+        wcscpy(pattern, wdir);
+        pattern[n] = L'\\';
+        pattern[n + 1] = L'*';
+        pattern[n + 2] = L'\0';
+    }
+    h = FindFirstFileW(pattern, &fd);
+    free(pattern);
+    free(wdir);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do
+    {
+        char* nameZ;
+        size_t nl;
+        if (count >= RX_MAX_JOBS_SCAN) break;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        nameZ = RxWideToUtf8Z(fd.cFileName);
+        if (!nameZ) continue;
+        nl = strlen(nameZ);
+        if (nl <= sizeof(RX_JOB_SUFFIX) - 1 ||
+            strcmp(nameZ + nl - (sizeof(RX_JOB_SUFFIX) - 1), RX_JOB_SUFFIX) != 0)
+        {
+            free(nameZ);
+            continue;
+        }
+        nl -= sizeof(RX_JOB_SUFFIX) - 1;
+        if (nl == 0 || nl > RX_REQ_ID_MAX)
+        {
+            free(nameZ);
+            continue;
+        }
+        {
+            char idCheck[RX_REQ_ID_MAX + 1];
+            if (nl >= sizeof(idCheck)) { free(nameZ); continue; }
+            memcpy(idCheck, nameZ, nl);
+            idCheck[nl] = '\0';
+            if (!RxReqIdOk(idCheck, nl)) { free(nameZ); continue; }
+        }
+        if (nl + sizeof(RX_JOB_SUFFIX) >= RX_JOB_NAME_MAX + 1)
+        {
+            free(nameZ);
+            continue;
+        }
+        memcpy(names[count], nameZ, nl + sizeof(RX_JOB_SUFFIX));
+        names[count][nl + sizeof(RX_JOB_SUFFIX) - 1] = '\0';
+        count++;
+        free(nameZ);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return count;
+}
+#else
+static int CollectJobNames(const char* inboxDir,
+                           char names[RX_MAX_JOBS_SCAN][RX_JOB_NAME_MAX + 1])
+{
+    DIR* d = opendir(inboxDir);
+    struct dirent* de;
+    int count = 0;
     if (!d) return 0;
     while ((de = readdir(d)) != NULL && count < RX_MAX_JOBS_SCAN)
     {
@@ -377,6 +439,28 @@ int RxJobTickOnce(struct SPBasicSuite* basicP,
         count++;
     }
     closedir(d);
+    return count;
+}
+#endif
+
+int RxJobTickOnce(struct SPBasicSuite* basicP,
+                  struct AEGP_UtilitySuite6* utilP,
+                  long plugin_id)
+{
+    char inboxDir[RX_PATH_MAX];
+    char outboxDir[RX_PATH_MAX];
+    char names[RX_MAX_JOBS_SCAN][RX_JOB_NAME_MAX + 1];
+    int count;
+    int i, j;
+    int handled = 0;
+
+    if (!RxStateRoot()[0]) return 0;
+    RxJoinPath(inboxDir, sizeof(inboxDir), RxStateRoot(), "inbox");
+    RxJoinPath(outboxDir, sizeof(outboxDir), RxStateRoot(), "outbox");
+    if (!RxPrivatePathOk(inboxDir, 1) || !RxPrivatePathOk(outboxDir, 1))
+        return 0;
+
+    count = CollectJobNames(inboxDir, names);
     if (count == 0) return 0;
 
     /* Deterministic pick: lexicographically smallest pending job. */
@@ -399,10 +483,3 @@ int RxJobTickOnce(struct SPBasicSuite* basicP,
     }
     return handled;
 }
-
-#else /* _WIN32 */
-
-int RxJobTickOnce(struct SPBasicSuite* basicP, struct AEGP_UtilitySuite6* utilP, long plugin_id)
-{ (void)basicP; (void)utilP; (void)plugin_id; return 0; }
-
-#endif

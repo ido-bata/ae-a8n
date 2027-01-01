@@ -45,6 +45,7 @@
     "vendor/darwin-display",
     "vendor/darwin-hid",
     "receiver/build.sh",
+    "receiver/build-windows.ps1",
     "receiver/install.sh",
     "receiver/PiPL.r",
     "receiver/plugin-Info.plist",

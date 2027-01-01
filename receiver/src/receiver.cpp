@@ -39,6 +39,14 @@
 
 #define RECEIVER_PLUGIN_NAME "ae-a8n A8NReceiver"
 
+/* Entry-point export: dllexport on Windows, default visibility on
+   ELF/Mach-O. extern "C" keeps the symbol unmangled on both. */
+#if defined(_WIN32)
+#define RX_PLUGIN_EXPORT __declspec(dllexport)
+#else
+#define RX_PLUGIN_EXPORT __attribute__((visibility("default")))
+#endif
+
 /* Host state kept between the entry point and idle-hook dispatch.
    AEGPs are not unloaded by AE, so static lifetime is safe (same
    convention as the SDK samples). */
@@ -113,7 +121,7 @@ static A_Err ReceiverIdleHook(
    Signature: AEGP_PluginInitFuncPrototype (AE_GeneralPlug.h).
    extern "C" is required: the PiPL entry-point name resolves against
    the unmangled symbol table. */
-extern "C" __attribute__((visibility("default"))) A_Err A8NReceiverEntry(
+extern "C" RX_PLUGIN_EXPORT A_Err A8NReceiverEntry(
     struct SPBasicSuite* pica_basicP, /* >> host callback suite table */
     A_long driver_major_versionL,     /* >> AE plug-in API major */
     A_long driver_minor_versionL,     /* >> AE plug-in API minor */
@@ -123,7 +131,7 @@ extern "C" __attribute__((visibility("default"))) A_Err A8NReceiverEntry(
     const struct AEGP_UtilitySuite6* utilP = NULL;
     const struct AEGP_RegisterSuite5* regP = NULL;
     A_Err first_err = A_Err_NONE;
-    const char* channelEnv;
+    char* channelEnv;
 
     (void)driver_major_versionL;
     (void)driver_minor_versionL;
@@ -140,8 +148,9 @@ extern "C" __attribute__((visibility("default"))) A_Err A8NReceiverEntry(
        NOT activation (#746): the receiver claims and heartbeats only
        while channel.json names THIS process as its target — an
        unbound or foreign-bound channel leaves it completely inert. */
-    channelEnv = getenv("AE_A8N_RECEIVER_CHANNEL");
+    channelEnv = RxEnvVar("AE_A8N_RECEIVER_CHANNEL");
     (void)RxStateConfigure(channelEnv);
+    free(channelEnv);
 
     /* Registration-safe work ONLY. Suite-acquisition failure aborts
        plug-in init (fail closed). */

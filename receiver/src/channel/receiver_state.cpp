@@ -1,13 +1,15 @@
 #include "receiver_state.h"
 
-#if !defined(_WIN32)
-
 #include <AE_GeneralPlug.h>
 
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -15,6 +17,7 @@
 #include <dlfcn.h>
 #include <sys/sysctl.h>
 #include <sys/types.h>
+#endif
 
 #include "build_identity.h"
 #include "channel/receiver_sha256.h"
@@ -23,9 +26,13 @@
 #define RX_SEEN_ID_LEN (RX_REQ_ID_MAX + 1)
 #define RX_STATE_EVERY_MS 500
 #define RX_CHANNEL_JSON_MAX 16384
-/* channel.json `target.startedAt` is `ps lstart` precision (whole
-   seconds); the plug-in's own start time comes from sysctl with
-   sub-second resolution, so identity is judged within this window. */
+/* channel.json `target.startedAt` is process-start precision the
+   census can prove (whole seconds from `ps lstart`, or the Windows
+   creation time the Node census reports); the plug-in's own start
+   time comes from the kernel with sub-second resolution, so identity
+   is judged within this window. Windows additionally carries
+   `target.identity` — the canonical unix-µs creation time — which is
+   compared exactly when present (#761). */
 #define RX_TARGET_START_TOLERANCE_MS 2000
 #define RX_LOG_SUBSYSTEM "ae-a8n"
 #define RX_LOG_EVENT "receiver"
@@ -46,6 +53,65 @@ static int s_misc_logged = 0;
 static char s_build_sha[65];
 static int s_build_sha_tried = 0;
 
+#ifdef _WIN32
+/* SHA-256 of this plug-in's own module, computed once. The Node
+   side compares it against the artifact manifest the Windows build
+   emitted — mutual attestation that the answering plug-in is the
+   artifact the driver expects (#729). All-zero output means the hash
+   failed (the helper zero-fills on I/O error) and the field is
+   omitted.
+
+   The path comes from GetModuleHandleEx on this function's own
+   address — the HMODULE of the .aex this code was loaded from —
+   then GetModuleFileNameW, the Windows counterpart of dladdr(). */
+static const char* SelfBuildSha256(void)
+{
+    HMODULE mod = NULL;
+    DWORD need = MAX_PATH;
+    wchar_t* wpath = NULL;
+    char* pathZ = NULL;
+    size_t i;
+    int nonzero = 0;
+
+    if (s_build_sha_tried) return s_build_sha[0] ? s_build_sha : NULL;
+    s_build_sha_tried = 1;
+    s_build_sha[0] = '\0';
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCWSTR)&SelfBuildSha256, &mod) ||
+        mod == NULL)
+    {
+        return NULL;
+    }
+    for (;;)
+    {
+        DWORD n;
+        wpath = (wchar_t*)realloc(wpath, (size_t)need * sizeof(wchar_t));
+        if (!wpath) return NULL;
+        n = GetModuleFileNameW(mod, wpath, need);
+        if (n == 0) { free(wpath); return NULL; }
+        /* A truncated name returns the buffer size, not the length. */
+        if (n < need) break;
+        need *= 2;
+        if (need > 65536) { free(wpath); return NULL; }
+    }
+    pathZ = RxWideToUtf8Z(wpath);
+    free(wpath);
+    if (!pathZ) return NULL;
+    ReceiverSha256FileHex(pathZ, s_build_sha);
+    free(pathZ);
+    for (i = 0; i < 64; i++)
+    {
+        if (s_build_sha[i] != '0') { nonzero = 1; break; }
+    }
+    if (!nonzero)
+    {
+        s_build_sha[0] = '\0';
+        return NULL;
+    }
+    return s_build_sha;
+}
+#else
 /* SHA-256 of this plug-in's executable, computed once. The Node side
    compares it against the artifact manifest build.sh emitted — mutual
    attestation that the answering plug-in is the artifact the driver
@@ -83,6 +149,7 @@ static const char* SelfBuildSha256(void)
     }
     return s_build_sha;
 }
+#endif
 
 static void LogOnce(int* flagP, struct AEGP_UtilitySuite6* utilP, const char* msgZ)
 {
@@ -110,6 +177,70 @@ void RxStateLogf(struct AEGP_UtilitySuite6* utilP, const char* fmtZ, ...)
     RxStateLog(utilP, buf);
 }
 
+#ifdef _WIN32
+/* Per-user profile root for the default channel: %USERPROFILE%,
+   with HOME as a fallback for shells that set it. */
+static const char* HomeDir(void)
+{
+    static char cached[RX_PATH_MAX];
+    char* v;
+    if (cached[0]) return cached;
+    v = RxEnvVar("USERPROFILE");
+    if (!v) v = RxEnvVar("HOME");
+    if (v && RxPathIsAbsolute(v) && strlen(v) < sizeof(cached))
+    {
+        strncpy(cached, v, sizeof(cached) - 1);
+        cached[sizeof(cached) - 1] = '\0';
+    }
+    free(v);
+    return cached[0] ? cached : NULL;
+}
+
+/* This process's start time in epoch ms, from the kernel's own
+   record (GetProcessTimes creation time). Returns -1 when the OS
+   will not say — callers treat that as "cannot prove identity". */
+static long long SelfStartTimeMs(void)
+{
+    FILETIME created, exited, kernel, user;
+    ULARGE_INTEGER ft;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited,
+                         &kernel, &user))
+    {
+        return -1;
+    }
+    ft.LowPart = created.dwLowDateTime;
+    ft.HighPart = created.dwHighDateTime;
+    return (long long)(ft.QuadPart / 10000ULL) - 11644473600000LL;
+}
+
+/* This process's canonical creation identity: unix epoch
+   microseconds as a decimal string — the same value the Node census
+   derives from CIM CreationDate ticks (`windowsCreationIdentityUs`,
+   #761). GetProcessTimes is the same kernel record CIM reads, and
+   measured on uuu-win the two floor to the same µs. Exact string
+   equality is the identity proof: a recycled pid can never satisfy
+   it. Returns 0 when the OS will not say — callers fail closed. */
+static int SelfCreationIdentityUs(char* out, size_t cap)
+{
+    FILETIME created, exited, kernel, user;
+    ULARGE_INTEGER ft;
+    unsigned long long unix100ns;
+    int n;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited,
+                         &kernel, &user))
+    {
+        return 0;
+    }
+    ft.LowPart = created.dwLowDateTime;
+    ft.HighPart = created.dwHighDateTime;
+    /* FILETIME counts 100 ns since 1601-01-01; 116444736000000000 of
+       those units is the unix epoch. Integer division floors to µs,
+       matching the Node side's BigInt quotient exactly. */
+    unix100ns = ft.QuadPart - 116444736000000000ULL;
+    n = snprintf(out, cap, "%llu", unix100ns / 10ULL);
+    return n > 0 && (size_t)n < cap;
+}
+#else
 static const char* HomeDir(void)
 {
     const char* home = getenv("HOME");
@@ -136,6 +267,7 @@ static long long SelfStartTimeMs(void)
     return (long long)kp.kp_proc.p_starttime.tv_sec * 1000 +
            (long long)kp.kp_proc.p_starttime.tv_usec / 1000;
 }
+#endif
 
 int RxStateConfigure(const char* overrideRoot)
 {
@@ -159,11 +291,14 @@ int RxStateConfigure(const char* overrideRoot)
     {
         const char* home = HomeDir();
         if (!home) return 0;
-        snprintf(fallback, sizeof(fallback), "%s/.ae-a8n/receiver", home);
-        fallback[sizeof(fallback) - 1] = '\0';
+        {
+            char base[RX_PATH_MAX];
+            RxJoinPath(base, sizeof(base), home, ".ae-a8n");
+            RxJoinPath(fallback, sizeof(fallback), base, "receiver");
+        }
         root = fallback;
     }
-    if (root[0] != '/' || strlen(root) >= sizeof(s_root) - 8) return 0;
+    if (!RxPathIsAbsolute(root) || strlen(root) >= sizeof(s_root) - 8) return 0;
     strncpy(s_root, root, sizeof(s_root) - 1);
     s_root[sizeof(s_root) - 1] = '\0';
     RxMakeInstance(s_instance, sizeof(s_instance));
@@ -260,7 +395,7 @@ static int PollChannelJson(struct AEGP_UtilitySuite6* utilP)
        or mismatched target is the contract that keeps a plug-in in
        an unrelated After Effects (general launch, another version,
        another instance, a stale channel) from ever heartbeating or
-       claiming. getpid() inside the plug-in IS the host AE's pid. */
+       claiming. The plug-in's pid IS the host AE's pid. */
     {
         JVal* target = JGet(doc, "target");
         JVal* tpid;
@@ -273,21 +408,49 @@ static int PollChannelJson(struct AEGP_UtilitySuite6* utilP)
         }
         tpid = JGet(target, "pid");
         tstart = JGet(target, "startedAt");
-        if (!tpid || tpid->kind != JK_NUM || tpid->num != (double)getpid() ||
+        if (!tpid || tpid->kind != JK_NUM || tpid->num != (double)RxSelfPid() ||
             !tstart || tstart->kind != JK_NUM)
         {
             JFree(doc);
             return 0;
         }
-        selfStart = SelfStartTimeMs();
-        if (selfStart < 0 ||
-            (selfStart > (long long)tstart->num
-                 ? selfStart - (long long)tstart->num
-                 : (long long)tstart->num - selfStart) >
-                RX_TARGET_START_TOLERANCE_MS)
+        /* Canonical identity (#761): when channel.json carries
+           `target.identity` the match is exact — the unix-µs
+           creation time the Node census read from CIM and this
+           process recomputes from GetProcessTimes. A present-but-
+           mismatched identity is a different process generation
+           (recycled pid) and stays inert — it must NOT fall back to
+           the startedAt tolerance. An absent identity keeps the
+           tolerance for channels written by older Node sides. */
+        int identityDecided = 0;
+#ifdef _WIN32
         {
-            JFree(doc);
-            return 0;
+            char want[48];
+            char selfId[48];
+            if (RxJStr(target, "identity", want, sizeof(want)))
+            {
+                identityDecided = 1;
+                if (!SelfCreationIdentityUs(selfId, sizeof(selfId)) ||
+                    strcmp(want, selfId) != 0)
+                {
+                    JFree(doc);
+                    return 0;
+                }
+            }
+        }
+#endif
+        if (!identityDecided)
+        {
+            selfStart = SelfStartTimeMs();
+            if (selfStart < 0 ||
+                (selfStart > (long long)tstart->num
+                     ? selfStart - (long long)tstart->num
+                     : (long long)tstart->num - selfStart) >
+                    RX_TARGET_START_TOLERANCE_MS)
+            {
+                JFree(doc);
+                return 0;
+            }
         }
     }
     (void)generation; /* generation is Node-side bookkeeping; the token already rotates per launch */
@@ -341,7 +504,7 @@ static void WriteHeartbeat(struct AEGP_UtilitySuite6* utilP, long plugin_id)
             ",\"buildSha256\":\"%s\"", build_sha);
     o += (size_t)snprintf(doc + o, sizeof(doc) - o,
         ",\"pid\":%ld,\"activatedAt\":%lld,\"lastTick\":%lld,\"pollMs\":%d}",
-        (long)getpid(), s_activated_ms, now, 100);
+        (long)RxSelfPid(), s_activated_ms, now, 100);
     doc[sizeof(doc) - 1] = '\0';
 
     RxJoinPath(path, sizeof(path), s_root, "state.json");
@@ -382,19 +545,3 @@ int RxStatePollChannel(struct AEGP_UtilitySuite6* utilP,
     }
     return active;
 }
-
-#else /* _WIN32 */
-
-int RxStateConfigure(const char* overrideRoot) { (void)overrideRoot; return 0; }
-const char* RxStateRoot(void) { return ""; }
-const char* RxStateInstance(void) { return ""; }
-int RxStatePollChannel(struct AEGP_UtilitySuite6* utilP, long plugin_id, const char* aeVersionZ)
-{ (void)utilP; (void)plugin_id; (void)aeVersionZ; return 0; }
-const char* RxStateChannel(void) { return ""; }
-const char* RxStateToken(void) { return ""; }
-int RxStateSeenBefore(const char* idZ) { (void)idZ; return 1; }
-void RxStateSeenAdd(const char* idZ) { (void)idZ; }
-void RxStateLog(struct AEGP_UtilitySuite6* utilP, const char* msgZ) { (void)utilP; (void)msgZ; }
-void RxStateLogf(struct AEGP_UtilitySuite6* utilP, const char* fmtZ, ...) { (void)utilP; (void)fmtZ; }
-
-#endif
