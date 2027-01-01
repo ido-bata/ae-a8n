@@ -40,8 +40,6 @@ const AE_INSTALL_DIR = "C:\\Users\\rebui\\app\\Adobe After Effects 2026";
 const AE_EXE = join(AE_INSTALL_DIR, "Support Files", "AfterFX.exe");
 const PLUGIN_ARTIFACT = join(
   PACKAGE_ROOT,
-  "..",
-  "760",
   "receiver",
   "build",
   "A8NReceiver.artifact.json",
