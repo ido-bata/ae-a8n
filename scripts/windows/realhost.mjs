@@ -176,7 +176,25 @@ async function runJob(evidence, index) {
     }
   }
   const closeStart = performance.now();
-  await ae.close();
+  let closeError = null;
+  try {
+    await ae.close();
+  } catch (error) {
+    // In deadline-probe mode the watchdog has already reclaimed the owned
+    // tree, so the session's quit has no one to answer it — the honest
+    // UNKNOWN is expected evidence, not a job failure.
+    if (!DEADLINE_PROBE) throw error;
+    closeError = String(error?.message ?? error);
+  }
+  if (DEADLINE_PROBE) {
+    // Stop the driver's own lease renewal and release the channel lease so
+    // the residual check measures the reclaimed host, not our bookkeeping.
+    try {
+      await transport.disconnect();
+    } catch {
+      // Best-effort: an unreleased lease still expires on its own TTL.
+    }
+  }
   const closeMs = performance.now() - closeStart;
   const limit = closeStart + RECLAIM_TIMEOUT_MS;
   while (performance.now() < limit && (!absent(root.parentPid) || !absent(watchdog.pid))) {
@@ -199,6 +217,7 @@ async function runJob(evidence, index) {
     versionAfterError: afterError,
     deadlineProbe: DEADLINE_PROBE,
     deadlineMs: DEADLINE_MS,
+    closeError,
     observationFromLaunchMs: performance.now() - mono0,
     probeStartFromArmMs: closeT0 - watchdog.armedAtMonoMs,
     probeReclaimMs,
