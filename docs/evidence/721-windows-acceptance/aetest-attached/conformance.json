@@ -1,0 +1,142 @@
+{
+  "schema": "ae-test.conformance/v1",
+  "generatedAt": "2027-01-02T02:32:17.708Z",
+  "producer": {
+    "name": "@ido-bata/ae-test",
+    "version": "1.3.0"
+  },
+  "sourceSha": null,
+  "sourceShaSource": "unavailable",
+  "runId": "rc-090-win-attached-smoke-3",
+  "host": "real",
+  "run": {
+    "resultsDir": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached",
+    "reportPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached\\report.json",
+    "durationMs": 3436
+  },
+  "catalog": null,
+  "summary": {
+    "total": 1,
+    "byResult": {
+      "NOT_RUN": 0,
+      "BLOCKED": 0,
+      "PASS": 0,
+      "FAIL": 0,
+      "UNKNOWN": 1
+    },
+    "byClassification": {
+      "unsupported": 0,
+      "refused": 0,
+      "unknown": 1,
+      "fake-only": 0,
+      "real-host-verified": 0,
+      "failed": 0,
+      "blocked": 0,
+      "not-run": 0
+    },
+    "matrix": [
+      {
+        "os": "win32",
+        "osVersion": "10.0.26300",
+        "arch": "x64",
+        "aeVersion": "26.5.4x3",
+        "total": 1,
+        "byResult": {
+          "NOT_RUN": 0,
+          "BLOCKED": 0,
+          "PASS": 0,
+          "FAIL": 0,
+          "UNKNOWN": 1
+        }
+      }
+    ]
+  },
+  "binaries": {
+    "plugin": [],
+    "sdk": []
+  },
+  "ok": false,
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "host-provenance-unknown",
+      "detail": "the session transport kind was not recognized; fake vs real host provenance is unproven",
+      "testId": "attached-spec-mjs#1"
+    },
+    {
+      "severity": "error",
+      "code": "conformance-expectation-mismatch",
+      "detail": "test declared conformance \"pass\" but the record classifies as \"unknown\"",
+      "testId": "attached-spec-mjs#1"
+    }
+  ],
+  "records": [
+    {
+      "recordVersion": "ae-test.conformance-record/v1",
+      "id": "rc-090-win-attached-smoke-3:attached-spec-mjs#1",
+      "test": {
+        "id": "attached-spec-mjs#1",
+        "title": "attached receiver smoke: read-only round-trip",
+        "file": "attached.spec.mjs",
+        "status": "passed",
+        "durationMs": 3400
+      },
+      "capabilityIds": [],
+      "platform": {
+        "os": "win32",
+        "osVersion": "10.0.26300",
+        "arch": "x64"
+      },
+      "aeVersion": {
+        "version": "26.5.4x3",
+        "build": "3"
+      },
+      "sdkBuild": null,
+      "sdkBuildStatus": "not-applicable",
+      "verification": "not-run",
+      "result": "UNKNOWN",
+      "classification": "unknown",
+      "catalogBinding": null,
+      "sourceSha": null,
+      "sourceShaSource": "unavailable",
+      "runId": "rc-090-win-attached-smoke-3",
+      "artifactHashes": [
+        {
+          "name": "trace.jsonl",
+          "path": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached\\attached-spec-mjs-1\\trace.jsonl",
+          "kind": "trace",
+          "bytes": 3642,
+          "sha256": "1b41912f702836ad63d47ce9ce4e279fa64e543fe1ebd7d99117a8d2a9b50926"
+        }
+      ],
+      "env": {
+        "host": "real",
+        "session": "launched",
+        "disposableProject": "unknown",
+        "sideEffects": "unproven",
+        "cleanup": {
+          "status": "ok",
+          "quit": true
+        },
+        "uid": null,
+        "asid": null,
+        "hostScriptExtensions": [],
+        "fixtures": [],
+        "transportKind": "in-ae-receiver"
+      },
+      "recordedAt": "2027-01-02T02:32:17.708Z",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "host-provenance-unknown",
+          "detail": "the session transport kind was not recognized; fake vs real host provenance is unproven"
+        },
+        {
+          "severity": "error",
+          "code": "conformance-expectation-mismatch",
+          "detail": "test declared conformance \"pass\" but the record classifies as \"unknown\""
+        }
+      ]
+    }
+  ]
+}

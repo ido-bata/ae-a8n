@@ -1,0 +1,13 @@
+{
+  "name": "721-cli-owned",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ido-bata/ae-test": "file:./ido-bata-ae-test-1.3.0.tgz",
+    "@ido-bata/ae-a8n": "file:./ido-bata-ae-a8n-0.8.0.tgz"
+  },
+  "overrides": {
+    "@ido-bata/ae-a8n": "file:./ido-bata-ae-a8n-0.8.0.tgz"
+  }
+}

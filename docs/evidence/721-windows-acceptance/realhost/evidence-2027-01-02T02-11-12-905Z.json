@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "2.0",
+  "fixture": "realhost-owned-receiver",
+  "host": "uuu-win",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.1",
+  "aeInstallDir": "C:\\Users\\rebui\\app\\Adobe After Effects 2026",
+  "pluginArtifact": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\receiver\\build\\A8NReceiver.artifact.json",
+  "watchdogDeadlineMs": 120000,
+  "jobs": 1,
+  "startedAt": "2027-01-02T02:11:12.905Z",
+  "scenarios": {
+    "job1Pass": false,
+    "job1Error": "After Effects did not answer app.quit within 10000ms; whether the After Effects process is still running could not be determined; the call took 10011ms in total"
+  },
+  "preExisting": {
+    "allAfterFx": [],
+    "targetInstall": []
+  },
+  "nonInterference": {
+    "preExistingAfterFx": 0,
+    "lostOrRecycled": [],
+    "targetResidual": [],
+    "pass": true
+  },
+  "finishedAt": "2027-01-02T02:13:40.597Z",
+  "verdict": "fail: job1"
+}

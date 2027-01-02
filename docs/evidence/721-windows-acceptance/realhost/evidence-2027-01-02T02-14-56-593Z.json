@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "2.0",
+  "fixture": "realhost-owned-receiver",
+  "host": "uuu-win",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.1",
+  "aeInstallDir": "C:\\Users\\rebui\\app\\Adobe After Effects 2026",
+  "pluginArtifact": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\receiver\\build\\A8NReceiver.artifact.json",
+  "watchdogDeadlineMs": 120000,
+  "jobs": 1,
+  "startedAt": "2027-01-02T02:14:56.593Z",
+  "scenarios": {
+    "job1": {
+      "launchMs": 17248.0916,
+      "aeVersion": "26.5.4x3",
+      "aeBuild": "3",
+      "roundTripMs": 163.0196999999971,
+      "version": "26.5.4x3",
+      "projectInfo": {
+        "file": null,
+        "name": null,
+        "itemCount": 0
+      },
+      "exceptionThrew": true,
+      "versionAfterError": "26.5.4x3",
+      "deadlineProbe": true,
+      "deadlineMs": 120000,
+      "closeError": "After Effects did not answer app.quit within 10000ms; whether the After Effects process is still running could not be determined; the call took 10004ms in total",
+      "observationFromLaunchMs": 147609.26619999998,
+      "probeStartFromArmMs": 17602.0243,
+      "probeReclaimMs": 128971.55219999999,
+      "watchdogResult": {
+        "v": 1,
+        "outcome": "terminated",
+        "pid": 63188,
+        "at": 1798856229145
+      },
+      "holderPid": 53160,
+      "watchdogPid": 71720,
+      "holderGone": true,
+      "watchdogGone": true,
+      "leaseGone": true,
+      "quarantined": false,
+      "ownedPid": 63188,
+      "ownedIdentity": "1798856105866753",
+      "closeMs": 14904.862399999984,
+      "observedResourcesCleared": true,
+      "residualAfterClose": []
+    },
+    "job1Pass": true
+  },
+  "preExisting": {
+    "allAfterFx": [],
+    "targetInstall": []
+  },
+  "nonInterference": {
+    "preExistingAfterFx": 0,
+    "lostOrRecycled": [],
+    "targetResidual": [],
+    "pass": true
+  },
+  "finishedAt": "2027-01-02T02:17:29.266Z",
+  "verdict": "pass"
+}

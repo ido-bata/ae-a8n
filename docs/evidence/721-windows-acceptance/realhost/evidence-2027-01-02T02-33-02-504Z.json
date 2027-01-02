@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2.0",
+  "fixture": "realhost-owned-receiver",
+  "host": "uuu-win",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.1",
+  "aeInstallDir": "C:\\Users\\rebui\\app\\Adobe After Effects 2026",
+  "pluginArtifact": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\receiver\\build\\A8NReceiver.artifact.json",
+  "watchdogDeadlineMs": 120000,
+  "jobs": 1,
+  "startedAt": "2027-01-02T02:33:02.504Z",
+  "scenarios": {
+    "job1": {
+      "launchMs": 20080.937599999997,
+      "aeVersion": "26.5.4x3",
+      "aeBuild": "3",
+      "roundTripMs": 166.3267999999989,
+      "version": "26.5.4x3",
+      "projectInfo": {
+        "file": null,
+        "name": null,
+        "itemCount": 0
+      },
+      "exceptionThrew": true,
+      "versionAfterError": "26.5.4x3",
+      "deadlineProbe": false,
+      "deadlineMs": 120000,
+      "closeError": null,
+      "observationFromLaunchMs": 31276.8581,
+      "probeStartFromArmMs": 21349.3093,
+      "probeReclaimMs": null,
+      "watchdogResult": null,
+      "holderPid": 58860,
+      "watchdogPid": 30052,
+      "holderGone": true,
+      "watchdogGone": true,
+      "leaseGone": true,
+      "quarantined": false,
+      "ownedPid": 52124,
+      "ownedIdentity": "1798857192975857",
+      "closeMs": 6217.280600000002,
+      "observedResourcesCleared": true,
+      "residualAfterClose": []
+    },
+    "job1Pass": true
+  },
+  "preExisting": {
+    "allAfterFx": [],
+    "targetInstall": []
+  },
+  "nonInterference": {
+    "preExistingAfterFx": 0,
+    "lostOrRecycled": [],
+    "targetResidual": [],
+    "pass": true
+  },
+  "finishedAt": "2027-01-02T02:33:39.046Z",
+  "verdict": "pass"
+}

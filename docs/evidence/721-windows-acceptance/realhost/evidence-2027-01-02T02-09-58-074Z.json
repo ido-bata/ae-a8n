@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "2.0",
+  "fixture": "realhost-owned-receiver",
+  "host": "uuu-win",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.1",
+  "aeInstallDir": "C:\\Users\\rebui\\app\\Adobe After Effects 2026",
+  "pluginArtifact": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\receiver\\build\\A8NReceiver.artifact.json",
+  "watchdogDeadlineMs": 600000,
+  "jobs": 2,
+  "startedAt": "2027-01-02T02:09:58.074Z",
+  "scenarios": {
+    "job1": {
+      "launchMs": 22283.112999999998,
+      "aeVersion": "26.5.4x3",
+      "aeBuild": "3",
+      "roundTripMs": 276.33580000000075,
+      "version": "26.5.4x3",
+      "projectInfo": {
+        "file": null,
+        "name": null,
+        "itemCount": 0
+      },
+      "exceptionThrew": true,
+      "versionAfterError": "26.5.4x3",
+      "deadlineProbe": false,
+      "deadlineMs": 600000,
+      "observationFromLaunchMs": 31649.874599999996,
+      "probeStartFromArmMs": 22849.5867,
+      "probeReclaimMs": null,
+      "watchdogResult": null,
+      "holderPid": 58712,
+      "watchdogPid": 6224,
+      "holderGone": true,
+      "watchdogGone": true,
+      "leaseGone": true,
+      "quarantined": false,
+      "ownedPid": 44244,
+      "ownedIdentity": "1798855806732105",
+      "closeMs": 5352.2211000000025,
+      "observedResourcesCleared": true,
+      "residualAfterClose": []
+    },
+    "job1Pass": true,
+    "job2": {
+      "launchMs": 16830.880000000005,
+      "aeVersion": "26.5.4x3",
+      "aeBuild": "3",
+      "roundTripMs": 157.07890000000043,
+      "version": "26.5.4x3",
+      "projectInfo": {
+        "file": null,
+        "name": null,
+        "itemCount": 0
+      },
+      "exceptionThrew": true,
+      "versionAfterError": "26.5.4x3",
+      "deadlineProbe": false,
+      "deadlineMs": 600000,
+      "observationFromLaunchMs": 26191.343000000008,
+      "probeStartFromArmMs": 17291.552599999995,
+      "probeReclaimMs": null,
+      "watchdogResult": null,
+      "holderPid": 35376,
+      "watchdogPid": 75636,
+      "holderGone": true,
+      "watchdogGone": true,
+      "leaseGone": true,
+      "quarantined": false,
+      "ownedPid": 56100,
+      "ownedIdentity": "1798855838287823",
+      "closeMs": 5502.579000000005,
+      "observedResourcesCleared": true,
+      "residualAfterClose": []
+    },
+    "job2Pass": true
+  },
+  "preExisting": {
+    "allAfterFx": [],
+    "targetInstall": []
+  },
+  "nonInterference": {
+    "preExistingAfterFx": 0,
+    "lostOrRecycled": [],
+    "targetResidual": [],
+    "pass": true
+  },
+  "finishedAt": "2027-01-02T02:11:00.547Z",
+  "verdict": "pass"
+}

@@ -1,0 +1,65 @@
+{
+  "schema": "ae-test.report/v1",
+  "results": [
+    {
+      "id": "verify-spec-mjs#1",
+      "title": "receiver verify: extension, exception recovery, deadline return, next job",
+      "file": "verify.spec.mjs",
+      "status": "passed",
+      "durationMs": 11305,
+      "timing": {
+        "launchMs": 3106.3941999971867,
+        "bodySettledAtMs": 51627520.8351,
+        "bodyMs": 7738.268500000238,
+        "teardownMs": 449.3421000018716,
+        "reclaimedAtMs": 51627971.411
+      },
+      "cleanup": {
+        "status": "ok",
+        "quit": true
+      },
+      "session": {
+        "launched": true,
+        "uid": null,
+        "asid": null,
+        "ae": {
+          "version": "26.5.4x3",
+          "build": "3"
+        },
+        "extensions": [
+          "aeverify.ping",
+          "aeverify.fail",
+          "aeverify.sleep"
+        ],
+        "fixtures": [],
+        "transport": "in-ae-receiver"
+      },
+      "artifacts": [
+        {
+          "name": "trace.jsonl",
+          "path": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached-verify\\verify-spec-mjs-1\\trace.jsonl",
+          "bytes": 4296,
+          "kind": "trace"
+        }
+      ],
+      "capabilities": []
+    }
+  ],
+  "durationMs": 11349,
+  "resultsDir": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached-verify",
+  "reportPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached-verify\\report.json",
+  "finishedAtMs": 51627975.5823,
+  "circuitBreaker": {
+    "consecutiveEnvDamage": 0,
+    "totalRecoveries": 0,
+    "totalRecoveryMs": 0,
+    "limits": {
+      "maxConsecutiveEnvDamage": 3,
+      "maxTotalRecoveries": 8,
+      "totalRecoveryTimeBudgetMs": 900000,
+      "minRemainingDeadlineMs": 60000
+    }
+  },
+  "conformancePath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached-verify\\conformance.json",
+  "conformanceOk": false
+}
