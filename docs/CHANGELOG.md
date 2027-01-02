@@ -1,5 +1,119 @@
 # Changelog
 
+## 0.9.0
+
+Feature release on the `release-0-9-0` train: the **in-AE receiver
+route extends to Windows**. The same driver-owned plug-in channel
+that 0.8.0 qualified on macOS now builds as `A8NReceiver.aex` from the
+shared `receiver/` sources on MSVC, installs through a managed
+per-version installer, and serves attached and owned one-shot routes
+on win32/x64 — together with the install-provenance and
+reclaim-evidence hardening the 0.8.0 acceptance review required.
+
+Publication scope: macOS arm64 (AE 26.5.3x9) and Windows x64
+(AE 2026 26.5.4x3). Real-host evidence is bound to the 0.9.0
+candidate on both platforms for the routes listed under
+"Verification". Windows ARM64, macOS x86_64 and other AE versions
+remain unverified — the same scoped-guarantee pattern as 0.8.0. The
+GUI automation surface stays experimental with per-capability
+verification levels unchanged.
+
+### Added
+
+- **Windows plug-in build** (#760, `receiver/build-windows.ps1`):
+  compiles the shared `receiver/src` sources with MSVC (Visual Studio
+  2022 C++ toolset located through vswhere), runs the AE SDK PiPL
+  pipeline, links `A8NReceiver.aex`, and emits
+  `A8NReceiver.artifact.json` binding os/arch/protocol/version to the
+  binary SHA-256 — the same attestation contract as the macOS build.
+- **Windows attached route** (#761): the `in-ae-receiver` transport is
+  qualified on win32/x64. The artifact manifest is mandatory, the
+  bound target must be a proven same-install `AfterFX.exe` whose
+  kernel creation identity matches the plug-in's own reading, and
+  every entry point re-checks platform/arch qualification.
+- **Managed Windows installer** (#729, `receiver/install-windows.ps1`):
+  `install`/`verify`/`uninstall`/`restore` manage `A8NReceiver.aex`
+  under each AE version's registry-declared `PluginInstallPath`. The
+  deployed trio (`.aex` + `.artifact.json` + `.ae-a8n.json` marker) is
+  verified and replaced as a unit; pre-update generations are
+  preserved as provably-ours retained trios; any census failure, AE
+  process, ambiguous target or unproven foreign bytes refuses before
+  a single byte changes.
+- **Windows owned one-shot route** (#730): a PowerShell job holder
+  creates a named Job Object with `KILL_ON_JOB_CLOSE` and starts
+  `AfterFX.exe` suspended inside it with `-noerr` and a private
+  channel environment; job membership and kernel birth identity are
+  proven before resume, and reclaim terminates the job only on a
+  matching pid + FILETIME proof with a fresh post-stop census.
+- **Windows real-host acceptance harness** (#721,
+  `scripts/windows/`): `realhost.mjs` and `nonresend.mjs` drive the
+  packed consumer against real After Effects on Windows and record
+  per-run evidence JSON (jobs, scenarios, pre-existing census,
+  non-interference verdict).
+
+### Fixed
+
+- **Install provenance and reclaim evidence** (#766/#768/#772): the
+  installers refuse to delete or roll back bytes they cannot prove
+  are ours, retained-generation proof accepts legacy short-hash
+  entries, install staging is atomic, the owned watchdog's startup is
+  confirmed before spawn proceeds, and ledger entries require a
+  terminal proof before evidence is released — closing the
+  counterexamples the 0.8.0 acceptance review found.
+- **Receiver transport and watchdog hardening** (#730/#761 audits):
+  channel target identity is compared losslessly, the Windows launch
+  census binds only proven same-install processes, staging enforces
+  the same census contract as official placement, and an unavailable
+  process census degrades the prior-owned check instead of
+  deadlocking reclaim.
+
+### Verification
+
+Real-host acceptance for this candidate ran through the public API on
+both qualified platforms — evidence in the linked issues and
+`docs/evidence/`:
+
+- **Windows (uuu-win, AE 2026 26.5.4x3, win32/x64)**: owned launch →
+  jobs → deadline-bounded return → identity-bound reclaim → next-job
+  success; attached-route round-trips; killed mid-flight job runs
+  exactly once under the non-resend oracle; non-interference with
+  pre-existing AE processes on every run ([#721](https://github.com/ido-bata/ae-a8n/issues/721)).
+- **macOS (arm64, AE 26.5.3x9)**: unchanged from 0.8.0 — one-shot job
+  and reclaim, deadline UNKNOWN, response-loss exactly-once,
+  quarantine auto-stop and next-job success ([#675](https://github.com/ido-bata/ae-a8n/issues/675));
+  the 0.9.0 candidate re-verifies the qualified route on the final
+  pack.
+- **Consumer path**: the packed 0.9.0 tarball installs into an
+  isolated consumer and its manifest/receiver artifact identity is
+  checked against the candidate before host runs.
+
+### Known limitations
+
+- **Qualified receiver matrix is darwin/arm64 and win32/x64 only.**
+  Windows ARM64 has no build or evidence and is refused; macOS
+  x86_64 has no verified build; other platforms are unqualified.
+- **AE version coverage.** Verified on AE 26.5.3x9 (macOS arm64) and
+  AE 2026 26.5.4x3 (Windows x64); other AE versions are unverified
+  until a run binds evidence to them.
+- **Windows owned route scope.** Job Object containment covers the
+  `AfterFX.exe` census; it cannot prove the absence of helpers a
+  non-cooperating application might start. The shared MediaCore
+  directory under `Program Files` remains out of scope — it needs
+  elevation and separate owner approval.
+- **Receiver job model** — unchanged from 0.8.0: a claimed job runs
+  to completion inside AE; there is no in-band cancel, and recovery
+  from a wedged job is quarantine → bounded auto-stop → relaunch.
+- **Plug-in build is operator-side.** `receiver/build.sh` /
+  `build-windows.ps1` need an operator-supplied AE SDK
+  (`AE_SDK_ROOT`) and, on Windows, Visual Studio 2022 C++ tools; the
+  npm package ships sources and installers, not prebuilt binaries.
+- **GUI surface verification is per-capability** — unchanged;
+  unverified ops remain experimental.
+- **Deferred.** ae-test conformance/provenance follow-up
+  (ae-test#216), remaining #693/#631 recovery corners, and
+  parent-issue acceptance reviews stay open; none is a declared
+  0.9.0 guarantee.
+
 ## 0.8.0
 
 Feature release on the `release-0-8-0` train: the **product-bundled

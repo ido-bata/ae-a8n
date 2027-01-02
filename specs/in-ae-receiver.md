@@ -3,7 +3,7 @@
 - Ticket: [#728](https://github.com/ido-bata/ae-a8n/issues/728) — implementation; parent program [#675](https://github.com/ido-bata/ae-a8n/issues/675)
 - Decision: [ADR-0013](../docs/adr/ADR-0013.md)
 - Related: [#729](https://github.com/ido-bata/ae-a8n/issues/729) (packaging, target-scoped loading, mutual attestation), [#730](https://github.com/ido-bata/ae-a8n/issues/730) (stop/recovery deadlines, quarantine, requalification), ae-test [#207](https://github.com/ido-bata/ae-test/issues/207) (RouteGate closure)
-- Status: **verified on real host** (macOS AE 26.5.3x9, arm64). Real-host acceptance under #675 covers attached and owned one-shot launch, deadline UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue thread and `docs/evidence/`. Windows attached delivery is implemented (#761) but not yet verified on a real host.
+- Status: **verified on real host** on both qualified platforms — macOS AE 26.5.3x9 (arm64, #675) and Windows AE 2026 26.5.4x3 (win32/x64, #721). Real-host acceptance covers attached and owned one-shot launch, deadline-bounded return as UNKNOWN, response-loss exactly-once (independent marker oracle), quarantine auto-stop and reclaim, and next-job success — evidence in the issue threads and `docs/evidence/`. The qualified matrix is darwin/arm64 and win32/x64 only; Windows ARM64, macOS x86_64 and other AE versions are unverified.
 
 ## Problem
 

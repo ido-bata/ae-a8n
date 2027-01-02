@@ -28,12 +28,11 @@ npm install → ae-a8n doctor → 人間による許可 → 初回 launch → ve
 npm install @ido-bata/ae-a8n@next
 ```
 
-Node 22 以上が必要。`@next` dist-tag の公開済み最新版は `0.1.0-alpha.2`。
-`0.2.0` は `next` 向け公開予定の早期リリース（`0.x`、`latest` は
-`0.1.0-alpha.0` のまま）。in-AE dispatcher 経路は macOS AE 26.5.3 で
-実機検証済み・Windows は未検証。公開後は
-`npm view @ido-bata/ae-a8n@next version` で確認する。詳細は README の
-早期リリース注記。
+Node 22 以上が必要。`0.9.0` は macOS arm64 と Windows x64 の
+in-AE receiver 経路を正式対象とする早期リリース（`0.x`）。公開済み
+バージョンは `npm view @ido-bata/ae-a8n version` で確認する。
+receiver 経路の実機検証範囲と plug-in の build/install 手順は
+README の "First run with the published 0.9.0 package" を正本とする。
 
 ## 2. 初期診断
 
@@ -95,10 +94,15 @@ Windows での同等の手順は未検証。詰まったら doctor の `unproven
 
 ## 4. 初回起動
 
-```ts
-import { AfterEffects } from "@ido-bata/ae-a8n";
+0.9.0 で qualified な経路は **in-AE receiver** のみ。既定の
+script-invocation transport は macOS・Windows とも admission で
+起動前に拒否される（ADR-0012 / Windows の未資格経路）。先に README
+の手順で `A8NReceiver` plug-in を build・install しておくこと。
 
-const ae = await AfterEffects.launch();
+```ts
+import { AfterEffects, InAeReceiverTransport } from "@ido-bata/ae-a8n";
+
+const ae = await AfterEffects.launch({ transport: new InAeReceiverTransport() });
 const info = await ae.info();   // または ae.version()
 console.log(info);
 await ae.close();
@@ -107,9 +111,12 @@ await ae.close();
 - `launch()` は readiness probe が通るまで待つ。既定の予算は
   **180 秒**（`READINESS_TIMEOUT_MS`）。コールド起動がこれを超えることが
   ある（実測で約 171 秒の例あり、余裕は小さい）。タイムアウトするなら
-  `AfterEffects.launch({ readinessTimeoutMs: 300_000 })` のように延ばす。
-- 起動済みの AE があれば `attached`（既存プロセスに接続）、無ければ
-  `owned`（このセッションが起動）。`ae.ownership()` で確認できる。
+  `AfterEffects.launch({ transport, readinessTimeoutMs: 300_000 })`
+  のように延ばす。
+- attached モードは起動済みの AE に接続し、その AE を所有も終了もしない。
+  専用の one-shot instance が欲しい時だけ `ownedInstance: true` を付ける
+  （Windows では Job Object 内で起動・回収される）。`ae.ownership()` で
+  確認できる。
 - `sessionRoot` を省略すると一時ディレクトリが使われる。ステージング
   フォルダの承認を安定させたい場合はプロジェクト配下など固定パスを渡す
   （空白を含まないパスにすること）。
@@ -140,8 +147,9 @@ await ae.close({ unsavedChanges: "discard" }); // 自分が作った変更を捨
 
 ## 7. 再起動後の再接続
 
-- Mac/PC を再起動した後は、そのまま `AfterEffects.launch()` を呼べばよい。
-  AE が残っていなければ新規に `owned` で起動し、残っていれば `attached`。
+- Mac/PC を再起動した後は、receiver transport を指定して
+  `AfterEffects.launch()` を呼べばよい。AE が残っていれば `attached`、
+  無ければ `ownedInstance: true` で専用 instance を `owned` で起動する。
 - `attached` のまま作業を続ける場合、前回セッションの `sessionRoot` とは
   別の一時ディレクトリになる。永続的に使うなら `sessionRoot` を固定する。
 - うまくいかない時はまず `ae-a8n doctor` を再実行する。権限や AE の
