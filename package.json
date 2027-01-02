@@ -1,7 +1,7 @@
 {
   "name": "@ido-bata/ae-a8n",
-  "version": "0.8.0",
-  "description": "Drive Adobe After Effects from Node: open projects, apply effects, set parameters, render frames, supervise and recover blocked sessions, and run developer scripts inside a running AE through the product-bundled in-AE receiver. Core automation and the receiver route have real-host evidence on macOS AE 26.5/27 (arm64); Windows real-host evidence is unverified for the 0.8.0 candidate and the Windows receiver is unsupported; the GUI automation surface (panels/workspace/timeline/input/recording) is experimental with per-capability verification levels.",
+  "version": "0.9.0",
+  "description": "Drive Adobe After Effects from Node: open projects, apply effects, set parameters, render frames, supervise and recover blocked sessions, and run developer scripts inside a running AE through the product-bundled in-AE receiver. Core automation and the receiver route have real-host evidence on macOS AE 26.5/27 (arm64) and Windows AE 2026 (x64); Windows ARM64, macOS x86_64 and other AE versions are unverified; the GUI automation surface (panels/workspace/timeline/input/recording) is experimental with per-capability verification levels.",
   "type": "module",
   "license": "MIT",
   "engines": {

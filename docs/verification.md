@@ -1,11 +1,15 @@
 # Verification status and how to close the gap
 
-**0.8 candidate:** The public macOS lifecycle and dispatcher currently
-refuse before host contact (`RouteAdmissionError`). The
-[admission tests](../test/darwin/host-admission.test.ts) verify refusal,
-not a real-host run. No Windows execution route has qualified for this
-candidate. Do not transfer historical 0.7.0 results to this build or
-count an unconfirmed exit as cleanup. See [release criteria](releasing.md).
+**0.9.0 candidate:** The public macOS and Windows lifecycle and
+dispatcher paths currently refuse before host contact
+(`RouteAdmissionError`); the qualified route is the in-AE receiver,
+verified on real host on macOS AE 26.5.3x9 (arm64) and Windows AE
+2026 26.5.4x3 (win32/x64) — see the README compatibility table and
+`docs/evidence/platforms/` for the candidate-bound records. The
+[admission tests](../test/darwin/host-admission.test.ts) verify
+refusal, not a real-host run of those paths. Do not transfer
+historical results to this build or count an unconfirmed exit as
+cleanup. See [release criteria](releasing.md).
 
 Verification here is **per section, per host, per date** — each section
 names the machine, AE build and revision it ran against, and nothing below
