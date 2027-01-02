@@ -1,0 +1,65 @@
+{
+  "schema": "ae-test.report/v1",
+  "results": [
+    {
+      "id": "owned-verify-spec-mjs#1",
+      "title": "owned receiver verify: extension, exception recovery, deadline return, next job",
+      "file": "owned-verify.spec.mjs",
+      "status": "passed",
+      "durationMs": 34622,
+      "timing": {
+        "launchMs": 20305.10869999975,
+        "bodySettledAtMs": 51079078.0457,
+        "bodyMs": 8014.159800000489,
+        "teardownMs": 6282.188799999654,
+        "reclaimedAtMs": 51085370.6512
+      },
+      "cleanup": {
+        "status": "ok",
+        "quit": true
+      },
+      "session": {
+        "launched": true,
+        "uid": null,
+        "asid": null,
+        "ae": {
+          "version": "26.5.4x3",
+          "build": "3"
+        },
+        "extensions": [
+          "aeverify.ping",
+          "aeverify.fail",
+          "aeverify.sleep"
+        ],
+        "fixtures": [],
+        "transport": "in-ae-receiver"
+      },
+      "artifacts": [
+        {
+          "name": "trace.jsonl",
+          "path": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results\\owned-verify-spec-mjs-1\\trace.jsonl",
+          "bytes": 4341,
+          "kind": "trace"
+        }
+      ],
+      "capabilities": []
+    }
+  ],
+  "durationMs": 34653,
+  "resultsDir": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results",
+  "reportPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results\\report.json",
+  "finishedAtMs": 51085373.5373,
+  "circuitBreaker": {
+    "consecutiveEnvDamage": 0,
+    "totalRecoveries": 0,
+    "totalRecoveryMs": 0,
+    "limits": {
+      "maxConsecutiveEnvDamage": 3,
+      "maxTotalRecoveries": 8,
+      "totalRecoveryTimeBudgetMs": 900000,
+      "minRemainingDeadlineMs": 60000
+    }
+  },
+  "conformancePath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results\\conformance.json",
+  "conformanceOk": false
+}

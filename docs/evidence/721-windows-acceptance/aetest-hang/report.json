@@ -1,0 +1,19 @@
+{
+  "schema": "ae-test.report/v1",
+  "results": [],
+  "durationMs": 50,
+  "resultsDir": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-hang",
+  "reportPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-hang\\report.json",
+  "partial": true,
+  "circuitBreaker": {
+    "consecutiveEnvDamage": 0,
+    "totalRecoveries": 0,
+    "totalRecoveryMs": 0,
+    "limits": {
+      "maxConsecutiveEnvDamage": 3,
+      "maxTotalRecoveries": 8,
+      "totalRecoveryTimeBudgetMs": 900000,
+      "minRemainingDeadlineMs": 60000
+    }
+  }
+}

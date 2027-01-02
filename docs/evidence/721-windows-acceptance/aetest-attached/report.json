@@ -1,0 +1,61 @@
+{
+  "schema": "ae-test.report/v1",
+  "results": [
+    {
+      "id": "attached-spec-mjs#1",
+      "title": "attached receiver smoke: read-only round-trip",
+      "file": "attached.spec.mjs",
+      "status": "passed",
+      "durationMs": 3400,
+      "timing": {
+        "launchMs": 2664.0958999991417,
+        "bodySettledAtMs": 51610501.7927,
+        "bodyMs": 260.7819999977946,
+        "teardownMs": 449.25780000537634,
+        "reclaimedAtMs": 51610962.421
+      },
+      "cleanup": {
+        "status": "ok",
+        "quit": true
+      },
+      "session": {
+        "launched": true,
+        "uid": null,
+        "asid": null,
+        "ae": {
+          "version": "26.5.4x3",
+          "build": "3"
+        },
+        "extensions": [],
+        "fixtures": [],
+        "transport": "in-ae-receiver"
+      },
+      "artifacts": [
+        {
+          "name": "trace.jsonl",
+          "path": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached\\attached-spec-mjs-1\\trace.jsonl",
+          "bytes": 3642,
+          "kind": "trace"
+        }
+      ],
+      "capabilities": []
+    }
+  ],
+  "durationMs": 3436,
+  "resultsDir": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached",
+  "reportPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached\\report.json",
+  "finishedAtMs": 51610966.4851,
+  "circuitBreaker": {
+    "consecutiveEnvDamage": 0,
+    "totalRecoveries": 0,
+    "totalRecoveryMs": 0,
+    "limits": {
+      "maxConsecutiveEnvDamage": 3,
+      "maxTotalRecoveries": 8,
+      "totalRecoveryTimeBudgetMs": 900000,
+      "minRemainingDeadlineMs": 60000
+    }
+  },
+  "conformancePath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results-attached\\conformance.json",
+  "conformanceOk": false
+}

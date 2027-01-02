@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.0",
+  "fixture": "realhost-nonresend",
+  "host": "uuu-win",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.1",
+  "aeInstallDir": "C:\\Users\\rebui\\app\\Adobe After Effects 2026",
+  "pluginArtifact": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\receiver\\build\\A8NReceiver.artifact.json",
+  "hostScript": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\.tmp\\realhost\\nonresend-1798857297308\\a8nmarker-host.jsx",
+  "markerPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\.tmp\\realhost\\nonresend-1798857297308\\marker.txt",
+  "callTimeoutMs": 8000,
+  "jobSleepMs": 60000,
+  "inFlightDropGraceMs": 3000,
+  "ownedStopGraceMs": 2000,
+  "watchdogDeadlineMs": 600000,
+  "startedAt": "2027-01-02T02:34:58.588Z",
+  "scenarios": {
+    "launchAms": 20732,
+    "extensionMethods": [
+      "a8nmarker.run"
+    ],
+    "sessionA": {
+      "callReturned": null,
+      "callError": "After Effects did not answer a8nmarker.run within 8000ms; whether the After Effects process is still running could not be determined; the call took 8001ms in total",
+      "markerLinesAtTimeout": [
+        "RUN job1 1798857321494"
+      ],
+      "residualZero": true,
+      "reclaimMs": 40765
+    },
+    "markerAfterSettle": [
+      "RUN job1 1798857321494"
+    ],
+    "launchBms": 21012,
+    "sessionB": {
+      "version": "26.5.4x3",
+      "callReturned": "done:job2",
+      "residualZero": true
+    },
+    "executionCounts": {
+      "job1": 1,
+      "job2": 1
+    }
+  },
+  "preExisting": {
+    "allAfterFx": []
+  },
+  "markerFinal": [
+    "RUN job1 1798857321494",
+    "RUN job2 1798857372697"
+  ],
+  "nonInterference": {
+    "preExistingAfterFx": 0,
+    "lostOrRecycled": [],
+    "targetResidual": [],
+    "pass": true
+  },
+  "finishedAt": "2027-01-02T02:36:21.154Z",
+  "verdict": "pass"
+}

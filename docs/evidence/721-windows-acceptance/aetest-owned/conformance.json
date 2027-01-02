@@ -1,0 +1,153 @@
+{
+  "schema": "ae-test.conformance/v1",
+  "generatedAt": "2027-01-02T02:23:32.115Z",
+  "producer": {
+    "name": "@ido-bata/ae-test",
+    "version": "1.3.0"
+  },
+  "sourceSha": "ceff67e5d87b388b801229de85dda9b901208457",
+  "sourceShaSource": "option",
+  "runId": "rc-090-win-owned-verify-1",
+  "host": "real",
+  "run": {
+    "resultsDir": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results",
+    "reportPath": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results\\report.json",
+    "durationMs": 34653
+  },
+  "catalog": null,
+  "summary": {
+    "total": 1,
+    "byResult": {
+      "NOT_RUN": 0,
+      "BLOCKED": 0,
+      "PASS": 0,
+      "FAIL": 0,
+      "UNKNOWN": 1
+    },
+    "byClassification": {
+      "unsupported": 0,
+      "refused": 0,
+      "unknown": 1,
+      "fake-only": 0,
+      "real-host-verified": 0,
+      "failed": 0,
+      "blocked": 0,
+      "not-run": 0
+    },
+    "matrix": [
+      {
+        "os": "win32",
+        "osVersion": "10.0.26300",
+        "arch": "x64",
+        "aeVersion": "26.5.4x3",
+        "total": 1,
+        "byResult": {
+          "NOT_RUN": 0,
+          "BLOCKED": 0,
+          "PASS": 0,
+          "FAIL": 0,
+          "UNKNOWN": 1
+        }
+      }
+    ]
+  },
+  "binaries": {
+    "plugin": [
+      {
+        "name": "A8NReceiver.aex",
+        "path": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\worktrees\\rel-0-9-0\\receiver\\build\\A8NReceiver.aex",
+        "bytes": 205824,
+        "sha256": "d6a92d072d4a40de67e31d963076a439def00ab224e66611a65fc30980e82e92"
+      }
+    ],
+    "sdk": []
+  },
+  "ok": false,
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "host-provenance-unknown",
+      "detail": "the session transport kind was not recognized; fake vs real host provenance is unproven",
+      "testId": "owned-verify-spec-mjs#1"
+    },
+    {
+      "severity": "error",
+      "code": "conformance-expectation-mismatch",
+      "detail": "test declared conformance \"pass\" but the record classifies as \"unknown\"",
+      "testId": "owned-verify-spec-mjs#1"
+    }
+  ],
+  "records": [
+    {
+      "recordVersion": "ae-test.conformance-record/v1",
+      "id": "rc-090-win-owned-verify-1:owned-verify-spec-mjs#1",
+      "test": {
+        "id": "owned-verify-spec-mjs#1",
+        "title": "owned receiver verify: extension, exception recovery, deadline return, next job",
+        "file": "owned-verify.spec.mjs",
+        "status": "passed",
+        "durationMs": 34622
+      },
+      "capabilityIds": [],
+      "platform": {
+        "os": "win32",
+        "osVersion": "10.0.26300",
+        "arch": "x64"
+      },
+      "aeVersion": {
+        "version": "26.5.4x3",
+        "build": "3"
+      },
+      "sdkBuild": null,
+      "sdkBuildStatus": "not-applicable",
+      "verification": "not-run",
+      "result": "UNKNOWN",
+      "classification": "unknown",
+      "catalogBinding": null,
+      "sourceSha": "ceff67e5d87b388b801229de85dda9b901208457",
+      "sourceShaSource": "option",
+      "runId": "rc-090-win-owned-verify-1",
+      "artifactHashes": [
+        {
+          "name": "trace.jsonl",
+          "path": "C:\\Users\\rebui\\work\\ae-a8n\\.tmp\\runs\\721-cli-owned\\.ae-test-results\\owned-verify-spec-mjs-1\\trace.jsonl",
+          "kind": "trace",
+          "bytes": 4341,
+          "sha256": "800a93012cca980e9f52dcb387a84b6ae292808079dc27ffc7184c6b46114390"
+        }
+      ],
+      "env": {
+        "host": "real",
+        "session": "launched",
+        "disposableProject": "unknown",
+        "sideEffects": "unproven",
+        "cleanup": {
+          "status": "ok",
+          "quit": true
+        },
+        "uid": null,
+        "asid": null,
+        "hostScriptExtensions": [
+          "aeverify.ping",
+          "aeverify.fail",
+          "aeverify.sleep"
+        ],
+        "fixtures": [],
+        "transportKind": "in-ae-receiver"
+      },
+      "recordedAt": "2027-01-02T02:23:32.115Z",
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "host-provenance-unknown",
+          "detail": "the session transport kind was not recognized; fake vs real host provenance is unproven"
+        },
+        {
+          "severity": "error",
+          "code": "conformance-expectation-mismatch",
+          "detail": "test declared conformance \"pass\" but the record classifies as \"unknown\""
+        }
+      ]
+    }
+  ]
+}
